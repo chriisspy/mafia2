@@ -72,7 +72,7 @@ module.exports = ({ tx, bad, C, dayKey, db }) => {
   // PET EGGS (28 Nov, his ask: "pets from eggs (can be found in the mines, fishing lake rarely, etc)"). A rock you break or a fish you land may leave an
   // EGG (kit.egg = { t: when found }): one at a time. functions/mine.js mbreak and index.js fland roll for it with eggRoll(). It hatches EGG_MS after it
   // was found (op eggHatch) into a pet you do not have yet, the rarer ones less often (EGG_ODDS); with all four already, it gives EGG_CRY crystals.
-  const EGG_MS = 60 * 60000, EGG_CRY = 2, EGG_ODDS = { alien: 50, chicken: 30, golem: 15, dragon: 5 }, EGG_MINE = 1 / 300, EGG_LAKE = 1 / 120;
+  const EGG_MS = 60 * 60000, EGG_CRY = 2, EGG_ODDS = { alien: 50, chicken: 30, golem: 15, dragon: 5 }, EGG_MINE = 1 / 700, EGG_LAKE = 1 / 300;   // (30 Nov, his ask: rarer. Was 1 in 300 rocks, 1 in 120 fish)
   const eggRoll = (w, where) => { const K = w.kit; if (K.egg || Math.random() >= (where === 'lake' ? EGG_LAKE : EGG_MINE)) return false; K.egg = { t: Date.now() }; return true; };
   // THE CRYSTAL SHOP (28 Nov): things only crystals buy, that the others see on you: trails and name colours. wallet.cx = {'t_id' | 'n_id': 1};
   // wallet.trail / wallet.nc = the one that is on. The phone carries the same list (cx.js). The prices are mine.

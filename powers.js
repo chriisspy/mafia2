@@ -215,11 +215,16 @@
 
   /* ---------- CRYSTAL CABIN: one more CABIN_THEMES entry, worn by whoever has it on ---------- */
   function cabRefresh() { if (!window.pwCabin) return; clearTimeout(PW.cabT); PW.cabT = setTimeout(() => { try { loadCabins().then(() => { if (scene === scenes.town) buildTown(); }); } catch (er) {} }, 50); }
-  { const ct = cabinTheme; cabinTheme = function (ci) { if (window.pwCabin) { const p = CABIN_OF.indexOf(ci);
-        if (p === 0 && window.cxSel && cxSel('cab') === 'crystal' && CABIN_THEMES.crystal) return 'crystal';
-        if (p > 0) { const e = (WL.bots || []).find(b => b && b.i === p); if (e && e.cab === 'crystal' && CABIN_THEMES.crystal) return 'crystal'; } }
+  { const ct = cabinTheme; cabinTheme = function (ci) { if (window.pwCabin && CABIN_THEMES.crystal && IMG['cab/crystal']) { const p = CABIN_OF.indexOf(ci);
+        if (p === 0 && window.cxSel && cxSel('cab') === 'crystal') return 'crystal';
+        if (p > 0) { const e = (WL.bots || []).find(b => b && b.i === p); if (e && e.cab === 'crystal') return 'crystal'; } }
       return ct(ci); }; }
-  { const im = new Image(); im.onload = () => { CABIN_THEMES.crystal = {name: 'Crystal Cabin', rarity: 'secret', art: () => (typeof XMAS !== 'undefined' && XMAS ? 'assets/cabins/crystal-x.png' : 'assets/cabins/crystal.png')}; window.pwCabin = true; cabRefresh(); }; im.src = 'assets/cabins/crystal.png?v=' + BUILD; }
+  /* (30 Nov, his bug: a friend pressed Join and got a frozen screen until he put the Crystal Cabin on himself.) The cabin was switched on the moment a small
+     test picture loaded, but the game's own copy (IMG['cab/crystal'], what the town really draws) was only fetched later, by a town rebuild. Walk into a world
+     where somebody already wears the Crystal Cabin and the first town was built with no picture for their hut: the town's frame threw, every frame. Now the
+     game's own copy is fetched FIRST, and the cabin exists (window.pwCabin) only once it is in. */
+  { const art = () => (typeof XMAS !== 'undefined' && XMAS ? 'assets/cabins/crystal-x.png' : 'assets/cabins/crystal.png');
+    load('cab/crystal', art()).then(() => { CABIN_THEMES.crystal = {name: 'Crystal Cabin', rarity: 'secret', art}; window.pwCabin = true; cabRefresh(); }).catch(() => {}); }
   window.pwChanged = () => { cabRefresh(); };   // cx.js: something was switched on or off
 
   /* ---------- the shop's pictures (cx.js calls this for every card, many times a second) ---------- */

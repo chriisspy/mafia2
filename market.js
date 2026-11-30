@@ -45,8 +45,8 @@ function mkLocal(op, d) {
   if (op === 'mkList') { const p = Object.keys(S).find(k => S[k].uid === me); if (p == null) throw new Error('You have no stall here.');
     const k = 'k' + Date.now(); S[p].items = S[p].items || {}; S[p].items[k] = {t: d.t, id: d.id, q: d.t === 'mk' ? -1 : (d.q || 1), price: d.price, f: d.f}; return {key: k}; }
   if (op === 'mkUnlist') { delete S[d.plot].items[d.key]; return {}; }
-  if (op === 'mkBuy') { const it = S[d.plot].items[d.key]; if (!it) throw new Error('Sold out.'); const q = d.q || 1; need(it.price * q);
-    if (it.q !== -1) { it.q -= q; if (it.q <= 0) delete S[d.plot].items[d.key]; } return {got: q, paid: it.price * q}; }
+  if (op === 'mkBuy') { const it = S[d.plot].items[d.key]; if (!it || it.q === 0) throw new Error('Sold out.'); const q = d.q || 1; need(it.price * q);
+    if (it.q !== -1) it.q = Math.max(0, it.q - q); return {got: q, paid: it.price * q}; }   /* the last one stays on the stall, SOLD OUT */
   if (op === 'makerUnlock') { need(MAKER_PRICE); MK.me.maker = 1; return {}; }
   throw new Error('Not here.');
 }
@@ -63,7 +63,7 @@ async function mkOp(op, d) {
 window.marketCol = i => { const s = MK.stalls[i]; return s ? (s.col | 0) % 3 : i % 3; };
 function marketStallDraw(i, x, y) {
   const s = MK.stalls[i]; if (!s) return;
-  const items = Object.values(s.items || {}).slice(0, 3);
+  const items = Object.values(s.items || {}).filter(it => it.q !== 0).slice(0, 3);   // (not what has sold out)
   items.forEach((it, k) => { const im = mkThumb(it); if (!im) return; const sc = Math.min(1, 12 / Math.max(im.width, im.height)), w = Math.max(1, Math.round(im.width * sc)), h = Math.max(1, Math.round(im.height * sc));
     lx.drawImage(im, X(x + 8 + k * 13 + Math.floor((12 - w) / 2)), Y(y + 32 - h), w, h); });   // on the counter
   const nm = String(s.name || '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 11), w = nm.length * 4 + 3, px = X(x + 24) - Math.floor(w / 2), py = Y(y + 40);
@@ -96,7 +96,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 #mkModal input[type=text],#mkModal input[type=number]{font:600 17px "Pixelify Sans";padding:6px 9px;border:3px solid #1a1430;border-radius:5px;background:#fff;width:100%;box-sizing:border-box}
 .mkGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:7px}
 .mkCard{background:#fff6df;border:3px solid #1a1430;border-radius:5px;padding:6px 4px;text-align:center;font:600 13px "Pixelify Sans";cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}
-.mkCard.sel{border-color:#d39b2a;box-shadow:0 0 0 3px #ffd25e}.mkCard b{font-size:14px}.mkCard em{font-style:normal;display:flex;align-items:center;gap:3px}
+.mkCard.sel{border-color:#d39b2a;box-shadow:0 0 0 3px #ffd25e}
+.mkCard.sold{cursor:default}.mkCard.sold .mkPic,.mkCard.sold b,.mkCard.sold em{opacity:.45}.mkSold{font:700 13px "Pixelify Sans";letter-spacing:1px;color:#fff;background:#b3261e;border:2px solid #1a1430;border-radius:4px;padding:2px 7px 3px}.mkCard b{font-size:14px}.mkCard em{font-style:normal;display:flex;align-items:center;gap:3px}
 .mkPic{width:40px;height:40px;image-rendering:pixelated;display:block}.mkRow{display:flex;gap:8px;align-items:center}.mkRow>*{flex:1}
 .mkReq{background:#fff6df;border:3px solid #1a1430;border-radius:5px;padding:8px}
 </style>`);
@@ -138,7 +139,7 @@ async function mkDo(op, d, ok, after) {
 // someone else's stall: buy
 function mkPaintShop(s, B, boss) {
   const items = Object.entries(s.items || {});
-  B.innerHTML = `<div class="mkSub">${esc2(s.n)}'s stall</div>` + (items.length ? `<div class="mkGrid">${items.map(([k, it]) => `<div class="mkCard" data-k="${k}">${thumbHtml(it, 40)}<b>${esc2(mkName(it))}</b>${it.q > 1 ? `<span class="mkSub">${it.q} left</span>` : ''}<em>${coinHtml(it.price)}</em><button class="btn red" data-buy="${k}" data-q="1">Buy</button>${(it.t === 'gold' || it.t === 'dec') && it.q > 1 ? `<button class="btn" data-buy="${k}" data-q="${it.q}">All ${it.q}</button>` : ''}</div>`).join('')}</div>` : `<div class="mkReq">Nothing for sale yet.</div>`)
+  B.innerHTML = `<div class="mkSub">${esc2(s.n)}'s stall</div>` + (items.length ? `<div class="mkGrid">${items.map(([k, it]) => it.q === 0 ? `<div class="mkCard sold">${thumbHtml(it, 40)}<b>${esc2(mkName(it))}</b><em>${coinHtml(it.price)}</em><span class="mkSold">SOLD OUT</span></div>` : `<div class="mkCard" data-k="${k}">${thumbHtml(it, 40)}<b>${esc2(mkName(it))}</b>${it.q > 1 ? `<span class="mkSub">${it.q} left</span>` : ''}<em>${coinHtml(it.price)}</em><button class="btn red" data-buy="${k}" data-q="1">Buy</button>${(it.t === 'gold' || it.t === 'dec') && it.q > 1 ? `<button class="btn" data-buy="${k}" data-q="${it.q}">All ${it.q}</button>` : ''}</div>`).join('')}</div>` : `<div class="mkReq">Nothing for sale yet.</div>`)
     + (boss ? `<button class="btn" id="mkShut">Close this stall</button>` : '');
   B.onclick = e => { const b = e.target.closest('[data-buy]'); if (!b) return; const it = s.items[b.dataset.buy], q = Math.max(1, +b.dataset.q || 1);
     mkDo('mkBuy', {plot: MK.plot, key: b.dataset.buy, q}, `Bought for ${it.price * q} coin${it.price * q === 1 ? '' : 's'}.`); };
@@ -147,12 +148,12 @@ function mkPaintShop(s, B, boss) {
 // your own stall: what is for sale, and put more up
 function mkPaintMine(s, B) {
   const items = Object.entries(s.items || {}), can = MK_ALLOW[s.kind] || [];
-  B.innerHTML = `<div class="mkSub">For sale</div>` + (items.length ? `<div class="mkGrid">${items.map(([k, it]) => `<div class="mkCard">${thumbHtml(it, 40)}<b>${esc2(mkName(it))}</b>${it.q > 1 ? `<span class="mkSub">${it.q} left</span>` : it.q === -1 ? '<span class="mkSub">copies</span>' : ''}<em>${coinHtml(it.price)}</em><button class="btn" data-off="${k}">Take back</button></div>`).join('')}</div>` : `<div class="mkReq">Nothing for sale yet.</div>`)
+  B.innerHTML = `<div class="mkSub">For sale</div>` + (items.length ? `<div class="mkGrid">${items.map(([k, it]) => `<div class="mkCard">${thumbHtml(it, 40)}<b>${esc2(mkName(it))}</b>${it.q > 1 ? `<span class="mkSub">${it.q} left</span>` : it.q === -1 ? '<span class="mkSub">copies</span>' : ''}<em>${coinHtml(it.price)}</em>${it.q === 0 ? '<span class="mkSold">SOLD OUT</span>' : ''}<button class="btn" data-off="${k}">${it.q === 0 ? 'Clear' : 'Take back'}</button></div>`).join('')}</div>` : `<div class="mkReq">Nothing for sale yet.</div>`)
     + `<div class="mkSub">Sell something</div><div class="mkGrid" id="mkInv">${mkInventory(can).map((o, n) => `<div class="mkCard${MK.sel === n ? ' sel' : ''}" data-n="${n}">${thumbHtml(o, 40)}<b>${esc2(mkName(o))}</b>${o.have > 1 ? `<span class="mkSub">you have ${o.have}</span>` : ''}</div>`).join('') || '<div class="mkReq">You have nothing this stall sells.</div>'}</div>`
     + (MK.sel != null ? `<div class="mkRow"><div><div class="mkSub">Price each</div><input type="number" id="mkPrice" min="1" value="${MK.price || 100}"></div>${mkInvSel() && mkInvSel().have > 1 && mkInvSel().t !== 'mk' ? `<div><div class="mkSub">How many</div><input type="number" id="mkQty" min="1" max="${mkInvSel().have}" value="1"></div>` : ''}</div><button class="btn red wide" id="mkSell">Put it on the stall</button>` : '')
     + `<button class="btn" id="mkShut">Close my stall</button>`;
   B.onclick = e => {
-    const off = e.target.closest('[data-off]'); if (off) { mkDo('mkUnlist', {plot: MK.plot, key: off.dataset.off}, 'Taken back.'); return; }
+    const off = e.target.closest('[data-off]'); if (off) { mkDo('mkUnlist', {plot: MK.plot, key: off.dataset.off}, (s.items[off.dataset.off] || {}).q === 0 ? '' : 'Taken back.'); return; }
     const c = e.target.closest('#mkInv [data-n]'); if (c) { MK.sel = +c.dataset.n; sfx('click'); mkPaint(); return; } };
   for (const id of ['mkPrice', 'mkQty']) { const el = $('#' + id); if (el) { el.onkeydown = e => e.stopPropagation(); el.onkeyup = e => e.stopPropagation(); } }
   if ($('#mkSell')) $('#mkSell').onclick = () => { const o = mkInvSel(), p = Math.floor(+$('#mkPrice').value); if (!(p >= 1)) { $('#mkMsg').textContent = 'Pick a price.'; return; } MK.price = p;

@@ -66,7 +66,7 @@ module.exports = ({ db, tx, spend, bad, C }) => {
       const wid = d.wid, plot = plotOf(d.plot), ref = db.ref(W(wid) + '/market/' + plot), s = (await ref.get()).val(); if (!s) bad('That stall is empty.');
       if (s.uid !== uid && (await owner(wid)) !== uid) bad('That is not your stall.');
       await ref.remove();
-      const back = Object.values(s.items || {}).filter(it => it.t !== 'mk');
+      const back = Object.values(s.items || {}).filter(it => it.t !== 'mk' && it.q !== 0);   // (not what has sold out: that is the buyer's now)
       if (back.length) await tx(s.uid, w => { for (const it of back) give(w, it, it.q); return {}; });
       return {};
     },
@@ -97,19 +97,22 @@ module.exports = ({ db, tx, spend, bad, C }) => {
       const wid = d.wid, plot = plotOf(d.plot), key = String(d.key || ''), ref = db.ref(W(wid) + '/market/' + plot);
       const s = (await ref.get()).val(); if (!s || s.uid !== uid) bad('That is not your stall.');
       let it = null; const r = await ref.child('items/' + key).transaction(cur => { it = cur; return null; }); if (!r.committed || !it) bad('That is gone.');
-      if (it.t !== 'mk') await tx(uid, w => { give(w, it, it.q); return {}; });
+      if (it.t !== 'mk' && it.q !== 0) await tx(uid, w => { give(w, it, it.q); return {}; });   // a sold-out thing is only cleared off the stall
       return {};
     },
     // buy: you pay, the keeper gets 95%, the world owner 5%, and the thing is yours
     async mkBuy(uid, d) {
       const wid = d.wid, plot = plotOf(d.plot), key = String(d.key || ''); await member(wid, uid);
       const sref = db.ref(W(wid) + '/market/' + plot), s = (await sref.child('uid').get()).val(); if (!s) bad('That stall is closed.'); if (s === uid) bad('That is your own stall.');
-      const it0 = (await sref.child('items/' + key).get()).val(); if (!it0) bad('Sold out.');
+      const it0 = (await sref.child('items/' + key).get()).val(); if (!it0 || it0.q === 0) bad('Sold out.');
       const q = it0.t === 'gold' || it0.t === 'dec' ? Math.max(1, Math.min(d.q | 0 || 1, it0.q === -1 ? 99 : it0.q)) : 1;
       if (it0.t === 'mk' && (await isCos(it0.id))) { const w = (await db.ref('wallet/' + uid + '/cos/' + it0.id).get()).val(); if (w) bad('You already have that.'); }
       const cost = it0.price * q;
       await tx(uid, w => { spend(w, cost); return {}; });
-      let ok = false; const r = await sref.child('items/' + key).transaction(cur => { if (!cur || cur.price !== it0.price) return; if (cur.q === -1) { ok = true; return cur; } if (cur.q < q) return; ok = true; return cur.q === q ? null : { ...cur, q: cur.q - q }; });
+      // (30 Nov, his bug: "when im trying to buy something from the stall it doesnt buy") A transaction is first run against what the server has cached here, which is
+      // usually NOTHING (null). Giving up on null ended it there, every time: the buyer was refunded and told "Sold out." Now null is handed straight back, so it
+      // is run again with the real thing. And (his ask) the last one sold is not wiped off the stall: it stays with q: 0 and shows SOLD OUT until its keeper clears it.
+      let ok = false; const r = await sref.child('items/' + key).transaction(cur => { ok = false; if (cur === null) return null; if (cur.price !== it0.price || cur.q === 0) return; if (cur.q === -1) { ok = true; return cur; } if (cur.q < q) return; ok = true; return { ...cur, q: cur.q - q }; });
       if (!r.committed || !ok) { await tx(uid, w => { w.c += cost; return {}; }); bad('Sold out.'); }
       const cos = it0.t === 'mk' && (await isCos(it0.id));
       await tx(uid, w => { if (it0.t === 'mk') { if (cos) { w.cos = w.cos || {}; w.cos[it0.id] = 1; } else { w.dec = w.dec || {}; w.dec[it0.id] = (w.dec[it0.id] || 0) + q; } } else give(w, it0, q); return {}; });
