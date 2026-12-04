@@ -63,13 +63,17 @@ module.exports = ({ tx, spend, bad, dayKey, flag }) => {
         if (got && w.perk && w.perk.miner && Math.random() < .1 * got) got += 1;   // a world's Miner's Statue (functions/build.js): one more chunk, one time in ten per chunk = 10% more
         got = Math.max(0, Math.min(got, MR.dayGold - w.day.m));
       }
+      let st = k === 's' || k === 'w' ? 1 : 0, full = 0;   // (28 Nov, batch 3) a plain rock or a wall is one STONE, for world projects (functions/build.js)
+      // (4 Dec) THE BACKPACK (functions/inv.js): a rock stays when nothing it gives fits; gold past the room left is lost; a plain wall always breaks (it may be in your way)
+      const IV = global.M2_INV; if (IV && !isCry(k)) { if (st && IV.room(w, 'stone') < 1) { if (i >= 0) bad(IV.FULL); st = 0; full = 1; }
+        const rg = IV.room(w, 'gold', st ? { stone: 1 } : null); if (got > rg) { if (i >= 0 && !st && !rg) bad(IV.FULL); got = rg; full = 1; } }
       w.day.m += got; K.gold += got; w.day.mc += gc; K.cry += gc;
-      const st = k === 's' || k === 'w' ? 1 : 0; if (st) K.stone = (K.stone | 0) + 1;   // (28 Nov, batch 3) a plain rock or a wall is one STONE, for world projects (functions/build.js)
+      if (st) K.stone = (K.stone | 0) + 1;
       // now and then, deep down, a crystal rock sits under what you broke. It is kept for you (kit.cs) until you break it.
       let grow = null;
       if (!isCry(k) && lv >= MR.cryFrom && K.cs.length < MR.cryKeep && M.k.length < 60 && Math.random() < MR.cryOdds[lv - 1]) { const c = 'eud'[roll(MR.cryMix[lv - 1])]; K.cs += c; grow = { i: M.k.length, k: c }; M.k += c; }
       const egg = !!(global.M2_EGG && global.M2_EGG(w, 'mine'));   // a pet egg, now and then (functions/keep.js eggRoll)
-      return { got, gc, st, egg, gold: K.gold, cry: K.cry, grow, cap: w.day.m >= MR.dayGold };
+      return { got, gc, st, egg, gold: K.gold, cry: K.cry, grow, cap: w.day.m >= MR.dayGold, full };
     }).catch(quick(uid)),
     // PASSED OUT (25 Nov, his ask: risk in the deep levels): no hearts left, so you drop a fifth of the gold chunks you carry (never
     // crystals, never coins) and are outside again. The phone only says that it happened: how much goes is worked out here.
@@ -116,3 +120,4 @@ module.exports = ({ tx, spend, bad, dayKey, flag }) => {
     }),
   };
 };
+module.exports.MR = MR;   // (4 Dec) the backpack reads cryGold (functions/inv.js NEED.mcry)

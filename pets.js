@@ -2,15 +2,18 @@
    A pet follows you wherever you walk. It does nothing else (his pick: for showing off only, no boosts).
    The four are SPRITE STACKS (his call: "the sprite stack 3D style", "in our style and shading"), modelled in code by tools/make_pets.py and
    drawn by the game's own stackFrame, so they turn in real 3D like the Alien and the Getaway Car. assets/pets/<id>.png, pets.json.
-   You buy one with CRYSTALS (his rule: buying pets costs crystals) in the Collection, under the sets. The server keeps what you own and which
+   You buy one with CRYSTALS (his rule: buying pets costs crystals). (4 Dec, his call: "move the pets to the shop") They are sold in the Shop's
+   CRYSTAL SHOP, PETS tab (cx.js draws the cards with window.PETSHOP below); the Collection no longer sells them, and your owned pets show in the
+   Inventory's OWNED tab (window.petsOwnedList / petDraw / petFollow). The server keeps what you own and which
    one is out (functions/keep.js: petBuy, petSet; wallet.pets = {id: 1}, wallet.pet = the one following you).
    Other players see your pet: its id rides in what you already send about yourself (index.html netM: pt), and each phone walks it after you itself.
    EGGS (28 Nov, his ask): a rock you break in the mine, or a fish you land at the lake, may now and then leave a PET EGG (the server rolls: functions/
-   keep.js eggRoll). You carry one at a time. It sits first in the PETS row with how long is left; after an hour, tap Hatch: a pet you do not have yet
+   keep.js eggRoll). You carry one at a time. It sits first in the shop's PETS tab with how long is left; after an hour, tap Hatch: a pet you do not have yet
    (the rarer ones less often), or 2 crystals if you have all four. */
 (() => {
-  /* id: [name, crystals]. The prices are mine (he gave none): the same list as the server's PETS. */
-  const PETS = {alien: ['Blob', 2], chicken: ['Don Cluck', 3], golem: ['Crag', 8], dragon: ['Shard', 12]};   // (the flame skull was made, then taken out: his word, "looks bad")
+  /* id: [name, crystals, what it does]. The prices are mine (he gave none): the same list as the server's PETS. */
+  const PETS = {alien: ['Blob', 2, 'A little alien that hops after you.'], chicken: ['Don Cluck', 3, 'A mafia chicken that waddles after you.'],
+    golem: ['Crag', 8, 'A crystal golem that walks on his fists like a gorilla.'], dragon: ['Shard', 12, 'A crystal dragon that flies after you.']};   // (the flame skull was made, then taken out: his word, "looks bad")
   const P = {id: null, own: {}, x: 0, y: 0, loc: null, a: 0, moving: false, last: 0, ready: {}, egg: null};
   const EGG_MS = 60 * 60000;   // the server's own (functions/keep.js)
   const EGG = (() => { const R = ['...KKKK...', '..KWWWWK..', '.KWWYYWWK.', '.KWYYWWWK.', 'KWWWWWPPWK', 'KWPPWWWPWK', 'KWWPWWWWWK', 'KSWWWWYYSK', '.KSWWWYSK.', '.KSSWWSSK.', '..KKSSKK..', '....KK....'],
@@ -72,35 +75,32 @@
   { const wa = walletApply; walletApply = function (w) { wa(w); P.own = (w && w.pets) || {}; const had = !!P.egg; P.egg = (w && w.kit && w.kit.egg) || null;
       if (P.egg && !had && P.seen && window.itemGot) itemGot('A PET EGG', EGG, '255,210,94');   /* you just found one (not on the first wallet of the session) */ P.seen = true; const was = P.id; P.id = w && w.pet && PETS[w.pet] ? w.pet : null; petsPaint(); if (was !== P.id && typeof netMove === 'function') netMove(); }; }   // tell the others the moment it changes
 
-  /* ---------- the Collection: PETS, under the sets ---------- */
-  const st = document.createElement('style');
-  st.textContent = `#kpPets{margin:14px 0 4px}.ptG{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
-.ptC{display:flex;flex-direction:column;align-items:center;gap:3px;background:#fff6df;border:3px solid var(--wood);border-radius:6px;padding:6px 4px 7px;min-width:0}
-.ptC canvas{width:66px;height:84px;image-rendering:pixelated}.ptC b{font:700 13px 'Pixelify Sans';white-space:nowrap}
-.ptC .btn{width:100%;font-size:13px;padding:3px 2px 7px;display:inline-flex;align-items:center;justify-content:center;gap:3px;--accent:#5fc46f}
-.ptC.out{background:#e6f3dc;border-color:#3e8948}.ptC.egg{border-color:#ffd25e}.ptC.no canvas{filter:brightness(.25) saturate(0)}`;
-  document.head.appendChild(st);
-  const host = $('#kpSets') || $('#collGrid') || $('#collModal .mhead'); host.insertAdjacentHTML('afterend', '<div id="kpPets"></div>');
-  const cryIc = () => typeof CRY_ICON !== 'undefined' ? `<img src="${CRY_ICON.toDataURL()}" alt="" style="width:${CRY_ICON.width * 2}px;height:${CRY_ICON.height * 2}px;image-rendering:pixelated">` : 'crystals';
-  function petsPaint() { const box = $('#kpPets'); if (!box) return; const cry = typeof GOLD !== 'undefined' ? GOLD.cry | 0 : 0;
-    const left = eggLeft(), mins = Math.ceil(left / 60000), egg = P.egg ? `<div class="ptC egg"><canvas width="33" height="42" data-egg="1"></canvas><b>Egg</b><button class="btn go" data-a="hatch" ${left ? 'disabled' : ''}>${left ? (mins >= 60 ? '1h' : mins + 'm') : 'Hatch'}</button></div>` : '';
-    box.innerHTML = '<div class="small"><b>PETS</b> · one follows you.</div><div class="ptG">' + egg + Object.keys(PETS).map(id => { const [n, c] = PETS[id], own = !!P.own[id], out = P.id === id;
-      return `<div class="ptC${out ? ' out' : ''}${own ? '' : ' no'}"><canvas width="33" height="42" data-p="${id}"></canvas><b>${own ? n : '???'}</b>
-<button class="btn go" data-p="${id}" data-a="${own ? (out ? 'off' : 'on') : 'buy'}" ${own || cry >= c ? '' : 'disabled'}>${own ? (out ? 'Following' : 'Follow') : c + ' ' + cryIc()}</button></div>`; }).join('') + '</div>'; }
-  // the little turntables: only while the Collection is open
-  setInterval(() => { if (!$('#collModal').classList.contains('on')) return; const t = performance.now(), ai = Math.floor(t / 90) % 48;
-    document.querySelectorAll('#kpPets canvas').forEach(c => { if (c.dataset.egg) { const x = c.getContext('2d'), wob = eggLeft() ? 0 : Math.round(Math.sin(t * .02) * 1.5); x.imageSmoothingEnabled = false; x.clearRect(0, 0, c.width, c.height); x.drawImage(EGG, 6 + wob, 12, 20, 24); return; }   /* the egg rocks when it is ready */
-      const im = frame(c.dataset.p, MOVE[c.dataset.p](t, true).row, ai); if (!im) return; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, c.width, c.height); x.drawImage(im, Math.round((c.width - im.width) / 2), c.height - im.height); }); }, 90);
-  $('#kpPets').addEventListener('click', async e => { const h = e.target.closest('button[data-a=hatch]');
-    if (h) { if (h.disabled) return; const done = btnBusy(h, '…'); try { const r = await srv('eggHatch'); sfx('rare'); P.egg = null;
-        if (r.pet && PETS[r.pet] && window.itemGot && frame(r.pet, 0, 0)) itemGot(PETS[r.pet][0].toUpperCase(), frame(r.pet, 0, 0), '140,220,255'); else if (r.cry) wlSay('+' + r.cry + ' crystals', 'good'); }
-      catch (er) { wlSay(er.message, 'bad'); } done(); petsPaint(); return; }
-    const b = e.target.closest('button[data-p]'); if (!b || b.disabled) return; const id = b.dataset.p, a = b.dataset.a, done = btnBusy(b, '…');
-    try { if (a === 'buy') { await srv('petBuy', {id}); sfx('rare'); if (window.itemGot && frame(id, 0, 0)) itemGot(PETS[id][0].toUpperCase(), frame(id, 0, 0), '140,220,255'); } else { await srv('petSet', {id: a === 'on' ? id : ''}); sfx('click'); } }
-    catch (er) { wlSay(er.message, 'bad'); } done(); petsPaint(); });
-  { const oc = openColl; openColl = function () { const r = oc.apply(this, arguments); petsPaint(); return r; };
-    document.querySelectorAll('button').forEach(b => { if (b.onclick === oc) b.onclick = () => openColl(); }); }
-  setInterval(() => { if (P.egg && $('#collModal').classList.contains('on')) { const b = $('#kpPets button[data-a=hatch]'); if (b && !b.classList.contains('busy') && !!eggLeft() !== b.disabled) petsPaint(); else if (b && b.disabled) { const m = Math.ceil(eggLeft() / 60000); b.textContent = m >= 60 ? '1h' : m + 'm'; } } }, 5000);
+  /* ---------- what the shop and the Inventory use (4 Dec 2026: pets moved from the Collection to the Shop's crystal shop, his call) ----------
+       PETSHOP.list()          every pet, cheapest first: {id, name, price, desc, own, out}
+       PETSHOP.draw(c, id, t)  the pet walking on the spot, turning, at the bottom middle of canvas c (its own pixel size, 1:1)
+       PETSHOP.drawEgg(c, t)   the egg you carry (it rocks once it can hatch); PETSHOP.egg() = null or {left: ms}
+       PETSHOP.buy(id) / set(id or null) / hatch()   promises; each tells the server and then everyone listening
+     window.petsOwnedList() = just the ones you own, for the Inventory's OWNED tab; petDraw(c, id, t) and petFollow(id or null) are the same
+     as PETSHOP.draw / set. Anything that shows pets listens for the window event 'm2pets' and paints itself again. */
+  const tell = () => { try { window.dispatchEvent(new Event('m2pets')); } catch (er) {} };
+  function petsPaint() { tell(); }
+  const list = () => Object.keys(PETS).map(id => ({id, name: PETS[id][0], price: PETS[id][1], desc: PETS[id][2], own: !!P.own[id], out: P.id === id})).sort((a, b) => a.price - b.price);
+  function draw(c, id, t) { const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, c.width, c.height); if (!PETS[id]) return false;
+    const M = MOVE[id](t, true), im = frame(id, M.row, Math.floor(t / 90) % 48); if (!im) return false;
+    x.drawImage(im, Math.round((c.width - im.width) / 2 + (M.sway | 0)), c.height - im.height - (id === 'dragon' ? 2 : 0) - Math.min(4, (M.lift | 0) >> 1)); return true; }
+  function drawEgg(c, t) { const x = c.getContext('2d'), wob = eggLeft() ? 0 : Math.round(Math.sin(t * .02) * 1.5); x.imageSmoothingEnabled = false; x.clearRect(0, 0, c.width, c.height);
+    x.drawImage(EGG, Math.round((c.width - EGG.width * 2) / 2) + wob, c.height - EGG.height * 2 - 2, EGG.width * 2, EGG.height * 2); }   // the egg rocks when it is ready
+  const got = id => { const shop = $('#shopModal'), back = shop && shop.classList.contains('on') && typeof openShop === 'function' ? () => openShop() : null;   // OK on the card goes back to the Shop
+    if (window.itemGot && frame(id, 0, 0)) itemGot(PETS[id][0].toUpperCase(), frame(id, 0, 0), '140,220,255', back); };
+  const cryNow = r => { if (r && typeof r.cry === 'number' && typeof GOLD !== 'undefined' && !GOLD.local) { GOLD.cry = r.cry; if (typeof goldChip === 'function') goldChip(); } };   // shown at once (the wallet follows)
+  const out = id => { const was = P.id; P.id = id || null; if (was !== P.id && typeof netMove === 'function') netMove(); };
+  async function buy(id) { if (!PETS[id]) throw new Error('No such pet.'); const r = await srv('petBuy', {id}); P.own = Object.assign({}, P.own, {[id]: 1}); cryNow(r); out(id); sfx('rare'); got(id); tell(); }   // the server puts a new pet out at once
+  async function set(id) { id = id && PETS[id] ? id : ''; await srv('petSet', {id}); out(id); sfx('click'); tell(); }
+  async function hatch() { const r = await srv('eggHatch'); sfx('rare'); P.egg = null; if (r.pet && PETS[r.pet]) { P.own = Object.assign({}, P.own, {[r.pet]: 1}); out(r.pet); got(r.pet); } else if (r.cry) wlSay('+' + r.cry + ' crystals', 'good'); tell(); return r; }
+  window.PETSHOP = {list, draw, drawEgg, buy, set, hatch, egg: () => P.egg ? {left: eggLeft()} : null};
+  window.petsOwnedList = () => list().filter(p => p.own);
+  window.petDraw = draw; window.petFollow = set;
+  setInterval(() => { if (P.egg && !eggLeft() && !P.eggTold) { P.eggTold = 1; tell(); } else if (eggLeft()) P.eggTold = 0; }, 5000);   // the egg just became ready to hatch
   window.eggLab = ago => { P.egg = ago == null ? null : {t: Date.now() - ago}; petsPaint(); };   // the lab: an egg found `ago` ms ago
   window.petsLab = (id, own) => { P.own = own || {alien: 1, chicken: 1, golem: 1, dragon: 1}; P.id = id || null; petsPaint(); if (typeof netMove === 'function') netMove(); };   // the lab: try a pet without buying it
 })();

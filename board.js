@@ -79,7 +79,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 function people(){   // [{id, n, sk, e, t, d, co, k, me}] : this world's members with their cards, or the lab's pretend players
   if(LB.mock)return LB.mock;
   const mo=monthKey(),M=(typeof WORLD!=='undefined'&&WORLD.members)||{},me=NET.uid;
-  return Object.entries(M).map(([id,m])=>{const s=LB.rows[id]||{};return{id,n:s.n||m.n||'Player',sk:s.sk||m.skin||'beanie',e:s.mo===mo?s.e|0:0,t:s.t|0,d:s.d||'',ti:s.ti||'',co:LB.balances?.values[id],k:s.k||{},me:id===me};});
+  return Object.entries(M).map(([id,m])=>{const s=LB.rows[id]||{};return{id,n:s.n||m.n||'Player',sk:s.sk||m.skin||'beanie',e:s.mo===mo?s.e|0:0,t:s.t|0,d:s.d||'',ti:s.ti||'',bg:s.bg||null,co:LB.balances?.values[id],k:s.k||{},me:id===me};});
 }
 function mockMake(){const N=['mrmafia','lily_x','big_tom','sunnyd','ava_k','benji','noodle','the_don'],D=['iPhone (Safari)','Desktop (Chrome)','Android (Chrome)','iPad (Safari)','Desktop (Edge)','iPhone (Chrome)'],S=SKINS.filter(s=>SP[s.id]).map(s=>s.id);
   return N.map((n,i)=>({id:'m'+i,n,sk:S[(i*3)%S.length]||'beanie',e:Math.round(4200-i*480+Math.random()*300),t:900-i*90+Math.round(Math.random()*200),d:D[i%D.length],co:Math.round(800+Math.random()*9000),
@@ -99,7 +99,7 @@ function render(){const L=$('#lbList');if(!$('#boardModal').classList.contains('
     const held=p.co==null
       ? (LB.balances?.loading?'<small aria-label="Loading balance">HAS …</small>':'<small aria-label="Balance unavailable">HAS —</small>')
       : `<small>HAS ${p.co.toLocaleString('en-AU')}</small>`;
-    const html=`<span class="lbRank">${i+1}</span><img class="lbFace" src="${face(SP[p.sk]?p.sk:'beanie')}" alt=""><span class="lbWho"><b>${esc(p.n)}${p.ti?` <em class="lbTi">${esc(p.ti)}</em>`:''}</b><small>${esc(p.d||'')}${p.d?' · ':''}${hrs(p.t)} played</small></span>
+    const html=`<span class="lbRank">${i+1}</span><img class="lbFace" src="${face(SP[p.sk]?p.sk:'beanie')}" alt=""><span class="lbWho"><b>${window.badgeHTML?`<span class="bdgs">${badgeHTML(p.me&&!LB.mock?myBadges():badgeList(p.bg||badgeLabFlags(p.n)))}</span>`:''/* quest badges (badges.js) */}${esc(p.n)}${p.ti?` <em class="lbTi">${esc(p.ti)}</em>`:''}</b><small>${esc(p.d||'')}${p.d?' · ':''}${hrs(p.t)} played</small></span>
       <span class="lbEarn"><b>${ic('coin',2,'solo')}${num(p.e)}</b>${held}</span><span class="lbCats">${cats}</span>`;
     if(el._h!==html){el._h=html;el.innerHTML=html;}
     el.style.transform=`translateY(${i*ROWH}px)`;

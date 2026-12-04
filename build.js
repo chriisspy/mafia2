@@ -95,7 +95,7 @@
       + '#chopBtn.on{display:flex;animation:tmPop .16s cubic-bezier(.2,1.5,.4,1)}#chopBtn:active{transform:translate(-50%,-100%) translateY(2px)}#chopBtn img{vertical-align:0!important}'; document.head.appendChild(css); }
   $('#townHud').insertAdjacentHTML('beforeend', '<button class="btn" id="chopBtn">' + img('axe', 3) + '</button>');
   // the server, or (in the lab, matLab) a stand-in that answers the same way
-  const call = (op, d) => !M.lab ? srv(op, d) : new Promise(res => setTimeout(() => { if (op === 'chop') res({got: 2 + (Math.random() < .35 ? 1 : 0), i: d.i, until: Date.now() + REGROW, wood: M.wood}); else { const have = M.logs[d.i] | 0, n = Math.min(have, d.n || have); res({got: n, wood: M.wood + n, i: d.i, left: have - n}); } }, 150));
+  const call = (op, d) => !M.lab ? srv(op, d) : new Promise((res, rej) => setTimeout(() => { if (op === 'chop') res({got: 2 + (Math.random() < .35 ? 1 : 0), i: d.i, until: Date.now() + REGROW, wood: M.wood}); else { const have = M.logs[d.i] | 0, n = Math.min(have, d.n || have, window.invRoom ? invRoom('wood') : have); if (n < 1) { rej(new Error('Backpack full.')); return; } res({got: n, wood: M.wood + n, i: d.i, left: have - n}); } }, 150));   /* (4 Dec) the backpack (inv.js), like functions/build.js logTake */
 
   /* the South's own code (south.js) loads AFTER this file, so its hooks wait for it */
   const wait = setInterval(() => { if (typeof propImg !== 'function' || typeof southObjs !== 'function' || typeof SH === 'undefined' || typeof S_PROPS === 'undefined') return; clearInterval(wait);
@@ -138,9 +138,10 @@
     for (let r = .12; r < 1; r += .11) { const x = gx + c.dir * g.cut * r; chips(x, gy + 2, 4, r < .35 ? 3 : 5, r < .35 ? g.bark : g.leaf, 0, 1.2); if (r < .5) chips(x, gy + 2, 3, 2, ['#f6dfae', '#e5ae58'], 0); puffAt(x, gy + 2, 2); }
     CH = null; }
   function give(i, T) { const n = T.n, P = LOGS[i] || []; T.busy = true;
-    call('logTake', {i, n}).then(r => { M.wood = r.wood | 0; if (r.left > 0) M.logs[i] = r.left; else delete M.logs[i]; LOGS[i] = P.filter(p => !p.tk); if (!LOGS[i].length) delete LOGS[i]; delete TAKE[i];
+    call('logTake', {i, n}).then(r => { M.wood = r.wood | 0; if (r.left > 0) M.logs[i] = r.left; else delete M.logs[i]; const back = P.filter(p => p.tk).slice(r.got | 0); for (const p of back) { p.tk = 0; p.t = -2.5; } if (back.length && window.invFull) invFull();   /* (4 Dec) the backpack took only what fits: the rest stay on the ground */
+      LOGS[i] = P.filter(p => !p.tk); if (!LOGS[i].length) delete LOGS[i]; delete TAKE[i];
       sfx('coin'); headSay(WL.me, `${img('wood')} <b>+${r.got}</b>`, {t: 2, cls: 'res'}); if ($('#smithModal') && $('#smithModal').classList.contains('on') && window.smithUI) smithUI(); },
-      e => { for (const p of P) if (p.tk) { p.tk = 0; p.t = -2.5; } delete TAKE[i]; wlSay((e && e.message) || 'No connection. Try again.', 'bad'); }); }
+      e => { for (const p of P) if (p.tk) { p.tk = 0; p.t = -2.5; } delete TAKE[i]; if (/Backpack full/.test(e && e.message) && window.invFull) invFull(); else wlSay((e && e.message) || 'No connection. Try again.', 'bad'); }); }
   function tick(dt, m) { FX.dt = dt; FX.seen = performance.now(); FX.shake = Math.max(0, FX.shake - dt); lay(); const c = CH;
     if (c && c.ph === 'swing') { if (m.seat || m.ko || Math.hypot(m.x - c.sx, m.y - c.sy) > 2.5 || (m.path && m.path.length) || document.querySelector('.modal.on')) CH = null;   // walked off: the chop is dropped, the tree stands
       else { m.dir = c.dir > 0 ? 'right' : 'left'; m.walk = false; if (c.pre <= STEPS) turn(c.g, c.dir, c.pre++);   /* the fall's pictures are made ready while you swing */ c.t += dt;
@@ -150,6 +151,7 @@
       else if (c.ph === 'fall') { c.w += 10 * Math.sin(Math.max(c.th, .04)) * dt; c.th += c.w * dt; if (c.th >= Math.PI / 2) { c.th = Math.PI / 2; c.ph = 'lie'; land(c); } }   // a real fall: slow to start, then faster and faster
       else { c.lt += dt; if (c.lt > .36 && c.res) burst(c); } }
     for (const i in LOGS) { const T = TAKE[i]; for (const p of LOGS[i]) { p.t += dt; if (p.tk || p.t < .55 || (T && T.busy) || (CH && CH.ph === 'swing') || m.ko || Math.abs(m.x - p.x) > 8 || Math.abs(m.y - p.y) > 6) continue;   // walked over a piece
+        if (window.invRoom && invRoom('wood', {wood: Object.values(TAKE).reduce((a, q) => a + (q.n | 0), 0)}) < 1) { if (window.invFull) invFull(); continue; }   // (4 Dec) THE BACKPACK (inv.js): no room, so it stays on the ground
         p.tk = 1; FLY.push({v: p.v, x: p.x, y: p.y, t: 0}); (TAKE[i] || (TAKE[i] = {n: 0})).n++; TAKE[i].t = performance.now(); } }
     for (const i in TAKE) { const T = TAKE[i]; if (!T.busy && (performance.now() - T.t > 450 || (LOGS[i] || []).every(p => p.tk))) give(+i, T); } }   // pieces picked up together are one "+X"
 

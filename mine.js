@@ -75,7 +75,7 @@ function mineLocal(op, d) {
   if (op === 'mgo') { const lv = d.lv | 0; if (lv < 1 || lv > MR.levels) bad('No such level.'); if (W.pick < mNeed(lv)) bad('You need a better pickaxe to go deeper.');
     let k = ''; for (let i = 0; i < MR.rocks; i++) k += 'sgr'[roll(MR.rockOdds[lv - 1])]; for (let i = 0; i < MR.veins; i++) k += Math.random() * 100 < 10 + lv * 6 ? 'R' : 'G';
     if (lv >= MR.cryFrom) k += W.cs; W.mine = {lv, k, t: Date.now()}; sync(); return {lv, k}; }
-  if (op === 'mbreak') { const M = W.mine; if (!M) bad('You are not in the mine.'); const i = d.i | 0, lv = M.lv; let k = 'w'; if (!(lv >= 1 && lv <= MR.levels) || W.pick < mNeed(lv)) bad('You are not in the mine.');
+  if (op === 'mbreak') { const M = W.mine; if (!M) bad('You are not in the mine.'); const i = d.i | 0, lv = M.lv, k0 = M.k; let k = 'w'; if (!(lv >= 1 && lv <= MR.levels) || W.pick < mNeed(lv)) bad('You are not in the mine.');
     if (i >= 0) { k = M.k[i]; if (!k || k === '.') bad('That is already dug out.'); }
     if (isCry(k) && W.pick < 4) bad('Only a gold pickaxe can break crystal.');
     if (i >= 0) M.k = M.k.slice(0, i) + '.' + M.k.slice(i + 1);
@@ -83,10 +83,15 @@ function mineLocal(op, d) {
     if (isCry(k)) { gc = Math.min(MR.cryYield[k], MR.dayCry - W.c); W.cs = W.cs.replace(k, ''); }
     else got = k === 's' ? (r < .2 ? 1 : 0) : k === 'w' ? (r < .08 ? 1 : 0) : k === 'g' ? 1 + (r < .35) : k === 'r' ? 2 + Math.floor(r * 3) : k === 'G' ? 2 + (r < .3) : 3 + Math.floor(r * 3);
     if ('grGR'.includes(k)) got = Math.floor(got * MR.goldMul[lv - 1] + Math.random());
-    got = Math.max(0, Math.min(got, MR.dayGold - W.m)); W.m += got; W.gold += got; W.c += gc; W.cry += gc;
+    got = Math.max(0, Math.min(got, MR.dayGold - W.m));
+    let st = k === 's' || k === 'w' ? 1 : 0, full = 0;   // (4 Dec) THE BACKPACK (inv.js), the same as functions/mine.js: a rock stays when nothing fits, gold past the room is lost, a wall always breaks
+    if (window.invRoom && !isCry(k)) { if (st && invRoom('stone') < 1) { if (i >= 0) { M.k = k0; bad('Backpack full.'); } st = 0; full = 1; }
+      const rg = invRoom('gold', st ? {stone: 1} : null); if (got > rg) { if (i >= 0 && !st && !rg) { M.k = k0; bad('Backpack full.'); } got = rg; full = 1; } }
+    if (st && window.matLab && window.matHave) { const H = matHave(); matLab(true, (H.stone | 0) + 1, H.wood | 0); }   // the lab's stone lives with build.js's
+    W.m += got; W.gold += got; W.c += gc; W.cry += gc;
     let grow = null; const lab = typeof LABLOCAL !== 'undefined' && LABLOCAL && LABM.cryAlways ? LABM.cryAlways : '';   // the lab only: LABM.cryAlways = 'e' | 'u' | 'd' puts a crystal under every break, to look at them
     if (!isCry(k) && lv >= MR.cryFrom && W.cs.length < MR.cryKeep && (lab || Math.random() < MR.cryOdds[lv - 1])) { const c = lab || 'eud'[roll(MR.cryMix[lv - 1])]; W.cs += c; grow = {i: M.k.length, k: c}; M.k += c; }
-    sync(); return {got, gc, gold: W.gold, cry: W.cry, grow, cap: W.m >= MR.dayGold}; }
+    sync(); return {got, gc, st, gold: W.gold, cry: W.cry, grow, cap: W.m >= MR.dayGold, full}; }
   if (op === 'qcrack' || op === 'qpip') { const Q = W.q || (W.q = {s: 0}); if (!W.mine || W.mine.lv !== MR.levels) bad('You are not there.');   // the same order as functions/quest.js
     if (op === 'qcrack') { if (Q.s < 1) Q.s = 1; QUEST.s = Q.s; save(); return {s: Q.s}; }
     if (Q.s < 1) bad('Not yet.'); const got = Q.s === 1; if (got) Q.s = 2; QUEST.s = Q.s; save(); return {s: Q.s, got}; }
@@ -105,7 +110,7 @@ function mineLocal(op, d) {
     const have = labBait(); if (have + B.n > B.max) bad('You cannot carry more bait.'); if (coins < B.price) bad('Not enough coins.'); coins -= B.price; paintCoins(); W.gb = have + B.n; labBait(W.gb); save(); return {gb: W.gb}; }
   if (op === 'mfall') { if (!W.mine) bad('You are not in the mine.'); const lost = Math.floor(W.gold * MR.fallLoss); W.gold -= lost; delete W.mine; sync(); return {lost, gold: W.gold}; }
   if (op === 'mpick') { const t = MR.picks.findIndex(p => p.id === d.id); if (t < 0) bad('No such pickaxe.'); if (W.pick >= t) return {pick: W.pick}; const P = MR.picks[t]; if (P.cry && W.cry < P.cry) bad('You need ' + P.cry + ' crystals.'); if (coins < P.price) bad('Not enough coins.'); coins -= P.price; if (P.cry) W.cry -= P.cry; paintCoins(); W.pick = t; sync(); return {pick: t}; }
-  if (op === 'mcry') { const n = d.n | 0; if (n < 1 || n > W.cry) bad('You have no crystals.'); W.cry -= n; W.gold += n * MR.cryGold; sync(); return {gold: W.gold, cry: W.cry, got: n * MR.cryGold}; }
+  if (op === 'mcry') { const n = d.n | 0; if (n < 1 || n > W.cry) bad('You have no crystals.'); if (window.invFits && !invFits({gold: n * MR.cryGold})) bad('Backpack full.'); W.cry -= n; W.gold += n * MR.cryGold; sync(); return {gold: W.gold, cry: W.cry, got: n * MR.cryGold}; }
   if (op === 'smelt') { const now = Date.now(); if (W.sm) bad('He is still working on your gold.');   // the same order as functions/mine.js: one job, his rest, the gold you carry, the amount you chose
     const wait = (+W.smd || 0) + smeltCool() - now; if (wait > 0) bad('He is resting. Come back in ' + Math.ceil(wait / 60000) + ' min.');
     const max = Math.floor(W.gold / MR.smeltIn), minL = Math.ceil(MR.smeltMin / MR.smeltIn); if (max < minL) bad('You need ' + MR.smeltMin + ' gold chunks.');
@@ -581,6 +586,7 @@ function digHit(T) {
   const inf = tgtInfo(T), o = inf.o, [tx, ty] = tgtPt(T); o.hp--; o.shake = .2; if (T.r) T.r.flash = .07; MN.shake = .1;
   const st = o.hp <= 0 ? 2 : o.hp <= o.max / 3 ? 2 : o.hp <= o.max * 2 / 3 ? 1 : 0; if (st !== o.st) { o.st = st; if (T.w != null) MN.dirty = true; }
   sfx(isCry(inf.k) ? 'mgem' : 'pick'); mineChips(tx, ty, inf.k, 7);
+  if (o.hp <= 0 && inf.k !== 'c' && inf.i >= 0 && !isCry(inf.k) && window.invRoom && invRoom(inf.k === 's' ? 'stone' : 'gold') < 1) { o.hp = 1; if (window.invFull) invFull(); return; }   // (4 Dec) THE BACKPACK (inv.js): no room for what it gives, so it stays (the server would refuse it too)
   if (o.hp <= 0) { if (inf.k === 'c') crackBreak(T); else digBreak(T, inf); }
 }
 function mineChips(x, y, k, n) {
@@ -606,6 +612,7 @@ function digBreak(T, inf) {
     if (res.cap && !res.got && !res.gc && !isCry(inf.k) && performance.now() - MN.said > 20000) { MN.said = performance.now(); wlSay(`No more gold for now. The mine fills up again in ${Math.max(1, Math.ceil((3600000 - Date.now() % 3600000) / 60000))} min.`); }
     if (res.grow && !blocked(T.gx, T.gy) && !nearLadder(T.gx, T.gy) && m.loc === MINE) { const r = mkRock(T.gx, T.gy, res.grow.k, res.grow.i);   // (beside a ladder it waits for your next visit instead: nothing may stand there) r.born = .5; M.rocks.push(r); M.dirty = true; sfx('rare'); M.shake = .3;   // a crystal rock under it
       if (WL.fx) for (let i = 0; i < 4; i++) WL.fx.push({k: 'spark', x: tx + (Math.random() - .5) * 18, y: ty + (Math.random() - .5) * 14, t: -i * .12, loc: MINE}); }
+    if (res.full && window.invFull) invFull();
   }, e => { DIG.ask = false; wlSay(e.message, 'bad'); });
 }
 

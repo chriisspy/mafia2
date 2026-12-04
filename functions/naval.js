@@ -72,7 +72,9 @@ module.exports = ({ tx, bad, spend, flag, dayKey }) => {
       const Y = NAV.kinds[N.hy] || NAV.kinds.sloop, big = N.hy === 'brig' ? 2 : 1; if (Date.now() - N.ht < Y.min * 1000) bad('Too quick.');
       N.ht = 0; N.hk = (N.hk | 0) + 1; let crate = null;
       const dk = dayKey(); if (w.day.nvd !== dk) { w.day.nvd = dk; w.day.nv = 0; } const pay = Math.max(0, Math.min(Y.coins, NAV_DAY - (w.day.nv | 0))); w.day.nv = (w.day.nv | 0) + pay; w.c += pay;
+      const u0 = global.M2_INV ? global.M2_INV.used(w) : -1;   // (4 Dec) THE BACKPACK (functions/inv.js): a crate that does not fit floats away (crate.full); the coins are still paid
       if (Math.random() < Y.crate) { if (Math.random() < 0.5) { const n = (NAV.crateWood[0] + Math.floor(Math.random() * (NAV.crateWood[1] - NAV.crateWood[0] + 1))) * big; K.wood = (K.wood | 0) + n; crate = { wood: n }; } else { K.iron = (K.iron | 0) + NAV.crateIron * big; crate = { iron: NAV.crateIron * big }; } }
+      if (crate && u0 >= 0 && global.M2_INV.over(w, u0)) { if (crate.wood) K.wood -= crate.wood; else K.iron -= crate.iron; crate.full = 1; }
       return { got: pay, crate, c: w.c, wood: K.wood | 0, iron: K.iron | 0, hk: N.hk };
     }).catch(async e => { if (e && e.message === 'Too quick.' && flag) await flag(uid, 'hunter sunk too fast'); throw e; }),
     navDmg: (uid, d) => tx(uid, w => {

@@ -53,7 +53,7 @@ const nvWood = () => (window.matHave ? matHave().wood | 0 : 0);
 const nvWoodSet = n => { if (window.matLab) matLab(true, matHave().stone, n); };
 function nvPickKind(s) { if (s < 8) return 'sloop'; const r = Math.random(); return r < .2 ? 'brig' : r < .45 ? 'pair' : 'sloop'; }   // (the same odds as the server's)
 function navLocal(op, d) { const W = NVL, bad = m => { throw new Error(m); }, s = nvS(), out = () => ({s: nvS(), h: W.h | 0, i: W.i | 0, g: W.g | 0, wood: nvWood(), iron: W.iron | 0});
-  if (op === 'navIron') { if (s < 7) bad('Not yet.'); const n = d.n != null ? d.n : 1, g = nvLabGold(); if (g < n * NAV.ironGold) bad('You need ' + n * NAV.ironGold + ' gold chunks.'); if (coins < n * NAV.ironCoins) bad('Not enough coins.');
+  if (op === 'navIron') { if (s < 7) bad('Not yet.'); const n = d.n != null ? d.n : 1, g = nvLabGold(); if (g < n * NAV.ironGold) bad('You need ' + n * NAV.ironGold + ' gold chunks.'); if (coins < n * NAV.ironCoins) bad('Not enough coins.'); if (window.invFits && !invFits({iron: n, gold: -n * NAV.ironGold})) bad('Backpack full.');
     coins -= n * NAV.ironCoins; paintCoins(); nvLabGoldSet(g - n * NAV.ironGold); W.iron = (W.iron | 0) + n; nvSave(); return {iron: W.iron, gold: g - n * NAV.ironGold}; }
   if (op === 'navPart') { if (s < 7) bad('Not yet.'); let got = false; const p = d.part;
     if (s === 7) { if (p === 'hull') { if (!W.h) { if (nvWood() < NAV.hullWood) bad('You need ' + NAV.hullWood + ' wood.'); nvWoodSet(nvWood() - NAV.hullWood); W.h = 1; got = true; } }
@@ -64,7 +64,7 @@ function navLocal(op, d) { const W = NVL, bad = m => { throw new Error(m); }, s 
     nvSave(); return Object.assign(out(), {got}); }
   if (op === 'navHunt') { if (s < 7) bad('Not yet.'); if (Date.now() - (+W.hn || 0) < NAV.huntGap) bad('Not yet.'); W.hn = W.ht = Date.now(); W.hy = (d.kind && NAV.kinds[d.kind] && s >= 8) ? d.kind : nvPickKind(s); nvSave(); return {t: W.ht, k: W.hy}; }   // (d.kind: the lab's menu only)
   if (op === 'navSink') { if (s < 8) bad('Not yet.'); if (!W.ht) bad('No hunter.'); const K = NAV.kinds[W.hy] || NAV.kinds.sloop; if (Date.now() - W.ht < K.min * 1000) bad('Too quick.'); W.ht = 0; W.hk = (W.hk | 0) + 1; coins += K.coins; paintCoins(); let crate = null;
-    if (Math.random() < K.crate) { const big = W.hy === 'brig'; if (Math.random() < .5) { const n = (NAV.crateWood[0] + Math.floor(Math.random() * (NAV.crateWood[1] - NAV.crateWood[0] + 1))) * (big ? 2 : 1); nvWoodSet(nvWood() + n); crate = {wood: n}; } else { const n = NAV.crateIron * (big ? 2 : 1); W.iron = (W.iron | 0) + n; crate = {iron: n}; } }
+    if (Math.random() < K.crate) { const big = W.hy === 'brig'; if (Math.random() < .5) { const n = (NAV.crateWood[0] + Math.floor(Math.random() * (NAV.crateWood[1] - NAV.crateWood[0] + 1))) * (big ? 2 : 1); if (window.invFits && !invFits({wood: n})) crate = {wood: n, full: 1}; else { nvWoodSet(nvWood() + n); crate = {wood: n}; } } else { const n = NAV.crateIron * (big ? 2 : 1); if (window.invFits && !invFits({iron: n})) crate = {iron: n, full: 1}; else { W.iron = (W.iron | 0) + n; crate = {iron: n}; } } }   // (4 Dec) the backpack (inv.js): a crate that does not fit floats away
     nvSave(); return {got: K.coins, crate, wood: nvWood(), iron: W.iron | 0}; }
   if (op === 'navDmg') { if (s < 8) bad('Not yet.'); const now = Date.now(); if (!W.hn || now - W.hn > 20 * 60000) bad('No fight.'); if (W.hd === W.hn) bad('Already.');
     W.dm = nrClamp(Object.assign({}, W.dm || {}), d.dm || {}, Math.min(NR.cap[W.hy] || 4, 1 + Math.floor((now - W.hn) / 1000 / NR.per)), W.g | 0); W.hd = W.hn; nvSave(); return {dm: W.dm}; }
@@ -72,7 +72,7 @@ function navLocal(op, d) { const W = NVL, bad = m => { throw new Error(m); }, s 
     const c = NR.cost[k[0]], n = k[0] === 'h' || k[0] === 's' ? Math.max(1, dm[k] | 0) : 1;
     if (c.wood && nvWood() < c.wood * n) bad('You need ' + c.wood * n + ' wood.'); if (c.iron && (W.iron | 0) < c.iron) bad('You need an iron plate.'); if (c.coins && coins < c.coins * n) bad('Not enough coins.');
     if (c.wood) nvWoodSet(nvWood() - c.wood * n); if (c.iron) W.iron -= c.iron; if (c.coins) { coins -= c.coins * n; paintCoins(); } delete dm[k]; W.dm = dm; nvSave(); return Object.assign(out(), {dm, spot: k}); }
-  if (op === 'navLoot') { const id = d.id; if (!NB_IDS.includes(id)) bad('No such barrel.'); const L = W.lb || (W.lb = {}), now = Date.now(); if (now - (+L[id] || 0) < NB.gap) bad('Empty.'); L[id] = now;
+  if (op === 'navLoot') { const id = d.id; if (!NB_IDS.includes(id)) bad('No such barrel.'); const L = W.lb || (W.lb = {}), now = Date.now(); if (now - (+L[id] || 0) < NB.gap) bad('Empty.'); if (window.invFits && !invFits({wood: NB.wood[1], iron: s >= 7 ? 1 : 0})) bad('Backpack full.'); L[id] = now;
     const wood = NB.wood[0] + Math.floor(Math.random() * (NB.wood[1] - NB.wood[0] + 1)); nvWoodSet(nvWood() + wood); let iron = 0, cn = 0; const r = Math.random();
     if (r < NB.iron && s >= 7) { iron = 1; W.iron = (W.iron | 0) + 1; } else if (r < NB.iron + NB.coin) { cn = NB.coins[0] + Math.floor(Math.random() * (NB.coins[1] - NB.coins[0] + 1)); coins += cn; paintCoins(); }
     nvSave(); return {id, wood, iron, coins: cn, lb: L, t: now, kwood: nvWood(), kiron: W.iron | 0}; }
@@ -403,7 +403,8 @@ function nvVolley(H, T, type) { const K = NK[H.kind], sd = nvSide(H, T.x, T.y), 
     nvSmoke(p[0], p[1], p[2], 0, -.3, 3); nvPart('flash', p[0], p[1], p[2], 0, 0, .09); }
   sfx('nv_far'); if (type === 'heavy') setTimeout(() => sfx('nv_far'), 90); setTimeout(() => sfx(type === 'chain' ? 'nv_chain' : 'nv_whizz'), 250); }
 function nvPaid() { nvOp('navSink').then(r => { if (!r) return; nvTake(r); const m = WL.me; if (r.got | 0) { sfx('coin'); headSay(m, `${ic('coin', 2)} <b>+${r.got | 0}</b>`, {t: 2.4, cls: 'res'}); }   /* (4 Dec) 0 = the day's hunter limit (functions/naval.js NAV_DAY): nothing said */
-    if (r.crate) setTimeout(() => { sfx('sea_chest'); headSay(WL.me, r.crate.wood ? `${window.matIcon ? matIcon('wood') : ''} <b>+${r.crate.wood}</b>` : `${nvImg(NV_PLATE, 2)} <b>+${r.crate.iron}</b>`, {t: 2.4, cls: 'res'}); }, 1700); }, e => { if (!/Not yet/.test(e.message)) wlSay(e.message, 'bad'); }); }
+    if (r.crate && r.crate.full) setTimeout(() => { if (window.invFull) invFull(); }, 1700);   /* (4 Dec) the backpack had no room: the crate floated away */
+    else if (r.crate) setTimeout(() => { sfx('sea_chest'); headSay(WL.me, r.crate.wood ? `${window.matIcon ? matIcon('wood') : ''} <b>+${r.crate.wood}</b>` : `${nvImg(NV_PLATE, 2)} <b>+${r.crate.iron}</b>`, {t: 2.4, cls: 'res'}); }, 1700); }, e => { if (!/Not yet/.test(e.message)) wlSay(e.message, 'bad'); }); }
 
 /* ---------- SUNK: your boat (one ball), or her (her hull gone) ---------- */
 function nvSinkMeStart(kind) { if (NV.sinkMe) return; if (kind === 'ship' && window.bossFx && bossFx.sting) bossFx.sting('lose'); const B = OC.boat; NV.sinkMe = {t: 0, kind, x: B.x, y: B.y}; B.v = 0; B.av = 0; OC.tgt = null; OC.auto = null; sfx('sea_splash'); NV.kick = 1; }
@@ -837,7 +838,7 @@ function nbTick(m, dt, where) { nbSwap(where);
   if (free) { let bd = 1e9; for (const b of NB.list) { if ((where === 'am') !== (b.am != null) || nbEmpty(b.id)) continue; const p = nbPos(b); if (!p) continue; const dx = Math.abs(m.x - p[0]), dy = m.y - p[1];
       if (dx < NB.near && dy > -8 && dy < 18 && dx + Math.abs(dy) < bd) { bd = dx + Math.abs(dy); near = b; } } }
   NB.cur = near; rndShow($('#navLoot'), !!near); }
-function nbOpen() { const m = WL.me, b = NB.cur; if (!b || NB.busy || !m) return; const p = nbPos(b); m.path = []; m.todo = null; m.walk = false; if (p) m.dir = dirFrom(p[0] - m.x, p[1] - m.y); sfx('pq_creak'); NB.busy = {b, t: 0, open: false, r: null};
+function nbOpen() { const m = WL.me, b = NB.cur; if (!b || NB.busy || !m) return; if (window.invFits && !invFits({wood: NB.wood[1], iron: nvS() >= 7 ? 1 : 0})) { if (window.invFull) invFull(); return; }   // (4 Dec) THE BACKPACK (inv.js): the most a barrel gives must fit (functions/inv.js NEED), or it stays shut const p = nbPos(b); m.path = []; m.todo = null; m.walk = false; if (p) m.dir = dirFrom(p[0] - m.x, p[1] - m.y); sfx('pq_creak'); NB.busy = {b, t: 0, open: false, r: null};
   const B = NB.busy; nvOp('navLoot', {id: b.id}).then(r => { if (NB.busy === B) B.r = r; if (r && r.kiron != null) NV.iron = r.kiron | 0; }, e => { if (NB.busy === B) NB.busy = null; if (/Empty/.test(e.message)) { NV.lb = NV.lb || {}; NV.lb[b.id] = Date.now(); } else wlSay(e.message, 'bad'); }); }
 
 /* ---------- THE LAB (the Sea menu): 'refit' = pq 7 on foot at her side, with 60 wood, 8 plates and 12,000 coins | 'armed' = pq 8, refitted, at her wheel

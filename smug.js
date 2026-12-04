@@ -73,6 +73,7 @@ function smLocal(op, d) { const W = SML, bad = m => { throw new Error(m); }, s =
     if (it.id === 'sails' && W.sails) bad('Already yours.'); if (it.id === 'powder' && (W.pow | 0) >= SMN.maxPow) bad('You cannot carry more.');
     if (it.id === 'timber' && !(typeof NV !== 'undefined' && Object.keys(NV.dm || {}).length)) bad('Nothing to fix.');
     if (it.cry && smCry() < it.cry) bad('You need ' + it.cry + ' crystals.'); if (coins < it.coins) bad('Not enough coins.');
+    if (it.id === 'chest' && window.invFits && SMN.loot.some(([, L]) => !invFits({wood: L.wood ? L.wood[1] : 0, iron: L.iron ? L.iron[1] : 0}))) bad('Backpack full.');   // (4 Dec) the backpack (inv.js): its biggest load must fit, like functions/inv.js NEED.smBuy
     coins -= it.coins; paintCoins(); if (it.cry) smLabCry(-it.cry); let loot = null;
     if (it.id === 'sails') W.sails = 1; else if (it.id === 'powder') W.pow = (W.pow | 0) + 1;
     else if (it.id === 'timber') { NVL.dm = {}; nvSave(); NV.dm = {}; }

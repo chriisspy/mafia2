@@ -60,7 +60,8 @@ module.exports = ({ tx, bad, spend, db }) => {
       return { got, wood: K.wood | 0, i, until: now + REGROW }; }),
     logTake: (uid, d) => tx(uid, w => { const K = w.kit, i = d.i; if (!Number.isInteger(i) || i < 0 || i >= TREES) bad('No such tree.');
       const L = logsOf(K), have = L[i] | 0; if (have <= 0) bad('No logs there.');
-      const n = Number.isInteger(d.n) && d.n > 0 ? Math.min(d.n, have) : have; if (have - n > 0) L[i] = have - n; else delete L[i];
+      const fit = global.M2_INV ? global.M2_INV.room(w, 'wood') : have; if (fit < 1) bad(global.M2_INV.FULL);   // (4 Dec) THE BACKPACK (functions/inv.js): as many as fit; the rest stay on the ground
+      const n = Math.min(fit, Number.isInteger(d.n) && d.n > 0 ? Math.min(d.n, have) : have); if (have - n > 0) L[i] = have - n; else delete L[i];
       if (Object.keys(L).length) K.logs = L; else delete K.logs; K.wood = (K.wood | 0) + n;
       return { got: n, wood: K.wood, i, left: have - n }; }),
     // the owner starts one: nothing already going, and not one the town already has

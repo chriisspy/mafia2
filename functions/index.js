@@ -14,6 +14,7 @@ const admin = require('firebase-admin');
 admin.initializeApp();
 const db = admin.database();
 const C = require('./catalog.json');
+const INV = require('./inv.js'); global.M2_INV = INV;   // THE BACKPACK (4 Dec 2026): slots for what you gather (functions/inv.js, read its top)
 const ADMINS = new Set(['JRLtZMZkMTTJnHgaHmtLNk0V5mc2', 'XAnbqovmaFUIHDkziEIyPO6Yg5m2']);   // his two accounts: @mafia (the lab account) and @chrispy (21 Nov: the lab buttons on the live site did nothing for him as @chrispy)
 const GIFT_NOW = new Set(['JRLtZMZkMTTJnHgaHmtLNk0V5mc2', 'XAnbqovmaFUIHDkziEIyPO6Yg5m2']);   // his accounts (@mafia, @chrispy) can send coins on day one (his call, 18 Nov)   // his Google account: the lab's test buttons only work for him
 const MIGRATE_MAX = 20000;
@@ -69,7 +70,8 @@ async function tx(uid, fn) {
   const res = await db.ref('wallet/' + uid).transaction(cur => {
     err = null; c0 = c1 = 0;
     if (cur === null) return { probe: 1 };   // nothing cached yet: this guess never sticks (the wallet exists), the database answers with the real one
-    try { const w = norm(cur); c0 = w.c | 0; out = fn(w); c1 = w.c | 0; did = false;
+    try { const w = norm(cur); c0 = w.c | 0; if (ctx && ctx.uid === uid) INV.need(w, ctx.op, ctx.d, bad);   /* the backpack: an op that could give more than fits is refused before it rolls (functions/inv.js NEED) */
+      out = fn(w); c1 = w.c | 0; did = false;
       if (ctx && !ctx.bumped && KEEP) { KEEP.bump(w, uid, ctx.op, ctx.d, out, c1 - c0); did = true; }   // the daily tasks count the op in this same write (functions/keep.js), once an op
       w.ts = Date.now(); delete w.probe; return w; }
     catch (e) { err = e; return; }   // abort: nothing changes
@@ -231,6 +233,7 @@ const OPS = {
     let z = Math.max(0, Math.min(2, d.z | 0)); if (rod.range < .85) z = Math.min(z, 1);   // only the Steel and Golden rods reach the deep water
     // THE GLIMMER BAIT (26 Nov): d.gb = this cast uses one (kit.gb, bought from Pip) in place of Joe's bait. Only at night (Sydney's clock); a refused cast costs nothing.
     // Only such a cast can bring the Glimmer Koi (rarity Secret): C.fishKoi out of 100 by distance. No bait or daytime: the Koi can never be picked.
+    if (!INV.anyFish(w)) bad(INV.FULL);   // (4 Dec) no room for any fish at all: no cast, no bait spent (functions/inv.js)
     const glim = !!d.gb && !deep; K.gb = Math.max(0, K.gb | 0);
     if (glim) { if (K.gb <= 0) bad('No Glimmer Bait.'); if (!fishNight()) bad('The Glimmer Bait only glows at night.'); K.gb--; }
     else { if (K.bait <= 0) bad('Out of bait.'); K.bait--; }
@@ -252,7 +255,7 @@ const OPS = {
     const K = w.kit, p = K.pend; if (!p || p.shark) bad('Nothing on the line.');   // nobody lands the shark
     if (Date.now() - p.t < 3500) bad('Too quick.');
     if (p.bottle) { K.pend = null; if (!(w.pq | 0)) w.pq = 1; return { bottle: 1, pq: w.pq | 0 }; }   // the message in a bottle: not a fish (no bag, no book), the pirate quest's first step
-    if (K.bag.length >= C.fishBag) bad('Your bag is full.');
+    if (!INV.fits(w, { fish: [p.k] })) { K.pend = null; return { full: 1, k: p.k }; }   // (4 Dec) THE BACKPACK (functions/inv.js): no room for it, so it gets away (was: 12 fish at most)
     const F = C.fishes[p.k], pct = Math.random(), cm = Math.round(F.min + (F.max - F.min) * (pct * pct * .6 + pct * .4)), g = F.rar === 'junk' ? F.val : Math.max(1, Math.round(F.val * (.75 + .6 * pct)));
     K.bag.push([p.k, cm, g]); K.pend = null;
     // THE GOLD FISH PLAQUE (26 Nov): kit.fc keeps every fish you have ever landed. The catch that fills the list (every fish in the catalog: the junk and the
@@ -453,12 +456,14 @@ Object.assign(OPS, require('./haunt.js')({ db, tx, bad, flag }));   // HAUNT, th
 // the world leaderboard (27 Nov): coins earned this month, time played, the monthly prize: functions/board.js
 const BOARD = require('./board.js')({ db, bad, tx, C });
 Object.assign(OPS, BOARD.ops);
+require('./badges.js')({ db, OPS });   // QUEST BADGES (4 Dec 2026): lb/{uid}/bg from the wallet, after qking / blWin / pqLoot + op badges (functions/badges.js)
 // the 7-day streak (it replaces the flat `daily` above) and the daily tasks (28 Nov): functions/keep.js
 KEEP = require('./keep.js')({ tx, bad, C, dayKey, db });
 Object.assign(OPS, KEEP.ops);
 global.M2_EGG = KEEP.eggRoll;   // the mine and the lake roll for a pet egg with it
 // materials for world projects (28 Nov, batch 3): the axe and chopping wood: functions/build.js (stone comes from functions/mine.js mbreak)
 Object.assign(OPS, require('./build.js')({ tx, bad, spend, db }).ops);
+Object.assign(OPS, INV.ops({ tx, bad, spend }));   // THE BACKPACK (4 Dec 2026): invUp, more slots (functions/inv.js)
 
 exports.act = onCall({ region: 'asia-southeast1', maxInstances: 10 }, async req => {
   const uid = req.auth && req.auth.uid; if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
@@ -472,7 +477,7 @@ exports.act = onCall({ region: 'asia-southeast1', maxInstances: 10 }, async req 
   else if (DEV_REQUIRED) throw new HttpsError('failed-precondition', 'Update the game first.');
   if (d.op !== 'init') { const has = (await db.ref('wallet/' + uid + '/ts').get()).exists(); if (!has) await OPS.init(uid, {}); }
   d._google = !!(req.auth.token && req.auth.token.firebase && req.auth.token.firebase.sign_in_provider === 'google.com');
-  const r = await ALS.run({ op: d.op, d }, () => f(uid, d)) || {};
+  const r = await ALS.run({ op: d.op, d, uid }, () => f(uid, d)) || {};
   return r;
 });
 // BUYING COINS (27 Nov 2026): functions/coins.js. Its own two functions, so `act` never needs the Stripe secrets:

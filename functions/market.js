@@ -20,7 +20,7 @@ module.exports = ({ db, tx, spend, bad, C }) => {
   const give = (w, it, q) => {
     if (it.t === 'dec') { w.dec = w.dec || {}; w.dec[it.id] = (w.dec[it.id] || 0) + q; }
     else if (it.t === 'gold') w.kit.gold = (w.kit.gold | 0) + q;
-    else if (it.t === 'fish') { if (w.kit.bag.length >= (C.fishBag || 99) + 20) bad('Their fish bag is full.'); w.kit.bag.push(it.f); }
+    else if (it.t === 'fish') w.kit.bag.push(it.f);   // (4 Dec) coming back from a stall is never stopped by the backpack; a buy is checked before it is paid (mkBuy)
     else if (it.t === 'skin') w.own[it.id] = 1;
   };
   const isCos = async id => { const m = /^@([\w-]+):([-\w]+)$/.exec(id); if (!m) return false; return !!(await db.ref('props/' + m[1] + '/' + m[2] + '/cos').get()).val(); };
@@ -108,7 +108,8 @@ module.exports = ({ db, tx, spend, bad, C }) => {
       const q = it0.t === 'gold' || it0.t === 'dec' ? Math.max(1, Math.min(d.q | 0 || 1, it0.q === -1 ? 99 : it0.q)) : 1;
       if (it0.t === 'mk' && (await isCos(it0.id))) { const w = (await db.ref('wallet/' + uid + '/cos/' + it0.id).get()).val(); if (w) bad('You already have that.'); }
       const cost = it0.price * q;
-      await tx(uid, w => { spend(w, cost); return {}; });
+      await tx(uid, w => { const IV = global.M2_INV; if (IV && (it0.t === 'gold' || it0.t === 'fish') && !IV.fits(w, it0.t === 'gold' ? { gold: q } : { fish: [(it0.f || [])[0] | 0] })) bad(IV.FULL);   // (4 Dec) THE BACKPACK (functions/inv.js)
+        spend(w, cost); return {}; });
       // (30 Nov, his bug: "when im trying to buy something from the stall it doesnt buy") A transaction is first run against what the server has cached here, which is
       // usually NOTHING (null). Giving up on null ended it there, every time: the buyer was refunded and told "Sold out." Now null is handed straight back, so it
       // is run again with the real thing. And (his ask) the last one sold is not wiped off the stall: it stays with q: 0 and shows SOLD OUT until its keeper clears it.

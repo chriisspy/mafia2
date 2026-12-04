@@ -39,7 +39,7 @@ const fishCry=()=>typeof GOLD!=='undefined'?GOLD.cry|0:0;   /* your crystals (mi
 /* what Joe pays for a fish: its own worth times the rod you are using (his call, 18 Nov: Steel 1.5x, Golden 2.5x). The bag keeps the plain worth. */
 const fishPay=v=>Math.round(v*(fishRod().pay||1));
 const FISH_BAIT_IMG='<img class="bic" src="assets/fishing/bait.png?v='+BUILD+'" alt="bait">';   /* the bait icon: PixelLab, 16 x 16, shown at 2x like every 16-grid icon */
-const FISH_BAG=12,BAIT_PACK=10,BAIT_PRICE=30;   /* the bag holds 12 fish; Joe sells 10 bait for 30 coins */
+const FISH_BAG=12,BAIT_PACK=10,BAIT_PRICE=30;   /* Joe sells 10 bait for 30 coins. FISH_BAG is no limit any more (4 Dec): the backpack's slots are (inv.js); kept for tools/make_catalog.js */
 /* sheet cell, name, rarity, shortest and longest (cm), coins for a middling one, how hard it pulls, seconds to hook it, shadow size */
 const FISHES=[
   {id:'boot',name:'Old Boot',rar:'junk',min:28,max:28,val:2,str:0,win:1.2,s:1},
@@ -173,8 +173,9 @@ function fishLocal(op,d){const W=LABF,bad=m=>{throw new Error(m);},save=()=>{try
     else if(glim&&Math.random()*100<FISH_KOI[z])k=pick(pool('secret'));
     else if(Math.random()*100<Math.max(1,FISH_JUNK[z]-rod.luck))k=pick(pool('junk'));
     else k=pick(pool(fishRar(deep?FISH_ODDS_DEEP[z]:FISH_ODDS[z],deep?Math.max(0,rod.luck-FISH_DEEP_LUCK):rod.luck)));
+    if(window.invAnyFish&&!invAnyFish())bad('Backpack full.');   /* (4 Dec) THE BACKPACK (inv.js), the same as functions/index.js fcast */
     W.pend={k,t:Date.now()};if(deep)W.pend.d=1;if(shark)W.pend.shark=1;if(bottle)W.pend.bottle=1;save();return shark?{k,shark:1}:bottle?{k,bottle:1}:{k};}
-  if(op==='fland'){const p=W.pend;if(!p||p.shark)bad('Nothing on the line.');if(p.bottle){W.pend=null;save();return{bottle:1,pq:window.pirateBottleGot?pirateBottleGot():1};}if(W.bag.length>=FISH_BAG)bad('Your bag is full.');const F=FISHES[p.k],pct=Math.random(),cm=Math.round(F.min+(F.max-F.min)*(pct*pct*.6+pct*.4)),g=F.rar==='junk'?F.val:Math.max(1,Math.round(F.val*(.75+.6*pct)));
+  if(op==='fland'){const p=W.pend;if(!p||p.shark)bad('Nothing on the line.');if(p.bottle){W.pend=null;save();return{bottle:1,pq:window.pirateBottleGot?pirateBottleGot():1};}if(window.invFits&&!invFits({fish:[p.k]})){W.pend=null;save();return{full:1,k:p.k};}const F=FISHES[p.k],pct=Math.random(),cm=Math.round(F.min+(F.max-F.min)*(pct*pct*.6+pct*.4)),g=F.rar==='junk'?F.val:Math.max(1,Math.round(F.val*(.75+.6*pct)));
     W.bag.push([p.k,cm,g]);W.pend=null;if(W.next===p.k)delete W.next;W.fc[F.id]=1;let plaque=false;if(!W.fp&&FISHES.every(f=>f.deep||W.fc[f.id])){W.fp=1;plaque=true;WALLET.dec=WALLET.dec||{};WALLET.dec.goldfishplaque=(WALLET.dec.goldfishplaque||0)+1;}sync();return{k:p.k,cm,g,plaque};}   /* the plaque is for the lake's list: no deep fish is asked for */
   if(op==='flose'){W.pend=null;save();return{};}
   if(op==='fsell'){if(!W.bag.length)bad('Nothing to sell.');const day=new Date().toDateString();if(W.fd!==day){W.fd=day;W.f=0;W.fdp=0;}let got=0,gd=0;const keep=[];   /* Joe's two daily limits, like the server: the lake's fish and the deep fish each have their own */
@@ -311,7 +312,7 @@ function fishTick(dt,t,m){const F=FISH;F.fr=t;F.t+=dt;F.dip=Math.max(0,F.dip-dt*
   for(const r of F.rip)r.t+=dt;F.rip=F.rip.filter(r=>r.t<r.life);for(const s of F.spl)s.t+=dt;F.spl=F.spl.filter(s=>s.t<.5);
   if(!F.on)return;const press=F.press;F.press=false;
   if(F.moon&&window.moonTick&&moonTick(dt,t,m,press))return;   /* the Glow Bait is on the hook (keystones.js): no fish, the Moon stone */
-  if(F.ph==='idle'){if(press){if(F.P.deep&&!fishRod().deep){wlSay('You need a Titanium Rod.','bad');F.held=false;}else if(window.moonReady&&moonReady(m)){F.pow=0;F.pdir=1;fishPh('charge');}   /* Pip's Glow Bait is its own bait: it needs none of Joe's, and no room in the bag */else if(fishGlim()&&!fishNight()){wlSay('The Glimmer Bait only glows at night.','bad');F.held=false;}else if(!fishBait()){wlSay('No bait left. Fisherman Joe sells it.','bad');F.held=false;}else if(KIT.bag.length>=FISH_BAG){wlSay('Your bag is full. Sell your fish to Fisherman Joe.','bad');F.held=false;}else{F.pow=0;F.pdir=1;fishPh('charge');}}}
+  if(F.ph==='idle'){if(press){if(F.P.deep&&!fishRod().deep){wlSay('You need a Titanium Rod.','bad');F.held=false;}else if(window.moonReady&&moonReady(m)){F.pow=0;F.pdir=1;fishPh('charge');}   /* Pip's Glow Bait is its own bait: it needs none of Joe's, and no room in the bag */else if(fishGlim()&&!fishNight()){wlSay('The Glimmer Bait only glows at night.','bad');F.held=false;}else if(!fishBait()){wlSay('No bait left. Fisherman Joe sells it.','bad');F.held=false;}else if(window.invAnyFish&&!invAnyFish()){wlSay('Backpack full','bad');F.held=false;}else{F.pow=0;F.pdir=1;fishPh('charge');}}}
   else if(F.ph==='charge'){F.pow+=F.pdir*dt*.85;if(F.pow>=1){F.pow=1;F.pdir=-1;}if(F.pow<=0){F.pow=0;F.pdir=1;}
     const sd=fishSide(),ang=sd?clamp((F.py-(m.y-8))/95,-.62,.62):clamp((F.px-m.x)/95,-.62,.62);let R=38+F.pow*190*fishRod().range,tx,ty;   /* slide your finger across the way you face to swing the aim */
     for(;;){if(sd){tx=m.x+sd*(8+Math.cos(ang)*R);ty=m.y-8+Math.sin(ang)*R;}else if(F.face==='front'){tx=m.x+Math.sin(ang)*R;ty=m.y+2+Math.cos(ang)*R;}else{tx=m.x+Math.sin(ang)*R;ty=m.y-12-Math.cos(ang)*R;}if(fishWet(tx,ty)||R<24)break;R-=4;}F.tg=[tx,ty];
@@ -350,7 +351,7 @@ function fishTick(dt,t,m){const F=FISH;F.fr=t;F.t+=dt;F.dip=Math.max(0,F.dip-dt*
     if(F.ten>=1){sfx('fish_snap');F.hook=null;s.st='flee';s.t=0;s.a=-Math.PI/2;F.bob=null;wlSay('The line snapped!','bad');fishPh('idle');}
     else if(F.d>=1.3){fishLose('It got away.');}
     else if(F.d<=0){s.gone=true;F.hook=null;fishSplash(s.x,s.y);sfx('fish_up');F.land={kind:s.kind,x0:s.x,y0:s.y,t:0,bottle:F.bottle&&window.PQ_BOTTLE?1:0};F.bob=null;F.ph='land';F.t=0;}}
-  else if(F.ph==='land'){F.land.t+=dt;if(F.land.t>=.6&&!F.landAsk){F.landAsk=true;fop('fland').then(r=>{F.landAsk=false;F.land=null;F.sk=null;F.bottle=0;if(r.bottle){fishPh('idle');if(window.pirateBottle)pirateBottle(r);return;}   /* the message in a bottle: not a fish, no card of its own, no bag (pirate.js) */F.ph='card';if(r.plaque)F.plaque=1;fishCard(r.k,r.cm,r.g);brag('fish',{fk:r.k,cm:r.cm});netMove();}).catch(e=>{F.landAsk=false;F.land=null;F.sk=null;wlSay(e.message,'bad');fishPh('idle');});}}   /* the server puts it in your bag */
+  else if(F.ph==='land'){F.land.t+=dt;if(F.land.t>=.6&&!F.landAsk){F.landAsk=true;fop('fland').then(r=>{F.landAsk=false;F.land=null;F.sk=null;F.bottle=0;if(r.bottle){fishPh('idle');if(window.pirateBottle)pirateBottle(r);return;}if(r.full){fishPh('idle');sfx('nope');wlSay('Backpack full','bad');return;}   /* (4 Dec) THE BACKPACK (inv.js): no room for it, so it got away */   /* the message in a bottle: not a fish, no card of its own, no bag (pirate.js) */F.ph='card';if(r.plaque)F.plaque=1;fishCard(r.k,r.cm,r.g);brag('fish',{fk:r.k,cm:r.cm});netMove();}).catch(e=>{F.landAsk=false;F.land=null;F.sk=null;wlSay(e.message,'bad');fishPh('idle');});}}   /* the server puts it in your bag */
 }
 /* ---- what you caught ---- */
 function fishCard(i,cm,gain){const F=FISH,K=FISHES[i];
@@ -358,7 +359,7 @@ function fishCard(i,cm,gain){const F=FISH,K=FISHES[i];
   fishPic($('#fcCv'),i,2);$('#fcName').textContent=K.name;$('#fcName').style.color=K.rar==='junk'?'':FISH_RC[K.rar];$('#fcStage').style.setProperty('--rc',FISH_RC[K.rar]);$('#fishModal').classList.toggle('sec',K.rar==='secret');   /* Secret: white on near-black, like the Collection */
   $('#fcTag').textContent=isNew?'NEW':rec?'RECORD':'';$('#fcTag').style.display=isNew||rec?'':'none';
   $('#fcInfo').innerHTML=`<b${K.rar==='secret'?' class="secb"':` style="color:${FISH_RC[K.rar]}"`}>${K.rar.toUpperCase()}</b> · ${cm} cm · <span class="wal">worth ${ic('coin',2)}${fishPay(gain)}</span>`;
-  $('#fcAgain').textContent=KIT.bag.length>=FISH_BAG?'Bag is full':fishBait()?'Cast again':'Out of bait';$('#fishModal').classList.add('on');
+  $('#fcAgain').textContent=window.invAnyFish&&!invAnyFish()?'Backpack full':fishBait()?'Cast again':'Out of bait';$('#fishModal').classList.add('on');
   if(K.rar==='epic'||K.rar==='legendary'||K.rar==='secret')winSound(K.rar==='secret'?'legendary':K.rar,.1);else sfx(K.rar==='junk'?'nope':K.rar==='rare'?'rare':'prize');
   if((K.rar==='legendary'||K.rar==='secret')&&NET.on)wlSay('You caught '+K.name+'!','good');}
 function fishBook(){const has=K=>!!(FISH.log[K.id]&&FISH.log[K.id].n),card=(K,i)=>{if(K.rar==='junk')return'';   /* the book is for fish: the boot and the tin can are not in it (his call, 18 Nov) */const L=FISH.log[K.id],own=L&&L.n;if(K.rar==='secret'&&!own)return'';   /* a Secret fish is not listed anywhere until it is yours (the Collection's rule) */
@@ -523,7 +524,7 @@ function joeOpen(){const now=performance.now();if(now-(STALL.t||0)<900||document
 function joeUI(){const worth=KIT.bag.reduce((a,b)=>a+fishPay(b[2]),0),free=!LAB&&KIT.bait<=0&&coins<BAIT_PRICE&&!KIT.bag.length;
   $('#joeBag').innerHTML=KIT.bag.length?KIT.bag.map(b=>`<canvas width="48" height="32" data-i="${b[0]}"></canvas>`).join(''):'<div class="small">Your bag is empty. Go and catch something.</div>';
   document.querySelectorAll('#joeBag canvas').forEach(c=>fishPic(c,+c.dataset.i,1));
-  $('#joeBagN').textContent=KIT.bag.length+' of '+FISH_BAG;$('#joeSell').disabled=!KIT.bag.length;$('#joeSell').innerHTML=KIT.bag.length?'Sell all · '+ic('coin',2)+' '+worth+((fishRod().pay||1)>1?' ('+fishRod().pay+'x)':''):'Nothing to sell';
+  $('#joeBagN').textContent=KIT.bag.length+' fish';$('#joeSell').disabled=!KIT.bag.length;$('#joeSell').innerHTML=KIT.bag.length?'Sell all · '+ic('coin',2)+' '+worth+((fishRod().pay||1)>1?' ('+fishRod().pay+'x)':''):'Nothing to sell';
   $('#joeRods').innerHTML=RODS.map(r=>{const own=KIT.rods.includes(r.id),on=KIT.rod===r.id;
     return `<div class="jrod${on?' on':''}"><img class="jimg" src="assets/fishing/rod-${r.id}.png?v=${BUILD}" alt=""><div class="jt"><b>${r.name}</b><div class="small">${r.blurb}</div></div><button class="btn${own?'':' go'}" data-r="${r.id}"${on||(!own&&(coins<r.price||(r.cry&&fishCry()<r.cry)))?' disabled':''}>${on?'In use':own?'Use':ic('coin',2)+' '+r.price+(r.cry&&typeof cryImg==='function'?'<br>'+cryImg(2)+' '+r.cry:'')}</button></div>`;}).join('');   /* a rod that costs crystals too shows both, and is grey while you are short of either */
   $('#joeBaitN').textContent=LAB?'99':KIT.bait;$('#joeBait').disabled=!free&&coins<BAIT_PRICE;$('#joeBait').innerHTML=free?FISH_BAIT_IMG+' Take 5 on the house':FISH_BAIT_IMG+' x'+BAIT_PACK+' · '+ic('coin',2)+' '+BAIT_PRICE;$('#joeBait').dataset.free=free?'1':'';
