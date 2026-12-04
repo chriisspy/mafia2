@@ -16,7 +16,16 @@
     stone: px(['..KKKKK...', '.KLLLMMK..', 'KLLMMMMMK.', 'KLMMMMMMDK', 'KMMMMMMDDK', 'KMMMMDDDDK', '.KDDDDDDK.', '..KKKKKK..'], {K: '#181425', L: '#c0cbdc', M: '#8b9bb4', D: '#5a6988'}),
     wood: px(['..KKKKKKK.', '.KLLLLLLMK', 'KRrKLLLLMK', 'KrRKMMMMDK', 'KRrKMMMMDK', 'KrRKMMDDDK', '.KKKDDDDK.', '...KKKKK..'], {K: '#181425', L: '#e5ae58', M: '#b86f3d', D: '#733e39', R: '#f6dfae', r: '#e5ae58'}),
     axe: px(['....KKKK..', '...KWWWSK.', '..KBWWSSK.', '.KBBKSSK..', 'KBBK.KK...', 'KBK.......', '.K........'], {K: '#181425', W: '#ffffff', S: '#c0cbdc', B: '#b86f3d'})};
-  const img = (k, sc) => { const c = ICON[k]; return `<img src="${c.toDataURL()}" alt="" style="width:${c.width * (sc || 2)}px;height:${c.height * (sc || 2)}px;image-rendering:pixelated;vertical-align:-3px">`; };
+  /* (4 Dec 2026, his ask: "make the barrel art way better and the wood/stone/iron art much better ... 16px should do") the item art is now
+     Nano Banana Pro pixel art (tools/make_items.py -> assets/items/*.png). itemArt(k) = a canvas of the picture's own size, filled the moment it
+     loads (naval.js draws the barrels and the iron plate from these); the HTML icons use the file itself, so they are never blank. */
+  const ITEM_SZ = {barrel: [13, 17], 'barrel-broken': [24, 18], wood: [19, 18], stone: [15, 13], iron: [15, 8]}, ITEM_C = {};
+  const itemSrc = k => { const p = 'assets/items/' + k + '.png'; return p + '?v=' + (typeof av === 'function' ? av(p) : BUILD); };
+  window.itemArt = k => { if (ITEM_C[k]) return ITEM_C[k]; const s = ITEM_SZ[k], c = ITEM_C[k] = mk(s[0], s[1]), i = new Image();
+    i.onload = () => { c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); c._u = null; c._ok = 1; }; i.src = itemSrc(k); return c; };
+  for (const k in ITEM_SZ) itemArt(k);
+  window.itemIcon = (k, sc) => { const s = ITEM_SZ[k]; sc = sc || 2; return `<img src="${itemSrc(k)}" alt="" style="width:${s[0] * sc}px;height:${s[1] * sc}px;image-rendering:pixelated;vertical-align:${-Math.round(s[1] * sc / 4)}px">`; };
+  const img = (k, sc) => { if (ITEM_SZ[k]) return itemIcon(k, sc); const c = ICON[k]; return `<img src="${c.toDataURL()}" alt="" style="width:${c.width * (sc || 2)}px;height:${c.height * (sc || 2)}px;image-rendering:pixelated;vertical-align:-3px">`; };
   window.matIcon = img; window.matHave = () => ({stone: M.stone, wood: M.wood});
 
   // the wallet says what you carry and which of your trees are down

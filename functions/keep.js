@@ -67,6 +67,7 @@ module.exports = ({ tx, bad, C, dayKey, db }) => {
     pick: ['Gold Digger', w => [Math.min(w.kit.pick | 0, PICK_MAX), PICK_MAX]],
     common: ['Regular', rar('common')], rare: ['Head Turner', rar('rare')], epic: ['Showstopper', rar('epic')], legendary: ['Legend', rar('legendary')],
   };
+  try { Object.assign(SETS, require('./pqrewards.js').SETS); } catch (e) {}   // (2 Dec) quest titles: "Bane of Blight" (the pirate quest's reward, functions/pqrewards.js grant)
   // PETS (batch 2): bought with crystals (his rule), one follows you. The phone carries the same list (pets.js). The prices are mine.
   const PETS = { alien: 2, chicken: 3, golem: 8, dragon: 12 };
   // PET EGGS (28 Nov, his ask: "pets from eggs (can be found in the mines, fishing lake rarely, etc)"). A rock you break or a fish you land may leave an

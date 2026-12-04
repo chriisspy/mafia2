@@ -1,5 +1,5 @@
 {
- "made": "2026-11-26T01:07:15.564Z",
+ "made": "2026-12-02T23:53:51.391Z",
  "skins": [
   {
    "id": "brownhair",
@@ -72,6 +72,14 @@
   {
    "id": "stag",
    "rar": "secret"
+  },
+  {
+   "id": "brinekin",
+   "rar": "secret"
+  },
+  {
+   "id": "ghostpirate",
+   "rar": "secret"
   }
  ],
  "rooms": [
@@ -112,6 +120,11 @@
   },
   {
    "id": "r_temple",
+   "rar": "secret",
+   "base": false
+  },
+  {
+   "id": "r_captain",
    "rar": "secret",
    "base": false
   }
@@ -457,9 +470,35 @@
   {
    "id": "gold",
    "price": 7500,
-   "luck": 3.5,
-   "pay": 2.5,
+   "luck": 3,
+   "pay": 1.5,
    "range": 1
+  },
+  {
+   "id": "titanium",
+   "price": 10000,
+   "luck": 4,
+   "pay": 1.75,
+   "range": 1,
+   "deep": 1
+  },
+  {
+   "id": "diamond",
+   "price": 25000,
+   "luck": 4.5,
+   "pay": 3,
+   "range": 1,
+   "cry": 5,
+   "deep": 1
+  },
+  {
+   "id": "iridescent",
+   "price": 40000,
+   "luck": 5,
+   "pay": 3.5,
+   "range": 1,
+   "cry": 10,
+   "deep": 1
   }
  ],
  "fishes": [
@@ -770,8 +809,142 @@
    "min": 45,
    "max": 90,
    "val": 700
+  },
+  {
+   "id": "lantern",
+   "rar": "common",
+   "min": 5,
+   "max": 15,
+   "val": 65,
+   "deep": 1
+  },
+  {
+   "id": "hatchet",
+   "rar": "common",
+   "min": 3,
+   "max": 12,
+   "val": 70,
+   "deep": 1
+  },
+  {
+   "id": "squid",
+   "rar": "common",
+   "min": 20,
+   "max": 60,
+   "val": 80,
+   "deep": 1
+  },
+  {
+   "id": "viper",
+   "rar": "common",
+   "min": 25,
+   "max": 60,
+   "val": 90,
+   "deep": 1
+  },
+  {
+   "id": "gulper",
+   "rar": "rare",
+   "min": 60,
+   "max": 180,
+   "val": 200,
+   "deep": 1
+  },
+  {
+   "id": "vampsquid",
+   "rar": "rare",
+   "min": 15,
+   "max": 30,
+   "val": 230,
+   "deep": 1
+  },
+  {
+   "id": "oarfish",
+   "rar": "rare",
+   "min": 300,
+   "max": 800,
+   "val": 250,
+   "deep": 1
+  },
+  {
+   "id": "cement",
+   "rar": "rare",
+   "min": 30,
+   "max": 60,
+   "val": 190,
+   "deep": 1
+  },
+  {
+   "id": "isopod",
+   "rar": "epic",
+   "min": 20,
+   "max": 50,
+   "val": 650,
+   "deep": 1
+  },
+  {
+   "id": "alcaprawn",
+   "rar": "epic",
+   "min": 15,
+   "max": 30,
+   "val": 750,
+   "deep": 1
+  },
+  {
+   "id": "scarfish",
+   "rar": "epic",
+   "min": 40,
+   "max": 90,
+   "val": 850,
+   "deep": 1
+  },
+  {
+   "id": "dumbo",
+   "rar": "epic",
+   "min": 20,
+   "max": 30,
+   "val": 700,
+   "deep": 1
+  },
+  {
+   "id": "coel",
+   "rar": "legendary",
+   "min": 120,
+   "max": 200,
+   "val": 2800,
+   "deep": 1
+  },
+  {
+   "id": "mobydon",
+   "rar": "legendary",
+   "min": 300,
+   "max": 600,
+   "val": 3800,
+   "deep": 1
   }
  ],
+ "fishOddsDeep": [
+  {
+   "common": 80,
+   "rare": 18,
+   "epic": 2,
+   "legendary": 0
+  },
+  {
+   "common": 74,
+   "rare": 22,
+   "epic": 3.6,
+   "legendary": 0.4
+  },
+  {
+   "common": 68,
+   "rare": 26,
+   "epic": 5.2,
+   "legendary": 0.8
+  }
+ ],
+ "fishDeepLuck": 3.5,
+ "fishShark": 250,
  "fishJunk": [
   8,
   5,

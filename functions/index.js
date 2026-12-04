@@ -19,6 +19,7 @@ const GIFT_NOW = new Set(['JRLtZMZkMTTJnHgaHmtLNk0V5mc2', 'XAnbqovmaFUIHDkziEIyP
 const MIGRATE_MAX = 20000;
 const DEV_REQUIRED = true;                                     // every copy of the game says which phone it is since build 11211426; one that does not is an old copy or a script
 const FISH_DAY = 10000;
+const DEEP_DAY = 30000;                                       // the Deep Ocean's fish have their own daily limit at Joe's, beside the lake's (World Update 3)
 const PROP_PRICE = 7500, PROP_MAX = 48;                       // the prop maker (phase 5): what a drawing costs, and its biggest side                                    // coins carried over from a phone, once, at most
 
 const bad = m => { throw new HttpsError('failed-precondition', m); };
@@ -28,6 +29,9 @@ const bad = m => { throw new HttpsError('failed-precondition', m); };
 const { AsyncLocalStorage } = require('async_hooks');
 const ALS = new AsyncLocalStorage();
 const EARN = new Set(['daily', 'wheel', 'flip', 'slot', 'bj', 'bjt', 'fsell', 'ckend', 'gpay', 'duelok', 'duelgo', 'smeltGet']);
+// (4 Dec, his call) an op may put out[NOLB] = coins of its gain that do NOT count (fsell: the Deep Ocean fish and their share of the Fishing Hut's 10%).
+// A Symbol key: the phone never sees it (the callable's encoder only copies plain keys).
+const NOLB = Symbol('not on the leaderboard');
 const rnd = n => Math.floor(Math.random() * n);
 const pick = a => a[rnd(a.length)];
 // the day in Sydney, for the daily coins / free spin (everyone playing is in Australia)
@@ -73,7 +77,7 @@ async function tx(uid, fn) {
   if (err) throw err;
   if (!res.committed) bad('Try again.');
   if (did) ctx.bumped = true;
-  if (ctx && EARN.has(ctx.op) && c1 !== c0) await BOARD.earn(uid, c1 - c0).catch(() => {});   // the leaderboard's "coins earned this month"
+  if (ctx && EARN.has(ctx.op) && c1 !== c0) { const n = c1 - c0 - ((out && out[NOLB]) | 0); if (n) await BOARD.earn(uid, n).catch(() => {}); }   // the leaderboard's "coins earned this month"
   return out;
 }
 // THE TRIPWIRE (21 Nov, after a friend ran a script): things no real phone ever sends are written to flags/{uid} (nobody can read it but him)
@@ -218,32 +222,43 @@ const OPS = {
   bj: (uid, d) => tx(uid, w => blackjack(w, d.a, d.amt)),
   // fishing: a cast takes a bait and decides the fish; landing it puts it in the bag; Joe pays for the bag
   fcast: (uid, d) => tx(uid, w => {
-    const K = w.kit; if (K.pend) return { k: K.pend.k };   // the same fish waits for you till you land it or lose it (no re-rolling)
+    // THE DEEP OCEAN (World Update 3, 1 Dec 2026): d.deep = this cast is out at sea. Only a rod with deep:1 that you own may (Titanium and better); it rolls
+    // from C.fishOddsDeep over the deep fish only, and a lake cast never brings a deep fish (the junk is shared). The Glimmer Bait is the lake's.
+    const K = w.kit, deep = !!d.deep;
+    if (K.pend && !!K.pend.d === deep) return K.pend.shark ? { k: K.pend.k, shark: 1 } : K.pend.bottle ? { k: K.pend.k, bottle: 1 } : { k: K.pend.k };   // the same fish waits for you till you land it or lose it (no re-rolling); one hooked in the other water is let go
     const rod = C.rods.find(r => r.id === d.rod && K.rods[r.id]) || C.rods[0];
+    if (deep && !rod.deep) bad('You need a Titanium Rod.');
     let z = Math.max(0, Math.min(2, d.z | 0)); if (rod.range < .85) z = Math.min(z, 1);   // only the Steel and Golden rods reach the deep water
     // THE GLIMMER BAIT (26 Nov): d.gb = this cast uses one (kit.gb, bought from Pip) in place of Joe's bait. Only at night (Sydney's clock); a refused cast costs nothing.
     // Only such a cast can bring the Glimmer Koi (rarity Secret): C.fishKoi out of 100 by distance. No bait or daytime: the Koi can never be picked.
-    const glim = !!d.gb; K.gb = Math.max(0, K.gb | 0);
+    const glim = !!d.gb && !deep; K.gb = Math.max(0, K.gb | 0);
     if (glim) { if (K.gb <= 0) bad('No Glimmer Bait.'); if (!fishNight()) bad('The Glimmer Bait only glows at night.'); K.gb--; }
     else { if (K.bait <= 0) bad('Out of bait.'); K.bait--; }
-    const B = C.fishOdds[z], L = rod.luck + .5 * luck(w),   // drunk luck: a touch better fish (his call: slots and fishing only)
+    // THE SHARK: one deep cast in C.fishShark. It is never landed (fland refuses it): the phone plays the line snapping and sends flose. The bait is gone.
+    // THE MESSAGE IN A BOTTLE (batch 2, functions/pirate.js): while the pirate quest is not started (wallet.pq 0), one deep cast in BOTTLE_ODDS brings it up. It plays
+    // as a catch (k = a piece of junk, for the shadow under the float); fland hands it over and never puts it in the bag or the book.
+    if (deep && !(w.pq | 0) && rnd(require('./pirate.js').BOTTLE_ODDS) === 0) { const k = pick(C.fishes.map((f, i) => i).filter(i => C.fishes[i].rar === 'junk')); K.pend = { k, t: Date.now(), d: 1, bottle: 1 }; return { k, bottle: 1 }; }
+    if (deep && rnd(C.fishShark) === 0) { const k = pick(C.fishes.map((f, i) => i).filter(i => C.fishes[i].deep && C.fishes[i].rar === 'legendary')); K.pend = { k, t: Date.now(), d: 1, shark: 1 }; return { k, shark: 1 }; }
+    const B = (deep ? C.fishOddsDeep : C.fishOdds)[z], L = (deep ? Math.max(0, rod.luck - C.fishDeepLuck) : rod.luck) + .5 * luck(w),   // drunk luck: a touch better fish (his call: slots and fishing only). Out at sea only the luck over the Golden Rod's counts
      O = { common: B.common - 7 * L, rare: B.rare + 3.5 * L, epic: B.epic + 2.5 * L, legendary: B.legendary + L };
     let r = Math.random() * 100, rar = 'common'; for (const k of ['legendary', 'epic', 'rare', 'common']) { if (r < O[k]) { rar = k; break; } r -= O[k]; }
     if (Math.random() * 100 < Math.max(1, C.fishJunk[z] - rod.luck)) rar = 'junk';   // the boot, the can, the trolley, the thong (26 Nov: junk was never picked before)
     if (glim && Math.random() * 100 < C.fishKoi[z]) rar = 'secret';
-    const k = pick(C.fishes.map((f, i) => i).filter(i => C.fishes[i].rar === rar));
-    K.pend = { k, t: Date.now() }; return { k };
+    const k = pick(C.fishes.map((f, i) => i).filter(i => C.fishes[i].rar === rar && (rar === 'junk' || rar === 'secret' || !!C.fishes[i].deep === deep)));
+    K.pend = { k, t: Date.now() }; if (deep) K.pend.d = 1; return { k };
   }),
   // a real catch (wait for the bite, hook it, reel it in) never takes under about 4.5 s, even with the Golden Rod: sooner is a script
   fland: (uid) => tx(uid, w => {
-    const K = w.kit, p = K.pend; if (!p) bad('Nothing on the line.');
-    if (Date.now() - p.t < 3500) bad('Too quick.'); if (K.bag.length >= C.fishBag) bad('Your bag is full.');
+    const K = w.kit, p = K.pend; if (!p || p.shark) bad('Nothing on the line.');   // nobody lands the shark
+    if (Date.now() - p.t < 3500) bad('Too quick.');
+    if (p.bottle) { K.pend = null; if (!(w.pq | 0)) w.pq = 1; return { bottle: 1, pq: w.pq | 0 }; }   // the message in a bottle: not a fish (no bag, no book), the pirate quest's first step
+    if (K.bag.length >= C.fishBag) bad('Your bag is full.');
     const F = C.fishes[p.k], pct = Math.random(), cm = Math.round(F.min + (F.max - F.min) * (pct * pct * .6 + pct * .4)), g = F.rar === 'junk' ? F.val : Math.max(1, Math.round(F.val * (.75 + .6 * pct)));
     K.bag.push([p.k, cm, g]); K.pend = null;
     // THE GOLD FISH PLAQUE (26 Nov): kit.fc keeps every fish you have ever landed. The catch that fills the list (every fish in the catalog: the junk and the
-    // Glimmer Koi too) gives the plaque, once (kit.fp), here in the same transaction. Nothing else gives it: decor.json marks it quest (never sold, never on a stall).
+    // Glimmer Koi too, but no Deep Ocean fish: f.deep) gives the plaque, once (kit.fp), here in the same transaction. Nothing else gives it: decor.json marks it quest (never sold, never on a stall).
     K.fc = K.fc && typeof K.fc === 'object' ? K.fc : {}; K.fc[F.id] = 1; let plaque = false;
-    if (!K.fp && C.fishes.every(f => K.fc[f.id])) { K.fp = 1; plaque = true; w.dec = w.dec || {}; w.dec.goldfishplaque = (w.dec.goldfishplaque || 0) + 1; }
+    if (!K.fp && C.fishes.every(f => f.deep || K.fc[f.id])) { K.fp = 1; plaque = true; w.dec = w.dec || {}; w.dec.goldfishplaque = (w.dec.goldfishplaque || 0) + 1; }
     const egg = !!(global.M2_EGG && global.M2_EGG(w, 'lake'));   // a pet egg, now and then (functions/keep.js eggRoll)
     return { k: p.k, cm, g, plaque, egg };
   }).catch(async e => { if (e && e.message === 'Too quick.') await flag(uid, 'fish landed too fast'); throw e; }),
@@ -259,14 +274,23 @@ const OPS = {
     const K = w.kit, rod = C.rods.find(r => r.id === d.rod && K.rods[r.id]) || C.rods[0];
     if (!K.bag.length) bad('Nothing to sell.');
     // (21 Nov, his call) Joe buys FISH_DAY coins of fish a day at most, so a script cannot farm the lake; fish that do not fit stay in the bag for tomorrow
-    const k = dayKey(); if (w.day.fd !== k) { w.day.fd = k; w.day.f = 0; }
+    const k = dayKey(); if (w.day.fd !== k) { w.day.fd = k; w.day.f = 0; w.day.fdp = 0; }
     let got = 0; const keep = [];
-    for (const b of K.bag) { const v = Math.round(b[2] * rod.pay); if ((w.day.f || 0) + got + v <= FISH_DAY) got += v; else keep.push(b); }
-    if (!got) bad('Joe has bought enough fish for today. Come back tomorrow.');
-    w.day.f = (w.day.f || 0) + got; const hut = w.perk && w.perk.fishhut ? Math.round(got * .1) : 0;   // a world's Fishing Hut (functions/build.js): 10% on top, outside Joe's daily limit
-    w.c += got + hut; K.bag = keep; return { got: got + hut, kept: keep.length, hut };
+    // (World Update 3) deep fish are worth far more, so they have their own limit (DEEP_DAY, kept in day.fdp) and never eat the lake's
+    let gd = 0; w.day.fdp = w.day.fdp | 0;
+    for (const b of K.bag) { const v = Math.round(b[2] * rod.pay), dp = !!(C.fishes[b[0]] && C.fishes[b[0]].deep);
+      if (dp ? w.day.fdp + gd + v <= DEEP_DAY : (w.day.f || 0) + got + v <= FISH_DAY) { if (dp) gd += v; else got += v; } else keep.push(b); }
+    if (!got && !gd) bad('Joe has bought enough fish for today. Come back tomorrow.');
+    const lake = got; w.day.f = (w.day.f || 0) + got; w.day.fdp += gd; got += gd; const hut = w.perk && w.perk.fishhut ? Math.round(got * .1) : 0;   // a world's Fishing Hut (functions/build.js): 10% on top, outside Joe's daily limit
+    w.c += got + hut; K.bag = keep; const out = { got: got + hut, kept: keep.length, hut };
+    out[NOLB] = gd + (hut ? hut - Math.round(lake * .1) : 0); return out;   // (4 Dec, his call) deep fish pay the same but are not on the monthly leaderboard: only the lake part counts
   }),
-  frod: (uid, d) => tx(uid, w => { const r = C.rods.find(x => x.id === d.id); if (!r) bad('No such rod.'); if (w.kit.rods[r.id]) return {}; spend(w, r.price); w.kit.rods[r.id] = 1; return {}; }),
+  // a rod may cost crystals too (r.cry: the Diamond and Iridescent rods, like the diamond pickaxe in functions/mine.js): kit.cry, checked and taken with the coins in this one write
+  frod: (uid, d) => tx(uid, w => {
+    const r = C.rods.find(x => x.id === d.id); if (!r) bad('No such rod.'); if (w.kit.rods[r.id]) return {};
+    const K = w.kit; K.cry = K.cry | 0; if (r.cry && K.cry < r.cry) bad('You need ' + r.cry + ' crystals.');
+    spend(w, r.price); if (r.cry) K.cry -= r.cry; K.rods[r.id] = 1; return { cry: K.cry };
+  }),
   fbait: (uid) => tx(uid, w => {
     const K = w.kit;
     if (K.bait <= 0 && w.c < C.baitPrice && !K.bag.length) { K.bait = 5; return { free: true }; }   // Joe gives 5 on the house when you are broke
@@ -413,6 +437,19 @@ Object.assign(OPS, require('./race.js')({ tx, spend, bad }));
 Object.assign(OPS, require('./mine.js')({ tx, spend, bad, dayKey, flag }));
 // the Glimmerkin (25 Nov): the secret hunt's steps, in order: functions/quest.js
 Object.assign(OPS, require('./quest.js')({ tx, bad }));
+Object.assign(OPS, require('./sea.js')({ tx, bad }));   // THE SEA (1 Dec 2026): islands found, their buried chests (functions/sea.js)
+Object.assign(OPS, require('./pirate.js')({ tx, bad, flag }));   // THE PIRATE QUEST (1 Dec 2026, batch 2): Blight, his ship, Amethyst Cay (functions/pirate.js)
+Object.assign(OPS, require('./naval.js')({ tx, bad, spend, flag, dayKey }));   // NAVAL (1 Dec 2026, batch 3): Blight's ship refitted, iron plates, the hunters (functions/naval.js)
+Object.assign(OPS, require('./kraken.js')({ tx, bad, spend, flag }));   // THE KRAKEN + PETE (2 Dec 2026, batch 4): functions/kraken.js
+Object.assign(OPS, require('./smug.js')({ tx, bad, spend, flag }));   // SMUGGLER'S COVE (2 Dec 2026, batch 5): functions/smug.js
+Object.assign(OPS, require('./deep.js')({ tx, bad, flag }));   // BRINEKIN DEEP (2 Dec 2026, batch 5): the lantern (functions/deep.js)
+Object.assign(OPS, require('./reef.js')({ tx, bad, flag }));   // WRECK REEF + the ghost crew (2 Dec 2026, batch 5): functions/reef.js
+Object.assign(OPS, require('./fog.js')({ tx, bad, flag }));   // CROSSING THE FOG + THE KRAKEN REMATCH (2 Dec 2026, batch 6): functions/fog.js
+Object.assign(OPS, require('./rot.js')({ tx, bad }));   // ROT ISLAND (2 Dec 2026, batch 6): rotArrive (functions/rot.js)
+Object.assign(OPS, require('./blight.js')({ tx, bad, flag }));   // THE BLIGHT BOSS (2 Dec 2026, batch 6): functions/blight.js
+Object.assign(OPS, require('./shipw.js')({ tx, bad }));   // THE BLACK TIDE (batch 6): swPick (functions/shipw.js)
+Object.assign(OPS, require('./pqrewards.js').ops({ tx, bad }));   // THE QUEST REWARDS (batch 6): pqLoot safety net (functions/pqrewards.js)
+Object.assign(OPS, require('./haunt.js')({ db, tx, bad, flag }));   // HAUNT, the Ghost Pirate's power (3 Dec 2026): hauntGo, hauntEnd (functions/haunt.js)
 // the world leaderboard (27 Nov): coins earned this month, time played, the monthly prize: functions/board.js
 const BOARD = require('./board.js')({ db, bad, tx, C });
 Object.assign(OPS, BOARD.ops);

@@ -34,8 +34,9 @@ const out = {
   cases, caseDupe: +(html.match(/const CASE=\{kind:'mafia',dupe:([0-9.]+)/) || [])[1],
   wheel: WHEEL, spinPrice: num(html, 'SPIN_PRICE'), dayCoins: num(html, 'DAY_COINS'),
   flipMax: num(html, 'FLIP_MAX'), flipEvery: ev(html.match(/const FLIP_EVERY=([0-9*]+)/)[1]),
-  rods: ev(lit(fish, 'RODS')).map(r => ({ id: r.id, price: r.price, luck: r.luck, pay: r.pay || 1, range: r.range })),
-  fishes: ev(lit(fish, 'FISHES')).map(f => ({ id: f.id, rar: f.rar, min: f.min, max: f.max, val: f.val })),
+  rods: ev(lit(fish, 'RODS')).map(r => Object.assign({ id: r.id, price: r.price, luck: r.luck, pay: r.pay || 1, range: r.range }, r.cry ? { cry: r.cry } : {}, r.deep ? { deep: 1 } : {})),   // cry: crystals it costs on top of the coins; deep: this rod can fish the Deep Ocean
+  fishes: ev(lit(fish, 'FISHES')).map(f => f.deep ? { id: f.id, rar: f.rar, min: f.min, max: f.max, val: f.val, deep: 1 } : { id: f.id, rar: f.rar, min: f.min, max: f.max, val: f.val }),   // deep: it bites only out at sea
+  fishOddsDeep: ev(lit(fish, 'FISH_ODDS_DEEP')), fishDeepLuck: num(fish, 'FISH_DEEP_LUCK'), fishShark: num(fish, 'FISH_SHARK'),   // the Deep Ocean: its odds by distance, the luck taken off a rod out there, one cast in this many is the shark
   fishJunk: ev(lit(fish, 'FISH_JUNK')), fishKoi: ev(lit(fish, 'FISH_KOI')), fishNight: ev(fish.match(/\bFISH_NIGHT=(\[[0-9, ]+\])/)[1]),   // junk a cast, the Glimmer Koi a Glimmer cast (by distance), the hours of night in Sydney
   fishOld: 26,   // the fish there were before 26 Nov 2026 (boot ... sword): the only ones a phone's old fish book may hand over (fbook)
   fishOdds: ev(lit(fish, 'FISH_ODDS')), fishBag: num(fish, 'FISH_BAG'), baitPack: num(fish, 'BAIT_PACK'), baitPrice: num(fish, 'BAIT_PRICE'),

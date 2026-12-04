@@ -6,6 +6,16 @@
         ".write": "auth != null && auth.uid === $uid"
       }
     },
+    "haunt": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false
+      }
+    },
+    "hauntBy": {
+      ".read": false,
+      ".write": false
+    },
     "wallet": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
@@ -115,7 +125,7 @@
           },
           "ev": {
             "$id": {
-              ".write": "auth != null && !data.exists() && root.child('worlds').child($wid).child('members').child(auth.uid).exists()"
+              ".write": "auth != null && !data.exists() && root.child('worlds').child($wid).child('members').child(auth.uid).exists() && newData.child('by').val() === auth.uid"
             }
           },
           "game": {
@@ -147,7 +157,7 @@
         },
         "ev": {
           "$id": {
-            ".write": "auth != null && !data.exists()"
+            ".write": "auth != null && !data.exists() && newData.child('by').val() === auth.uid"
           }
         },
         "game": {

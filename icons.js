@@ -68,6 +68,8 @@ mystery:['...KKKK...','..KKKKKK..','.KKKWWKKK.','.KKWKKWKK.','KKKKKKWKKK','KKKKK
 hanger:['....KK....','...K..K...','......K...','....KKK...','...KOOOK..','..KOKKKOK.','.KOK...KOK','KOOKKKKKOK','KKKKKKKKKK',E],
 skull:['..KKKKKK..','.KWWWWWSK.','KWWWWWWWSK','KWKKWWKKSK','KWKKWWKKSK','KWWWKKWSSK','.KSWWWSSK.','..KWKKSK..','..KKKKKK..',E],
 ghost:['..KKKKKK..','.KWWWWWSK.','KWWWWWWWSK','KWKKWWKKSK','KWKKWWKKSK','KWWWWWWWSK','KWWWKKWWSK','KWWWWWWSSK','KWKKSKKSSK','KK..K..KK.'],
+/* (3 Dec 2026) the Ghost Pirate's HAUNT button (haunt.js): his tricorn over a ghost, tails at the bottom */
+haunt:['..K.KK.K..','.KHKHHKHK.','KHHHHHHHHK','KKKKKKKKKK','.KWWWWWFK.','.KWKWWKFK.','.KWWWWWFK.','KWWWWWWWFK','KWFWWFWFFK','KK.KK.KKK.'],
 bat:[E,'K........K','KK.K..K.KK','KHKKIHKKHK','KIHHHHHHhK','KHHRHHRHhK','.KHHHHhhK.','..KhKKhK..','...K..K...',E],
 spider:['K...KK...K','.K.KIHK.K.','..KIHHHK..','KKKHRRHKKK','..KHHHhK..','.KKHHhhKK.','K..KhhK..K','...KKKK...','..K....K..',E],
 boo:['..KKK.KKK.','..KTK.KTK.','..KRK.KRK.','..KRK.KRK.','..KrK.KrK.','..KKK.KKK.',E,'..KKK.KKK.','..KRK.KRK.','..KKK.KKK.'],
@@ -95,6 +97,17 @@ sleep:['....BBBBBB','........BB','.......BB.','......BB..','.....BB...','....BBB
 hourglass:['KKKKKKKKKK','.KWWWWWWK.','.KWGGGGWK.','..KWGGWK..','...KWWK...','...KWGK...','..KWWGWK..','.KWGGGGWK.','.KWGGGGWK.','KKKKKKKKKK'],
 case:[E,'...KKKK...','...K..K...','KKKKKKKKKK','KUOOOOOOoK','KKKKYGKKKK','KOOOGgoooK','KooooooooK','KKKKKKKKKK',E],
 rec:[E,E,'...KKKK...','..KTRRRK..','..KRWRRK..','..KRRRrK..','..KRrrrK..','...KKKK...',E,E],
+/* the sea's round action buttons (1 Dec 2026, his note: "fix the anchor and the hammer ... make sure all icons look consistent with our style"): on this
+   10 grid like the fist beside them, chunky, a light band on top and a dark one underneath. boat = get in your boat, jump = jump out, anchor = sail home, hammer = patch */
+boat:['...KRK....','...KWK....','...KWWK...','...KWWSK..','...KWWSSK.','...KKKKKK.','KKKKKKKKKK','KUUUUUUUUK','.KOOOOOoK.','..KKKKKK..'],
+jump:['..KK.KK...','..KBKKBK..','..KBBBbK..','...KBbK...','...KRrK...','.K.KRrK.K.','KLK.KK.KLK','.KWLWWLWK.','KBLBBBBLbK','KKKKKKKKKK'],
+anchor:['...KKKK...','...KSsK...','...KKKK...','.KKKWSKKK.','.KSSSSssK.','.KKKWsKKK.','KK.KWsK.KK','KSKKWsKKsK','.KSSSSssK.','..KKKKKK..'],
+rod:['.....KKK..','....KOoKL.','...KOoK.L.','..KOoK..L.','.KOoK...L.','KSoK..KKK.','KSsKK.KRK.','KssK..KWK.','.KK...KKK.',E],   /* (his note: "too far right") its weight sits in the middle of the grid now */   /* the fishing button (his ask: "fix the fishing rod to match") */
+/* (2 Dec) a ship's wheel: take or leave her wheel (naval.js, her deck); a crowbar: break a barrel open (naval.js, the barrels) */
+helm:['....KK....','.KK.KO.KK.','.KOKOOKoK.','..KOKKoK..','KKOKGGKoKK','KUOKGgKooK','..KoKKoK..','.KoKooKoK.','.KK.Ko.KK.','....KK....'],
+crowbar:['......KKK.','.....KSSSK','....KSsKSK','...KRrK.KK','..KRrK....','.KRrK.....','KRrK......','KRK.......','KSK.......','.K........'],
+hammer:[E,'.KKKKKKKK.','KWWWWWWWSK','KSSSSSSSsK','.KKKOoKKK.','...KOoK...','...KOoK...','...KOoK...','...KOoK...','...KKKK...'],
+cannon:['..........','......KKKK','...KKKKWSK','..KSWWSSsK','.KSSSSSssK','KKSssssKKK','KoKKKOOK..','KOOOOOOoK.','KoKKKKKoK.','.KK...KK..'],   /* (1 Dec, batch 3) fire a broadside: naval.js */
 };
 // the other three arrows are the right arrow, turned
 ICONS.left=ICONS.right.map(r=>[...r].reverse().join(''));

@@ -86,7 +86,8 @@
   }, 500);
 
   /* ---------- SETS, at the top of the Collection: how far along each one is, its title to collect, and the title you wear ---------- */
-  const KEEP_SETS = {rods: ['Fishing rods', 'Master Angler'], fish: ['Every fish', 'Fish Whisperer'], pick: ['Pickaxes', 'Gold Digger'], common: ['Common outfits', 'Regular'], rare: ['Rare outfits', 'Head Turner'], epic: ['Epic outfits', 'Showstopper'], legendary: ['Legendary outfits', 'Legend']};
+  const KEEP_SETS = {rods: ['Fishing rods', 'Master Angler'], fish: ['Every fish', 'Fish Whisperer'], pick: ['Pickaxes', 'Gold Digger'], common: ['Common outfits', 'Regular'], rare: ['Rare outfits', 'Head Turner'], epic: ['Epic outfits', 'Showstopper'], legendary: ['Legendary outfits', 'Legend'],
+    blight: ['The pirate quest', 'Bane of Blight', 1]};   /* a 3rd item = a quest's title: not shown at all until it is yours (functions/pqrewards.js gives it) */
   /* TITLES (28 Nov, his notes: first "way too messy and so much text", then "the titles should show what the title actually looks like and i can
      select which one i want. these should be under the character skins in collection"). Each title is drawn AS THE TAG IT IS: the gold plate that sits
      beside your name on the leaderboard. They sit in a row or two under the outfits. Tap one you have to wear it (tap it again to take it off: it gets a yellow stroke, nothing moves); one you
@@ -104,7 +105,7 @@
   ($('#collGrid') || $('#collModal .mhead')).insertAdjacentHTML('afterend', '<div id="kpSets"></div>');   // under the outfits
   let SETS = null;
   function setsPaint() { const box = $('#kpSets'); if (!SETS) { box.innerHTML = ''; return; }
-    box.innerHTML = '<div class="small"><b>TITLES</b> · tap one to wear it.</div><div class="stG">' + SETS.sets.map(s => { const k = KEEP_SETS[s.id]; if (!k) return ''; const full = s.n >= s.of, worn = SETS.title === s.id;
+    box.innerHTML = '<div class="small"><b>TITLES</b> · tap one to wear it.</div><div class="stG">' + SETS.sets.map(s => { const k = KEEP_SETS[s.id]; if (!k || (k[2] && !s.got)) return ''; const full = s.n >= s.of, worn = SETS.title === s.id;
       return `<button class="stT ${worn ? 'worn' : s.got ? 'got' : full ? 'ready' : 'lock'}" data-s="${s.id}" data-a="${s.got ? (worn ? 'off' : 'wear') : full ? 'claim' : ''}"><span class="stTag">${k[1]}</span>${s.got || full ? '' : `<small>${s.n}/${s.of}</small>`}</button>`; }).join('') + '</div>'; }
   async function setsLoad() { try { SETS = await srv('sets'); } catch (e) { SETS = null; } setsPaint(); }
   /* (his note: "a slight lag when selecting a tag, it takes a second") The tap shows AT ONCE: the screen is changed first and the server is told after.

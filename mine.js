@@ -21,12 +21,12 @@ const MR = {
   levels: 12, lvmul: [1, 1.3, 1.7, 2.2, 2.8, 3.5, 4.4, 5.4, 6.6, 8, 9.6, 11.5],   // (25 Nov, his ask) 12 levels, two to a pickaxe (mNeed); lvmul = how much harder each level's stone is
   hp: {s: 3, g: 4, r: 6, w: 4, G: 5, R: 7, e: 30, u: 36, d: 44},            // s stone, g gold rock, r rich rock, w plain wall, G gold vein, R rich vein, e emerald, u ruby, d diamond
   rocks: 16, veins: 8, rockOdds: [[70, 28, 2], [64, 32, 4], [58, 36, 6], [53, 38, 9], [48, 40, 12], [44, 41, 15], [40, 42, 18], [36, 43, 21], [32, 44, 24], [28, 45, 27], [24, 45, 31], [20, 45, 35]],   // per level: stone, gold, rich (out of 100)
-  cryFrom: 7, cryOdds: [0, 0, 0, 0, 0, 0, 1 / 350, 1 / 250, 1 / 175, 1 / 120, 1 / 85, 1 / 60]   /* (27 Nov 2026, his call) 1 in 350 rocks on level 7, easier each level down */, cryMix: [0, 0, 0, 0, 0, 0, [90, 10, 0], [80, 20, 0], [70, 25, 5], [62, 30, 8], [50, 35, 15], [40, 38, 22]], cryYield: {e: 1, u: 2, d: 4}, cryKeep: 3,   // a crystal rock under a break: the chance, which one, how many crystals
+  cryFrom: 7, cryOdds: [0, 0, 0, 0, 0, 0, 1 / 400, 1 / 300, 1 / 200, 1 / 80, 1 / 100, 1 / 110]   /* (4 Dec, his intent: level 10 is THE level for finds; 11-12 rarer finds, bigger crystals via cryMix) */   /* (3 Dec, his call: 'less common in the mines' but 'slightly more common in level 10'. Level 10 is now the best level to find one; 11-12 still give the bigger ones (cryMix). Was 280, 200, 140, 96, 68, 48) */   /* (27 Nov 2026, his call) 1 in 350 rocks on level 7, easier each level down */, cryMix: [0, 0, 0, 0, 0, 0, [90, 10, 0], [80, 20, 0], [70, 25, 5], [62, 30, 8], [50, 35, 15], [40, 38, 22]], cryYield: {e: 1, u: 2, d: 4}, cryKeep: 3,   // a crystal rock under a break: the chance, which one, how many crystals
   goldMul: [1, 1.25, 1.5, 1.8, 2.1, 2.5, 3, 3.5, 4, 4.6, 5.3, 6],                                                // round 3, his note: "the lower you go ... the more gold chunks there are in each rock": gold rocks and veins pay this many times more per level
   bait: {n: 5, price: 150, max: 20},                                          // (26 Nov) GLIMMER BAIT, sold by Pip once he is mended: this many for this many coins, and the most you can carry (op gbuy)
   crackHits: 5,                                                               // (25 Nov) the cracked wall on level 12 (THE GLIMMERKIN, further down): this many swings with any pickaxe
   hearts: 3, fallLoss: .2,                                                    // (25 Nov) 3 hearts in the mine; passing out costs this share of the gold chunks you carry
-  dayGold: Infinity, dayCry: Infinity,   /* (26 Nov, his call) NO limit and no reset any more: the same as functions/mine.js */ cryGold: 1000, smeltIn: 10, smeltOut: 15, smeltMs: 300000, smeltPer: 60000, smeltMax: 1800000, smeltCool: 600000, swingMs: 520};   // smeltMs: he takes 5 minutes over 10 chunks, smeltPer more for every 10 after that, never over smeltMax; smeltCool: his rest after a job is done (26 Nov, his asks)
+  dayGold: Infinity, dayCry: Infinity,   /* (26 Nov, his call) NO limit and no reset any more: the same as functions/mine.js */ cryGold: 1000, smeltIn: 20, smeltOut: 25, smeltMin: 100, smeltMs: 300000, smeltPer: 36735, smeltMax: 21600000,   /* (4 Dec, his calls) pays 1.25x (was 10 -> 15 = 1.5x); 5 min for the first 20 chunks, +36.7 s per 20 more: 1000 chunks = 35 min, and it keeps growing past that (2000 ~66 min), only a 6 h safety cap. Was 5 min +1 min per 10, max 30 */ smeltCool: 600000, swingMs: 520};   // smeltMs: he takes 5 minutes over 10 chunks, smeltPer more for every 10 after that, never over smeltMax; smeltCool: his rest after a job is done (26 Nov, his asks)
 const mHits = (k, lv, pick) => k === 'c' ? MR.crackHits : Math.max(1, Math.ceil(MR.hp[k] * ('eud'.includes(k) ? 1 : MR.lvmul[lv - 1]) / MR.picks[pick].pow));
 const isCry = k => 'eud'.includes(k);
 const mNeed = lv => (lv - 1) >> 1;   // the pickaxe a level asks for: wood 1-2, stone 3-4, iron 5-6, steel 7-8, gold 9-10, diamond 11-12
@@ -108,8 +108,8 @@ function mineLocal(op, d) {
   if (op === 'mcry') { const n = d.n | 0; if (n < 1 || n > W.cry) bad('You have no crystals.'); W.cry -= n; W.gold += n * MR.cryGold; sync(); return {gold: W.gold, cry: W.cry, got: n * MR.cryGold}; }
   if (op === 'smelt') { const now = Date.now(); if (W.sm) bad('He is still working on your gold.');   // the same order as functions/mine.js: one job, his rest, the gold you carry, the amount you chose
     const wait = (+W.smd || 0) + smeltCool() - now; if (wait > 0) bad('He is resting. Come back in ' + Math.ceil(wait / 60000) + ' min.');
-    const max = Math.floor(W.gold / MR.smeltIn); if (!max) bad('You need ' + MR.smeltIn + ' gold chunks.');
-    const lots = d.n != null ? d.n : max; if (!Number.isInteger(lots) || lots < 1 || lots > max) bad('You do not have that much gold.');
+    const max = Math.floor(W.gold / MR.smeltIn), minL = Math.ceil(MR.smeltMin / MR.smeltIn); if (max < minL) bad('You need ' + MR.smeltMin + ' gold chunks.');
+    const lots = d.n != null ? d.n : max; if (!Number.isInteger(lots) || lots < minL || lots > max) bad('You need at least ' + MR.smeltMin + ' gold chunks.');
     W.gold -= lots * MR.smeltIn; W.sm = {c: lots * MR.smeltOut, t: now, d: smeltDur(lots)}; sync(); return {job: W.sm, gold: W.gold}; }
   if (op === 'smeltGet') { const J = W.sm; if (!J) bad('He has nothing of yours.'); const done = J.t + jobDur(J); if (Date.now() < done) bad('Your coins are not ready yet.'); coins += J.c; paintCoins(); delete W.sm; W.smd = done; sync(); return {coins: J.c, smd: done}; }
   bad('Unknown action.');
@@ -283,12 +283,12 @@ SMH.tap = (e, m, x, y) => { if (y > SMH.door[1] - 6 && Math.abs(x - SMH.door[0])
    THE PICKAXE WALL: buy the next pickaxe. The server does all of it. */
 const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 function smithUI() {
-  const n = GOLD.n, max = Math.floor(n / MR.smeltIn), b = $('#smeltYes'), J = GOLD.job, left = J ? J.t + jobDur(J) - Date.now() : 0, cool = coolLeft();
-  if (GOLD.lots == null || GOLD.lotsMax !== max) GOLD.lots = max; GOLD.lotsMax = max; const lots = GOLD.lots = clamp(GOLD.lots | 0, max ? 1 : 0, max);   // how many lots of 10 you hand him: all of it until you pick less
-  const pick = $('#smeltPick'), show = !J && !cool && max > 1; pick.style.display = show ? '' : 'none';
-  if (show) { const r = $('#smeltN'); if (+r.max !== max) r.max = max; if (+r.value !== lots) r.value = lots; $('#smeltLess').disabled = lots <= 1; $('#smeltMore').disabled = lots >= max; }
+  const minL = Math.ceil(MR.smeltMin / MR.smeltIn), n = GOLD.n, max0 = Math.floor(n / MR.smeltIn), max = max0 >= minL ? max0 : 0, b = $('#smeltYes'), J = GOLD.job, left = J ? J.t + jobDur(J) - Date.now() : 0, cool = coolLeft();
+  if (GOLD.lots == null || GOLD.lotsMax !== max) GOLD.lots = max; GOLD.lotsMax = max; const lots = GOLD.lots = clamp(GOLD.lots | 0, max ? minL : 0, max);   // how many lots of 10 you hand him: all of it until you pick less
+  const pick = $('#smeltPick'), show = !J && !cool && max > minL; pick.style.display = show ? '' : 'none';
+  if (show) { const r = $('#smeltN'); if (+r.max !== max) r.max = max; if (+r.min !== minL) r.min = minL; if (+r.value !== lots) r.value = lots; $('#smeltLess').disabled = lots <= minL; $('#smeltMore').disabled = lots >= max; }
   $('#smithGold').innerHTML = goldImg(2) + ' ' + n; $('#smithCry').innerHTML = cryImg(2) + ' ' + GOLD.cry;
-  const html = J ? (left > 0 ? `Ready in ${mmss(left)}` : `Collect ${ic('coin', 2)} ${J.c}`) : cool ? `Next smelt in ${mmss(cool)}` : lots ? `Smelt ${lots * MR.smeltIn} ${goldImg(2)} for ${ic('coin', 2)} ${lots * MR.smeltOut} <span class="smT">${mmss(smeltDur(lots))}</span>` : `Need ${MR.smeltIn} gold chunks`;
+  const html = J ? (left > 0 ? `Ready in ${mmss(left)}` : `Collect ${ic('coin', 2)} ${J.c}`) : cool ? `Next smelt in ${mmss(cool)}` : lots ? `Smelt ${lots * MR.smeltIn} ${goldImg(2)} for ${ic('coin', 2)} ${lots * MR.smeltOut} <span class="smT">${mmss(smeltDur(lots))}</span>` : `Need ${MR.smeltMin} gold chunks`;
   b.disabled = J ? left > 0 : cool > 0 || lots < 1; if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; }
   const c = $('#cryYes'), ch = GOLD.cry ? `Trade ${GOLD.cry} ${cryImg(2)} for ${goldImg(2)} ${GOLD.cry * MR.cryGold}` : `1 ${cryImg(2)} = ${goldImg(2)} ${MR.cryGold}`; c.disabled = GOLD.cry < 1; if (c.dataset.h !== ch) { c.dataset.h = ch; c.innerHTML = ch; }
 }
@@ -999,6 +999,16 @@ const PIP_HEAL = ['You came back! Is that... it is! Moonmoss!', 'Hold still, leg
   'Four Keystones got lost up top. My King cannot open his door without them.', 'I drew where I think they fell. It tore a bit. Sorry.', 'And take my glow bait. One of them sank where your people fish. It only comes up for something shiny.'], PIP_UP = 2;
 const PIP_BAIT = ['I grow glimmer bait now. Something shy in your lake loves it.'];   // (26 Nov) mended, he sells it: this line, then the little shop (baitOpen, further down)
 const PIP_MAP = ['Did you look at my map? Four drawings, four stones. I will keep hopping till you are back.'];
+/* (3 Dec, his ask: Pip says new things once the first quest is done) QUEST.s 5: all four Keystones; 6: the temple is open; 7: the King has thanked you.
+   After that he picks one of these each visit, so he isn't the same every time. The bait shop still follows. */
+const PIP_ALL4 = ['All four Keystones! I can feel them humming from here.', 'Go on. My King is waiting behind his door.'];
+const PIP_OPEN = ['The door is open? Then go up! He wants to see you.'];
+const PIP_DONE = [
+  ['You met my King! He told everyone. Everyone!', 'The Glimmerkin sing your name now. Badly. But they sing it.'],
+  ['Big one! Back again?', 'My leg is perfect now. Watch.', '...See? Hop.'],
+  ['Some days I sit by the crack you broke and look up.', 'It is a long way up. You are very brave, for a big one.'],
+  ['The King says the temple is warm again.', 'Warm is good. Warm is very good.'],
+  ['I keep a Moonmoss leaf under my pillow now.', 'Just in case. Legs are sneaky.']];
 const pipWell = () => QUEST.s >= 4 || (!!PIP.talk && PIP.talk.give === 'qheal' && PIP.talk.i >= PIP_UP);
 function pipSet() { const D = (d, k = 'pip') => makeDir(IMG[k + '/' + d] || IMG[k + '/front'], false, []);   // [] = no blink painted on him: his eyes are in the picture
   if (!SP.pipw && IMG['pipw/front']) SP.pipw = {front: D('front', 'pipw'), back: D('back', 'pipw'), right: D('right', 'pipw'), left: D('left', 'pipw')};   // mended: no splint, and a smile (tools/make_forest.py; forest.js loads them)
@@ -1007,7 +1017,7 @@ function denPeople(m, t) { if (!pipSet()) return []; const dx = m.x - PIP_AT[0],
   const well = pipWell() && !!SP.pipw, T = PIP.talk, k = t % 2400, hop = well && (!T || T.i === PIP_UP) && k < 760 ? Math.round(Math.abs(Math.sin(k / 380 * Math.PI)) * 4) : 0;   // mended: two little hops, then a rest (never while his words are up, but for the line he gets up on)
   return [PIP.p = {name: well ? 'pipw' : 'pip', dir: Math.hypot(dx, dy) < 90 ? dirFrom(dx, dy) : 'front', x: PIP_AT[0], y: PIP_AT[1] - hop, sortY: PIP_AT[1], t, phase: 400, walk: false, noShadow: true}]; }
 function pipTalk() { const m = WL.me, now = performance.now(); if (PIP.talk || now < PIP.coolT || !MN.den || QUEST.s < 1) return; m.path = []; m.todo = null; m.walk = false; m.dir = dirFrom(PIP_AT[0] - m.x, PIP_AT[1] - m.y);
-  const s = QUEST.s; PIP.talk = {L: s >= 4 ? PIP_MAP.concat(PIP_BAIT) : s === 3 ? PIP_HEAL : s >= 2 ? PIP_WAIT : PIP_FIRST, i: 0, give: s === 1 ? 'qpip' : s === 3 ? 'qheal' : null, shop: s >= 4}; sfx('pip'); sayLine(PIP.talk.L[0]); }
+  const s = QUEST.s; PIP.talk = {L: s >= 7 ? PIP_DONE[Math.floor(Math.random() * PIP_DONE.length)].concat(PIP_BAIT) : s === 6 ? PIP_OPEN.concat(PIP_BAIT) : s === 5 ? PIP_ALL4.concat(PIP_BAIT) : s >= 4 ? PIP_MAP.concat(PIP_BAIT) : s === 3 ? PIP_HEAL : s >= 2 ? PIP_WAIT : PIP_FIRST, i: 0, give: s === 1 ? 'qpip' : s === 3 ? 'qheal' : null, shop: s >= 4}; sfx('pip'); sayLine(PIP.talk.L[0]); }
 function pipNext() { const T = PIP.talk; if (!T) return; if (sayTyping()) { sayFinish(); return; }   // (26 Nov) a tap while a line is still typing finishes it; the next tap is the next line
   if (++T.i < T.L.length) { sfx('pip'); sayLine(T.L[T.i]); return; } pipHush(); if (T.shop) baitOpen();
   if (T.give === 'qpip') qop('qpip').then(r => { if (r && r.got) itemGot('MOON SNIPS', SNIPS_ICON, '120,200,255'); }, e => wlSay(e.message, 'bad'));

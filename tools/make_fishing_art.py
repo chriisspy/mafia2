@@ -19,7 +19,10 @@ FISH_ORDER = ['boot', 'can', 'minnow', 'perch', 'carp', 'sunfish', 'trout', 'pik
               'bass', 'salmon', 'puffer', 'angler', 'sturgeon', 'blob', 'shark', 'sleepy', 'clown', 'star', 'finger', 'plug', 'sword',
               # 26 Nov: his new list + the Glimmer Koi. Nano Banana Pro's, cut by tools/make_new_fish.py (it writes these into pl/ and adds them to fish.png itself)
               'bream', 'flathead', 'mackerel', 'snapper', 'murraycod', 'tuna', 'barra', 'trolley', 'thong', 'singbass', 'cannon', 'hammer',
-              'duck', 'ravecrab', 'nessie', 'megtooth', 'kraken', 'glimkoi']
+              'duck', 'ravecrab', 'nessie', 'megtooth', 'kraken', 'glimkoi',
+              # 1 Dec (World Update 3): the Deep Ocean's fish, cut by tools/make_deep_fish.py (it writes these into pl/ and adds them to fish.png itself).
+              # The three Deep Ocean rods are NOT made here: run tools/make_deep_rods.py after this file, or their sheets and rods.json entries are lost.
+              'lantern', 'hatchet', 'squid', 'viper', 'gulper', 'vampsquid', 'oarfish', 'cement', 'isopod', 'alcaprawn', 'scarfish', 'dumbo', 'coel', 'mobydon']
 FLIP = {'minnow', 'cod', 'salmon'}                       # these two came out facing right
 
 def hard(im):                                  # no half see-through pixels
