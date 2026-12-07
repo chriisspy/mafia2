@@ -1391,17 +1391,19 @@ function tbPrep(src, x, o) { const w = src.width, h = src.height, c = mk(w, h), 
   return Object.assign({c, w, h, x: Math.round(x), bot, col, top, mast: tx}, o); }
 function tbPic() { const B = TOWN_BOAT, v = f => typeof av === 'function' ? av(f) : BUILD;
   if (tbMine()) { if (B.tide) return B.tide;   // (yours: nothing until she is baked, never the other ship first)
-    if (!B.tl) { B.tl = 1; swTideShot(24).then(c => { B.tide = tbPrep(c, 635 - c.width / 2, {cut: c.height - 34, base: 22, tag: [JETTY[0] - 20, B.y - 52]}); if (!BTD.q.length && !BTD.qOn && typeof swDrop === 'function') swDrop(); }, () => { setTimeout(() => { B.tl = 0; }, 5000); }); }   // (24: bow to the north; her packed strip let go again once she is drawn)
+    if (!B.tl) { B.tl = 1; swTideShot(24).then(c => { B.tide = tbPrep(c, 641 - c.width / 2, {cut: c.height - 34, base: 22, tag: [JETTY[0] - 20, B.y - 118]}); if (!BTD.q.length && !BTD.qOn && typeof swDrop === 'function') swDrop(); }, () => { setTimeout(() => { B.tl = 0; }, 5000); }); }   // (24: bow to the north; her packed strip let go again once she is drawn)
     return null; }
   if (B.img) return B.img;
-  if (!B.ld) { B.ld = 1; const im = new Image(); im.onload = () => { B.img = tbPrep(im, 580, {cut: im.height - 6, base: 12}); const P = B.img, tx = JETTY[0] - 20; let top = P.h; for (let X = tx - 18 - P.x; X <= tx + 18 - P.x; X++) { const c = P.col && P.col[X]; if (c != null && c >= 0 && c < top) top = c; } P.tag = [tx, B.y - P.h + top - 12];   /* (7 Dec, his call) over her stern and cabin, in line with the FISH tag */ };
+  if (!B.ld) { B.ld = 1; const im = new Image(); im.onload = () => { B.img = tbPrep(im, TB_PLANK.x0 + 24, {cut: im.height - 6, base: 12}); const P = B.img, tx = JETTY[0] - 20; let top = P.h; for (let X = tx - 18 - P.x; X <= tx + 18 - P.x; X++) { const c = P.col && P.col[X]; if (c != null && c >= 0 && c < top) top = c; } P.tag = [tx, B.y - P.h + top - 12];   /* (7 Dec, his call) over her stern and cabin, in line with the FISH tag */ };
     im.onerror = () => { B.ld = 0; console.warn('town boat: missing assets/townboat/ship.png'); }; im.src = 'assets/townboat/ship.png?v=' + v('assets/townboat/ship.png'); }
   return null; }
 function townBoatObj() { if (!XMAS) return null; const B = TOWN_BOAT;
   if (Math.abs(cam.x + cam.lw / 2 - 630) > 500 || Math.abs(cam.y + cam.lh / 2 - B.y) > 600) return null;
   const P = tbPic(); if (!P) return null; const t = performance.now(), bob = Math.round(Math.sin(t * .0026) * .8), bx = P.x, by = B.y - P.h - bob;
   if (bx > cam.x + cam.lw + 2 || by > cam.y + cam.lh + 2 || bx + P.w < cam.x - 2 || by + P.h < cam.y - 2) return null;
-  return {img: P.c, x: bx, y: by, base: B.y - P.base, after() {   // the water lapping round her: light foam pixels along her lowest edge only, drifting
+  const me = WL.me, onPl = me && me.loc < 0 && tbOnPlank(me, P);   // (crossing the plank: you draw over her, not under)
+  return {img: P.c, x: bx, y: by, base: onPl ? me.y - 1 : B.y - P.base, after() {   // the water lapping round her: light foam pixels along her lowest edge only, drifting
+    tbPlankDraw(P);
     const bt = P.bot, ph = Math.floor(t / 220), sx = X(bx), sy = Y(by); lx.fillStyle = '#e8f6ff';
     for (let c = 0; c < bt.length; c++) { const r = bt[c]; if (r < P.cut || (c + ph) % 4 === 0 || (c * 7 + ph) % 9 === 0) continue; lx.fillRect(sx + c, sy + r + 1, 1, 1); }
     lx.fillStyle = '#b9dcf5'; for (let c = 0; c < bt.length; c += 2) { const r = bt[c]; if (r < P.cut || (c + ph) % 3) continue; lx.fillRect(sx + c + 1, sy + r + 2, 1, 1); } }}; }
@@ -1414,10 +1416,33 @@ function townBoatGo() { const now = performance.now(), m = WL.me; if (!m || now 
   if (!OC.J) { wlSay('The sea is still loading.'); return; }
   const mine = tbMine() && !!TOWN_BOAT.tide;   // (she has to be the one you boarded)
   OC.going = true; Promise.all([seaArt(), mine ? swArt() : null]).then(() => { OC.going = false; if (WL.me && WL.me.loc < 0 && scene === scenes.town) { TOWN_BOAT.ride = mine; wlDoor(SEA); } }, () => { OC.going = false; wlSay('The sea is not loading. Try again.', 'bad'); }); }
-const townBoatAt = m => { const P = tbPic(); return !!P && m.loc < 0 && m.x > P.x + 3 && m.x < P.x + P.w - 3 && m.y < JETTY[1] - 1 && m.y > JETTY[1] - 16; };   // on the jetty, under her
+/* (7 Dec, his ask) THE GANGPLANK: "add a board that allows people to walk over the edge of the boat so they can board it. and pressing the boat walks the
+   person over that board to go to the deep seas, not walking on the jetty". A plank from the snow over the water gap onto her deck at the stern (the crate
+   that stood there was painted over with deck boards). Tap her, or walk right off the snow onto the plank: you walk to its end on the snow, then over it
+   onto her deck, then the ride out. No deep rod: you stop at the plank and the line above. */
+const TB_PLANK = {x0: 570};   // x0: its end on the snow (the town's walk mask stops at x 580); tbY: your feet along it (onto the big ship's stern deck, or the Black Tide's deck above her stern windows). It reaches TB_PLANK_IN px onto the deck
+const TB_PLANK_IN = 22, tbY = P => P && P === TOWN_BOAT.tide ? 366 : 397;
+const tbPlankEnd = P => P.x + TB_PLANK_IN;
+const tbOnPlank = (m, P) => m.x > TB_PLANK.x0 - 4 && m.x < tbPlankEnd(P) + 8 && Math.abs(m.y - tbY(P)) < 9;
+function tbPlankDraw(P) { const x0 = X(TB_PLANK.x0 - 4), x1 = X(tbPlankEnd(P) + 4), y0 = Y(tbY(P) - 4), w = x1 - x0, h = 6;
+  lx.fillStyle = 'rgba(16,30,70,.35)'; lx.fillRect(x0 + 2, y0 + h, w - 2, 2);   // its shadow on the water and the deck
+  lx.fillStyle = '#2a1a1e'; lx.fillRect(x0, y0, w, h);                              // the outline
+  lx.fillStyle = '#9b6338'; lx.fillRect(x0 + 1, y0 + 1, w - 2, h - 2);              // the wood
+  lx.fillStyle = '#c08350'; lx.fillRect(x0 + 1, y0 + 1, w - 2, 1);                  // the light along its top edge
+  lx.fillStyle = '#6e4226'; lx.fillRect(x0 + 1, y0 + h - 2, w - 2, 1);              // the dark along its bottom edge
+  for (let x = x0 + 5; x < x1 - 2; x += 6) lx.fillRect(x, y0 + 1, 1, h - 2); }     // the cleats across it
+let tbBoarding = false;
+function tbBoard(m) { const P = tbPic(); if (!P || tbBoarding || OC.going || WL.fading) return;
+  m.dir = 'right';
+  if (!seaRod()) { m.path = []; m.todo = null; m.walk = false; sfx('nope'); wlSay('You need a Titanium Rod or above to go to the Deep Seas', 'bad'); return; }
+  tbBoarding = true; const end = tbPlankEnd(P) + 6;   // over the plank (straight, not the walk mask), onto her deck, then away
+  m.path = [[TB_PLANK.x0 + 12, tbY(P)], [end, tbY(P)]]; m.todo = () => { tbBoarding = false; townBoatGo(); }; if (typeof netMove === 'function') netMove();
+  setTimeout(() => { tbBoarding = false; }, 6000); }
+const tbAtPlank = m => m.loc < 0 && m.x > TB_PLANK.x0 - 10 && m.x < TB_PLANK.x0 + 14 && Math.abs(m.y - tbY(tbPic())) < 8;   // on the snow at the plank's end
 { const g = southGate, tp = southTownTap;
-  southGate = (m, J) => { if (XMAS && J.y < -.5 && townBoatAt(m)) { townBoatGo(); return true; } return g(m, J); };
-  southTownTap = (m, x, y) => { const P = XMAS && tbPic(); if (P && x >= P.x && x < P.x + P.w && y > TOWN_BOAT.y - P.h && y < TOWN_BOAT.y + 1) { wlGo(m, clamp(x, JETTY[0] - 44, JETTY[0]), JETTY[1] - 4, () => { m.dir = 'back'; townBoatGo(); }); return true; } return tp(m, x, y); }; }
+  southGate = (m, J) => { if (XMAS && J.x > .5 && Math.abs(J.y) < .7 && tbAtPlank(m)) { tbBoard(m); return true; } return g(m, J); };
+  southTownTap = (m, x, y) => { const P = XMAS && tbPic(); if (P && ((x >= P.x && x < P.x + P.w && y > TOWN_BOAT.y - P.h && y < TOWN_BOAT.y + 1) || (x >= TB_PLANK.x0 - 4 && x < P.x && Math.abs(y - tbY(P)) < 8))) {
+      wlGo(m, TB_PLANK.x0, tbY(P), () => tbBoard(m)); return true; } return tp(m, x, y); }; }
 /* THE RIDE OUT ON YOUR BLACK TIDE: the usual ride (OC.cut) with her in the big ship's place. She is brought out of her berth to open water off the big ship,
    bow to the north, you at her wheel and sailing (OC.sail, the way you board her); the ride's camera, wake and anchor follow her (OC.cutS: her box) instead
    of the big ship, and when it ends you are sailing her. The next time you come out she is back at her berth (shipw.js swPlace). */
