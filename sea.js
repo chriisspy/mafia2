@@ -1288,13 +1288,13 @@ SEH.tap = (e, m, x, y) => {
   wlGo(m, x, y + 6); holdWalk(e, scenes.town, (x, y) => { const m = WL.me; if (m.loc === SEA && !m.ko && !OC.sail && !seaBusy()) wlGo(m, x, y + 6); });
   return true;
 };
-SEH.enter = was => { const m = WL.me; OC.in = true; $('#townHud').classList.remove('hall'); seaNet();   // the lake's kind of screen (fishing's own bar on the deck), not a hall's
+SEH.enter = was => { const m = WL.me; OC.in = true; $('#townHud').classList.remove('hall'); $('#townHud').classList.add('sea');   /* (7 Dec, his catch) sideways, the town's button column stays hidden at sea (index.html), not only while you may fish */ seaNet();   // the lake's kind of screen (fishing's own bar on the deck), not a hall's
   OC.sail = false; OC.hop = OC.dock = OC.dig = OC.pop = null; OC.fin = OC.bite = null; OC.daze = 0; OC.deepT = 0; OC.lp = null; OC.mode0 = OC.mode = null; OC.tgt = null; OC.wake.length = 0; OC.spray.length = 0; OC.camOk = false; OC.fishOn = false; OC.boat = OC.mine; seaMoorBoat(0); if (OC.sp) OC.sp.length = 0; OC.big = null; OC.birds = []; OC.flash = 0; OC.kick = 0; OC.R = null; OC.musForce = null; OC.musPin = null; OC.musNext = null; OC.slamH = null; OC.bigD = null; m.dir = 'back'; if (window.seaEnterHook) try { seaEnterHook(); } catch (e) {}
   if (!OC.noCut) cutStart(); OC.noCut = false; };
 // leaving, however it happens (the wheel, a door, the menu): nothing of the sea is left on the screen
 { const fr = scenes.town.frame; scenes.town.frame = function (dt, t) { const m = WL.me; if (OC.in && (!m || m.loc !== SEA)) seaOut(); return fr.call(this, dt, t); }; }
 function seaOut() { if (OC.in && SEA_TUNES.has(MUS.want)) { const m = WL.me; music(m && typeof AMETHYST !== 'undefined' && m.loc === AMETHYST ? 'seaCalm' : scene === scenes.town ? SCENE_TUNE.town : MUS.want); }   /* (2 Dec) the sea's music goes with it (the lake puts its own on; Amethyst Cay keeps the calm one) */
-  OC.in = false; OC.title = null; OC.sail = false; OC.hop = OC.dock = OC.dig = null; OC.fin = OC.bite = null; OC.daze = 0; OC.deepT = 0; OC.lp = null; OC.mode = null; if (OC.cut) { OC.cut = null; hallBars(false); } OC.fishOn = false; const b = $('#seaBtn'); b.classList.remove('on'); b.dataset.k = ''; $('#seaJump').classList.remove('on'); }
+  OC.in = false; $('#townHud').classList.remove('sea'); OC.title = null; OC.sail = false; OC.hop = OC.dock = OC.dig = null; OC.fin = OC.bite = null; OC.daze = 0; OC.deepT = 0; OC.lp = null; OC.mode = null; if (OC.cut) { OC.cut = null; hallBars(false); } OC.fishOn = false; const b = $('#seaBtn'); b.classList.remove('on'); b.dataset.k = ''; $('#seaJump').classList.remove('on'); }
 setInterval(() => { if (OC.in && scene !== scenes.town) seaOut(); }, 400);
 
 /* ---------- FISHING: the sea puts itself in fishing.js's list of places (deep: true = Deep Ocean casts) ----------

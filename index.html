@@ -784,7 +784,7 @@ h2 img.ic,h3 img.ic{vertical-align:-6px;margin-right:8px}
 #phone.land #townHud.tmini .tbtn img{margin:0!important}
 #phone.land #townHud.tmini #townStart{width:auto;padding:6px 12px 9px;font-size:16px;margin:0}
 #phone.land #townHud.tmini #townFold{position:static}
-#phone.land #townHud.tmini.hall .tpanel,#phone.land #townHud.tmini.lake .tpanel{display:none!important}   /* (his catch) never inside the South, the Tavern, the mine, the lake... */
+#phone.land #townHud.tmini.hall .tpanel,#phone.land #townHud.tmini.lake .tpanel,#phone.land #townHud.tmini.sea .tpanel{display:none!important}   /* (his catch) never inside the South, the Tavern, the mine, the lake... */
 #phone.land #townHud.tmini #townMafia{width:52px;height:52px;padding:0 0 6px!important;font-size:0!important;letter-spacing:0!important;gap:0;margin:0;display:flex;align-items:center;justify-content:center;flex:none}#phone.land #townHud.tmini #townMafia img{margin:0!important}
 #phone.land #townHud.tmini #townMafia[style*="none"]{display:none!important}
 /* (26 Nov, his notes) UPRIGHT: the town's buttons are the same small squares as the folded ones sideways, ALWAYS, in one row along the bottom
@@ -1618,7 +1618,7 @@ const hidden=s=>s.rar==='secret'&&!OWNED.has(s.id);   /* a secret thing is not l
 const OWNED=new Set(SKINS.filter(s=>s.rar==='common').map(s=>s.id).concat('r_classic')); // what this player has unlocked: the common outfits to start, the rest come from the Mafia case
 const ROLE_SPR={mafia:'mafia',doctor:'doctor',jester:'jester',detective:'detective'};
 const IMG={};
-const BUILD='12071608'; // changes every push, so phones never show an old picture from their cache
+const BUILD='12071622'; // changes every push, so phones never show an old picture from their cache
 document.getElementById('buildTag').textContent='v'+BUILD;
 /* (27 Nov 2026, his report: "sometimes when i join a world it goes black") whatever breaks is written, small, after the version number, so a screenshot of the corner says what it was */
 function errTag(where,e){try{const m=String(e&&e.message||e).slice(0,70),ln=((e&&e.stack||'').match(/:(\d+):\d+/)||[])[1]||'';if(errTag.last===where+m)return;errTag.last=where+m;document.getElementById('buildTag').textContent='v'+BUILD+' '+where+(ln?' '+ln:'')+' '+m;}catch(_){}} // which version this is, so an old cached copy is easy to spot
