@@ -24,9 +24,9 @@ const RODS=[
   {id:'gold',name:'Golden Rod',price:7500,ten:.72,reel:1.5,win:1.25,luck:3,range:1,pay:1.5,blurb:'The best lake rod. Fish sell for 1.5x.'},   /* (3 Dec, his calls: 'paying too much', the economy) pay 2.5 -> 2 -> 1.5 (below the Titanium Rod, 1.75), luck 3.5 -> 3 */
   /* WORLD UPDATE 3 (1 Dec 2026): the three rods that can fish the DEEP OCEAN (deep:1; the Golden Rod and below cannot). Only ever add at the end.
      cry = crystals it costs on top of the coins (his prices, 1 Dec), like the diamond pickaxe (mine.js): both are taken together, by the server (frod). */
-  {id:'titanium',name:'Titanium Rod',price:10000,ten:.64,reel:1.65,win:1.35,luck:4,range:1,pay:1.75,deep:1,blurb:'Strong enough for the Deep Ocean. Fish sell for 1.75x.'},   /* (3 Dec, his call) pay 2.5 -> 1.75 */
-  {id:'diamond',name:'Diamond Rod',price:25000,cry:5,ten:.56,reel:1.8,win:1.45,luck:4.5,range:1,pay:3,deep:1,blurb:'Cuts through the deep. Fish sell for 3x.'},
-  {id:'iridescent',name:'Iridescent Rod',price:40000,cry:10,ten:.48,reel:2,win:1.6,luck:5,range:1,pay:3.5,deep:1,blurb:'Nothing gets away. Fish sell for 3.5x.'}];
+  {id:'titanium',name:'Titanium Rod',price:10000,ten:.64,reel:1.65,win:1.35,luck:4,range:1,pay:1,deep:1,blurb:'Strong enough for the Deep Ocean.'},   /* (3 Dec, his call) pay 2.5 -> 1.75; (7 Dec, his call) no multiplier on the deep rods but the Diamond 1.5x and the Iridescent 2x */
+  {id:'diamond',name:'Diamond Rod',price:25000,cry:10,ten:.56,reel:1.8,win:1.45,luck:4.5,range:1,pay:1.5,deep:1,blurb:'Cuts through the deep. Fish sell for 1.5x.'},   /* (7 Dec, his call) crystals 5 -> 10, the Iridescent 10 -> 20 */
+  {id:'iridescent',name:'Iridescent Rod',price:40000,cry:20,ten:.48,reel:2,win:1.6,luck:5,range:1,pay:2,deep:1,blurb:'Nothing gets away. Fish sell for 2x.'}];
 /* the rod drawn in the hand of an outfit with no rod pictures, and the glint on its tip: [colour(s), one frame in this many] */
 const ROD_COL={twig:'#a36a35',oak:'#ba6c32',steel:'#96acd0',gold:'#eeb632',titanium:'#8fa3b8',diamond:'#bdf3ff',iridescent:'#d9b8ff'};
 const ROD_GLINT={gold:[['#fffbe0'],7],titanium:[['#e6f0fa'],11],diamond:[['#ffffff','#bdf3ff'],4],iridescent:[['#ff9ad5','#ffe98a','#9affc4','#8fd0ff','#d9b8ff'],4]};
@@ -267,7 +267,7 @@ const FISH_V={back:[0,-1],right:[1,0],left:[-1,0],front:[0,1]};
 function fishNear(m,face){face=face||'back';if(!m||m.ko)return null;const P=FISH_PLACES[m.loc];if(!P||!P.faces.includes(face))return null;const v=FISH_V[face],side=v[0]!==0,reach=P.reach(m,face),oy=side?-5:0;
   for(let d=6;d<=reach;d+=3)if(P.wet(m.x+v[0]*d,m.y+oy+v[1]*d)&&P.wet(m.x+v[0]*(d+6),m.y+oy+v[1]*(d+6)))return[m.x+v[0]*(d+5),m.y+oy+v[1]*(d+5)];return null;}
 function fishFace(m,pref){if(!m)return null;for(const f of[pref,m.dir,'back','right','left','front']){if(!FISH_V[f])continue;const nw=fishNear(m,f);if(nw)return{face:f,near:nw};}return null;}
-function fishStart(){const F=FISH,m=WL.me;if(F.on||!m||!fishHere(m))return;F.shark=0;F.on=true;F.held=false;F.press=false;F.bob=null;F.cand=null;F.hook=null;F.land=null;const ff=fishFace(m,F.want);F.want=null;if(!ff){F.on=false;wlSay('Stand at the edge of the water to fish.','bad');return;}F.near=ff.near;F.face=ff.face;F.px=m.x;F.py=m.y-8;m.dir=ff.face;m.walk=false;m.path=[];m.todo=null;
+function fishStart(){const F=FISH,m=WL.me;if(F.on||!m||!fishHere(m))return;F.shark=0;F.on=true;F.held=false;F.press=false;F.bob=null;F.cand=null;F.hook=null;F.land=null;const ff=fishFace(m,F.want);F.want=null;if(!ff){F.on=false;wlSay('Stand at the edge of the water to fish.','bad');return;}F.near=ff.near;F.face=ff.face;{const RD=fishRider(m);F.px=RD?RD[0]:m.x;F.py=(RD?RD[1]:m.y)-8;}m.dir=ff.face;m.walk=false;m.path=[];m.todo=null;
   $('#townHud').classList.add('fishing');paintCoins();fishPh('idle');sfx('open');netMove();}
 function fishStop(){const F=FISH;if(!F.on)return;F.on=false;F.moon=null;setTimeout(()=>{if(typeof netMove==='function')netMove();},0);F.held=false;F.bob=null;F.hook=null;F.land=null;if(F.cand){F.cand.st='swim';F.cand=null;}
   $('#townHud').classList.remove('fishing');fishSay('');$('#fishModal').classList.remove('on');$('#fishBookModal').classList.remove('on');}
@@ -287,7 +287,10 @@ addEventListener('keyup',e=>{if(e.code==='Space')FISH.held=false;});
 const fishLook=()=>PEOPLE[0].skin;   /* the outfit you are drawn in at the lake is your own (wlDraw), never a role costume: with looksLike(0) the outfit could change the moment you cast (21 Nov) */
 const fishUp=()=>(STACK[fishLook()]||{}).rod||0;   /* a 3D outfit (the UFO) has no rod pictures: it keeps its own look and the rod is drawn in front of it, held up at the rim */
 const fishSide=()=>FISH.face==='right'?1:FISH.face==='left'?-1:0;
-function fishTip(m){const F=FISH,c=fishCell(),sd=fishSide(),B=c!=null&&F.rods[fishLook()][KIT.rod+(sd?'-side':'')];if(B)return[m.x+(sd<0?-1:1)*B[c][0],m.y+B[c][1]];
+/* (7 Dec, his ask: fish from your boat and your ship at sea) A RIDER: a place may say you are drawn by something else (sitting in your boat, at a ship's wheel):
+   P.rider(m) = [x, y], where your feet would be if you stood there. Then only the rod, the line and the float are drawn here, from that spot; you stay in the place's own scene. */
+const fishRider=m=>{const P=FISH.P;return P&&P.rider?P.rider(m):null;};
+function fishTip(m){const F=FISH,R=fishRider(m);if(R)m={x:R[0],y:R[1]};const c=R?null:fishCell(),sd=fishSide(),B=c!=null&&F.rods[fishLook()][KIT.rod+(sd?'-side':'')];if(B)return[m.x+(sd<0?-1:1)*B[c][0],m.y+B[c][1]];
   const up=fishUp();if(F.face==='front')return F.ph==='charge'?[m.x-11+22*F.pow,m.y-34+5*F.pow-up]:[m.x-11,m.y-32-up];if(sd)return F.ph==='charge'?[m.x+sd*(16-24*F.pow),m.y-31+4*F.pow-up]:[m.x+sd*16,m.y-30-up];
   if(F.ph==='charge')return[m.x+11-22*F.pow,m.y-34+5*F.pow-up];if(F.ph==='fight'&&F.held)return[m.x-7+Math.round(Math.sin(F.fr*.02)*1),m.y-37-up];return[m.x+11,m.y-34-up];}
 /* which of this outfit's 9 fishing pictures to show (PixelLab's cast: 0 standing with the rod, 1-6 the swing back, 7-8 the throw; 8 = holding the line out).
@@ -314,8 +317,9 @@ function fishTick(dt,t,m){const F=FISH;F.fr=t;F.t+=dt;F.dip=Math.max(0,F.dip-dt*
   if(F.moon&&window.moonTick&&moonTick(dt,t,m,press))return;   /* the Glow Bait is on the hook (keystones.js): no fish, the Moon stone */
   if(F.ph==='idle'){if(press){if(F.P.deep&&!fishRod().deep){wlSay('You need a Titanium Rod.','bad');F.held=false;}else if(window.moonReady&&moonReady(m)){F.pow=0;F.pdir=1;fishPh('charge');}   /* Pip's Glow Bait is its own bait: it needs none of Joe's, and no room in the bag */else if(fishGlim()&&!fishNight()){wlSay('The Glimmer Bait only glows at night.','bad');F.held=false;}else if(!fishBait()){wlSay('No bait left. Fisherman Joe sells it.','bad');F.held=false;}else if(window.invAnyFish&&!invAnyFish()){wlSay('Backpack full','bad');F.held=false;}else{F.pow=0;F.pdir=1;fishPh('charge');}}}
   else if(F.ph==='charge'){F.pow+=F.pdir*dt*.85;if(F.pow>=1){F.pow=1;F.pdir=-1;}if(F.pow<=0){F.pow=0;F.pdir=1;}
-    const sd=fishSide(),ang=sd?clamp((F.py-(m.y-8))/95,-.62,.62):clamp((F.px-m.x)/95,-.62,.62);let R=38+F.pow*190*fishRod().range,tx,ty;   /* slide your finger across the way you face to swing the aim */
-    for(;;){if(sd){tx=m.x+sd*(8+Math.cos(ang)*R);ty=m.y-8+Math.sin(ang)*R;}else if(F.face==='front'){tx=m.x+Math.sin(ang)*R;ty=m.y+2+Math.cos(ang)*R;}else{tx=m.x+Math.sin(ang)*R;ty=m.y-12-Math.cos(ang)*R;}if(fishWet(tx,ty)||R<24)break;R-=4;}F.tg=[tx,ty];
+    const RD=fishRider(m),mc=RD?{x:RD[0],y:RD[1]}:m;   /* (7 Dec) in a boat or at a ship's wheel: aimed from where you sit */
+    const sd=fishSide(),ang=sd?clamp((F.py-(mc.y-8))/95,-.62,.62):clamp((F.px-mc.x)/95,-.62,.62);const Rt=38+190*fishRod().range,Rc=sd&&F.P&&F.P.deep&&cam.lw?Math.min(Rt,Math.max(90,cam.lw-48)):Rt;let R=38+F.pow*(Rc-38),tx,ty;   /* (7 Dec) at sea a cast to the side reaches no further than the phone is wide, so you and your float are both on the screen */   /* slide your finger across the way you face to swing the aim */
+    for(;;){if(sd){tx=mc.x+sd*(8+Math.cos(ang)*R);ty=mc.y-8+Math.sin(ang)*R;}else if(F.face==='front'){tx=mc.x+Math.sin(ang)*R;ty=mc.y+2+Math.cos(ang)*R;}else{tx=mc.x+Math.sin(ang)*R;ty=mc.y-12-Math.cos(ang)*R;}if(fishWet(tx,ty)||R<24)break;R-=4;}F.tg=[tx,ty];
     if(!F.held){if(F.pow<.06||!fishWet(tx,ty)){fishPh('idle');}else{fishUseBait(1);const tip=fishTip(m);F.bob={x:tip[0],y:tip[1],x0:tip[0],y0:tip[1],x1:tx,y1:ty,z:0,lx:tx,ly:ty};sfx('fish_cast');fishPh('fly');}}}
   else if(F.ph==='fly'){const k=Math.min(1,F.t/.55),B=F.bob;B.x=lerp(B.x0,B.x1,k);B.y=lerp(B.y0,B.y1,k);B.z=Math.sin(k*Math.PI)*34;
     if(k>=1){B.z=0;sfx('fish_plop');fishRipple(B.x,B.y,9,.8);fishRipple(B.x,B.y,5,.5);F.dip=1;F.lure=1+Math.random()*2.4;F.cand=null;
@@ -408,7 +412,7 @@ const fishHost=window.fishHost={
   /* THE OTHERS FISHING (his ask, 18 Nov; smoothed 19 Nov: "really snappy, it doesn't show them pulling in the line"). Only the phase and the
      float's spot come over the network, so each phase is played out here: the swing back, the cast flying out in an arc, the float bobbing
      with a ring now and then, the bite shaking it with a "!", the reel dragging a splashing fish in towards them, and the catch flying up. */
-  split(people,m){const F=FISH,dt=F.dtl||0,t=F.fr,me0=people.find(p=>p.e===m),rest=people.filter(p=>p!==me0),me=me0&&F.on?me0:null;if(me0&&!me)rest.push(me0);   /* fishing, you are drawn by drawMe and not in the sorted scene */
+  split(people,m){const F=FISH,dt=F.dtl||0,t=F.fr,me0=people.find(p=>p.e===m),rest=people.filter(p=>p!==me0),me=me0&&F.on&&!fishRider(m)?me0:null;if(me0&&!me)rest.push(me0);   /* fishing, you are drawn by drawMe and not in the sorted scene */
     const fishers=rest.filter(p=>p.e&&p.e.remote&&p.e.loc===m.loc&&(p.e.fish||p.e.fland));
     for(const p of fishers){const e=p.e,f=e.fish;if(f){p.dir=f.fc||'back';p.walk=false;}
       if(f){let V=e.fv;if(!V||V.ph!==f.ph||V.bx!==f.bx||V.by!==f.by){const o=V;V=e.fv={ph:f.ph,t:0,bx:f.bx,by:f.by,fx:o&&o.fx!=null&&f.ph==='fight'?o.fx:f.bx,fy:o&&o.fy!=null&&f.ph==='fight'?o.fy:f.by};}V.t+=dt;}
@@ -421,9 +425,10 @@ const fishHost=window.fishHost={
     for(const p of fishers)p.sh=sheetOf(p);
     return{me,rest:rest.filter(p=>!p.sh),fishers};},
   /* you, with the rod */
-  drawMe(me,m,t,hits){const F=FISH,B=F.bob;if(!me||!F.on)return;
-    const c=fishCell(),tip=fishTip(m),px=XP(m.x),py=YP(m.y);
-    if(c!=null){shadow(px,py,6,2,.28);const sh=IMG[fishKey()];if(fishSide()<0){lx.save();lx.translate(px,0);lx.scale(-1,1);lx.drawImage(sh,c*64,0,64,64,-32,py-56,64,64);lx.restore();}else lx.drawImage(sh,c*64,0,64,64,px-32,py-56,64,64);
+  drawMe(me,m,t,hits){const F=FISH,B=F.bob,R=fishRider(m);if((!me&&!R)||!F.on)return;
+    const c=R?null:fishCell(),tip=fishTip(m),px=XP(R?R[0]:m.x),py=YP(R?R[1]:m.y);
+    if(R){const fm={x:R[0],y:R[1]},fr=F.face==='front',hx=fishSide()?fm.x+fishSide()*5:fr?fm.x-8:fm.x+8,ry=fm.y-9;fishLine(X(hx),Y(ry),X(tip[0]),Y(tip[1]),'#3a2413');fishLine(X(hx)+1,Y(ry),X(tip[0])+1,Y(tip[1]),ROD_COL[KIT.rod]||ROD_COL.twig);}   /* a rider: the rod only (the boat draws you) */
+    else if(c!=null){shadow(px,py,6,2,.28);const sh=IMG[fishKey()];if(fishSide()<0){lx.save();lx.translate(px,0);lx.scale(-1,1);lx.drawImage(sh,c*64,0,64,64,-32,py-56,64,64);lx.restore();}else lx.drawImage(sh,c*64,0,64,64,px-32,py-56,64,64);
       const G=ROD_GLINT[KIT.rod];if(G&&Math.floor(t/110)%G[1]===0){lx.fillStyle=G[0][Math.floor(t/330)%G[0].length];lx.fillRect(X(tip[0])+(Math.floor(t/770)%3)-1,Y(tip[1])-1+(Math.floor(t/770)%2),1,1);}   /* the Golden Rod glints (and the three above it, each in its own light) */hits.set(me,{cx:px,top:py-36});}
     else{const fr=F.face==='front',hx=fishSide()?m.x+fishSide()*5:fr?m.x-8:m.x+8,ry=m.y-9-fishUp(),air=(STACK[fishLook()]||{}).hover>0||fr,rod=()=>{fishLine(X(hx),Y(ry),X(tip[0]),Y(tip[1]),'#3a2413');fishLine(X(hx)+1,Y(ry),X(tip[0])+1,Y(tip[1]),ROD_COL[KIT.rod]||ROD_COL.twig);};   /* (his note, 21 Nov) an outfit with no rod pictures of its own: the rod is drawn BEHIND them, so it comes out from behind the body like a held rod (in front it cut across them and looked like a bug). Only the hovering Alien keeps it in front, as he asked for that one (and anyone facing you, fishing down the screen) */if(!air)rod();const h=drawChar({...me,dir:F.face||'back',walk:false});if(h)hits.set(me,h);if(air)rod();}
     /* the line, the float, the fish on the end of it */
@@ -467,8 +472,17 @@ const fishHost=window.fishHost={
   leave(){fishStop();FISH.hud=0;$('#townHud').classList.remove('lake');$('#fishRodBtn').classList.remove('on');}};
 
 /* ---- drawing the lake: called for every frame you are there. The lake is fishHost's first user: it draws its own picture, ripple and trees ---- */
+/* (7 Dec, his note: "cant see where casted out when casting far in deep sea because of the camera. its restrictive right now") THE CAMERA ON A CAST.
+   What to look at while you fish, for a view lw x lh game pixels: the middle of you and what is out (the aim ring while you hold, where the float will
+   land while it flies, the float, the fish while you reel), pulled toward it only as far as it must so it stays on the screen, clear of the top bar
+   and of the stick at the bottom. null = nothing is out: the place's own camera. The lake and the Deep Ocean (sea.js) both use it. */
+function fishCamFocus(m,lw,lh){const F=FISH;if(!F.on||!m||!lw||!lh)return null;const B=F.bob,RD=fishRider(m);if(RD)m={x:RD[0],y:RD[1]};
+  const T=F.ph==='fight'&&F.hook?[F.hook.x,F.hook.y]:F.ph==='charge'&&F.tg?F.tg:B&&F.ph==='fly'?[B.x1,B.y1]:B&&F.ph!=='idle'?[B.x,B.y]:null;if(!T)return null;
+  const mx=Math.min(20,lw*.12),top=Math.min(60,lh*.16),bot=LAND?Math.min(44,lh*.16):lh*.3;
+  return[clamp((m.x+T[0])/2,T[0]-lw/2+mx,T[0]+lw/2-mx),clamp((m.y-14+T[1])/2,T[1]-lh/2+bot,T[1]+lh/2-top)];}
+window.fishCamFocus=fishCamFocus;
 function fishFrame(m,people,dt,t,H,img){const F=FISH;if(!F.lakeOn||!$('#townHud').classList.contains('lake')){F.lakeOn=1;F.cx=m.x;F.cy=m.y;lakeMask();}fishHost.tick(dt,t,m);fishHost.button(m);
-  const lhE=Hh()/Math.max(1,Math.round(VW()/190)),B=F.bob,foc=F.on?(B?[(m.x*2+B.x)/3,(m.y+B.y)/2+lhE*.02]:[m.x,m.y-lhE*.2]):[m.x,m.y-lhE*.08];
+  const lhE=Hh()/Math.max(1,Math.round(VW()/190)),B=F.bob,fc=F.on?fishCamFocus(m,cam.lw,cam.lh):null,foc=fc||(F.on?(B?[(m.x*2+B.x)/3,(m.y+B.y)/2+lhE*.02]:[m.x,m.y-lhE*.2]):[m.x,m.y-lhE*.08]);   /* (7 Dec) a far cast: fishCamFocus */
   F.cx+=(foc[0]-F.cx)*Math.min(1,dt*3);F.cy+=(foc[1]-F.cy)*Math.min(1,dt*3);
   view(img,F.cx,F.cy,190,{hi:true,void:'#dfeefc'});   /* (24 Nov, his ask) never past the bottom of the lake picture. 25 Nov: the lake is wider than a phone now, so the camera follows you sideways too and stops at each edge (view() clamps it) */
   if(!F.propsOk)lakeMask();const objs=lakeObjs(m,dt);
@@ -519,14 +533,15 @@ function stallObj(){const J=FISH.joe;if(J&&!SP.joe&&IMG['fish/joe'])SP.joe={fron
     drawChar({name:'joe',dir:'front',x:STALL.x+J.x,y:STALL.y+J.y,t:performance.now(),phase:900,noShadow:true});lx.drawImage(IMG['fish/stallf'],X(STALL.x),Y(STALL.y));}};}
 const stallSolid=(px,py)=>px>STALL.x+19&&px<STALL.x+105&&py>STALL.y+70&&py<STALL.y+STALL.foot+1;
 const stallHit=(x,y)=>x>STALL.x+12&&x<STALL.x+106&&y>STALL.y+12&&y<STALL.y+STALL.foot+3;
+{const st=document.createElement('style');st.textContent='#joeRods .jgrp{margin:8px 0 0;letter-spacing:1px}#joeRods .jgrp.deep{margin-top:14px;padding-top:10px;border-top:3px solid #9cc3f2}';document.head.appendChild(st);}
 function joeOpen(){const now=performance.now();if(now-(STALL.t||0)<900||document.querySelector('.modal.on'))return;const m=WL.me;if(m){m.path=[];m.todo=null;m.walk=false;m.dir='back';}
   joeUI();$('#joeModal').classList.add('on');sfx('open');}
 function joeUI(){const worth=KIT.bag.reduce((a,b)=>a+fishPay(b[2]),0),free=!LAB&&KIT.bait<=0&&coins<BAIT_PRICE&&!KIT.bag.length;
   $('#joeBag').innerHTML=KIT.bag.length?KIT.bag.map(b=>`<canvas width="48" height="32" data-i="${b[0]}"></canvas>`).join(''):'<div class="small">Your bag is empty. Go and catch something.</div>';
   document.querySelectorAll('#joeBag canvas').forEach(c=>fishPic(c,+c.dataset.i,1));
   $('#joeBagN').textContent=KIT.bag.length+' fish';$('#joeSell').disabled=!KIT.bag.length;$('#joeSell').innerHTML=KIT.bag.length?'Sell all · '+ic('coin',2)+' '+worth+((fishRod().pay||1)>1?' ('+fishRod().pay+'x)':''):'Nothing to sell';
-  $('#joeRods').innerHTML=RODS.map(r=>{const own=KIT.rods.includes(r.id),on=KIT.rod===r.id;
-    return `<div class="jrod${on?' on':''}"><img class="jimg" src="assets/fishing/rod-${r.id}.png?v=${BUILD}" alt=""><div class="jt"><b>${r.name}</b><div class="small">${r.blurb}</div></div><button class="btn${own?'':' go'}" data-r="${r.id}"${on||(!own&&(coins<r.price||(r.cry&&fishCry()<r.cry)))?' disabled':''}>${on?'In use':own?'Use':ic('coin',2)+' '+r.price+(r.cry&&typeof cryImg==='function'?'<br>'+cryImg(2)+' '+r.cry:'')}</button></div>`;}).join('');   /* a rod that costs crystals too shows both, and is grey while you are short of either */
+  $('#joeRods').innerHTML=RODS.map((r,i)=>{const own=KIT.rods.includes(r.id),on=KIT.rod===r.id,grp=!i?'<div class="small jgrp"><b>LAKE RODS</b></div>':r.deep&&!RODS[i-1].deep?'<div class="small jgrp deep"><b>DEEP SEA RODS</b></div>':'';   /* (7 Dec, his ask) the lake rods and the deep sea rods in two groups */
+    return grp+`<div class="jrod${on?' on':''}"><img class="jimg" src="assets/fishing/rod-${r.id}.png?v=${BUILD}" alt=""><div class="jt"><b>${r.name}</b><div class="small">${r.blurb}</div></div><button class="btn${own?'':' go'}" data-r="${r.id}"${on||(!own&&(coins<r.price||(r.cry&&fishCry()<r.cry)))?' disabled':''}>${on?'In use':own?'Use':ic('coin',2)+' '+r.price+(r.cry&&typeof cryImg==='function'?'<br>'+cryImg(2)+' '+r.cry:'')}</button></div>`;}).join('');   /* a rod that costs crystals too shows both, and is grey while you are short of either */
   $('#joeBaitN').textContent=LAB?'99':KIT.bait;$('#joeBait').disabled=!free&&coins<BAIT_PRICE;$('#joeBait').innerHTML=free?FISH_BAIT_IMG+' Take 5 on the house':FISH_BAIT_IMG+' x'+BAIT_PACK+' · '+ic('coin',2)+' '+BAIT_PRICE;$('#joeBait').dataset.free=free?'1':'';
   paintCoins();}
 $('#joeX').onclick=()=>{$('#joeModal').classList.remove('on');STALL.t=performance.now();sfx('close');};

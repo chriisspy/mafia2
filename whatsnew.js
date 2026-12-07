@@ -110,7 +110,7 @@
       more: () => `<div class="wnShow wnLoot"><div><span class="pic">${icn('boat', 3)}</span>SHIP</div><div><span class="pic">${big(tag(), 3)}</span>TITLE</div>`
         + `<div><span class="pic">${icn('civilian', 3)}</span>CABIN</div><div><span class="pic">${icn('shirt', 3)}</span>OUTFITS</div></div>`},
     {t: 'CHANGES', ic: null, p: '',
-      more: () => [[rodIc(2), '<b>Golden Rod</b> fish sell for 1.5x, <b>Titanium Rod</b> for 1.75x.'],
+      more: () => [[rodIc(2), '<b>Golden Rod</b> fish sell for 1.5x. Deep rods: <b>Diamond Rod</b> 1.5x, <b>Iridescent Rod</b> 2x.'],
         [cryImg(2), '<b>Crystals</b> are rarer in the mine, except on level 10.'],
         [icn('hammer', 2), 'The <b>Blacksmith</b> pays 1.25x. 100 chunks minimum, and bigger jobs take longer.'],
         [`<img src="assets/items/barrel.png?v=${ver('assets/items/barrel.png')}" width="26" height="34" alt="">`, 'More <b>barrels</b> to loot on the islands.']]

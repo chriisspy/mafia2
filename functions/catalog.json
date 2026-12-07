@@ -1,5 +1,5 @@
 {
- "made": "2026-12-02T23:53:51.391Z",
+ "made": "2026-12-07T04:13:39.016Z",
  "skins": [
   {
    "id": "brownhair",
@@ -478,7 +478,7 @@
    "id": "titanium",
    "price": 10000,
    "luck": 4,
-   "pay": 1.75,
+   "pay": 1,
    "range": 1,
    "deep": 1
   },
@@ -486,18 +486,18 @@
    "id": "diamond",
    "price": 25000,
    "luck": 4.5,
-   "pay": 3,
+   "pay": 1.5,
    "range": 1,
-   "cry": 5,
+   "cry": 10,
    "deep": 1
   },
   {
    "id": "iridescent",
    "price": 40000,
    "luck": 5,
-   "pay": 3.5,
+   "pay": 2,
    "range": 1,
-   "cry": 10,
+   "cry": 20,
    "deep": 1
   }
  ],

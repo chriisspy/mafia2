@@ -232,6 +232,44 @@ SFX.sea_bite = () => { hiss(.6, {vol: .11, lp: 1600, att: .02}); tone(92, .26, {
 SFX.sea_thrash = () => { hiss(.22, {vol: .06, bp: 1200, att: .02}); };
 
 /* ---------- THE BOAT: how it moves (you), and how the others' boats are shown ---------- */
+/* ---------- SHIPS ARE SOLID (7 Dec 2026, his ask: "lets also add collision with pirate ships/other ships in the game that can lower the ships health slightly.
+   you shouldnt be able to just sail through other ships"). Every vessel drawn last frame (seaBoatObjs notes it in SEA_SEEN: your boats where you tied them,
+   Blight's ship at the cove, the Black Tide at Rot, other players' boats) and every live hunter (naval.js NV.foes; Isla's Red Widow too) is a capsule along her
+   length: bow to stern, as wide as her hw, across squashed SEA_SQ the way she is drawn. Your boat is pushed out of any she overlaps (through clear water:
+   seaSlide; a hunter takes half the push), loses the part of her way that went into it and slides on along it. A knock over SEA_RAM.v: a thud, spray where
+   they met, the picture shakes a little. In a fight in her (pq 8) her hull takes a little (NV.hp, never under 1 from a knock; a hard one may leave a spot:
+   nrHit) and a hunter takes a little too (Pete's Iron Ram: more to him, less to you; Isla: "No ramming", so she only bumps). Other players: pushed apart only. */
+const SEA_RAM = {v: 28, cool: 700, me: .06, him: .1, cap: 8, ramMe: .5, ramHim: 2};   // (a knock's harm: 2 + over-the-threshold speed x me / him, at most cap / 1.5 x cap; a cannonball is 6-8 to you, 20 to him)
+let SEA_SEEN = [], SEA_SEEN_N = [];
+function seaSeen(B, rider) { if (!B || ((OC.sail || OC.dock) && B === OC.boat) || SEA_SEEN_N.some(o => o.B === B)) return; SEA_SEEN_N.push({B, pl: !!(B.pl || (rider && rider.e && rider.e.remote))}); }
+const seaSeenFlip = () => { const o = SEA_SEEN; SEA_SEEN = SEA_SEEN_N; SEA_SEEN_N = o; o.length = 0; };
+// her capsule in unsquashed numbers (y / SEA_SQ): the line down her middle and its radius
+function seaCap(B, V) { const c = Math.cos(B.a), s = Math.sin(B.a), r = V.hw, f = Math.max(0, V.bow - r), b = Math.max(0, V.stern - r), y = B.y / SEA_SQ; return [B.x + c * f, y + s * f, B.x - c * b, y - s * b, r]; }
+// the nearest two points of two lines
+function seaSegNear(a, b) { const ux = a[2] - a[0], uy = a[3] - a[1], vx = b[2] - b[0], vy = b[3] - b[1], rx = a[0] - b[0], ry = a[1] - b[1], A = ux * ux + uy * uy, E = vx * vx + vy * vy, F = vx * rx + vy * ry; let s = 0, t = 0;
+  if (A > 1e-6 || E > 1e-6) { if (A <= 1e-6) t = clamp(F / E, 0, 1); else { const C = ux * rx + uy * ry; if (E <= 1e-6) s = clamp(-C / A, 0, 1); else { const Bd = ux * vx + uy * vy, den = A * E - Bd * Bd; s = den > 1e-9 ? clamp((Bd * F - C * E) / den, 0, 1) : 0; t = (Bd * s + F) / E; if (t < 0) { t = 0; s = clamp(-C / A, 0, 1); } else if (t > 1) { t = 1; s = clamp((Bd - C) / A, 0, 1); } } } }
+  return [a[0] + ux * s, a[1] + uy * s, b[0] + vx * t, b[1] + vy * t]; }
+function seaShipBump(B, V) { if (B.lock || OC.cut || OC.dock) return; const nv = typeof NV !== 'undefined', L = SEA_SEEN.filter(o => o.B !== B);
+  if (nv) for (const H of NV.foes) if (!H.sink && !(H.fog > 0) && VES[H.k]) L.push({B: H, foe: 1});
+  if (!L.length) return; const now = performance.now(), Rb = Math.max(V.bow, V.stern);
+  for (const o of L) { const H = o.B, Vh = ves(H), Rh = Math.max(Vh.bow, Vh.stern); if (Math.abs(H.x - B.x) > Rb + Rh + 2 || Math.abs(H.y - B.y) > (Rb + Rh) * SEA_SQ + 2) continue;
+    const ca = seaCap(B, V), cb = seaCap(H, Vh), q = seaSegNear(ca, cb), dx = q[0] - q[2], dy = q[1] - q[3], d = Math.hypot(dx, dy), pen = ca[4] + cb[4] - d; if (pen <= 0) continue;
+    let nx, ny; if (d > 1e-3) { nx = dx / d; ny = dy / d; } else { nx = -Math.sin(H.a); ny = Math.cos(H.a); if ((B.x - H.x) * nx + (B.y - H.y) / SEA_SQ * ny < 0) { nx = -nx; ny = -ny; } }   // (lying exactly along her: out to the side you are on)
+    const c = Math.cos(B.a), s = Math.sin(B.a), hv = H.v || 0, vax = c * B.v, vay = s * B.v / SEA_SQ, vin = -((vax - Math.cos(H.a) * hv) * nx + (vay - Math.sin(H.a) * hv / SEA_SQ) * ny);
+    // out of her: the whole push yours (a hunter takes half; pinned against land, he takes the rest)
+    const p = pen + .25, mine = o.foe ? .5 : 1, got = seaSlide(B, V, nx * p * mine, ny * p * mine * SEA_SQ);
+    if (o.foe) { const rest = p * (1 - mine * got); seaSlide(H, Vh, -nx * rest, -ny * rest * SEA_SQ); }
+    if (vin <= 0) continue;   // (already parting)
+    const wx = vax + nx * vin, wy = vay + ny * vin; B.v = Math.max(0, wx * c + wy * SEA_SQ * s); if (o.foe) H.v = Math.max(0, hv * .6);   // her way into the other one is gone: what is left slides her along it
+    if (vin < SEA_RAM.v || now < (B.ramT || 0)) continue; B.ramT = now + SEA_RAM.cool; OC.tgt = null;
+    const cx = (q[0] + q[2]) / 2, cy = (q[1] + q[3]) / 2 * SEA_SQ, big = V.big && Vh.big;
+    sfx('sea_bump'); seaSpray(cx, cy); if (vin > 60) seaSpray(cx + nx * 4, cy + ny * 3); if (nv) NV.kick = Math.max(NV.kick || 0, clamp(vin / 170, .2, big ? .7 : .5));
+    if (big && vin > 50 && typeof nvSplinters === 'function') nvSplinters(cx, cy, 10, vin > 100 ? 7 : 4);
+    if (o.pl || !o.foe || !nv || typeof PQ === 'undefined' || B !== PQ.ship || typeof nvS !== 'function' || nvS() < 8 || H.kind === 'isla') continue;
+    const ram = !!(window.peteHas && peteHas('ram')), k = vin - SEA_RAM.v, K = NAV.kinds[NV.kind] || NAV.kinds.sloop;   // A FIGHT IN HER: both hulls take a little
+    NV.hp = Math.max(1, NV.hp - Math.min(SEA_RAM.cap, 2 + k * SEA_RAM.me) * (ram ? SEA_RAM.ramMe : 1)); if (vin > 60 && typeof nrHit === 'function') try { nrHit(B, {x: cx, y: cy, heavy: vin > 110}, false); } catch (e) {}
+    H.hp -= Math.min(SEA_RAM.cap * 1.5, 2 + k * SEA_RAM.him) * (ram ? SEA_RAM.ramHim : 1); H.flash = .2; if (NV.encT < K.min + .5) H.hp = Math.max(1, H.hp);   // (never all sunk under the server's shortest fight, as with a ball)
+    if (H.hp <= 0 && typeof nvSinkHim === 'function') nvSinkHim(H); } }
 function boatStep(m, dt) {
   const B = OC.boat, V = ves(B), J = JOY.on && JOY.m > .18 ? JOY : null; let want = null, thr = 0;
   if (!B.lock && seaUnstick(B, V, dt)) { m.x = B.x; m.y = B.y; m.walk = false; m.path = []; m.todo = null; OC.tgt = null; seaTrail(B, dt); return; }   // (2 Dec) on land: eased back out first
@@ -262,6 +300,7 @@ function boatStep(m, dt) {
     if (lose > .7 && B.v > 45 && !(now < (B.bumpT || 0))) { B.bumpT = now + 700; sfx('sea_bump'); seaSpray(B.x + c * (V.bow - 1), B.y + s * (V.bow - 1) * .6); B.v *= .35; }
     B.v *= 1 - Math.min(1, dt * 7) * lose; if (lose > .85) OC.tgt = null; }
   if (ek > .82) { const p = (ek - .82) / .18 * 34 * dt; seaSlide(B, V, -E.nx * p, -E.ny * p); }   // (deep in it: drawn gently back out)
+  seaShipBump(B, V);   // (7 Dec) other ships are solid
   { const Wg = B.wg;   // WEDGED: the stick (or a tap) pushing, the land in the way, and over .4 s she has got nowhere (net: a jiggle on the spot is nowhere too)
     if (want == null || thr <= .25 || !Wg) B.wg = {x: B.x, y: B.y, a: B.a, t: 0, blk: 0};
     else { Wg.t += dt; if (pr < .5 || tr < 1) Wg.blk += dt;
@@ -428,7 +467,8 @@ function seaBtnTick(m) {
       else if (Math.hypot(m.x - (SHIP_AT[0] + S.wheel[0]), m.y - (SHIP_AT[1] + S.wheel[1])) < 15) k = 'home'; } }
   if (b.dataset.k !== k) { b.dataset.k = k; if (k) { rndIcon(b, k === 'home' ? 'anchor' : 'boat'); b.title = k === 'home' ? 'Sail home' : 'Boat'; } }
   rndShow(b, !!k); rndShow(j, jump);
-  if (k || jump) { const f = $('#fishRodBtn'); if (f && f.classList.contains('on')) f.classList.remove('on'); }
+  { const f = $('#fishRodBtn'), jb = parseFloat($('#joy').style.bottom); if (f && f.classList.contains('on') && jb === jb) {   // (7 Dec) fishing from anywhere at sea: the rod button sits ABOVE any other round button there (boat, jump in, the wheel...), never hidden by it
+      const top = [...document.querySelectorAll('#phone .rndBtn.on')].filter(q => q !== f && q.offsetParent).reduce((a, q) => Math.max(a, parseFloat(getComputedStyle(q).bottom) + 92), jb + 23), v = top + 'px'; if (f.style.bottom !== v) f.style.bottom = v; } }
 }
 setInterval(() => { const b = $('#seaBtn'), j = $('#seaJump'); if (b && (b.classList.contains('on') || j.classList.contains('on')) && (scene !== scenes.town || !WL.me || WL.me.loc !== SEA)) { b.classList.remove('on'); b.dataset.k = ''; j.classList.remove('on'); } }, 400);
 
@@ -510,6 +550,7 @@ function seaBigText(txt, cx, y, sc, col, edge) { const w = (txt.length * 4 - 1) 
 
 /* ---------- a boat in the scene: the stack's picture for its angle (baked once an angle, kept), whoever is in it, and its near side over their feet ---------- */
 function seaBoatObjs(out, B, t, rider, ph) {   // (2 Dec) it rides the real swell under it (bob) and its bow pitches with it (P.p: a stepped tilt, seaPD)
+  seaSeen(B, rider);   // (7 Dec) every vessel drawn is solid to yours (seaShipBump)
   const P = seaHull(B, t); if (!P) return; const {V, N, ai, im, cy, ox, bob, p, dir} = P;
   const ws = seaWaterSh(im);   // (QA, 2 Dec) her shadow on the water: the hull no longer ends on one clean line as if pasted on; it rides up and down over it with the swell
   out.push({img: SEA_BLANK, x: 0, y: 0, base: B.y - .3, after() { if (ws) lx.drawImage(ws, XP(B.x) - ox, YP(B.y) - cy + 2); seaPD(im, 0, 0, im.width, im.height, XP(B.x) - ox, YP(B.y) - cy - bob, p, dir); if (V.over) V.over(B, bob, t); }}); seaHullWater(out, B, t, P);
@@ -1154,7 +1195,8 @@ function seaObjs(m, dt, t, sway, cut) {
   return out;
 }
 SEH.frame = (m, people, dt, t, H) => {
-  const s = OC.ship, C = OC.cut, deck = !OC.sail && !seaBusy() && seaOnShip(m), host = window.fishHost && typeof FISH_PLACES !== 'undefined' && FISH_PLACES[SEA] ? fishHost : null;
+  seaSeenFlip();
+  const s = OC.ship, C = OC.cut, fz = seaFishCtx(m), host = window.fishHost && typeof FISH_PLACES !== 'undefined' && FISH_PLACES[SEA] ? fishHost : null;   // (7 Dec) fz: where you may fish from here (seaFishCtx)
   if (C) cutTick(dt); const cut = OC.cut; seaDepthEnsure(); seaWeather(m, dt); seaMusPick(dt);
   if (OC.lp && !OC.sail && !seaBusy() && !cut) seaSlow(m);   // (1 Dec) in the water you go slower: what you moved this frame is cut back
   if (OC.bite) seaBiteTick(m, dt);
@@ -1163,14 +1205,16 @@ SEH.frame = (m, people, dt, t, H) => {
   if (OC.hop) { OC.hop.t += dt; if (OC.hop.t >= OC.hop.d) { const h = OC.hop; OC.hop = null; h.end(); } }
   /* ---- FISHING OFF THE SHIP (fishing.js fishHost): only while you are on foot on the deck. The order is the host's own (see fishing.js):
      tick, button | our water | drawWater | split | drawMe | drawScene(rest) | drawOthers. Stepping off the deck (your boat, the wheel) puts the rod away. ---- */
-  if (host && deck) { OC.fishOn = true; try { host.tick(dt, t, m); host.button(m); } catch (e) {} } else if (OC.fishOn && !(typeof FISH !== 'undefined' && FISH.on && seaOnShip(m))) seaLeaveDeck();
+  if (host && fz) { OC.fishOn = true; try { host.tick(dt, t, m); host.button(m); } catch (e) {} } else if (OC.fishOn) seaLeaveDeck();
+  if (fz === 'boat' && typeof FISH !== 'undefined' && FISH.on) { const B = OC.boat; B.v = 0; B.av = 0; OC.tgt = null; OC.auto = null; }   // (fishing from a boat or a ship: she lies still)
   // the camera: on foot it holds you; at sea it looks a little ahead of the bow, more the faster you go; fishing, it leans to the float
   let fx = m.x, fy = m.y + (LAND ? 2 : 24);
   let zoom = 1;
   if (cut) { const a = ease(ramp(cut.t, 0, 2.4)), b = ease(ramp(cut.t, CUT_T - 2.9, CUT_T - 1.05)); { const S0 = Math.max(1, Math.round(VW() / 190)); zoom = lerp(Math.max(.5, (S0 - 1) / S0), 1, b); }   // pulled right back: the whole ship and the sea she is crossing; she drives up into the picture; then in, down her deck, to you
     fx = lerp(s.x + s.w / 2, m.x, b); fy = lerp(lerp(s.y - 170, s.y + s.h * .5, a), m.y + (LAND ? 2 : 24), b); }
+  else if (fz === 'boat' && typeof FISH !== 'undefined' && FISH.on && window.fishCamFocus && fishCamFocus(m, cam.lw, cam.lh)) { const c = fishCamFocus(m, cam.lw, cam.lh); fx = c[0]; fy = c[1]; }   // (7 Dec) fishing from a boat: the far-cast camera too
   else if (OC.sail || OC.dock) { const B = OC.boat, a = Math.min(1, Math.abs(B.v) / ves(B).vmax) * 56; fx = B.x + Math.cos(B.a) * a; fy = B.y + Math.sin(B.a) * a + (LAND ? 0 : 14) - (ves(B).big ? 46 : 0); }   // (a big ship: a little higher, for her masts (2 Dec: 1.6x taller))
-  else if (typeof FISH !== 'undefined' && FISH.on && FISH.bob) { fx = (m.x * 2 + FISH.bob.x) / 3; fy = (m.y + FISH.bob.y) / 2 + 12; }
+  else if (typeof FISH !== 'undefined' && FISH.on && window.fishCamFocus && fishCamFocus(m, cam.lw, cam.lh)) { const c = fishCamFocus(m, cam.lw, cam.lh); fx = c[0]; fy = c[1]; }   // (7 Dec, his note: a far cast went off the screen) the camera goes out to the float and back (fishing.js)
   { const V = (OC.sail || OC.dock) && !cut ? ves(OC.boat) : null, S0 = Math.max(1, Math.round(VW() / 190)); let want = V && V.view ? Math.min(1, VW() / (V.view * S0)) : 1;   // A BIG SHIP FITS ON THE SCREEN: pulled back while you sail her (V.view = the width of sea she wants), eased in and out
     if (V && !V.view) { const k = Math.abs(OC.boat.v) / V.vmax; if (k > .78) OC.zFast = true; else if (k < .5) OC.zFast = false; } else OC.zFast = false;   // (2 Dec) flat out: pulled back a touch
     want *= OC.zFast ? .92 : 1;
@@ -1179,9 +1223,10 @@ SEH.frame = (m, people, dt, t, H) => {
        or 1.44 on a computer, 2.9 on a phone): uneven, doubled columns all over the sea and the ship. Out at sea the scale is a WHOLE number now (the
        nearest that still fits her, a little hysteresis so it never flickers between two); it steps, it does not glide. The ride out keeps its glide. */
     if (!cut) { const raw = S0 * zoom + .2, cur = OC.si || 0; if (!cur || Math.abs(raw - cur) > .75 || (raw >= S0 && cur < S0)) OC.si = Math.max(1, Math.min(S0, Math.round(raw))); zoom = OC.si / S0; } }
-  if (window.seaCam) try { const c = seaCam(fx, fy, m); if (c) { fx = c[0]; fy = c[1]; } } catch (e) {}   // (pirate.js: its cutscenes look somewhere else; OC.shx / OC.shy = a shake)
+  if (window.seaCam) try { const c = seaCam(fx, fy, m); if (c) { fx = c[0]; fy = c[1]; } } catch (e) {}
+  if (fz && typeof FISH !== 'undefined' && FISH.on && window.fishCamFocus) { const c = fishCamFocus(m, cam.lw, cam.lh); if (c) { fx = c[0]; fy = c[1]; } }   // (7 Dec) a cast out: the float stays in view, whatever else holds the camera (her deck walk)   // (pirate.js: its cutscenes look somewhere else; OC.shx / OC.shy = a shake)
   if (!OC.camOk || Math.hypot(fx - OC.cx, fy - OC.cy) > 420) { OC.cx = fx; OC.cy = fy; OC.camOk = true; }
-  const ck = cut ? 1 : Math.min(1, dt * (OC.sail ? 3.2 : 9)); OC.cx += (fx - OC.cx) * ck; OC.cy += (fy - OC.cy) * ck;
+  const ck = cut ? 1 : Math.min(1, dt * (OC.sail ? 3.2 : typeof FISH !== 'undefined' && FISH.on ? 3.5 : 9)); OC.cx += (fx - OC.cx) * ck; OC.cy += (fy - OC.cy) * ck;
   { const R = OC.R || 0, B = OC.boat; OC.kick = Math.max(0, (OC.kick || 0) - dt * 4);   // (2 Dec) the camera rides the swell a little with you (never more than a couple of pixels), and jolts when a wave slams the bow
     const sw = (OC.sail || OC.dock) && !cut ? seaSwellH(B.x, B.y, t, true) * (.7 + R * 1.1) + Math.sin(t * .013) * OC.kick * .6 : 0; OC.csw = (OC.csw || 0) + (sw - (OC.csw || 0)) * Math.min(1, dt * 4);
     seaView(OC.cx + (OC.shx || 0) + Math.sin(t * .0007) * R * .8, OC.cy + (OC.shy || 0) + OC.csw, zoom); }
@@ -1191,30 +1236,31 @@ SEH.frame = (m, people, dt, t, H) => {
     if (A && A.ok && I.x < cam.x + cam.lw && I.y < cam.y + cam.lh && I.x + I.w > cam.x && I.y + I.h > cam.y) { lx.drawImage(A.img, I.x - cam.x, I.y - cam.y); seaShoreDraw(I, A, t); } }
   const sway = cut ? Math.round(cutPitch(cut)) : clamp(Math.round(seaSwellH(s.x + s.w / 2, s.y + s.h / 2, t, true) * (.8 + (OC.R || 0) * .8)), -1, 2);   // the swell under her (2 Dec: the real one, seaSwellH): the ship, and everyone on her, rise and fall together (under way she pitches, cutPitch)
   seaFoam(dt); if (cut) cutBow(t); else { seaShark(m, dt, t, OC.mode); seaSlam(dt, t); }
-  if (host && deck) try { host.drawWater(t); } catch (e) {}
+  if (host && fz) try { host.drawWater(t); } catch (e) {}
   // who is in a boat: you (or mid-hop), and every other player whose phone says they are sailing
   const objs = seaObjs(m, dt, t, sway, cut), me = people.find(p => p.e === m); seaSharkObjs(objs, t);
   SEA_NOPET.length = 0; if ((OC.sail || OC.dock || OC.hop || OC.bite || OC.mode === 'swim') && m.pf) SEA_NOPET.push(m.pf);   // (and while you swim)
   for (const p of people) { const e = p.e;
     if (e === m) { if (OC.hop) { const h = OC.hop, k = Math.min(1, h.t / h.d); p.x = lerp(h.from[0], h.to[0], k); p.y = lerp(h.from[1], h.to[1], k); p.lift = (p.lift || 0) + Math.sin(k * Math.PI) * 11 + (h.out ? 3 * (1 - k) : 3 * k); p.walk = false; p.sortY = Math.max(h.from[1], h.to[1]) + 1; p.dir = dirFrom(h.to[0] - h.from[0], h.to[1] - h.from[1]); }
-      else if (OC.sail || OC.dock) { p.dir = m.dir; seaBoatObjs(objs, OC.boat, t, p, 0); }
+      else if (OC.sail || OC.dock) { p.dir = m.dir; seaBoatObjs(objs, OC.boat, t, p, 0); OC.rid = [p.x, p.y - (p.lift || 0) + 4]; if (typeof FISH !== 'undefined' && FISH.on && FISH.face) p.dir = FISH.face; }   // (OC.rid: where a rod comes from, fishing in her: SEA_FISH rider)
       else if (cut) { p.dir = 'back'; p.walk = false; }
       else if (OC.bite) { p.alpha = 0; p.noShadow = true; }   // (under the thrashing)
       else if (OC.mode === 'swim' || OC.mode === 'wade') { p.seaW = OC.mode; p.noShadow = true; }
       if (!OC.sail && !OC.dock && seaOnShip(m)) p.lift = (p.lift || 0) + sway; }
     else if (e.remote && e.sl && e.sb) { if (!VES[e.sb.k]) e.sb.k = 'boat'; let sb = e.sb; if (!IMG['stack/' + ves(sb).st]) { if (ves(sb).need) ves(sb).need(); sb = e.sbB || (e.sbB = {}); Object.assign(sb, e.sb); sb.k = 'boat'; }   // (her picture not in yet on this phone: ask for it, and show them in a boat until it is)
       seaBoatObjs(objs, sb, t, p, e.i * 2.1); if (e.pf) SEA_NOPET.push(e.pf); }
-    else if (e.remote && e.moorB) seaBoatObjs(objs, e.moorB, t, null, e.i * 2.1);   // their boat, tied up where they got out of it (only known for boats you saw sailing: a phone that walks in later is not told)
+    else if (e.remote && e.moorB) { e.moorB.pl = 1; seaBoatObjs(objs, e.moorB, t, null, e.i * 2.1); }   // their boat, tied up where they got out of it (only known for boats you saw sailing: a phone that walks in later is not told)
     else if (seaOnShip(e)) p.lift = (p.lift || 0) + sway;
     if (e && e.remote && !(e.sl && e.sb)) seaWetOther(p, e); }   /* (1 Dec, his catch: "blight is half in the water") only other PLAYERS wade or swim: the quest's people (Blight, the survivors) share a stand-in e whose x, y sit out at sea */
   for (const B of OC.fleet) if (!((OC.sail || OC.dock) && B === OC.boat) && Math.abs(B.x - cam.x - cam.lw / 2) < cam.lw / 2 + 60 && Math.abs(B.y - cam.y - cam.lh / 2) < cam.lh / 2 + 70) seaBoatObjs(objs, B, t, null, 0);   // your boats, waiting where you tied them up
   if (WL.sel && WL.sel.loc === m.loc) { const q = Math.floor(t / 200) % 2; lx.strokeStyle = q ? '#ffd25e' : '#fff2a8'; lx.lineWidth = 1; lx.beginPath(); lx.ellipse(X(WL.sel.x) + .5, Y(WL.sel.y) + .5, 9 + q, 3 + q * .5, 0, 0, 7); lx.stroke(); }
   if (window.sandPrints) sandPrints(people, seaSand);   // footprints on the sand and the dirt (under everyone)
   let hits;
-  if (host && deck) { let Sp = null; try { Sp = host.split(people, m); } catch (e) {} if (Sp && Sp.rest) { hits = new Map();
+  if (host && fz) { let Sp = null; try { Sp = host.split(people, m); } catch (e) {} if (Sp && Sp.rest) { hits = new Map(); const rd = fz === 'boat';   // (in a boat or at a wheel you stay in her scene: the rod, line and float go on top of it)
       if (Sp.me) for (const o of objs) if (o.base <= m.y) drawObj(o);   /* fishing, you are drawn by the host and not in the sorted scene: what is behind you first (the lake does the same) */
-      try { host.drawMe(Sp.me, m, t, hits); } catch (e) {}
+      if (!rd) try { host.drawMe(Sp.me, m, t, hits); } catch (e) {}
       for (const [p, h] of drawScene(Sp.rest, null, null, Sp.me ? objs.filter(o => o.base > m.y) : objs)) hits.set(p, h);
+      if (rd) try { host.drawMe(Sp.me, m, t, hits); } catch (e) {}
       try { host.drawOthers(Sp.fishers, t, dt, hits); } catch (e) {} } }
   if (!hits) hits = drawScene(people, null, null, objs);
   seaDaze(m, dt, t);
@@ -1231,6 +1277,7 @@ SEH.joy = () => true;   // (never fall through to the town-building door check)
 SEH.tap = (e, m, x, y) => {
   if (OC.cut) { if (OC.cut.t > (OC.seen ? .15 : 1)) cutEnd(true); return true; }
   if (seaBusy()) return true;
+  if (typeof FISH !== 'undefined' && FISH.on && window.fishHost && OC.fishOn) { try { fishHost.tap(e, m, x, y); } catch (er) {} return true; }   // (7 Dec) fishing anywhere at sea: every tap is the rod's
   if (OC.sail) { const big = !!ves(OC.boat).big, i = moorNear(x, y, 30), q = i >= 0 ? OC.moors[i] : OC.moors.find(q => !q.free && !!q.big === big && Math.hypot(q.foot[0] - x, q.foot[1] - y) < 22);   // tap a landing: sail there and land; anywhere else: sail there
     if (q) { OC.tgt = [q.x, q.y]; OC.auto = OC.moors.indexOf(q); } else { OC.tgt = [clamp(x, SEA_NUDGE, SEA_W - SEA_NUDGE), clamp(y, SEA_NUDGE, SEA_H - SEA_NUDGE)]; OC.auto = null; }   // (never into the fog)
     holdWalk(e, scenes.town, (x, y) => { if (OC.sail && !seaBusy()) { OC.tgt = [clamp(x, SEA_NUDGE, SEA_W - SEA_NUDGE), clamp(y, SEA_NUDGE, SEA_H - SEA_NUDGE)]; OC.auto = null; } }); return true; }
@@ -1258,24 +1305,106 @@ setInterval(() => { if (OC.in && scene !== scenes.town) seaOut(); }, 400);
    reach    how far from your feet the first water may be: the rail, the bulwark and the hull's edge are in between (the bow is deeper than the sides) */
 function seaFishReg() {
   if (typeof FISH_PLACES === 'undefined' || FISH_PLACES[SEA] || !OC.J) return; const s = OC.ship, mx = s.x + s.w / 2, my = s.y + s.h / 2;
-  const wet = (x, y) => Math.abs(x - mx) < 380 && Math.abs(y - my) < 460 && !seaSolid(x, y);
-  FISH_PLACES[SEA] = {deep: true, wet, spawnBox: m => [m.x - 120, m.y - 150, 240, 250],
-    zone: (m, bx, by) => { const dx = Math.max(s.x - bx, 0, bx - (s.x + s.w)), dy = Math.max(s.y - by, 0, by - (s.y + s.h)), d = Math.hypot(dx, dy); return d < 34 ? 0 : d < 78 ? 1 : 2; },
-    faces: ['back', 'right', 'left'], reach: (m, face) => face === 'back' ? 40 : 26};
+  const shipWet = (x, y) => Math.abs(x - mx) < 380 && Math.abs(y - my) < 460 && !seaSolid(x, y);
+  /* (7 Dec 2026, his ask: "make it so people can fish out of their small boats, pirate ships, islands, etc in the deep seas. right now its only the first
+     ship you sail in where you can fish") Off the big ship it is as it was. Anywhere else at sea (seaFishCtx): open water, not land, not a hull, not her
+     own boat; zone by how far the float is from you; any of the four ways; the reach from a boat's middle past her side; you are her RIDER (fishing.js). */
+  const ctx = () => OC.fz || 'ship', onBoat = (x, y) => { if (!OC.sail) return false; const B = OC.boat, V = ves(B); return V.big ? seaOnHull(B, x, y) : Math.hypot(x - B.x, (y - B.y) / SEA_SQ) < V.bow + 4; };
+  const wetAny = (x, y) => !seaSolid(x, y) && seaMode(x, y) === 'swim' && !seaOnShip({x, y}) && !onBoat(x, y);   // (deep water only: not the shallows)
+  FISH_PLACES[SEA] = {deep: true, wet: (x, y) => ctx() === 'ship' ? shipWet(x, y) : wetAny(x, y), spawnBox: m => [m.x - 120, m.y - 150, 240, 250],
+    zone: (m, bx, by) => { if (ctx() !== 'ship') { const d = Math.hypot(bx - m.x, by - m.y); return d < 60 ? 0 : d < 115 ? 1 : 2; }
+      const dx = Math.max(s.x - bx, 0, bx - (s.x + s.w)), dy = Math.max(s.y - by, 0, by - (s.y + s.h)), d = Math.hypot(dx, dy); return d < 34 ? 0 : d < 78 ? 1 : 2; },
+    get faces() { return ctx() === 'ship' ? ['back', 'right', 'left'] : ['back', 'right', 'left', 'front']; },
+    reach: (m, face) => { const c = ctx(); if (c === 'ship') return face === 'back' ? 40 : 26; if (c === 'boat') { const V = ves(OC.boat); return V.big ? Math.round(Math.max(V.hw * 1.6, (face === 'back' || face === 'front' ? Math.max(V.bow, V.stern) * SEA_SQ : 0)) + 12) : 24; } return 64; },   // (a shore: past the shallows)
+    rider: m => ctx() === 'boat' && OC.rid ? OC.rid : null};
 }
+/* WHERE YOU MAY FISH AT SEA NOW (7 Dec): 'ship' on the big ship's deck (as before) | 'boat' in your boat, or at a ship's wheel, lying still (under 14 px/s
+   to start; held still while you fish) | 'shore' on foot on an island, a jetty or a beach, or wading. Never in a fight, a cutscene, a dig, a hop, a bite. */
+function seaFishCtx(m) { let c = null; const on = typeof FISH !== 'undefined' && FISH.on;
+  if (m && m.loc === SEA && !m.ko && !OC.cut && !seaBusy() && !WL.fading && !document.querySelector('#phone:is(.seaFight,.krCut,.pqCut,.smCut,.bossCut,.jwCut)')) {
+    if (OC.sail) { const B = OC.boat; if (!B.lock && (on || (Math.abs(B.v) < (OC.fz === 'boat' ? 24 : 14) && !OC.tgt))) c = 'boat'; }
+    else if (seaOnShip(m)) c = 'ship';
+    else if ((OC.mode === 'land' || OC.mode === 'wade') && (on || (OC.fz = 'shore', typeof fishFace === 'function' && !!fishFace(m)))) c = 'shore'; }   // (on foot: only within a cast of deep water, so the rod button is not on every island path)
+  if (on && OC.fz && c && c !== OC.fz) c = null;   // (never changes under a cast)
+  return OC.fz = c; }
+/* (7 Dec) AMETHYST CAY's beaches and jetty too. amethyst.js draws the Cay itself, so this hangs off its frame from outside (once every script is in):
+   the water is where its ground picture is clear and its walk mask is not (the jetty is clear in the picture but walkable); the fish go in just after its
+   footprints (under everyone), you go in as one of its sorted things (so a palm in front of you still covers you), the camera through amView. */
+(function seaAmFish(n) { if (typeof AMH === 'undefined' || typeof AMETHYST === 'undefined' || typeof FISH_PLACES === 'undefined' || !window.fishHost || typeof amObjs === 'undefined') { if (n < 600) setTimeout(() => seaAmFish(n + 1), 100); return; }
+  const Z = {on: false, me: null, hits: null, dt: 0, cx: 0, cy: 0, al: null};
+  const clear = (x, y) => { if (!AM.G || !AM.lv) return false; const xi = Math.round(x), yi = Math.round(y); if (xi < 4 || yi < 4 || xi >= AM_W - 4 || yi >= AM_H - 4) return false;
+    if (!Z.al) { const c = mk(AM_W, AM_H), g = c.getContext('2d'); g.drawImage(AM.G, 0, 0); const d = g.getImageData(0, 0, AM_W, AM_H).data; Z.al = new Uint8Array(AM_W * AM_H); for (let i = 0; i < Z.al.length; i++) Z.al[i] = d[i * 4 + 3]; }
+    return !Z.al[yi * AM_W + xi] && amLevel(xi, yi) < 0; };
+  FISH_PLACES[AMETHYST] = {deep: true, wet: clear, spawnBox: m => [m.x - 120, m.y - 150, 240, 250], zone: (m, bx, by) => { const d = Math.hypot(bx - m.x, by - m.y); return d < 60 ? 0 : d < 115 ? 1 : 2; },
+    faces: ['back', 'right', 'left', 'front'], reach: () => 40};
+  const can = m => m && m.loc === AMETHYST && AM.ok && !m.ko && !m.seat && !amBusy() && !WL.fading && !document.querySelector('.modal.on') && !document.querySelector('#phone:is(.krCut,.pqCut,.smCut,.bossCut,.jwCut)')
+    && ((typeof FISH !== 'undefined' && FISH.on) || !!fishFace(m));
+  const leave = () => { if (Z.on) { Z.on = false; try { fishHost.leave(); } catch (e) {} const m = WL.me; if (m && m.loc === AMETHYST) $('#townHud').classList.add('hall'); } };   // (a hall's screen again)
+  { const fr = AMH.frame; AMH.frame = (m, people, dt, t, H) => { Z.dt = dt; Z.me = null; Z.hits = null; let ppl = people;
+      if (can(m)) { if (!Z.on) $('#townHud').classList.remove('hall'); Z.on = true; try {   // (the lake's kind of screen while you may fish, as at sea: fishing's own bar at the bottom)
+        fishHost.tick(dt, t, m); fishHost.button(m); const Sp = fishHost.split(people, m); if (Sp && Sp.rest) { ppl = Sp.rest; Z.me = Sp.me; Z.fishers = Sp.fishers; Z.t = t; } } catch (e) { ppl = people; } }
+      else leave();
+      const hits = fr(m, ppl, dt, t, H); if (Z.hits && hits) for (const [p, h] of Z.hits) hits.set(p, h); return hits; }; }
+  { const ap = amPrints; amPrints = function (people, dt) { const r = ap(people, dt); if (Z.on) try { fishHost.drawWater(Z.t || performance.now()); } catch (e) {} return r; }; }
+  { const ao = amObjs; amObjs = function (m, dt, t) { const o = ao(m, dt, t); if (!Z.on || !FISH.on || !Z.me) return o;   // (you, the rod, the line and the float: sorted at your feet)
+      const me = Z.me, blank = mk(1, 1); return o.concat([{k: 'fisher', img: blank, x: m.x, y: m.y, base: m.y + .01, a: 1, nofade: true, after: () => { const h = new Map(); try { fishHost.drawMe(me, m, t, h); fishHost.drawOthers(Z.fishers || [], t, Z.dt, h); } catch (e) {} Z.hits = h; }}]); }; }
+  { const av = amView; amView = function (cx, cy) { const m = WL.me, c = Z.on && FISH.on && window.fishCamFocus ? fishCamFocus(m, cam.lw, cam.lh) : null;
+      if (c) { const k = Math.min(1, Z.dt * 3.5); if (!Z.cam) { Z.cx = cx; Z.cy = cy; Z.cam = 1; } Z.cx += (c[0] - Z.cx) * k; Z.cy += (c[1] - Z.cy) * k; AM.cx = Z.cx; AM.cy = Z.cy; return av(Z.cx, Z.cy); }
+      Z.cam = 0; return av(cx, cy); }; }
+  { const tp = AMH.tap; AMH.tap = (e, m, x, y) => { if (Z.on && FISH.on) { try { fishHost.tap(e, m, x, y); } catch (er) {} return true; } return tp(e, m, x, y); }; }
+  setInterval(() => { const m = WL.me; if (Z.on && (!m || m.loc !== AMETHYST || scene !== scenes.town)) leave(); }, 400);
+})(0);
 
 /* ---------- the lake end: the moored boat by the jetty is the way out to sea ---------- */
 const SEA_LBOAT = [368, 260];   // the middle of the boat in the lake's picture
 const seaRod = () => typeof RODS !== 'undefined' && typeof KIT !== 'undefined' && RODS.some(r => r.deep && KIT.rods.includes(r.id));
 function seaGateSpot() { if (!OC.gate) { OC.gate = nearOk(LAKE, 328, 266); } return OC.gate; }
 function seaGate() { if (OC.going || WL.fading || (typeof FISH !== 'undefined' && FISH.on)) return; if (!OC.J) { wlSay('The sea is still loading.'); return; }
-  if (!seaRod()) { wlSay('You need a Titanium Rod.', 'bad'); return; }
+  if (!seaRod()) { sfx('nope'); wlSay('You need a Titanium Rod or above to go to the Deep Seas', 'bad'); return; }   // (7 Dec: the same words as the town boat)
   OC.going = true; seaArt().then(() => { OC.going = false; if (WL.me && WL.me.loc === LAKE && scene === scenes.town) wlDoor(SEA); }, () => { OC.going = false; wlSay('The sea is not loading. Try again.', 'bad'); }); }
 { const LH = HALLS[LAKE - 100], tp = LH.tap, jy = LH.joy, fm = LH.from;
   LH.tap = (e, m, x, y) => { if (!(typeof FISH !== 'undefined' && FISH.on) && Math.abs(x - SEA_LBOAT[0]) < 30 && Math.abs(y - SEA_LBOAT[1]) < 20) { const g = seaGateSpot(); wlGo(m, g[0], g[1], () => { m.dir = 'right'; seaGate(); }); return true; } return tp ? tp(e, m, x, y) : false; };
   LH.joy = (m, J) => { const g = seaGateSpot(); if (J.x > .5 && Math.hypot(m.x - g[0], m.y - g[1]) < 9) { seaGate(); return true; } return jy ? jy(m, J) : false; };
   LH.from = was => was === SEA ? [seaGateSpot()[0], seaGateSpot()[1], 'right'] : fm ? fm(was) : null; }
 if (typeof fishFrame === 'function') { const ff = fishFrame; fishFrame = function (m, people, dt, t, H, img) { const hits = ff.apply(this, arguments); try { if (OC.J && seaRod()) seaTag(SEA_LBOAT[0], SEA_LBOAT[1] - 26, 'DEEP OCEAN', '#2f6fd0', t); } catch (e) {} return hits; }; }
+
+/* ---------- (7 Dec 2026, his ask) THE TOWN BOAT: "add a big boat next to the small 'FISH' jetty as a Deep Sea initiator instead of having to go into the
+   fishing lake then go to the deep seas. it should say 'You need a Titanium Rod or above to go to the Deep Seas' if they dont have it".
+   A ship moored on the north side of the town's FISH jetty, her bow against its planks: the game's own sloop (assets/naval/sloop.png, the hunters' sprite
+   stack, first row only) with her black pirate sail turned the big ship's cream and the skull painted out, seen straight bow-on (angle 0), bobbing a pixel,
+   foam lapping her hull. Walk up the jetty into her (the stick up) or tap her: with a deep rod (RODS deep:1) she takes you out the way the lake's boat does
+   (seaArt, then wlDoor(SEA): the ride out); without one, the line above. The lake's way out still works. Town art only while XMAS (the jetty's own rule). */
+const TOWN_BOAT = {x: 634, y: 445, art: null, fr: null, bot: null, t: 0};   // x = her middle; y = the bottom of her picture (her bow tip just behind the jetty's north edge)
+function townBoatArt() { if (TOWN_BOAT.art) return TOWN_BOAT.art; const v = f => typeof av === 'function' ? av(f) : BUILD;
+  return TOWN_BOAT.art = Promise.all([fetch('assets/naval/naval.json?v=' + v('assets/naval/naval.json')).then(r => r.json()),
+    new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = 'assets/naval/sloop.png?v=' + v('assets/naval/sloop.png'); })]).then(([J, im]) => {
+    const q = J.sloop, S = q.s, W = S * q.n, c = mk(W, S), x = c.getContext('2d'); x.drawImage(im, 0, 0, W, S, 0, 0, W, S);
+    const d = x.getImageData(0, 0, W, S), p = d.data, CR = [240, 223, 180];   // (the big ship's own sail colours)
+    const MAP = {'10,10,16': [214, 192, 148], '26,26,36': CR, '52,52,62': [250, 238, 206], '160,160,170': CR, '222,222,230': CR, '255,255,255': CR};
+    for (let i = 0; i < p.length; i += 4) { if (!p[i + 3] || ((i >> 2) % W) < 14 * S) continue; const k = MAP[p[i] + ',' + p[i + 1] + ',' + p[i + 2]]; if (k) { p[i] = k[0]; p[i + 1] = k[1]; p[i + 2] = k[2]; } }   // (above her deck only)
+    x.putImageData(d, 0, 0); STACK.town_ship = {s: S, n: q.n, squash: q.squash, hover: 0, ground: 1, px: 1, rows: 1}; IMG['stack/town_ship'] = c; }).catch(e => { console.warn('town boat', e); TOWN_BOAT.art = null; }); }
+function townBoatFrame() { if (TOWN_BOAT.fr) return TOWN_BOAT.fr; if (!IMG['stack/town_ship']) return null; const im = stackFrame('town_ship', 0, 0); if (!im) return null;
+  const w = im.width, h = im.height, d = im.getContext('2d').getImageData(0, 0, w, h).data, bot = [];   // her lowest pixel, column by column: where the water laps
+  for (let X = 0; X < w; X++) { bot[X] = -1; for (let Y = h - 1; Y >= 0; Y--) if (d[(Y * w + X) * 4 + 3] >= 60) { bot[X] = Y; break; } }
+  TOWN_BOAT.bot = bot; TOWN_BOAT.cut = h - 62; return TOWN_BOAT.fr = im; }
+function townBoatObj() { if (!XMAS) return null; const B = TOWN_BOAT;
+  if (!B.art && Math.abs(cam.x + cam.lw / 2 - B.x) < 500 && Math.abs(cam.y + cam.lh / 2 - B.y) < 600) townBoatArt();
+  const im = townBoatFrame(); if (!im) return null; const t = performance.now(), bob = Math.round(Math.sin(t * .0026) * .8), bx = B.x - (im.width >> 1), by = B.y - (im.height - 2) - bob;
+  if (bx > cam.x + cam.lw + 2 || by > cam.y + cam.lh + 2 || bx + im.width < cam.x - 2 || by + im.height < cam.y - 2) return null;
+  return {img: im, x: bx, y: by, base: B.y - 14, after() {   // the water lapping round her: light foam pixels along her lowest edge, drifting
+    const bt = B.bot, ph = Math.floor(t / 220), sx = X(bx), sy = Y(by); lx.fillStyle = '#e8f6ff';
+    for (let c = 0; c < bt.length; c++) { const r = bt[c]; if (r < B.cut || (c + ph) % 4 === 0 || (c * 7 + ph) % 9 === 0) continue; lx.fillRect(sx + c, sy + r + 1, 1, 1); }
+    lx.fillStyle = '#b9dcf5'; for (let c = 0; c < bt.length; c += 2) { const r = bt[c]; if (r < B.cut || (c + ph) % 3) continue; lx.fillRect(sx + c + 1, sy + r + 2, 1, 1); } }}; }
+{ const to = treeObjs; treeObjs = function () { const r = to.apply(this, arguments); try { const o = townBoatObj(); if (o) r.push(o); } catch (e) { console.error(e); } return r; }; }
+function townBoatGo() { const now = performance.now(), m = WL.me; if (!m || now - TOWN_BOAT.t < 1500 || OC.going || WL.fading) return; TOWN_BOAT.t = now;
+  m.path = []; m.todo = null; m.walk = false; m.dir = 'back';
+  if (!seaRod()) { sfx('nope'); wlSay('You need a Titanium Rod or above to go to the Deep Seas', 'bad'); return; }
+  if (!OC.J) { wlSay('The sea is still loading.'); return; }
+  OC.going = true; seaArt().then(() => { OC.going = false; if (WL.me && WL.me.loc < 0 && scene === scenes.town) wlDoor(SEA); }, () => { OC.going = false; wlSay('The sea is not loading. Try again.', 'bad'); }); }
+const townBoatAt = m => m.loc < 0 && Math.abs(m.x - TOWN_BOAT.x) < 16 && m.y < JETTY[1] - 1 && m.y > JETTY[1] - 16;   // on the jetty, under her bow
+{ const g = southGate, tp = southTownTap;
+  southGate = (m, J) => { if (XMAS && J.y < -.5 && townBoatAt(m)) { townBoatGo(); return true; } return g(m, J); };
+  southTownTap = (m, x, y) => { if (XMAS && TOWN_BOAT.fr && Math.abs(x - TOWN_BOAT.x) < 22 && y > TOWN_BOAT.y - 74 && y < TOWN_BOAT.y - 8) { wlGo(m, Math.min(TOWN_BOAT.x, JETTY[0]), JETTY[1] - 4, () => { m.dir = 'back'; townBoatGo(); }); return true; } return tp(m, x, y); }; }
 
 /* ---------- start: one small json (the masks, where things are). The pictures wait until you set off ---------- */
 function seaLoad() { return fetch('assets/sea/sea.json?v=' + (typeof av === 'function' ? av('assets/sea/sea.json') : BUILD)).then(r => r.json()).then(J => { seaSetup(J); seaNet(); seaFishReg(); }).catch(e => console.warn('sea', e)); }

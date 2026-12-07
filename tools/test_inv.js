@@ -14,12 +14,12 @@ const getAt = p => { let o = DB.root; for (const k of parts(p)) { if (o == null 
 const setAt = (p, v) => { const ks = parts(p); if (!ks.length) { DB.root = v || {}; return; } let o = DB.root; for (const k of ks.slice(0, -1)) { if (o[k] == null || typeof o[k] !== 'object') o[k] = {}; o = o[k]; } if (v == null) delete o[ks[ks.length - 1]]; else o[ks[ks.length - 1]] = v; };
 const clone = v => v == null ? null : JSON.parse(JSON.stringify(v));
 const snap = v => ({ exists: () => v != null, val: () => clone(v), child: k => snap(v && typeof v === 'object' ? v[k] : null) });
-let pushN = 0;
+let pushN = 0, FAILTX = null;   // FAILTX = a path whose transactions never commit (a wallet that will not take a gift)
 const ref = p => ({
   get: async () => snap(getAt(p)), set: async v => setAt(p, clone(v)), remove: async () => setAt(p, null),
   update: async o => { for (const [k, v] of Object.entries(o)) setAt(p + '/' + k, clone(v)); },
   child: k => ref(p + '/' + k), push: v => { const k = 'k' + (++pushN); if (v !== undefined) setAt(p + '/' + k, clone(v)); return { key: k, ...ref(p + '/' + k) }; },
-  transaction: async fn => { const r = fn(clone(getAt(p))); if (r === undefined) return { committed: false, snapshot: snap(getAt(p)) }; setAt(p, clone(r)); return { committed: true, snapshot: snap(getAt(p)) }; },
+  transaction: async fn => { if (FAILTX && FAILTX === p) return { committed: false, snapshot: snap(getAt(p)) }; const r = fn(clone(getAt(p))); if (r === undefined) return { committed: false, snapshot: snap(getAt(p)) }; setAt(p, clone(r)); return { committed: true, snapshot: snap(getAt(p)) }; },
   on() {}, off() {}, orderByChild() { return this; }, limitToLast() { return this; }, key: parts(p).pop(),
 });
 const admin = { initializeApp() {}, database: () => ({ ref }), auth: () => ({ getUserByEmail: async () => { throw new Error('no'); } }) };
@@ -123,15 +123,98 @@ const fish = (k, n) => Array.from({ length: n }, (_, i) => [k, 20 + i, 10 + i]);
   setW({ pq: 7, kit: { rods: { twig: 1 }, bait: 50, bag: [], gold: 530, stone: 15 * 32 } });
   { const r = await act('navIron', { n: 1 }); ok(!r.err, 'navIron: 30 gold out frees the slot the plate goes in'); }
   setW({ kit: { rods: { twig: 1 }, bait: 50, bag: [], cry: 5, stone: 15 * 32 } });
-  { const r = await act('mcry', { n: 1 }); eq(r.err, 'Backpack full.', 'mcry: 1000 gold needs 2 slots, 1 is free'); eq(W().kit.cry, 5, '...the crystal is kept'); }
-  setW({ kit: { rods: { twig: 1 }, bait: 50, bag: [], cry: 5, stone: 14 * 32 } });
-  { const r = await act('mcry', { n: 1 }); ok(!r.err && W().kit.gold === 1000, 'mcry: 2 free slots take 1000 gold'); }
+  // (7 Dec 2026, his call: crystals are money) the swap is never stopped by the backpack: the gold may go over the slots
+  { const r = await act('mcry', { n: 5 }); ok(!r.err, 'mcry: a backpack with 1 free slot still swaps 5 crystals (' + r.err + ')'); eq([W().kit.cry, W().kit.gold], [0, 5000], '...all 5 crystals became 5000 gold');
+    ok(INV.used(W()) > INV.slots(W()), '...the gold went over the slots, like an old wallet'); ok(!INV.fits(W(), { wood: 1 }), '...and nothing new starts a stack until it is back under'); }
+  setW({ kit: { rods: { twig: 1 }, bait: 50, bag: [], cry: 5, stone: 16 * 32 } });
+  { const r = await act('mcry', { n: 2 }); ok(!r.err && W().kit.gold === 2000 && W().kit.cry === 3, 'mcry: a FULL backpack still swaps'); }
+  setW({ kit: { rods: { twig: 1 }, bait: 50, bag: [], cry: 9 } });
+  eq(INV.used(W()), 0, 'crystals never use a slot');
 
   // spending is never blocked, over the limit or not
   setW({ pq: 7, kit: { rods: { twig: 1 }, bait: 50, bag: [], wood: 3000, gold: 600 } });
   setAt('wallet/' + UID + '/nav', {}); setAt('wallet/' + UID + '/pqx', { cove: 1 });
   ok(!(await act('navPart', { part: 'hull' })).err, 'over the limit: the hull still takes 60 wood'); eq(W().kit.wood, 2940, '...wood went down');
   ok(!(await act('smelt', { n: 5 })).err, 'over the limit: the Blacksmith still takes gold');
+
+  /* ---------- DROP AND DESTROY (7 Dec 2026) ---------- */
+  const spot = { wd: 'w1', loc: -1, x: 100, y: 50 };
+  const drops = () => Object.entries(W().drop || {});
+  setW({ kit: { rods: { twig: 1 }, bait: 50, bag: [], wood: 40, gold: 7, cry: 3 } });
+  { const r = await act('invDrop', { k: 'wood', n: 10, ...spot }); ok(!r.err && r.id, 'invDrop: 10 wood (' + r.err + ')'); eq(W().kit.wood, 30, '...the backpack has 30 left');
+    const [id, q] = drops()[0] || []; eq([q.k, q.n, q.wd, q.loc, q.x, q.y], ['wood', 10, 'w1', -1, 100, 50], '...it lies where you stood'); ok(id === r.id, '...under the id the phone got'); }
+  for (const [n, want, what] of [[NaN, 'Bad amount.', 'NaN'], [-3, 'Bad amount.', 'negative'], [0, 'Bad amount.', 'zero'], ['5abc', 'Bad amount.', 'junk'], [31, 'You do not have that many.', 'more than you have'], [Infinity, 'Bad amount.', 'Infinity']]) {
+    const r = await act('invDrop', { k: 'wood', n, ...spot }); eq(r.err, want, 'invDrop refuses a ' + what + ' amount'); }
+  eq(W().kit.wood, 30, '...and none of those changed anything');
+  { const r = await act('invDrop', { k: 'wood', n: 2.9, ...spot }); ok(!r.err && W().kit.wood === 28, 'invDrop: 2.9 is 2 (whole things only)'); }
+  for (const k of ['coins', 'c', 'cry', 'crystals', 'bait', '__proto__', '']) { const r = await act('invDrop', { k, n: 1, ...spot }); eq(r.err, 'That cannot be dropped.', 'invDrop: no "' + k + '" (money and the rest never drop)'); }
+  eq([W().kit.cry, W().c], [3, 100000], '...crystals and coins untouched');
+  { const r = await act('invDrop', { k: 'wood', n: 1, wd: 'w1', loc: -1, x: 'here', y: 5 }); eq(r.err, 'Bad spot.', 'invDrop: a spot that is not a number'); eq(W().kit.wood, 28, '...nothing taken'); }
+  { const r = await act('invDrop', { k: 'gold', n: 7, wd: '<script>', loc: -1, x: 1e9, y: -1e9 }); const q = W().drop[r.id]; ok(q && q.wd === 'script' && q.x === 20000 && q.y === -20000, 'invDrop: the world name is cleaned, the spot kept inside the map'); }
+
+  // fish: one by its place in the bag, or n of one kind (the least worth first)
+  setW({ kit: { rods: { twig: 1 }, bait: 50, bag: [[1, 20, 10], [2, 30, 50], [1, 25, 5], [1, 40, 90]] } });
+  { const r = await act('invDrop', { k: 'fish', i: 1, f: 2, ...spot }); ok(!r.err, 'invDrop: one fish by its place'); eq(W().kit.bag, [[1, 20, 10], [1, 25, 5], [1, 40, 90]], '...that one fish left the bag'); eq(W().drop[r.id].f, [[2, 30, 50]], '...and lies there, its size and worth kept'); }
+  eq((await act('invDrop', { k: 'fish', i: 0, f: 2, ...spot })).err, 'That fish is gone.', 'invDrop: the fish at that place is another kind (the bag moved): refused');
+  for (const i of [-1, 3, 99, NaN, 'x']) eq((await act('invDrop', { k: 'fish', i, ...spot })).err, 'That fish is gone.', 'invDrop: no fish at place ' + i);
+  eq((await act('invDrop', { k: 'fish', f: 1, n: 4, ...spot })).err, 'You do not have that many.', 'invDrop: 4 of a kind you have 3 of');
+  eq((await act('invDrop', { k: 'fish', f: 7, n: 1, ...spot })).err, 'You do not have that many.', 'invDrop: a kind you have none of');
+  { const r = await act('invDrop', { k: 'fish', f: 1, n: 2, ...spot }); eq(W().drop[r.id].f, [[1, 25, 5], [1, 20, 10]], 'invDrop: 2 of a kind go, the least worth first'); eq(W().kit.bag, [[1, 40, 90]], '...the best one stays'); }
+
+  // picking up: only what is there, as much as fits
+  setW({ kit: { rods: { twig: 1 }, bait: 50, bag: [], wood: 40 } });
+  { const r = await act('invDrop', { k: 'wood', n: 40, ...spot }); const p = await act('invPick', { id: r.id }); eq([p.got, p.left, W().kit.wood, W().drop], [40, 0, 40, undefined], 'invPick: all 40 back, the drop is gone');
+    eq((await act('invPick', { id: r.id })).err, 'It is gone.', 'invPick: picking it up twice gives nothing'); eq(W().kit.wood, 40, '...still 40'); }
+  eq((await act('invPick', { id: 'nope' })).err, 'It is gone.', 'invPick: a drop that never was');
+  eq((await act('invPick', {})).err, 'It is gone.', 'invPick: no id');
+  setW({ kit: { rods: { twig: 1 }, bait: 50, bag: [], stone: 16 * 32 }, drop: { a1: { k: 'wood', n: 5, wd: 'w1', loc: -1, x: 1, y: 1, t: Date.now() }, a2: { k: 'fish', n: 1, f: [[3, 20, 9]], wd: '', loc: 102, x: 1, y: 1, t: Date.now() } } });
+  eq((await act('invPick', { id: 'a1' })).err, 'Backpack full.', 'invPick: a full backpack picks nothing up'); eq(W().drop.a1.n, 5, '...it stays on the ground');
+  eq((await act('invPick', { id: 'a2' })).err, 'Backpack full.', 'invPick: nor a fish');
+  setW({ kit: { rods: { twig: 1 }, bait: 50, bag: [], stone: 15 * 32 }, drop: { a1: { k: 'wood', n: 40, wd: 'w1', loc: -1, x: 1, y: 1, t: Date.now() } } });
+  { const p = await act('invPick', { id: 'a1' }); eq([p.got, p.left, W().kit.wood, W().drop.a1.n], [32, 8, 32, 8], 'invPick: one free slot takes 32 wood, 8 stay on the ground'); }
+  setW({ kit: { rods: { twig: 1 }, bait: 50, bag: [...fish(4, 15)], stone: 15 * 32 }, drop: { a1: { k: 'fish', n: 3, f: [[4, 1, 1], [4, 2, 2], [4, 3, 3]], wd: '', loc: -1, x: 1, y: 1, t: Date.now() } } });
+  { const p = await act('invPick', { id: 'a1' }); eq([p.got, p.left, W().kit.bag.length, W().drop.a1.f], [1, 2, 16, [[4, 2, 2], [4, 3, 3]]], 'invPick: the one fish that fills the stack, the other two stay'); }
+
+  // ten minutes on the ground and it is gone (the next write clears it)
+  setW({ kit: { rods: { twig: 1 }, bait: 50, bag: [], wood: 1 }, drop: { old: { k: 'wood', n: 9, wd: '', loc: -1, x: 1, y: 1, t: Date.now() - INV.DROP_MS - 1000 }, nw: { k: 'wood', n: 2, wd: '', loc: -1, x: 1, y: 1, t: Date.now() - 60000 } } });
+  eq((await act('invPick', { id: 'old' })).err, 'It is gone.', 'expiry: a drop older than 10 minutes cannot be picked up');
+  eq(W().kit.wood, 1, '...no wood came back'); await act('beer'); ok(!W().drop.old, '...and the next write clears it'); ok(W().drop && W().drop.nw, '...a newer one stays');
+  setAt('wallet/' + UID + '/drop/nw/t', Date.now() - INV.DROP_MS - 5); await act('beer'); ok(!W().drop, 'expiry: any op at all clears it (beer)');
+  setW({ kit: { rods: { twig: 1 }, bait: 50, bag: [], wood: 100 } });
+  for (let i = 0; i < INV.DROP_MAX; i++) await act('invDrop', { k: 'wood', n: 1, ...spot });
+  eq((await act('invDrop', { k: 'wood', n: 1, ...spot })).err, 'Too much on the ground already. Pick some up first.', 'invDrop: at most ' + INV.DROP_MAX + ' on the ground'); eq(W().kit.wood, 100 - INV.DROP_MAX, '...the refused one stays in the backpack');
+
+  // DESTROY: gone for good, same rules for what and how many
+  setW({ kit: { rods: { twig: 1 }, bait: 50, bag: [[1, 20, 10], [5, 30, 50]], wood: 40, cry: 2 } });
+  { const r = await act('invDestroy', { k: 'wood', n: 32 }); eq([r.k, r.n, W().kit.wood, W().drop], ['wood', 32, 8, undefined], 'invDestroy: 32 wood gone, nothing left lying'); }
+  for (const n of [NaN, -1, 0, 9, 'x']) eq(!!(await act('invDestroy', { k: 'wood', n })).err, true, 'invDestroy refuses ' + n);
+  eq(W().kit.wood, 8, '...8 wood still');
+  eq((await act('invDestroy', { k: 'cry', n: 1 })).err, 'That cannot be dropped.', 'invDestroy: crystals never'); eq((await act('invDestroy', { k: 'c', n: 1 })).err, 'That cannot be dropped.', 'invDestroy: coins never');
+  { const r = await act('invDestroy', { k: 'fish', i: 1, f: 5 }); ok(!r.err, 'invDestroy: one fish by its place'); eq(W().kit.bag, [[1, 20, 10]], '...the other fish stays'); }
+
+  /* ---------- THE KING'S THANKS (7 Dec 2026): 2,000 coins once ever for finishing the Glimmerkin hunt ---------- */
+  setW({ c: 100, q: { s: 6 } });
+  setAt('wallet/' + UID + '/own', { stag: 0 });
+  { const r = await act('qking', { at: 109 }); eq([r.got, r.paid, W().c, W().q.r2k], [true, 2000, 2100, 1], 'qking: a new finisher gets 2,000 coins with the step'); }
+  { const r = await act('qking', { at: 109 }); eq([r.paid, W().c], [0, 2100], 'qking again: nothing more'); }
+  { const r = await act('qthanks'); eq([r.paid, r.show, W().c], [0, 1, 2100], 'qthanks after qking: not paid twice, the pop-up still to show'); }
+  { const r = await act('qthanksSeen'); eq([r.r2k, W().q.r2k], [2, 2], 'qthanksSeen: seen'); const r2 = await act('qthanks'); eq([r2.paid, r2.show, W().c], [0, 0, 2100], '...then never shown or paid again'); }
+  setW({ c: 50, q: { s: 7 } });
+  { const r = await act('qthanks'); eq([r.paid, r.show, W().c, W().q.r2k], [2000, 1, 2050, 1], 'qthanks: an old finisher is paid once'); const r2 = await act('qthanks'); eq([r2.paid, W().c], [0, 2050], '...asked again, nothing'); }
+  for (const s of [0, 3, 6]) { setW({ c: 50, q: { s } }); const r = await act('qthanks'); eq([r.paid, r.show, W().c, W().q.r2k], [0, 0, 50, undefined], 'qthanks: step ' + s + ' (not finished) gets nothing'); }
+  setW({ c: 50 }); { const r = await act('qthanks'); eq([r.paid, W().c], [0, 50], 'qthanks: never started, nothing'); }
+  setW({ c: 50, q: { s: 7 } }); await act('qthanksSeen'); eq(W().q.r2k, undefined, 'qthanksSeen before being paid changes nothing');
+
+  /* ---------- COIN GIFTS (7 Dec 2026) ---------- */
+  setW({ c: 1000 }); setAt('wallet/pal', { c: 10, own: {}, kit: { rods: { twig: 1 }, bait: 1, bag: [] }, day: {}, fl: {}, dr: { b: 0, t: 0 }, paid: {}, ts: 1, born: 1 });
+  setAt('friends/' + UID + '/pal', true); setAt('profiles/' + UID, { n: 'chris', u: 'chris', p: 'https://pic/x.png', skin: 'ufo' }); setAt('gifts/pal', null);
+  { const r = await act('gift', { uid: 'pal', amt: 300 }); eq([r.sent, W().c, getAt('wallet/pal/c')], [300, 700, 310], 'gift: 300 coins move across');
+    const g = Object.values(getAt('gifts/pal') || {}); eq(g.length, 1, '...one gift note for the friend'); eq([g[0].from, g[0].n, g[0].p, g[0].skin, g[0].amt], [UID, 'chris', 'https://pic/x.png', 'ufo', 300], '...with who sent it: name, picture, outfit'); }
+  eq((await act('gift', { uid: 'pal', amt: 5000 })).err, 'Not enough coins.', 'gift: more than you have'); eq([W().c, getAt('wallet/pal/c')], [700, 310], '...nothing moved');
+  eq((await act('gift', { uid: 'stranger', amt: 5 })).err, 'You can only send coins to friends.', 'gift: only to friends');
+  FAILTX = 'wallet/pal';
+  { const r = await act('gift', { uid: 'pal', amt: 100 }); ok(!!r.err, 'gift: their wallet will not take it: an error'); eq([W().c, getAt('wallet/pal/c')], [700, 310], '...and your coins come back (never lost in between)'); }
+  FAILTX = null;
 
   console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

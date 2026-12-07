@@ -14,8 +14,19 @@
 //   logTake (build.js)        takes as many logs as fit; the rest stay on the ground
 //   navSink (naval.js)        the hunter's crate floats away ({crate: {..., full: 1}}): the coins are still paid
 //   mkBuy (market.js)         refused before you pay
-//   NEED below (navLoot, smBuy's chest, navIron, mcry): refused whole, before the op runs, when the MOST it could give does not fit. Asked before
+//   NEED below (navLoot, smBuy's chest, navIron): refused whole, before the op runs, when the MOST it could give does not fit. Asked before
 //                             the roll, so a refused barrel or chest can never be re-rolled into a better prize.
+//   mcry (mine.js)            (7 Dec 2026, his call: "lets make diamonds a currency and not an inventory slot") crystals for gold is NEVER stopped:
+//                             the gold may go over the slots, like an old wallet (it then fills its stacks but starts no new one until it is back under).
+// DROP AND DESTROY (7 Dec 2026, his ask: "add a drop and a Destroy feature to free up inventory space"). Only what takes a slot: a material or fish.
+//   Coins and crystals are money: never dropped or destroyed.
+//   invDrop     takes some of one kind out of the backpack and lays it on the ground where you stand: wallet.drop[id] = {k, n, f, wd, loc, x, y, t}
+//               (k = gold | stone | wood | iron | fish; n = how many; f = the fish themselves [[kind, cm, worth], ...]; wd = the world, loc + x, y = where).
+//               Only you see it, only you can pick it up. At most DROP_MAX lie at once.
+//   invPick     walking over it puts it back: as much as fits (a material: as many as fit; fish: one at a time while they fit). None fit: "Backpack full".
+//   invDestroy  gone for good.
+//   Which: d.k + d.n (a material: n of it; fish: d.f = the kind, n of them, the least worth first) or, for one fish, d.i = its place in kit.bag (+ d.f to be sure).
+//   A drop lies for DROP_MS (10 minutes): prune() clears older ones, called by tx() (index.js) on every write, so it is gone the next time the wallet changes.
 // Hooked into index.js: global.M2_INV = this module (the other files ask it), its ops, and tx() asks NEED for the op that is running.
 // THE SAME NUMBERS LIVE IN inv.js (the phone's INV_RULES): change both.
 const START = 16, STEP = 8, UPG = [3000, 8000, 15000, 30000, 50000], MAX = START + STEP * UPG.length;
@@ -57,17 +68,53 @@ const NEED = {
   navLoot: w => { NAVM = NAVM || mod('n', './naval.js'); const L = NAVM && NAVM.LOOT; return L ? [{ wood: L.wood[1], iron: (w.pq | 0) >= 7 ? 1 : 0 }] : []; },
   smBuy: (w, d) => { if (!d || d.id !== 'chest') return []; SMUG = SMUG || mod('s', './smug.js'); return ((SMUG && SMUG.LOOT) || []).map(([, L]) => ({ wood: L.wood ? L.wood[1] : 0, iron: L.iron ? L.iron[1] : 0 })); },
   navIron: (w, d) => { NAVM = NAVM || mod('n', './naval.js'); const n = d && d.n != null ? d.n | 0 : 1, N = NAVM && NAVM.NAV; return n > 0 && N ? [{ iron: n, gold: -n * N.ironGold }] : []; },
-  mcry: (w, d) => { MINE = MINE || mod('m', './mine.js'); const n = (d && d.n) | 0, M = MINE && MINE.MR; return n > 0 && M ? [{ gold: n * M.cryGold }] : []; },
 };
 const FULL = 'Backpack full.';
 // tx() calls this inside the op's own transaction, before the op changes anything
 function need(w, op, d, bad) { const f = NEED[op]; if (!f) return; for (const a of f(w, d || {})) if (!fits(w, a)) bad(FULL); }
 
+/* ---------- DROP AND DESTROY (7 Dec 2026) ---------- */
+const DROP_MS = 10 * 60000, DROP_MAX = 24;
+function prune(w, now) { const D = w && w.drop; if (!D || typeof D !== 'object') { if (w && 'drop' in w) delete w.drop; return; } now = now || Date.now();
+  for (const id of Object.keys(D)) { const q = D[id]; if (!q || !(+q.t > now - DROP_MS)) delete D[id]; }
+  if (!Object.keys(D).length) delete w.drop; }
+// takes what d names out of the kit and says what it was: {k, n} or {k: 'fish', n, f: [[kind, cm, worth], ...]}
+function take(w, d, bad) {
+  const K = w.kit = w.kit || {}, k = String((d && d.k) || '');
+  if (MATS.includes(k)) { const n = Math.floor(+d.n), have = Math.max(0, K[k] | 0); if (!(n >= 1) || !Number.isFinite(n)) bad('Bad amount.'); if (n > have) bad('You do not have that many.'); K[k] = have - n; return { k, n }; }
+  if (k !== 'fish') bad('That cannot be dropped.');
+  const bag = Array.isArray(K.bag) ? K.bag : (K.bag = []);
+  if (d.i != null) { const i = Math.floor(+d.i); if (!(i >= 0) || !Number.isFinite(i) || i >= bag.length || !bag[i]) bad('That fish is gone.');
+    if (d.f != null && (bag[i][0] | 0) !== (d.f | 0)) bad('That fish is gone.'); const f = bag.splice(i, 1); return { k, n: 1, f }; }
+  const kind = d.f | 0, n = Math.floor(+d.n), mine = bag.map((b, i) => [b, i]).filter(([b]) => b && (b[0] | 0) === kind);
+  if (!(n >= 1) || !Number.isFinite(n)) bad('Bad amount.'); if (n > mine.length) bad('You do not have that many.');
+  const go = mine.sort((a, b) => ((a[0][2] | 0) - (b[0][2] | 0)) || (b[1] - a[1])).slice(0, n), idx = new Set(go.map(q => q[1]));   // the least worth first
+  K.bag = bag.filter((b, i) => !idx.has(i)); return { k, n, f: go.map(q => q[0]) }; }
+const num = (v, lo, hi) => { const n = Math.round(+v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : null; };
+
 module.exports = {
-  START, STEP, UPG, MAX, STACK, FISH, FULL, lvl, slots, count, used, limit, fits, over, room, anyFish, layout, NEED, need,
+  START, STEP, UPG, MAX, STACK, FISH, FULL, DROP_MS, DROP_MAX, lvl, slots, count, used, limit, fits, over, room, anyFish, layout, NEED, need, prune, take,
   ops: ({ tx, bad, spend }) => ({
     // one more row of slots (+STEP), for coins (his prices). The most there is: MAX.
     invUp: (uid) => tx(uid, w => { const i = lvl(w); if (i >= UPG.length) bad('Your backpack is as big as it gets.'); spend(w, UPG[i]); w.kit.iu = i + 1;
       return { iu: i + 1, slots: slots(w), c: w.c }; }),
+    // DROP: out of the backpack, onto the ground where you stand (d.wd, d.loc, d.x, d.y say where; only you ever see it)
+    invDrop: (uid, d) => tx(uid, w => { d = d || {}; prune(w); w.drop = w.drop && typeof w.drop === 'object' ? w.drop : {};
+      if (Object.keys(w.drop).length >= DROP_MAX) bad('Too much on the ground already. Pick some up first.');
+      const x = num(d.x, -20000, 20000), y = num(d.y, -20000, 20000), loc = num(d.loc, -1000, 100000); if (x == null || y == null || loc == null) bad('Bad spot.');
+      const it = take(w, d, bad); let id; do id = 'd' + Date.now().toString(36) + Math.floor(Math.random() * 2176782336).toString(36).padStart(6, '0'); while (w.drop[id]);
+      const q = { k: it.k, n: it.n, wd: String(d.wd || '').replace(/[^-\w]/g, '').slice(0, 40), loc, x, y, t: Date.now() }; if (it.f) q.f = it.f;
+      w.drop[id] = q; return { id, drop: q }; }),
+    // PICK UP: walked over one of your drops. As much as fits goes back in; the rest stays on the ground
+    invPick: (uid, d) => tx(uid, w => { prune(w); const id = String((d && d.id) || ''), q = w.drop && w.drop[id]; if (!q) bad('It is gone.');
+      const K = w.kit; let got = 0;
+      if (MATS.includes(q.k)) { got = Math.min(q.n | 0, room(w, q.k)); if (got < 1) bad(FULL); K[q.k] = (K[q.k] | 0) + got; q.n = (q.n | 0) - got; }
+      else { const f = Array.isArray(q.f) ? q.f : []; K.bag = Array.isArray(K.bag) ? K.bag : [];
+        while (got < f.length && fits(w, { fish: [f[got][0] | 0] })) { K.bag.push(f[got]); got++; }
+        if (got < 1) bad(FULL); q.f = f.slice(got); q.n = q.f.length; }
+      if (!(q.n > 0)) delete w.drop[id]; if (w.drop && !Object.keys(w.drop).length) delete w.drop;
+      return { id, k: q.k, got, left: Math.max(0, q.n | 0) }; }),
+    // DESTROY: gone for good (the phone asks "This can't be undone." first)
+    invDestroy: (uid, d) => tx(uid, w => { const it = take(w, d || {}, bad); return { k: it.k, n: it.n }; }),
   }),
 };

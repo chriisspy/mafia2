@@ -39,7 +39,7 @@
   SFX.pwjet = () => { hiss(.45, {vol: .16, lp: 1800}); tone(140, .4, {type: 'triangle', vol: .1, to: 320}); };
   SFX.pwfire = () => { hiss(.8, {vol: .22, lp: 1400}); tone(110, .7, {type: 'sawtooth', vol: .12, to: 70}); };
   SFX.pwwing = () => { hiss(.42, {vol: .2, lp: 520}); hiss(.2, {vol: .09, lp: 1500, at: .05}); tone(150, .4, {type: 'sine', vol: .07, to: 62}); };   // one beat of big wings: a low rush of air
-  SFX.pwburn = () => { hiss(.2, {vol: .11, lp: 1700}); tone(95, .18, {type: 'sawtooth', vol: .035, to: 120}); };   // the jetpack burning (played over and over while the boost is held)
+  SFX.pwburn = () => { hiss(.24, {vol: .11, lp: 1700, att: .03}); tone(95, .18, {type: 'sawtooth', vol: .035, to: 120}); };   // the jetpack burning (played over and over while the boost is held)
 
   // the 3D things: each one is registered as a stack the moment its picture is in (px: 1 = at the cast's own pixel size)
   fetch('assets/rides/rides.json?v=' + BUILD).then(r => r.json()).then(M => { for (const id in M) { const m = M[id];

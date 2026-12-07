@@ -1010,7 +1010,7 @@ function krWalkUp(m, J) { if (!KRA.pOk || KRA.talk || KRA.L || OC.sail || seaBus
    embers, krFireFix) and living ones drawn over its stones: tongues that flicker and lick up, a white-hot core, embers rising (capped), a thin wisp of smoke
    on the wind, a warm flickering glow on the sand and on Pete (krOver, after everything), a soft crackle when you are near ---------- */
 const KRF = {emb: [], smk: [], et: 0, st: 0, ct: 0, at: null};
-SFX.kr_crackle = () => { const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { krH(.05, {vol: .05 + Math.random() * .05, hp: 1800 + Math.random() * 2400, at: i * (.03 + Math.random() * .08), att: .002}); } };
+SFX.kr_crackle = () => { const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { krH(.06, {vol: .03 + Math.random() * .03, bp: 1800 + Math.random() * 2000, at: i * (.03 + Math.random() * .08), att: .006}); } };   // (7 Dec: softer, no clicks; only used without bossfx.js)
 // (QA 2 Dec) the fire ring is drawn clean in tools/make_pete.py (whole stones, an ash bed, no painted flames): the flames stand on its bed's middle (isle.fire)
 function krFireAt() { const I = krKey(), A = OC.isle && OC.isle.key; if (!I || !A || !A.ok || !KRA.low) return null; const q = KRA.low.find(o => o.k === 'fire'); if (!q) return null; const f = I.fire || [25, 15];
   return {x: I.x + q.x + f[0], y: I.y + q.y + f[1], base: I.y + q.base}; }
@@ -1029,7 +1029,8 @@ function krFireTick(m, dt) { const F = krFireAt(); KRF.at = F; if (!F || !m || m
   const w = (typeof NV !== 'undefined' && NV.wind) ? NV.wind : {x: 8, y: -3};
   for (let i = KRF.emb.length - 1; i >= 0; i--) { const q = KRF.emb[i]; q.t += dt; q.x += (q.vx + w.x * .4) * dt + Math.sin(q.t * 7 + i) * .15; q.y += q.vy * dt; if (q.t > q.l) KRF.emb.splice(i, 1); }
   for (let i = KRF.smk.length - 1; i >= 0; i--) { const q = KRF.smk[i]; q.t += dt; q.x += (w.x * .5 * Math.min(1, q.t) + Math.sin(q.t * 1.6 + q.ph) * 3) * dt; q.y -= 9 * dt; if (q.t > q.l) KRF.smk.splice(i, 1); }
-  if (near < 110 && !OC.sail && scene === scenes.town) { KRF.ct -= dt; if (KRF.ct <= 0) { KRF.ct = krRnd(.18, .7); sfx('kr_crackle'); } } }
+  if (window.bossFx && bossFx.fireLoop) { bossFx.fireLoop('campfire', near < 140 && !OC.sail && scene === scenes.town ? Math.pow(1 - near / 140, 1.4) * .75 : 0, .2); }   // (7 Dec: the shared soft fire sound, bossfx.js: a roar, swells, soft crackles, louder as you come near)
+  else if (near < 110 && !OC.sail && scene === scenes.town) { KRF.ct -= dt; if (KRF.ct <= 0) { KRF.ct = krRnd(.18, .7); sfx('kr_crackle'); } } }
 // the flames: columns of chunky pixels, each column's height flickering at its own pace (stepped, ten times a second), tongues breaking off at the top
 function krFireObj(out, t) { const F = KRF.at; if (!F || F.x < cam.x - 40 || F.x > cam.x + cam.lw + 40 || F.y < cam.y - 60 || F.y > cam.y + cam.lh + 40) return;
   out.push({img: SEA_BLANK, x: 0, y: 0, base: F.base + .02, after() { const tt = t / 1000, fr = Math.floor(tt * 10), cx = X(F.x), by = Y(F.y);

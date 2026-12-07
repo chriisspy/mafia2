@@ -210,7 +210,8 @@ function tick() { const now = performance.now(); if (BF.tf === BF.frame && now -
   // the heartbeat: under .35 health, quicker the lower you are
   if (BF.on && BF.hpS < .36 && BF.hpF > 0) { const k = (.36 - BF.hpS) / .36, per = 60 / (66 + 74 * k); BF.beatT += dt; if (BF.beatT >= per) { BF.beatT = 0; if (typeof sfx === 'function') sfx('bfx_heart'); } BF.beat = BF.beatT / per; } else { BF.beat = 1; BF.beatT = 0; }
   // fire crackle, quietly, while a fire is on screen
-  BF.crk -= dt; if (BF.crk <= 0) { BF.crk = rnd(.12, .5) / (.6 + I); const n = BF.fires.filter(f => f.dsz >= 0 && onScr(fireAt(f)[0], fireAt(f)[1], 0)).length; if (n && typeof hiss === 'function' && typeof SND !== 'undefined' && SND.on && SND.ctx) try { hiss(.025, {vol: .02 + .006 * Math.min(4, n), hp: 2600 + Math.random() * 2000}); } catch (e) {} }
+  // the fires' sound: one soft fire bed (bossFx.fireLoop), louder the more fires are on screen and the hotter the fight (7 Dec: the old clicky crackle is gone)
+  { let n = 0; for (const f of BF.fires) if (f.dsz >= 0) { const p = fireAt(f); if (onScr(p[0], p[1], 20)) n += f.dsz + 1; } BF.fireLoop('bossfx', BF.stopping ? 0 : Math.min(1, n / 6) * BF.fade, I); }
   auTick(); }
 function smoke(x, y, z, kind, n) { for (let i = 0; i < n && BF.sm.length < CAP.sm; i++) BF.sm.push({x: x + rnd(-2, 2), y, z: z + rnd(0, 3), vx: rnd(3, 9) * (BF.theme === 'rot' ? -1 : 1), vz: rnd(9, 16), t: 0, l: rnd(2.2, 3.8), r0: rnd(1.5, 3), k: kind}); }
 function bolt() { if (typeof cam === 'undefined') return; const W = cam.lw, H = cam.lh, r = Math.random; let x = W * rnd(.12, .88), y = -2; const seg = [[x, y]], end = H * (BF.theme === 'rot' ? rnd(.08, .17) : rnd(.3, .62)), br = [];   // (rot: far off, in the sky over the ship)
@@ -537,6 +538,49 @@ if (typeof music === 'function' && !music.bfx) { const BMAP = {crab: ['crab', 0]
   music = function (name) { const B = window.bossFx; const m = name && BMAP[name]; if (m && B && B.music) { mu(null); if (typeof MUS !== 'undefined') { MUS.want = name; MUS.name = name; } B._via(m[0], m[1]); return; } if (B && B._via) B._via(null, 0); return mu.apply(this, arguments); }; music.bfx = true; }
 BF._via = (n, i) => { BM.via = n; BM.vI = i; bmKick(); };
 BF._bm = BM;
+/* ================= FIRE SOUND (7 Dec 2026, his note: "the fire sound is awful. it sounds too snappy/clicky, it doesnt sound like real fire") =================
+   A real-sounding fire, one shared noise buffer, a handful of nodes a fire:
+     ROAR    the noise through two low-passes (~600-900 Hz, a soft brown rumble), its level and cutoff drifting at random every 0.1-0.25 s (flicker)
+     WHOOSH  the same noise through a wide low band (~350 Hz) that swells up and down every 0.6-1.6 s
+     CRACKLE now and then a SOFT pop: band-passed noise (1.5-4 kHz, a few lower ~900 Hz), a 3-8 ms attack, a 30-80 ms decay, random pitch, level and
+             timing, often in little clusters; never a hard click (no instant attack, no square wave, no DC step: every envelope starts at zero)
+   Louder and denser as the level (how near / how many fires) and the fight's intensity rise.
+     bossFx.fireLoop(id, level, intensity)   call each frame (or often): level 0..1 (0 = fade out); one bed per id ('bossfx' = the fights' fires,
+                                             'campfire' = Pete's on Castaway Key). Sound must be on; it fades away by itself if not called for ~1 s.
+   fireBed(ctx, dest) is the engine (also used offline to render mafia2-art/bossfx/_fire.wav). */
+function fireBed(c, dest, nb) { const B = {c, lvl: 0, I: .3, next: 0, flk: 0, wsh: 0, nodes: []};
+  const src = c.createBufferSource(); src.buffer = nb; src.loop = true; src.loopStart = 0; src.loopEnd = nb.duration;
+  const out = c.createGain(); out.gain.value = 0; out.connect(dest);
+  const lp1 = c.createBiquadFilter(), lp2 = c.createBiquadFilter(), rg = c.createGain(); lp1.type = lp2.type = 'lowpass'; lp1.frequency.value = 750; lp2.frequency.value = 1100; lp1.Q.value = .4; lp2.Q.value = .3; rg.gain.value = .5;
+  const bp = c.createBiquadFilter(), wg = c.createGain(); bp.type = 'bandpass'; bp.frequency.value = 340; bp.Q.value = .6; wg.gain.value = .2;
+  src.connect(lp1); lp1.connect(lp2); lp2.connect(rg); rg.connect(out); src.connect(bp); bp.connect(wg); wg.connect(out); src.start(c.currentTime, Math.random() * nb.duration * .9);
+  Object.assign(B, {src, out, lp1, rg, wg, nb});
+  // one soft crackle at time t
+  B.pop = (t, v, low) => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), att = .003 + Math.random() * .005, dec = .03 + Math.random() * .05;
+    s.buffer = nb; f.type = 'bandpass'; f.frequency.value = low ? 700 + Math.random() * 500 : 1500 + Math.random() * 2500; f.Q.value = low ? .9 : 1 + Math.random() * 2;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + att); g.gain.exponentialRampToValueAtTime(.0005, t + att + dec); g.gain.linearRampToValueAtTime(0, t + att + dec + .01);
+    s.connect(f); f.connect(g); g.connect(out); s.start(Math.max(c.currentTime, t - .005), Math.random() * (nb.duration - .3), att + dec + .05); };
+  // schedule ahead to `until`: the flicker, the swells, the crackles
+  B.tick = (now, until) => { const L = B.lvl, I = B.I; if (B.next < now) B.next = now;
+    out.gain.setTargetAtTime(L > 0 ? .06 + .1 * L * (.6 + .4 * I) : 0, now, .35);
+    while (B.flk < until) { B.flk = Math.max(B.flk, now) + .09 + Math.random() * .16; rg.gain.setTargetAtTime(.38 + Math.random() * .34, B.flk, .06); lp1.frequency.setTargetAtTime(600 + Math.random() * 350, B.flk, .08); }
+    while (B.wsh < until) { B.wsh = Math.max(B.wsh, now) + .6 + Math.random() * 1; wg.gain.setTargetAtTime(.08 + Math.random() * .3 * (.5 + I), B.wsh, .35); }
+    if (L <= 0) { B.next = until; return; }
+    const rate = L * (1.6 + 6 * I);   // crackles a second
+    while (B.next < until) { B.next += -Math.log(1 - Math.random() * .999) / rate; const n = Math.random() < .3 ? 2 + (Math.random() * 3 | 0) : 1; let t = B.next;
+      for (let i = 0; i < n; i++) { B.pop(t, (.05 + Math.random() * .12) * (.5 + .5 * L), Math.random() < .15); t += .015 + Math.random() * .06; } } };
+  B.stop = () => { try { out.gain.cancelScheduledValues(c.currentTime); out.gain.setTargetAtTime(0, c.currentTime, .2); } catch (e) {} setTimeout(() => { try { src.stop(); } catch (e) {} try { out.disconnect(); } catch (e) {} }, 1500); };
+  return B; }
+const FIRES = {};
+BF.fireLoop = (id, level, I) => { const F = FIRES[id]; if (F) { F.want = level || 0; F.I = I == null ? F.I : I; F.seen = performance.now(); } else if (level > 0) FIRES[id] = {want: level, I: I == null ? .3 : I, seen: performance.now(), lvl: 0, bed: null};
+  if (!BF.fireTm) BF.fireTm = setInterval(fireTick, 100); };
+function fireTick() { const ok = typeof SND !== 'undefined' && SND.on && SND.ctx && SND.ctx.state === 'running' && SND.nb && SND.out, now = performance.now(); let any = false;
+  for (const id in FIRES) { const F = FIRES[id]; let want = now - F.seen > 1000 ? 0 : F.want; if (!ok) want = 0;
+    F.lvl += (want - F.lvl) * .25; if (want <= 0 && F.lvl < .02) { if (F.bed) { F.bed.stop(); F.bed = null; } if (now - F.seen > 1000) delete FIRES[id]; continue; } any = true;
+    if (!F.bed && ok) F.bed = fireBed(SND.ctx, SND.out, SND.nb);
+    if (F.bed) { F.bed.lvl = F.lvl; F.bed.I = F.I; const t = SND.ctx.currentTime; F.bed.tick(t, t + .3); } }
+  if (!any && !Object.keys(FIRES).length) { clearInterval(BF.fireTm); BF.fireTm = 0; } }
+BF._fireBed = fireBed;   // (for the offline render)
 window.bossFxCost = () => { const r = {frames: BF.msN, avgMs: BF.msN ? +(BF.ms / BF.msN).toFixed(3) : 0, maxMs: +BF.msMax.toFixed(3), fires: BF.fires.length, embers: BF.em.length, smoke: BF.sm.length, ash: BF.ash.length, spray: BF.spr.length, I: +BF.I.toFixed(2), hp: +BF.hpS.toFixed(2)}; BF.ms = 0; BF.msN = 0; BF.msMax = 0; return r; };
 
 /* ---------- SOUND: the tension layer (its own little graph on the game's engine) and four new sound effects ---------- */
@@ -568,7 +612,7 @@ if (typeof SFX === 'object' && typeof tone === 'function' && typeof hiss === 'fu
   bfx_heart() { tone(64, .15, {type: 'sine', vol: .5, to: 40}); tone(128, .05, {type: 'triangle', vol: .07, to: 60}); hiss(.06, {vol: .07, lp: 220}); tone(57, .17, {type: 'sine', vol: .38, to: 37, at: .19}); hiss(.05, {vol: .05, lp: 200, at: .19}); },
   bfx_thunder() { hiss(2.8, {vol: .26, lp: 240, att: .25}); tone(44, 2.4, {type: 'sine', vol: .26, to: 29, at: .08}); hiss(1.1, {vol: .14, lp: 650, att: .1, at: .05}); hiss(.9, {vol: .12, lp: 420, att: .2, at: .7}); hiss(.7, {vol: .08, lp: 360, att: .2, at: 1.4}); },
   bfx_crack() { hiss(.1, {vol: .32, hp: 1900}); hiss(.25, {vol: .22, bp: 1200, at: .02}); hiss(2, {vol: .28, lp: 480, att: .04, at: .05}); tone(58, 1.7, {type: 'sine', vol: .32, to: 30, at: .04}); },
-  bfx_ignite() { hiss(.4, {vol: .12, bp: 850, att: .1}); hiss(.25, {vol: .05, hp: 3200, at: .06}); tone(90, .3, {type: 'triangle', vol: .05, to: 140}); },
+  bfx_ignite() { hiss(.55, {vol: .11, lp: 700, att: .14}); hiss(.4, {vol: .05, bp: 1600, att: .08, at: .05}); },   // (7 Dec: a soft catching whoosh, no clicks)
 });
 
 /* (dev) every flame, bed and puff on one sheet: bossFx.sheet() -> a canvas */

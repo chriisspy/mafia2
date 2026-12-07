@@ -22,7 +22,8 @@
   const labSave = () => { try { localStorage.setItem('m2lab_inv', JSON.stringify(LABI)); } catch (e) {} };
   const I = {iu: 0, tab: 'bag', badges: [], ang: 0, to: null, drag: null, raf: 0, sig: '', pop: null};
   if (isLab() && LABI.iu != null) I.iu = LABI.iu | 0;
-  { const wa = walletApply; walletApply = function (w) { wa(w); if (!(isLab() && LABI.iu != null)) I.iu = Math.max(0, Math.min(R.UPG.length, ((w && w.kit && w.kit.iu) | 0))); I.sig = ''; }; }
+  { const wa = walletApply; walletApply = function (w) { wa(w); const was = I.iu; if (!(isLab() && LABI.iu != null)) I.iu = Math.max(0, Math.min(R.UPG.length, ((w && w.kit && w.kit.iu) | 0))); I.sig = '';
+      if (I.iu > was && I.seen && typeof fresh === 'function') fresh(R.START + R.STEP * was); I.seen = 1; }; }   /* (7 Dec) the upgrade landed (even if the answer was lost on the way): the new slots light up */
 
   /* ---------- the slot math (the same as functions/inv.js) ---------- */
   const have = () => ({gold: typeof GOLD !== 'undefined' ? GOLD.n | 0 : 0, stone: window.matHave ? matHave().stone | 0 : 0, wood: window.matHave ? matHave().wood | 0 : 0,
@@ -45,6 +46,7 @@
     return out; }
   window.invFits = fits; window.invRoom = room; window.invAnyFish = anyFish; window.invUsed = () => ({used: used(), slots: slots()});
   window.invFull = () => { const n = performance.now(); if (n - (window.invFull.t || 0) < 1500) return; window.invFull.t = n; sfx('nope'); wlSay('Backpack full', 'bad'); };
+  window.invLayout = layout; window.invHave = have; window.invRepaint = () => { I.sig = ''; if (MD.classList.contains('on')) paint(); };   /* for drops.js (7 Dec) */
 
   /* ---------- the window ---------- */
   const st = document.createElement('style');
@@ -134,34 +136,91 @@
   const cryPic = sc => typeof CRY_ICON !== 'undefined' ? `<img src="${CRY_ICON.toDataURL()}" alt="" style="width:${CRY_ICON.width * (sc || 2)}px;height:${CRY_ICON.height * (sc || 2)}px">` : '';
   function paint() {
     const L = layout(), S = slots(), n = Math.max(S, L.length), cry = typeof GOLD !== 'undefined' ? GOLD.cry | 0 : 0;
-    const sig = JSON.stringify([L, S, cry, I.iu, coins >= (R.UPG[I.iu] || 1e12)]); if (sig === I.sig) return; I.sig = sig;
+    const F = I.fresh && performance.now() - I.fresh.t < 1600 ? I.fresh : null;
+    const sig = JSON.stringify([L, S, cry, I.iu, coins >= (R.UPG[I.iu] || 1e12), F && F.t]); if (sig === I.sig) return; I.sig = sig;
     $('#invCry').innerHTML = cryPic(2) + ' ' + cry;
     let h = ''; for (let i = 0; i < n; i++) { const s = L[i], over = i >= S ? ' over' : '';
       if (!s) { h += `<div class="invS${over}"></div>`; continue; }
       if (s.k === 'fish') h += `<button class="invS f fish${over}" data-i="${i}" style="--rc:${(typeof FISH_RC !== 'undefined' && FISH_RC[fishRar(s.f)]) || '#7bc96f'}"><canvas width="48" height="32" data-f="${s.f}"></canvas><b>${s.n}</b></button>`;
       else h += `<button class="invS f${over}" data-i="${i}">${matPic(s.k)}<b>${s.n}</b></button>`; }
     $('#invGrid').innerHTML = h;
+    if (F) [...$('#invGrid').children].slice(F.from, S).forEach((e, k) => { e.classList.add('nw'); e.style.setProperty('--d', k * 40 + 'ms'); });   // (7 Dec) the slots you just bought pop in, one after another
     document.querySelectorAll('#invGrid canvas[data-f]').forEach(c => { if (typeof fishPic === 'function' && IMG['fish/sheet']) fishPic(c, +c.dataset.f, 1); });
     const u = $('#invUp'), p = R.UPG[I.iu];
     if (p == null) { u.style.display = 'none'; } else { u.style.display = ''; u.innerHTML = `${ic('bag', 2, 'solo')} +${R.STEP} &nbsp;·&nbsp; ${ic('coin', 2)} ${p.toLocaleString('en-AU')}`; u.disabled = coins < p; }
   }
+  // (7 Dec 2026, his friend: "pressed the buy inventory slots button and nothing happened") the 8 new slots were added at the END of the grid, out of
+  // sight below the fold, and the button just made a sound. Now they pop in with a gold flash, the grid scrolls to them and "+8 SLOTS" rises over them.
+  function fresh(from) { I.fresh = {from, t: performance.now()}; I.sig = ''; if (!MD.classList.contains('on') || I.tab !== 'bag') return; paint();
+    const first = $('#invGrid').children[from]; if (!first) return; const last = $('#invUp').style.display !== 'none' ? $('#invUp') : $('#invGrid').lastElementChild;
+    try { last.scrollIntoView({block: 'nearest', behavior: 'smooth'}); } catch (e) {}   // down to the button under them, so every new slot is on the screen
+    const f = document.createElement('div'); f.className = 'invPlus'; f.innerHTML = `${ic('bag', 2, 'solo')}+${R.STEP} SLOTS`; $('#invRight').appendChild(f);
+    const G = $('#invGrid'); f.style.left = (G.offsetLeft + G.offsetWidth / 2) + 'px'; f.style.top = (G.offsetTop + first.offsetTop - 2) + 'px';   // over the new row, in the middle setTimeout(() => f.remove(), 1700);
+    setTimeout(() => { I.sig = ''; if (MD.classList.contains('on')) paint(); }, 1700); }
   const popAt = P => { const top = MD.scrollTop - $('#invBag').offsetTop; P.style.paddingTop = Math.max(8, top + 14) + 'px'; P.classList.add('on'); };   // the card where you are looking (the window scrolls)
+  /* (7 Dec 2026, his ask: "you cant drop anything in your backpack either. add a drop and a Destroy feature") a slot's card has an amount (- slider +,
+     the whole stack to start with; fish: tap one in the list for just that one), DROP (it lands on the ground in front of you: drops.js) and DESTROY
+     (asked again first, red: "This can't be undone."). The server does both (functions/inv.js invDrop, invDestroy). Coins and crystals have no slot. */
+  const A = {};
+  const ONE = {gold: 'gold chunk', stone: 'stone', wood: 'wood', iron: 'iron plate'}, MANY = {gold: 'gold chunks', stone: 'stone', wood: 'wood', iron: 'iron plates'};
+  const thing = (k, f, n) => k === 'fish' ? fishName(f) : (n === 1 ? ONE : MANY)[k];
   function slotPop(i) { const s = layout()[i]; if (!s) return; let body;
-    if (s.k === 'fish') { const all = have().bag.filter(b => (b[0] | 0) === s.f), rar = fishRar(s.f), pay = v => (typeof fishPay === 'function' ? fishPay(v) : v);
-      const tot = all.reduce((a, b) => a + pay(b[2] | 0), 0), rc = (typeof FISH_RC !== 'undefined' && FISH_RC[rar]) || '#fff';
+    A.i = i; A.k = s.k; A.f = s.f; A.sel = null; A.n = s.n;
+    if (s.k === 'fish') { const all = have().bag.map((b, j) => [b, j]).filter(([b]) => b && (b[0] | 0) === s.f), rar = fishRar(s.f), pay = v => (typeof fishPay === 'function' ? fishPay(v) : v);
+      const tot = all.reduce((a, [b]) => a + pay(b[2] | 0), 0), rc = (typeof FISH_RC !== 'undefined' && FISH_RC[rar]) || '#fff'; A.max = all.length;
       body = `<div class="ih"><span class="ip"><canvas width="48" height="32" data-f="${s.f}"></canvas></span><div><b>${fishName(s.f)}</b><small style="color:${rc}">${rar.toUpperCase()}</small><div class="small">${all.length} in your backpack</div></div></div>
-<div class="il">${all.slice().sort((a, b) => b[2] - a[2]).map(b => `<span>${b[1]} cm<em style="font-style:normal">${ic('coin', 2)} ${pay(b[2] | 0)}</em></span>`).join('')}</div>
+<div class="il">${all.slice().sort((a, b) => b[0][2] - a[0][2]).map(([b, j]) => `<button class="invFi" data-bi="${j}">${b[1]} cm<em style="font-style:normal">${ic('coin', 2)} ${pay(b[2] | 0)}</em></button>`).join('')}</div>
 <div class="it">Joe pays ${ic('coin', 2)} ${tot.toLocaleString('en-AU')}</div>`; }
-    else { const tot = have()[s.k] | 0; body = `<div class="ih"><span class="ip">${matPic(s.k)}</span><div><b>${NAMES[s.k]}</b><div class="small">${tot.toLocaleString('en-AU')} in your backpack</div></div></div>`; }
-    const P = $('#invPop'); P.innerHTML = `<div class="invCard">${body}<button class="btn dark" id="invPopX">OK</button></div>`; popAt(P);
+    else { const tot = have()[s.k] | 0; A.max = tot; body = `<div class="ih"><span class="ip">${matPic(s.k)}</span><div><b>${NAMES[s.k]}</b><div class="small">${tot.toLocaleString('en-AU')} in your backpack</div></div></div>`; }
+    A.n = Math.min(A.n, A.max);
+    const drop = typeof window.dropCan === 'function' && dropCan();
+    const act = A.max >= 1 ? `<div class="invAmt"><button class="btn" data-a="-1">-</button><input type="range" id="invAmtR" min="1" max="${A.max}" step="1" value="${A.n}"><button class="btn" data-a="1">+</button><b id="invAmtN"></b></div>
+<div class="invBtns">${drop ? `<button class="btn" id="invDropB">Drop</button>` : ''}<button class="btn red" id="invDelB">Destroy</button><button class="btn dark" id="invPopX">OK</button></div>` : '';
+    const P = $('#invPop'); P.innerHTML = `<div class="invCard">${body}${act || '<button class="btn dark" id="invPopX">OK</button>'}</div>`; popAt(P); amtPaint();
     P.querySelectorAll('canvas[data-f]').forEach(c => { if (typeof fishPic === 'function') fishPic(c, +c.dataset.f, 1); }); sfx('click'); }
+  function amtPaint() { const r = $('#invAmtR'); if (!r) return; r.value = A.n; $('#invAmtN').textContent = A.n;
+    document.querySelectorAll('#invPop .invFi').forEach(b => b.classList.toggle('sel', A.sel != null && +b.dataset.bi === A.sel)); }
+  const actSel = () => A.k === 'fish' ? (A.sel != null ? {k: 'fish', i: A.sel, f: A.f, n: 1} : {k: 'fish', f: A.f, n: A.n}) : {k: A.k, n: A.n};
+  async function actGo(op, b) { const d = actSel(), fn = op === 'drop' ? window.dropDo : window.destroyDo; if (typeof fn !== 'function') return;
+    const done = btnBusy(b, '…');
+    try { await fn(d); done(); $('#invPop').classList.remove('on'); I.sig = ''; paint();
+      if (op === 'drop') MD.classList.remove('on');   // the window shuts so you see it land in front of you
+      else { sfx('mbreak'); toast(`Destroyed ${d.n} ${thing(d.k, A.f, d.n)}`); } }
+    catch (er) { done(); toast(er.message); sfx('nope'); } }
+  $('#invPop').addEventListener('input', e => { if (e.target.id === 'invAmtR') { A.n = Math.max(1, Math.min(A.max, e.target.value | 0)); A.sel = null; amtPaint(); } });
+  $('#invPop').addEventListener('click', e => { const t = e.target;
+    const pm = t.closest('.invAmt .btn'); if (pm) { A.n = Math.max(1, Math.min(A.max, A.n + (+pm.dataset.a))); A.sel = null; amtPaint(); sfx('click'); return; }
+    const fi = t.closest('.invFi'); if (fi) { const j = +fi.dataset.bi; if (A.sel === j) { A.sel = null; } else { A.sel = j; A.n = 1; } amtPaint(); sfx('click'); return; }
+    if (t.closest('#invDropB')) { actGo('drop', t.closest('#invDropB')); return; }
+    if (t.closest('#invDelB')) { const d = actSel(), P = $('#invPop'); A.ask = d; const pic = d.k === 'fish' ? `<canvas width="48" height="32" data-f="${A.f}"></canvas>` : matPic(d.k);
+      P.innerHTML = `<div class="invCard invSure"><div class="ih"><span class="ip">${pic}</span><div><b>Destroy ${d.n} ${thing(d.k, A.f, d.n)}?</b><div class="small">This can't be undone.</div></div></div>
+<div class="invBtns"><button class="btn dark" id="invDelNo">Cancel</button><button class="btn red" id="invDelYes">Destroy</button></div></div>`;
+      P.querySelectorAll('canvas[data-f]').forEach(c => { if (typeof fishPic === 'function') fishPic(c, +c.dataset.f, 1); }); sfx('click'); return; }
+    if (t.closest('#invDelNo')) { slotPop(A.i); return; }
+    if (t.closest('#invDelYes')) { const b = t.closest('#invDelYes'), done = btnBusy(b, '…'), d = A.ask;
+      (async () => { try { await window.destroyDo(d); done(); $('#invPop').classList.remove('on'); I.sig = ''; paint(); sfx('mbreak'); toast(`Destroyed ${d.n} ${thing(d.k, A.f, d.n)}`); }
+        catch (er) { done(); toast(er.message); sfx('nope'); } })(); return; } });
+  { const st2 = document.createElement('style'); st2.textContent = '#invRight{position:relative}'
+      + '.invS.nw{animation:invNw .55s var(--d,0ms) both cubic-bezier(.2,1.5,.4,1)}@keyframes invNw{0%{transform:scale(.3);opacity:0;border-color:#ffd25e}55%{border-color:#ffd25e;box-shadow:0 0 0 3px #ffd25e}100%{transform:scale(1);opacity:1}}'
+      + ".invPlus{position:absolute;transform:translate(-50%,-100%);display:flex;align-items:center;gap:4px;white-space:nowrap;font:700 18px 'Pixelify Sans';color:#ffd25e;pointer-events:none;z-index:2;animation:invPlus 1.6s ease-out both;text-shadow:2px 0 #0f0b1e,-2px 0 #0f0b1e,0 2px #0f0b1e,0 -2px #0f0b1e}"
+      + '@keyframes invPlus{0%{opacity:0;margin-top:8px}15%{opacity:1;margin-top:0}75%{opacity:1}100%{opacity:0;margin-top:-22px}}'
+      + '.invCard .invFi{display:flex;justify-content:space-between;gap:6px;background:#1f1a38;border:2px solid transparent;border-radius:4px;padding:1px 5px;color:#fff;font:600 14px \'Pixelify Sans\';cursor:pointer;text-align:left}'
+      + '.invCard .invFi.sel{border-color:#ffd25e;background:#3a3166}'
+      + '.invAmt{display:flex;align-items:center;gap:8px;margin-top:12px}.invAmt .btn{flex:none;width:38px;margin:0;font-size:20px;line-height:1;padding:4px 0 7px}.invAmt b{flex:none;min-width:34px;font:700 18px \'Pixelify Sans\';text-align:right}'
+      + '#invAmtR{flex:1;min-width:0;height:26px;margin:0;background:none;-webkit-appearance:none;appearance:none;touch-action:none}#invAmtR::-webkit-slider-runnable-track{height:8px;background:#0f0b1e;box-shadow:inset 0 3px 0 #3a3052}#invAmtR::-moz-range-track{height:8px;background:#0f0b1e}'
+      + '#invAmtR::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:22px;margin-top:-7px;background:#ffd25e;border:3px solid #0f0b1e;border-radius:3px}#invAmtR::-moz-range-thumb{width:12px;height:18px;background:#ffd25e;border:3px solid #0f0b1e;border-radius:3px}'
+      + '.invBtns{display:flex;gap:8px;margin-top:10px}.invBtns .btn{flex:1;margin:0;display:flex;align-items:center;justify-content:center;gap:6px}.invCard .invBtns .btn{width:auto;margin-top:0}'
+      + '.invCard .btn.red{background-color:#c0303c;color:#fff}.invSure .ih b{font-size:17px}.invCard{scrollbar-width:none}.invCard::-webkit-scrollbar{display:none}'
+      + '#phone.land .invAmt{margin-top:8px}#phone.land .invBtns{margin-top:8px}#phone.land .invCard .ih .ip{width:52px;height:52px}'
+      + '#phone.land .invCard .il{max-height:58px;overflow-y:auto;scrollbar-width:none;margin-top:6px}#phone.land .invCard .il::-webkit-scrollbar{display:none}#phone.land .invCard .it{margin-top:6px}';
+    document.head.appendChild(st2); }
   $('#invGrid').addEventListener('click', e => { const b = e.target.closest('.invS.f'); if (b) slotPop(+b.dataset.i); });
   $('#invPop').addEventListener('click', e => { if (e.target.id === 'invPop' || e.target.closest('#invPopX')) { $('#invPop').classList.remove('on'); } });
-  $('#invUp').onclick = async () => { const b = $('#invUp'); if (b.disabled) return; const done = btnBusy(b, '…');
+  $('#invUp').onclick = async () => { const b = $('#invUp'); if (b.disabled) return; const done = btnBusy(b, '…'), s0 = slots(); I.seen = 1;
     try { if (isLab()) { const p = R.UPG[I.iu]; if (p == null) throw new Error('Your backpack is as big as it gets.'); if (coins < p) throw new Error('Not enough coins.'); coins -= p; paintCoins(); I.iu++; LABI.iu = I.iu; labSave(); }
-      else { const r = await srv('invUp'); I.iu = r.iu | 0; }
+      else { const r = await srv('invUp'); I.iu = Math.max(I.iu, r.iu | 0); }
       sfx('rare'); } catch (er) { toast(er.message); sfx('nope'); }
-    done(); I.sig = ''; paint(); };
+    done(); I.sig = ''; paint(); if (slots() > s0 && !(I.fresh && performance.now() - I.fresh.t < 1600)) fresh(s0); };
 
   /* ---------- you, turning round ---------- */
   const cv = $('#invCv'), g = cv.getContext('2d'), DIRS = ['front', 'right', 'back', 'left'];
@@ -245,19 +304,64 @@
 
   /* ---------- THE LAB ---------- */
   window.invLab = k => { if (!isLab()) { toast('Only in the lab on this computer'); return; }
-    const set = H => {   // each thing lives where its own file keeps the lab's copy
-      if (H.gold != null && typeof LABM !== 'undefined') { GOLD.local = true; if (LABM.cry == null) { LABM.cry = GOLD.cry; LABM.pick = GOLD.pick; } LABM.gold = GOLD.n = H.gold; try { localStorage.setItem('m2lab_mine', JSON.stringify(LABM)); } catch (e) {} if (typeof goldChip === 'function') goldChip(); }
-      if (H.wood != null && window.matLab) matLab(true, H.stone | 0, H.wood | 0);
-      if (H.iron != null && typeof NVL !== 'undefined') { NVL.iron = NV.iron = H.iron; if (typeof nvSave === 'function') nvSave(); }
-      if (H.bag && typeof LABF !== 'undefined') { LABF.bag = H.bag; KIT.bag = H.bag.map(b => [...b]); try { localStorage.setItem('m2lab_fish', JSON.stringify(LABF)); } catch (e) {} } };
+    const set = window.invLabSet;
     const fishOf = (k, n) => Array.from({length: n}, (_, i) => [k, 20 + (i * 7) % 30, 8 + (i * 5) % 40]);
     if (k === 'big') set({gold: 3000, stone: 500, wood: 1000, iron: 20, bag: [...fishOf(1, 30), ...fishOf(3, 5), ...fishOf(46, 3)]});   // 145+ slots' worth, from before the backpack
     else if (k === 'full') set({gold: 600, stone: 32, wood: 32 * 10 + 31, iron: 0, bag: [...fishOf(1, 16), ...fishOf(2, 16)]});   // 16 slots, the last wood stack one short of full
     else if (k === 'empty') set({gold: 0, stone: 0, wood: 0, iron: 0, bag: []});
     else if (k === 'reset') { LABI.iu = 0; I.iu = 0; labSave(); }
     I.sig = ''; if (MD.classList.contains('on')) paint(); };
+  // the lab's own copy of what you carry (drops.js uses it too): each thing lives where its own file keeps the lab's copy
+  window.invLabSet = H => { if (!isLab()) return;
+    { const set = H => {
+      if (H.gold != null && typeof LABM !== 'undefined') { GOLD.local = true; if (LABM.cry == null) { LABM.cry = GOLD.cry; LABM.pick = GOLD.pick; } LABM.gold = GOLD.n = H.gold; try { localStorage.setItem('m2lab_mine', JSON.stringify(LABM)); } catch (e) {} if (typeof goldChip === 'function') goldChip(); }
+      if (H.wood != null && window.matLab) matLab(true, H.stone | 0, H.wood | 0);
+      if (H.iron != null && typeof NVL !== 'undefined') { NVL.iron = NV.iron = H.iron; if (typeof nvSave === 'function') nvSave(); }
+      if (H.bag && typeof LABF !== 'undefined') { LABF.bag = H.bag; KIT.bag = H.bag.map(b => [...b]); try { localStorage.setItem('m2lab_fish', JSON.stringify(LABF)); } catch (e) {} } };
+      set(H); } I.sig = ''; };
   if (typeof LAB !== 'undefined' && LAB) { const add = () => { const gl = document.querySelector('#seaLabModal .slg'); if (!gl) return false;
       for (const [k, n] of [['big', 'Backpack: huge old wallet'], ['full', 'Backpack: almost full'], ['empty', 'Backpack: empty'], ['reset', 'Backpack: 16 slots again']]) {
         const b = document.createElement('button'); b.className = 'btn'; b.textContent = n; b.onclick = () => { invLab(k); toast(n); }; gl.appendChild(b); } return true; };
     if (!add()) { const t = setInterval(() => { if (add()) clearInterval(t); }, 1000); setTimeout(() => clearInterval(t), 60000); } }
+})();
+
+/* ================= (7 Dec 2026, his note: "cant check inventory when in mines, deep fishing, regular fishing, etc. fix that to show the inventory button to the side")
+   THE SIDE BUTTON: wherever the town's bottom row is not on the screen (the mine, the lake, the Deep Ocean, the islands, the forest, the halls), the
+   Inventory's own button art (the bottom row's) sits in the left column, under the last button there (chat, trophy, quest scroll, map). On a short
+   landscape screen, where that would sit on the stick, it goes beside the trophy instead. It hides in fights, cutscenes and while a window is open.
+   Fishing: shown while the rod is idle or the float is out, never while you charge, hook or reel. The window is the same one (openColl). */
+(() => {
+  const b = document.createElement('button'); b.id = 'invSideBtn'; b.className = 'btn dark'; b.title = 'Inventory';
+  const ref = $('#mapBtn') || $('#pqBtn') || $('#boardBtn') || $('#fishRodBtn'); ref.after(b);
+  const st = document.createElement('style');
+  st.textContent = '#invSideBtn{position:absolute;left:10px;top:calc(216px + env(safe-area-inset-top));z-index:23;display:none;pointer-events:auto;cursor:pointer;touch-action:none}#invSideBtn.on{display:flex}'
+    + '#phone #invSideBtn#invSideBtn{width:48px;height:48px;flex:0 0 48px;padding:0!important;border:0!important;background:var(--art-collection) 0 0/48px 96px no-repeat!important;background-origin:border-box!important;background-clip:border-box!important;clip-path:none!important;image-rendering:pixelated;font-size:0!important;transform:none!important;box-shadow:none!important}'
+    + '#phone #invSideBtn#invSideBtn:active{background-position:0 -48px!important}'
+    + '#phone:not(.land):has(#chatBox.on) #invSideBtn,#phone:is(.bossCut,.krCut,.pqCut,.smCut,.jwCut,.jwRing,.seaFight) #invSideBtn{display:none!important}';
+  document.head.appendChild(st);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); });
+  b.addEventListener('click', e => { e.stopPropagation(); if (!b.classList.contains('on') || document.querySelector('.modal.on')) return; sfx('click'); openColl(); });
+  const vis = e => { if (!e || !e.offsetParent) return false; const s = getComputedStyle(e); return s.display !== 'none' && s.visibility !== 'hidden' && e.getBoundingClientRect().height > 4; };
+  function busy(m) { const loc = m.loc;
+    if (m.ko || WL.fading) return true;
+    const bar = $('#hbarT'); if (bar && bar.classList.contains('on')) return true;   // a cutscene's black bars (hallBars)
+    if (typeof PQ !== 'undefined' && (PQ.trap || PQ.fix || PQ.cb || (PQ.surv && PQ.surv.cut))) return true;
+    if (typeof OC !== 'undefined' && OC.cut) return true;
+    if (typeof AMETHYST !== 'undefined' && loc === AMETHYST && typeof AM !== 'undefined' && (AM.trap || AM.fight || (AM.surv && AM.surv.cut) || AM.stoneT >= 0)) return true;
+    if (window.jwBusy && jwBusy()) return true;
+    if (typeof FISH !== 'undefined' && FISH.on && FISH.ph !== 'idle' && FISH.ph !== 'wait') return true;   // charging, the float in the air, a bite, reeling, the catch
+    return false; }
+  // under the last button of the left column; on a short landscape screen, beside the trophy instead
+  function place() { const ph = $('#phone'), j = $('#joy'); let col = null, bot = 0;
+    for (const q of ['#menuBtn', '#playersBtn', '#chatBtn', '#boardBtn', '#pqBtn', '#mapBtn']) { const e = $(q); if (!vis(e) || e.classList.contains('side')) continue;
+      if (col == null) col = e.offsetLeft; if (Math.abs(e.offsetLeft - col) < 12) bot = Math.max(bot, e.offsetTop + e.offsetHeight); }
+    if (col == null) return; let x = col, y = bot + 2;
+    const jt = j && vis(j) ? j.offsetTop : 1e9;
+    if (ph.classList.contains('land') && y + 48 > jt - 4) { const tr = $('#boardBtn'), side = [...document.querySelectorAll('#pqBtn.side,#mapBtn')].filter(e => vis(e) && e.offsetLeft > col + 20);
+      x = col + 50; y = vis(tr) ? tr.offsetTop : 160; for (const e of side) y = Math.max(y, e.offsetTop + e.offsetHeight + 2); }
+    if (b.style.left !== x + 'px') b.style.left = x + 'px'; if (b.style.top !== y + 'px') b.style.top = y + 'px'; }
+  function tick() { const m = WL.me;
+    const show = !!(m && scene === scenes.town && !vis($('#townHud .tpanel')) && ($('#joy').classList.contains('on') || (typeof FISH !== 'undefined' && FISH.on)) && !document.querySelector('.modal.on') && !busy(m));
+    if (b.classList.contains('on') !== show) b.classList.toggle('on', show); if (show) place(); }
+  setInterval(() => { try { tick(); } catch (e) { console.error(e); } }, 150);
 })();

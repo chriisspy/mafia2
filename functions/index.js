@@ -70,7 +70,7 @@ async function tx(uid, fn) {
   const res = await db.ref('wallet/' + uid).transaction(cur => {
     err = null; c0 = c1 = 0;
     if (cur === null) return { probe: 1 };   // nothing cached yet: this guess never sticks (the wallet exists), the database answers with the real one
-    try { const w = norm(cur); c0 = w.c | 0; if (ctx && ctx.uid === uid) INV.need(w, ctx.op, ctx.d, bad);   /* the backpack: an op that could give more than fits is refused before it rolls (functions/inv.js NEED) */
+    try { const w = norm(cur); c0 = w.c | 0; INV.prune(w);   /* (7 Dec) dropped things older than 10 minutes are gone (functions/inv.js DROP) */ if (ctx && ctx.uid === uid) INV.need(w, ctx.op, ctx.d, bad);   /* the backpack: an op that could give more than fits is refused before it rolls (functions/inv.js NEED) */
       out = fn(w); c1 = w.c | 0; did = false;
       if (ctx && !ctx.bumped && KEEP) { KEEP.bump(w, uid, ctx.op, ctx.d, out, c1 - c0); did = true; }   // the daily tasks count the op in this same write (functions/keep.js), once an op
       w.ts = Date.now(); delete w.probe; return w; }
@@ -385,9 +385,11 @@ const OPS = {
     if (!(await db.ref('friends/' + uid + '/' + to).get()).exists()) bad('You can only send coins to friends.');
     if (!(await db.ref('wallet/' + to + '/ts').get()).exists()) bad('They have no wallet yet.');
     await tx(uid, w => spend(w, amt));
-    await tx(to, w => { w.c += amt; return {}; });
+    try { await tx(to, w => { w.c += amt; return {}; }); }
+    catch (e) { await tx(uid, w => { w.c += amt; return {}; }).catch(() => {}); throw e; }   // (7 Dec) their wallet would not take it: yours gets it back, never lost in between
     const me = (await db.ref('profiles/' + uid).get()).val() || {};
-    await db.ref('gifts/' + to).push({ from: uid, n: String(me.n || 'A friend').slice(0, 10), amt, at: Date.now() });
+    // (7 Dec, his ask: "make it a lot more obvious") the friend's pop-up shows who sent it: their username, Google picture and outfit go with the gift
+    await db.ref('gifts/' + to).push({ from: uid, n: String(me.u || me.n || 'A friend').slice(0, 16), p: String(me.p || '').slice(0, 400), skin: String(me.skin || '').slice(0, 40), amt, at: Date.now() });
     return { sent: amt };
   },
   // DECORATING (phase 4): buy decorations with coins (wallet.dec = how many of each you own), and save where yours stand in a world:

@@ -4,7 +4,7 @@
    phase 2): only to friends, from a Google account at least a day old. The friend gets a pop-up when the coins arrive.
    Database (written only by the server, functions/index.js): friends/{uid}/{friend} true, freq/{uid}/{from} {n, p, skin},
    gifts/{uid}/{id} {from, n, amt} (the phone deletes a gift once it has shown it). Names and pictures: profiles/{uid}. */
-const FR={uid:null,refs:[],list:{},req:{},prof:{},to:null,stake:500};
+const FR={uid:null,refs:[],list:{},req:{},prof:{},to:null,stake:500,gseen:new Set()};
 document.querySelector('#homeFlip').insertAdjacentHTML('afterend',`<button class="btn dark lob" id="homeFriends"><i data-ic="aSocial" data-s="2" data-c="solo"></i>Social<em class="frDot"></em></button>`);
 document.querySelector('#menuHow').insertAdjacentHTML('beforebegin',`<button class="btn mrow" id="menuFriends">Social<em class="frDot"></em></button>`);
 document.querySelector('#menuModal').insertAdjacentHTML('afterend',`<div class="modal big panel" id="friendsModal">
@@ -72,7 +72,14 @@ function frWatch(){const u=acctUser(),uid=u?u.uid:null;if(uid===FR.uid)return;fo
   },()=>{});FR.refs.push(me);
   const a=NET.db.ref('friends/'+uid),b=NET.db.ref('freq/'+uid),g=NET.db.ref('gifts/'+uid);
   a.on('value',s=>{FR.list=s.val()||{};frProfiles();},()=>{});b.on('value',s=>{FR.req=s.val()||{};frPaint();},()=>{});
-  g.on('child_added',s=>{const v=s.val()||{};s.ref.remove().catch(()=>{});if(v.amt>0){sfx('rare');for(let k=0;k<3;k++)setTimeout(()=>sfx('coin'),200+k*140);frSay(`${ic('coin',2)} ${esc(v.n||'A friend')} sent you ${v.amt} coins`);}},()=>{});
+  /* (7 Dec 2026, his ask: "make it a lot more obvious when someone gives you coins, right now theres a bug") THE BUG: out in the town the note went
+     through wlSay, which writes plain text, so the coin icon's HTML showed as raw code, for 2.6 seconds. Now every gift is the COINS pop-up
+     (coinpop.js): who sent it (their face), how many, a coin shower, the top bar counting up. The note is deleted once the pop-up is put away,
+     so a gift that came while you were away still shows next time. */
+  g.on('child_added',s=>{const v=s.val()||{},id=s.key;if(FR.gseen.has(id))return;FR.gseen.add(id);const gone=()=>s.ref.remove().catch(()=>{});if(!(v.amt>0)){gone();return;}
+    const P=FR.prof[v.from]||{},nm=String(v.n||P.u||P.n||'A friend'),fc=frFace(v.p||v.skin?v:P);
+    if(window.coinPop)coinPop({kind:'gift',title:'COINS!',line:nm+' sent you '+(+v.amt).toLocaleString('en-AU')+' coins!',amt:v.amt,face:fc,done:gone});
+    else{gone();sfx('rare');frSay(nm+' sent you '+v.amt+' coins');}},()=>{});
   FR.refs.push(a,b,g);}
 async function frProfiles(){const ids=Object.keys(FR.list).filter(id=>!FR.prof[id]);
   await Promise.all(ids.map(id=>NET.db.ref('profiles/'+id).get().then(s=>{FR.prof[id]=s.val()||{n:'Player'};}).catch(()=>{FR.prof[id]={n:'Player'};})));frPaint();}
@@ -167,7 +174,9 @@ $('#gfStakes').onclick=e=>{const b=e.target.closest('button');if(!b)return;FR.st
 $('#gfAmt').oninput=gfPaint;
 $('#gfX').onclick=()=>$('#giftModal').classList.remove('on');
 $('#gfSend').onclick=async()=>{const a=gfAmt(),to=FR.to;if(!to)return;const done=btnBusy($('#gfSend'),'Sending…');
-  try{await srv('gift',{uid:to,amt:a});done();$('#giftModal').classList.remove('on');sfx('coin');frMsg('Sent '+a+' coins to '+((FR.prof[to]||{}).n||'your friend')+'.');}catch(err){done();$('#gfMsg').textContent=err.message;}};
+  try{await srv('gift',{uid:to,amt:a});done();$('#giftModal').classList.remove('on');const P=FR.prof[to]||{},nm=P.u||P.n||'your friend';frMsg('Sent '+a+' coins to '+nm+'.');
+    if(window.coinPop)coinPop({kind:'sent',title:'SENT!',line:'Sent '+a.toLocaleString('en-AU')+' coins to '+nm,amt:a,face:frFace(P)});else sfx('coin');}   /* (7 Dec) the sender sees it clearly too */
+  catch(err){done();$('#gfMsg').textContent=err.message;}};
 /* a world's members: add one as a friend straight from the list */
 {const _wp=worldPanel;window.worldPanel=worldPanel=function(){_wp.apply(this,arguments);if(!acctUser())return;
   document.querySelectorAll('#wmMembers .wmem').forEach((row,i)=>{const uid=Object.entries(WORLD.members).sort((a,b)=>(+a[1].s)-(+b[1].s))[i][0];

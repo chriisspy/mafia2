@@ -16,6 +16,12 @@
 //     7  the King has thanked you; the reward is yours        qking    (asked from the throne hall: d.at = 109). That once it puts the three rewards in the wallet:
 //          own.stag (the Forest Warden outfit, rarity Secret), own.r_temple (the Temple cabin: room and hut), dec.keystoneplaque (the wall plaque)
 //        Nothing else anywhere gives these: no case, wheel, shop or stall (catalog.json: rar 'secret', decor quest).
+//   THE KING'S THANKS (7 Dec 2026, his ask: "give everyone thats completed and will complete the Pip quest 2000 coins. give them a pop up notification
+//        next time they load into the world"): THANKS coins, once ever, flag q.r2k: 1 = paid, the pop-up not seen yet; 2 = seen.
+//          qking        a new finisher is paid in the same write as the step
+//          qthanks      the phone asks once on load when s >= 7 and there is no r2k: an old finisher is paid (the server decides; again = nothing)
+//          qthanksSeen  the pop-up was shown: 1 -> 2, so it never shows twice (on any phone)
+//        Not on the monthly leaderboard (neither op is in index.js EARN).
 // An op asked for again after its step is done changes nothing and gives nothing; asked for too early it is refused.
 const MINE_BOTTOM = 12;   // MR.levels in functions/mine.js
 const FOREST = 107;       // the Forgotten Forest's place in the game (forest.js: 100 + its spot in HALLS)
@@ -24,6 +30,7 @@ const HOLLOW = 108;       // the hollow the temple stands in (temple.js: the pla
 const THRONE = 109;       // the throne hall inside the temple (temple.js: the place after the hollow)
 const REWARD = { own: ['stag', 'r_temple'], dec: ['keystoneplaque'] };   // what the King gives: an outfit and a cabin (wallet.own), a decoration (wallet.dec)
 const STONES = ['moon', 'fang', 'hearth', 'ember'];
+const THANKS = 2000;      // the King's thanks in coins (7 Dec 2026, his number)
 module.exports = ({ tx, bad }) => {
   const quest = w => { const Q = w.q && typeof w.q === 'object' ? w.q : (w.q = { s: 0 }); Q.s = Math.max(0, Q.s | 0); return Q; };
   const atBottom = w => { if (!w.mine || (w.mine.lv | 0) !== MINE_BOTTOM) bad('You are not there.'); };
@@ -55,6 +62,11 @@ module.exports = ({ tx, bad }) => {
     // that once are the three things put in the wallet (in the same transaction as the step, so they can never be given twice or half given)
     qking: (uid, d) => tx(uid, w => { const Q = quest(w); if (((d && d.at) | 0) !== THRONE) bad('You are not there.'); if (Q.s < 6) bad('Not yet.'); const got = Q.s === 6;
       if (got) { Q.s = 7; for (const id of REWARD.own) w.own[id] = 1; w.dec = w.dec || {}; for (const id of REWARD.dec) w.dec[id] = (w.dec[id] || 0) + 1; }
-      return { s: Q.s, got }; }),
+      let paid = 0; if (Q.s >= 7 && !Q.r2k) { w.c = (w.c | 0) + THANKS; Q.r2k = 1; paid = THANKS; }   // the King's thanks, once ever
+      return { s: Q.s, got, paid }; }),
+    // THE KING'S THANKS for those who finished before 7 Dec 2026 (and anyone the step above somehow missed): asked once on load, paid once ever
+    qthanks: (uid) => tx(uid, w => { const Q = quest(w); let paid = 0; if (Q.s >= 7 && !Q.r2k) { w.c = (w.c | 0) + THANKS; Q.r2k = 1; paid = THANKS; }
+      return { paid, show: Q.r2k === 1 ? 1 : 0, amt: THANKS }; }),
+    qthanksSeen: (uid) => tx(uid, w => { const Q = quest(w); if (Q.r2k === 1) Q.r2k = 2; return { r2k: Q.r2k | 0 }; }),
   };
 };
