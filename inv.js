@@ -147,7 +147,7 @@
     if (F) [...$('#invGrid').children].slice(F.from, S).forEach((e, k) => { e.classList.add('nw'); e.style.setProperty('--d', k * 40 + 'ms'); });   // (7 Dec) the slots you just bought pop in, one after another
     document.querySelectorAll('#invGrid canvas[data-f]').forEach(c => { if (typeof fishPic === 'function' && IMG['fish/sheet']) fishPic(c, +c.dataset.f, 1); });
     const u = $('#invUp'), p = R.UPG[I.iu];
-    if (p == null) { u.style.display = 'none'; } else { u.style.display = ''; u.innerHTML = `${ic('bag', 2, 'solo')} +${R.STEP} &nbsp;·&nbsp; ${ic('coin', 2)} ${p.toLocaleString('en-AU')}`; u.disabled = coins < p; }
+    if (p == null) { u.style.display = 'none'; } else { u.style.display = ''; u.innerHTML = `${ic('bag', 2, 'solo')} +${R.STEP} SLOTS &nbsp;·&nbsp; ${ic('coin', 2)} ${p.toLocaleString('en-AU')}`; u.disabled = coins < p; }
   }
   // (7 Dec 2026, his friend: "pressed the buy inventory slots button and nothing happened") the 8 new slots were added at the END of the grid, out of
   // sight below the fold, and the button just made a sound. Now they pop in with a gold flash, the grid scrolls to them and "+8 SLOTS" rises over them.

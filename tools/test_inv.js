@@ -215,6 +215,13 @@ const fish = (k, n) => Array.from({ length: n }, (_, i) => [k, 20 + i, 10 + i]);
   FAILTX = 'wallet/pal';
   { const r = await act('gift', { uid: 'pal', amt: 100 }); ok(!!r.err, 'gift: their wallet will not take it: an error'); eq([W().c, getAt('wallet/pal/c')], [700, 310], '...and your coins come back (never lost in between)'); }
   FAILTX = null;
+  // (7 Dec) the make-good: anthony's 3,500 once, on his next wallet write, not counted as earned; the pop-up flag 1 -> 2
+  { const A = 'yuwIdCzNuAamWfwb9MtiZwQxoKK2', actA = async (op, d) => { try { return await IDX.act({ auth: { uid: A, token: { firebase: { sign_in_provider: 'google.com' } } }, data: { op, dev: DEV, ...(d || {}) } }); } catch (e) { return { err: e.message }; } };
+    setAt('wallet/' + A, { c: 504, own: {}, kit: { rods: { twig: 1 }, bait: 0, bag: [] }, day: {}, fl: {}, dr: { b: 0, t: 0 }, paid: {}, ts: 1, born: 1 });
+    await actA('qthanks'); eq([getAt('wallet/' + A + '/c'), getAt('wallet/' + A + '/cmp/slots1')], [3504, 1], 'comp: anthony gets 3,000 back on his next write');
+    await actA('qthanks'); eq(getAt('wallet/' + A + '/c'), 3504, 'comp: ...only once');
+    await actA('compSeen', { id: 'slots1' }); eq(getAt('wallet/' + A + '/cmp/slots1'), 2, 'comp: seen'); await actA('qthanks'); eq(getAt('wallet/' + A + '/c'), 3504, 'comp: ...and never again');
+    setW({ c: 50 }); await act('qthanks'); eq([W().c, W().cmp], [50, undefined], 'comp: nobody else gets anything'); }
 
   console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

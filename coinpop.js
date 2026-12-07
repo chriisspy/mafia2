@@ -107,11 +107,19 @@
       if (!q.r2k && !T.asked && typeof srv === 'function') { T.asked = true; srv('qthanks').then(r => { if (r && r.amt) T.amt = r.amt | 0; }, e => { if (/connection/i.test((e && e.message) || '')) T.asked = false; }); }   // only a lost connection asks again   // an old finisher: the server pays (once ever)
       else if (q.r2k === 1 && !T.queued) { T.queued = true; coinPop(thanksCard()); } }; }
 
+  /* ---------- COINS GIVEN BACK (functions/index.js COMPS): wallet.cmp[id] = 1 paid, card not seen; 2 seen ---------- */
+  const CMP = {seen: new Set(), lab: 0, amt: {slots1: 3000}};
+  const compCard = id => ({kind: 'gift', title: 'COINS BACK!', line: 'Sorry the slot button looked broken. Here are your coins back!', amt: CMP.amt[id] || 0,
+    done: () => { if (isLab() && CMP.lab) { CMP.lab = 0; return; } if (typeof srv === 'function') srv('compSeen', {id}).catch(() => CMP.seen.delete(id)); }});
+  { const wa = walletApply; walletApply = function (w) { wa.apply(this, arguments); const c = w && w.cmp; if (!c) return;
+      for (const id of Object.keys(c)) if (c[id] === 1 && !CMP.seen.has(id) && CMP.amt[id]) { CMP.seen.add(id); coinPop(compCard(id)); } }; }
+
   /* ---------- THE LAB ---------- */
   window.coinPopLab = k => { if (!isLab()) { if (typeof toast === 'function') toast('Only in the lab on this computer'); return; }
     if (k === 'gift') coinPop({kind: 'gift', title: 'COINS!', line: 'anthony sent you 500 coins!', amt: 500, face: typeof face === 'function' ? face('ufo') : ''});
     else if (k === 'sent') coinPop({kind: 'sent', title: 'SENT!', line: 'Sent 500 coins to anthony', amt: 500, face: typeof face === 'function' ? face('ufo') : ''});
-    else if (k === 'thanks') { T.lab = 1; coinPop(thanksCard()); } };
+    else if (k === 'thanks') { T.lab = 1; coinPop(thanksCard()); }
+    else if (k === 'refund') { CMP.lab = 1; coinPop(compCard('slots1')); } };
   if (typeof LAB !== 'undefined' && LAB) { const add = () => { const gl = document.querySelector('#seaLabModal .slg'); if (!gl) return false;
       for (const [n, k] of [['Coins: gift arrives', 'gift'], ['Coins: gift sent', 'sent'], ["Coins: the King's thanks", 'thanks']]) {
         const b = document.createElement('button'); b.className = 'btn'; b.textContent = n; b.onclick = () => { document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); coinPopLab(k); }; gl.appendChild(b); } return true; };

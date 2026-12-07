@@ -63,6 +63,10 @@ const beers = w => Math.max(0, (w.dr.b || 0) - (Date.now() - (w.dr.t || 0)) / 90
 const luck = w => Math.min(1, Math.max(0, beers(w) - 2) / 4);
 function spend(w, n) { if (!(n > 0) || !Number.isFinite(n)) bad('Bad amount.'); if (w.c < n) bad('Not enough coins.'); w.c -= n; }
 function rollRar(odds) { let r = Math.random(), rar = Object.keys(odds)[0]; for (const [k, q] of Object.entries(odds)) { if (r < q) { rar = k; break; } r -= q; } return rar; }
+// MAKE-GOODS (7 Dec 2026, his call): coins given back once to one player, paid on their next wallet write. w.cmp[id]: 1 = paid, the pop-up not
+// seen yet (the phone shows it, coinpop.js); 2 = seen (op compSeen). Add a line here to give someone coins back; an id is paid once ever.
+const COMPS = { yuwIdCzNuAamWfwb9MtiZwQxoKK2: [{ id: 'slots1', amt: 3000 }] };   // anthony: the slot button looked broken (7 Dec)
+function compPay(w, uid) { const L = COMPS[uid]; if (!L) return; w.cmp = w.cmp || {}; for (const k of L) if (!w.cmp[k.id]) { w.c = (w.c | 0) + k.amt; w.cmp[k.id] = 1; } }
 // the wallet changes in one transaction: fn(w) changes it and returns what the phone needs to know
 let KEEP = null;   // set once the ops are assembled (below)
 async function tx(uid, fn) {
@@ -70,7 +74,7 @@ async function tx(uid, fn) {
   const res = await db.ref('wallet/' + uid).transaction(cur => {
     err = null; c0 = c1 = 0;
     if (cur === null) return { probe: 1 };   // nothing cached yet: this guess never sticks (the wallet exists), the database answers with the real one
-    try { const w = norm(cur); c0 = w.c | 0; INV.prune(w);   /* (7 Dec) dropped things older than 10 minutes are gone (functions/inv.js DROP) */ if (ctx && ctx.uid === uid) INV.need(w, ctx.op, ctx.d, bad);   /* the backpack: an op that could give more than fits is refused before it rolls (functions/inv.js NEED) */
+    try { const w = norm(cur); compPay(w, uid); c0 = w.c | 0;   /* (7 Dec) a one-time make-good, before c0: never counted as earned */ INV.prune(w);   /* (7 Dec) dropped things older than 10 minutes are gone (functions/inv.js DROP) */ if (ctx && ctx.uid === uid) INV.need(w, ctx.op, ctx.d, bad);   /* the backpack: an op that could give more than fits is refused before it rolls (functions/inv.js NEED) */
       out = fn(w); c1 = w.c | 0; did = false;
       if (ctx && !ctx.bumped && KEEP) { KEEP.bump(w, uid, ctx.op, ctx.d, out, c1 - c0); did = true; }   // the daily tasks count the op in this same write (functions/keep.js), once an op
       w.ts = Date.now(); delete w.probe; return w; }
@@ -159,6 +163,8 @@ async function bjtRun(wid, t, fn) {
 
 /* ---- everything else ---- */
 const OPS = {
+  // a make-good's pop-up was shown (COMPS above): 1 -> 2, so it never shows again on any phone
+  compSeen: (uid, d) => tx(uid, w => { const id = String((d && d.id) || ''); if (w.cmp && w.cmp[id] === 1) w.cmp[id] = 2; return { ok: 1 }; }),
   // the shared blackjack table: sit, leave, bet, hit, stand, double, split, tick (a deadline has passed)
   async bjt(uid, d) {
     const wid = String(d.wid || ''), t = d.t | 0, a = String(d.a || '');
