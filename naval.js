@@ -583,14 +583,17 @@ const nrPtSave = () => { try { localStorage.setItem('m2_nv_pt', JSON.stringify(N
 const nrSev = k => (k[0] === 'h' || k[0] === 's') ? Math.max(1, NV.dm[k] | 0) : 1;
 function nrHw(al) { const W = nrW(); if (!W) return -1; const i = Math.round(al) - W.y0; return i < 0 || i >= W.hwt.length ? -1 : W.hwt[i]; }
 // how high her deck is here: the castle, the forecastle, the stairs (one step a voxel), the main deck
+// (8 Dec, his note: the stairs were "buggy": make them wider) the stairs walk wider than they are drawn: from 4 in from them out to her side (nrStA), no ledge to stick on
+const nrStA = (W, a) => a >= W.stairs[0] - 4;
 function nrZ(ax, al) { const W = nrW(), S = W.S, st = W.stairs, a = Math.abs(ax); if (al <= W.qd) return S.qdeck; if (al >= W.fc) return S.fdeck;
-  if (al < st[3] && a >= st[0] - .5 && a <= st[1] + .5) return clamp(Math.round(S.qdeck + W.qd - al), S.deck + 1, S.qdeck); return S.deck; }
+  if (al < st[3] && nrStA(W, a)) return clamp(Math.round(S.qdeck + W.qd - al), S.deck + 1, S.qdeck); return S.deck; }
 // may feet be here? (inside her bulwarks, not in anything that stands on her deck)
 function nrWalk(ax, al) { const W = nrW(); if (!W) return false; const hw = nrHw(al), a = Math.abs(ax); if (hw < 0 || al < W.y0 + 4 || a > hw - 5) return false;
   for (const m of W.masts) if (a <= W.mr + 1.5 && Math.abs(al - m) <= W.mr + 1.5) return false;
   if (a <= 9 && al >= W.wheel[0] - 3 && al <= W.wheel[1] + 1) return false;   // the wheel and its pedestal
   if (Math.abs(a - W.lantern[0]) <= 2.5 && Math.abs(al - W.lantern[1]) <= 2.5) return false;
-  for (const b of W.barrels) if (Math.hypot(ax - b[0], al - b[1]) < W.br + 1.5) return false;
+  for (const b of W.barrels) { const sb = b[1] < W.stairs[3] + 8 && nrStA(W, Math.abs(b[0]));   // (8 Dec) a barrel by the stairs: only as big as it is drawn, so the way down is never shut; one under the steps (not seen) is not there
+    if (sb && b[1] < W.stairs[3]) continue; if (Math.hypot(ax - b[0], al - b[1]) < (sb ? W.br - .5 : W.br + 1.5)) return false; }
   const box = (q, p) => ax >= q[0] - p && ax <= q[1] + p && al >= q[2] - p && al <= q[3] + p; if (box(W.crate, 1.5) || box(W.rope, 1)) return false;
   if (NV.J && nvRefit()) for (let i = 0; i < NV.st.g; i++) { const G = NV.J.guns.at[i >> 1], s = i % 2 ? 1 : -1; if (ax * s > 0 && Math.abs(al - G.y) <= 8 && a >= hw - 18) return false; }   // her cannons on their carriages
   return true; }
@@ -711,13 +714,16 @@ function nrStep(m, dt) { const D = NV.deck, B = PQ.ship, V = VES.blight; if (!B 
       if (d < 1) { D.ax = p[0]; D.al = p[1]; D.path.shift(); if (!D.path.length) D.path = null; } else { mv = [dx / d, dy / d]; sp = Math.min(sp, d / Math.max(dt, 1e-3)); } } }
   if (mv) { const g = nvOn(B, D.ax, D.al), z0 = nrZ(D.ax, D.al), st = sp * dt;
     const go = (dx, dy) => { const L = nvLocal(B, g[0] + dx, g[1] + dy); if (!nrWalk(L[0], L[1]) || Math.abs(nrZ(L[0], L[1]) - z0) > 8) return false; D.ax = L[0]; D.al = L[1]; return true; };
-    const ok = go(mv[0] * st, mv[1] * st) || (Math.abs(mv[0]) > .25 && go(Math.sign(mv[0]) * st, 0)) || (Math.abs(mv[1]) > .25 && go(0, Math.sign(mv[1]) * st));
+    let ok = go(mv[0] * st, mv[1] * st) || (Math.abs(mv[0]) > .25 && go(Math.sign(mv[0]) * st, 0)) || (Math.abs(mv[1]) > .25 && go(0, Math.sign(mv[1]) * st));
+    if (!ok) for (const r of D.sl < 0 ? [-.6, .6, -1.1, 1.1, -1.4, 1.4] : [.6, -.6, 1.1, -1.1, 1.4, -1.4]) { const c = Math.cos(r), s = Math.sin(r), k = Math.abs(r) > 1.2 ? .5 : .8;   // (8 Dec) still stuck (a barrel, a mast, the wheel, the edge of the stairs): slide round it, the same way as last time so you never shake
+      if (go((mv[0] * c - mv[1] * s) * st * k, (mv[0] * s + mv[1] * c) * st * k)) { ok = true; D.sl = r; break; } }
     if (ok) { D.walk = true; m.dir = dirFrom(mv[0], mv[1]); D.stuck = 0; footstep(m, dt, 'wood'); } else if (D.path && (D.stuck += dt) > .35) D.path = null; }
   const g = nvOn(B, D.ax, D.al); m.x = g[0]; m.y = g[1]; m.walk = D.walk; m.path = []; m.todo = null;
   if (D.walk && (D.nt = (D.nt || 0) - dt) <= 0) { D.nt = .5; netMove(); }
   nrFixTick(dt);
   // back at the wheel: she is yours to sail again
-  const dw = Math.hypot(D.ax * .55, D.al - nrW().S.wheel); if (dw > 14) D.arm = true; else if (D.arm && dw < 4 && !D.fix && !NV.lock) nrTake(); }   // (NV.lock: kraken.js holds you on her deck for its fight)
+  const dw = Math.hypot(D.ax * .55, D.al - nrW().S.wheel), pe = D.path && D.path[D.path.length - 1], past = pe && Math.hypot(pe[0] * .55, pe[1] - nrW().S.wheel) > 6;   // (8 Dec: past: a tap path only going by the wheel does not take her)
+  if (dw > 14) D.arm = true; else if (D.arm && dw < 4 && !past && !D.fix && !NV.lock) nrTake(); }   // (NV.lock: kraken.js holds you on her deck for its fight)
 // THE WAY ROUND her deck (a tap far off: down the stairs, round the masts): a grid of 3 x 3 of her own units, walkable or not and how high, made once
 // (again when her cannons change); a breadth-first search from you to the nearest walkable cell to where you want, steps no higher than 8
 function nrGrid() { const W = nrW(), C = 3, nx = 37, ny = Math.ceil(W.hwt.length / C), key = NV.st.g + '|' + (nvRefit() ? 1 : 0); if (W.grid && W.gk === key) return W;

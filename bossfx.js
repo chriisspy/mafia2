@@ -353,6 +353,7 @@ function medal(th, icon, n) { const key = th + icon + n; if (MED[key]) return ME
 // the gold finial on the right end
 function finial(g, x, y, h) { const m = (h - 1) / 2; for (let r = 0; r < h; r++) { const d = Math.abs(r - m), len = Math.max(1, Math.round(5 - d * .75)); g.fillStyle = UI.out; g.fillRect(x, y + r, len + 1, 1); if (len > 1) { g.fillStyle = r < m ? UI.goldL : r > m ? UI.goldD : UI.gold; g.fillRect(x, y + r, len - 1, 1); if (r === Math.round(m)) { g.fillStyle = UI.gold; g.fillRect(x, y + r, len - 1, 1); } } } }
 
+const BAR_HUD = ['#menuBtn', '#top', '#townCodeBox', '#playersBtn', '#chatBtn', '#pqTop', '#pqBan', '#talkSkip', '#introSkip', '#mini'];   // (sideways: what the bar must not sit on)
 const BAR = {el: null, on: false, f: 1, last: 0, shake: 0, flash: 0, name: '', th: 'isla', icon: '', ph: [], below: 0, sig: ''};
 function barEl() { if (BAR.el) return BAR.el; const d = document.createElement('div'); d.id = 'bfBoss'; d.innerHTML = '<canvas></canvas><b></b>';
   const st = document.createElement('style'); st.textContent = '#bfBoss{position:absolute;z-index:8;display:none;pointer-events:none;transform:translateX(-50%)}#bfBoss.on{display:block}'
@@ -368,10 +369,13 @@ BF._bar = BAR;   // (for the console)
 function barTick() { if (!BAR.on || !BAR.el) return; const now = performance.now(); if (now - BAR.last > 1100) { BF.barHide(); return; }
   const dt = Math.min(.1, (now - (BAR.t || now)) / 1000); BAR.t = now; BAR.shake = Math.max(0, BAR.shake - dt); BAR.flash = Math.max(0, BAR.flash - dt);
   const cvG = document.querySelector('#c'), par = BAR.el.offsetParent; if (!cvG || !par || typeof cam === 'undefined' || !cam.lw) return;
-  const cr = cvG.getBoundingClientRect(), pr = par.getBoundingClientRect(), kg = cr.width / cam.lw, kd = Math.max(1, Math.round(cvG.width / 190)), k = kd * cr.width / cvG.width; if (!(k > 0) || !(kg > 0)) return;   // (k: the game's NORMAL pixel size, so a zoomed-out view never shrinks the bar)
-  // its size in art pixels: the name sets the plate; the bar ~ 2/3 of the screen (never more than 120 px)
+  /* (8 Dec, his note: "the boss fight health bars are far too big") HALF the size it was: one of the bar's pixels is half the game's NORMAL art pixel
+     (a whole number of screen pixels, so it stays crisp), and that normal size is measured on the SHORT side when the phone is sideways (VW), as the
+     game's zoom is; before, sideways measured the long side and drew it twice as big again (a third of the screen) */
+  const sw = typeof VW === 'function' ? VW() : cvG.width, kd = Math.max(1, Math.round(sw / 190)), kb = Math.max(1, Math.round(kd / 2)), cr = cvG.getBoundingClientRect(), pr = par.getBoundingClientRect(), kg = cr.width / cam.lw, k = kb * cr.width / cvG.width; if (!(k > 0) || !(kg > 0)) return;   // (k: from the game's NORMAL pixel size, so a zoomed-out view never shrinks the bar)
+  // its size in bar pixels: the name sets the plate; the bar ~ 2/5 of the screen (never more than 150 px, unless a long name needs more: the plate always holds it)
   const fs = Math.max(11, Math.round(8.4 * k)); if (BAR.fs !== fs || BAR.nm !== BAR.name) { BAR.fs = fs; BAR.nm = BAR.name; const mg = BAR.g; mg.font = `700 ${fs}px "Pixelify Sans"`; BAR.tw = mg.measureText(BAR.name).width * 1.06; BAR.sig = ''; }
-  const W = Math.min(120, Math.max(72, Math.round(cr.width / k * .7))), H = 27, pw = Math.min(W - 26, Math.ceil(BAR.tw / k) + 14), chip = chipOf(BAR, BAR.f), low = BAR.f > 0 && BAR.f < .25 && Math.floor(now / 380) % 2 === 0;
+  const W = Math.min(Math.round(cr.width / k * .6), Math.max(90, Math.min(150, Math.round(cr.width / k * .4)), Math.ceil(BAR.tw / k) + 40)), H = 27, pw =Math.min(W - 26, Math.ceil(BAR.tw / k) + 14), chip = chipOf(BAR, BAR.f), low = BAR.f > 0 && BAR.f < .25 && Math.floor(now / 380) % 2 === 0;
   const sig = [W, pw, BAR.th, BAR.icon, BAR.f.toFixed(3), chip.toFixed(3), BAR.flash > 0, low, BAR.ph.join()].join('|');
   if (sig !== BAR.sig) { BAR.sig = sig; const c = BAR.cv, g = BAR.g, T = thOf(BAR.th); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } g.clearRect(0, 0, W, H);
     const bx = 12, by = 13, bw = W - bx - 9, bh = 11;
@@ -389,7 +393,13 @@ function barTick() { if (!BAR.on || !BAR.el) return; const now = performance.now
     const b = BAR.b; b.textContent = BAR.name; b.style.fontSize = fs + 'px'; b.style.top = (1 * k) + 'px'; b.style.lineHeight = (11 * k) + 'px'; b.style.height = (11 * k) + 'px'; b.style.color = T.t;
     const o = Math.max(1, Math.round(k * .75)), sh = []; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) sh.push(`${dx * o}px ${dy * o}px 0 ${UI.out}`); sh.push(`0 ${o * 2}px 0 ${UI.out}`); b.style.textShadow = sh.join(','); }
   // where: centred over the game, just under the top buttons (and o.below lower); it jolts on a big hit
-  const topC = ((typeof youTop === 'function' ? Math.max(youTop(), 6) : 6) + 2 + BAR.below) * kg; BAR.bot = Math.ceil((topC + (H + 1) * k) / kg);   // (bot: in the game's own art px, for a HUD drawn under it)
+  let topC = ((typeof youTop === 'function' ? Math.max(youTop(), 6) : 6) + 2 + BAR.below) * kg;
+  if (typeof LAND !== 'undefined' && LAND) {   // (8 Dec) sideways the top middle is free (the buttons sit in the corners): the bar goes right up there, so the boss under it has the screen
+    const bw = W * k, L = cr.left - pr.left + cr.width / 2 - bw / 2 - 8, R = L + bw + 16, y0 = 6 + BAR.below * kg, y1 = y0 + H * k + 4;
+    const hit = BAR_HUD.some(q => { const e = document.querySelector(q); if (!e || !e.offsetParent) return false; const r = e.getBoundingClientRect(); if (!r.width) return false; const s = getComputedStyle(e); if (s.visibility === 'hidden' || +s.opacity < .1) return false;
+      return r.left - pr.left < R && r.right - pr.left > L && r.top - pr.top < y1 && r.bottom - pr.top > y0; });
+    if (!hit) topC = y0 - (cr.top - pr.top); }
+  BAR.bot = Math.ceil((topC + (H + 1) * k) / kg);   // (bot: in the game's own art px, for a HUD drawn under it)
   const j = BAR.shake > 0 ? Math.round(Math.sin(now / 22) * Math.min(2, BAR.shake * 8)) * k : 0;
   BAR.el.style.left = (cr.left - pr.left + cr.width / 2 + j) + 'px'; BAR.el.style.top = (cr.top - pr.top + topC + (BAR.shake > .2 ? k : 0)) + 'px'; }
 // the small bars, drawn into the game: over a ship, an arm, a crawler

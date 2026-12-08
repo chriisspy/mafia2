@@ -23,6 +23,8 @@
 const SEA = 100 + HALLS.length;
 HALLS.push({k: 'sea', name: 'The Deep Ocean', door: [-999, -999], spawn: [1050, 1410, 'back'], out: true, spots: [], hint: '\u00a0', back: [JETTY[0] - 22, JETTY[1]]});
 const SEH = HALLS[SEA - 100];
+// (8 Dec) where you come back into the town (index.html wlDoor: a hall's back): out from the lake, its jetty as before; else on the snow at the town ship's gangplank
+Object.defineProperty(SEH, 'back', {get: () => OC.from === 'lake' ? [JETTY[0] - 22, JETTY[1]] : tbHome(), configurable: true});
 /* (2 Dec, his notes: "make the map a bit bigger/more space between islands so the map feels bigger. and extend the map edges (fog) to be even bigger")
    5200 x 4000 now (was 3200 x 2400). Every place on it moved out from the top left corner by one rule, new middle = old middle x 1.5 + 200, so the layout and
    the story's directions stay (the cove north of the big ship, Amethyst Cay west of the cove, the fog wall far north, Castaway Key far south-west):
@@ -47,6 +49,11 @@ OC.mine = OC.boat; OC.fleet.push(OC.boat);
 try { OC.seen = localStorage.getItem('m2_sea_seen') === '1'; } catch (e) {}
 const TAU2 = Math.PI * 2, angd = (a, b) => ((a - b) % TAU2 + TAU2 * 1.5) % TAU2 - Math.PI;   // the short way round from b to a
 const seaBusy = () => !!(OC.cut || OC.hop || OC.dock || OC.dig || OC.bite);
+/* (8 Dec 2026, the freeze at sea) SPARE TIME THAT RUNS OUT. Safari (every iPhone) has no requestIdleCallback, and the ships' bake queues (shipw.js The Black Tide,
+   pirate.js The Reckoning, naval.js) fell back to a stand-in whose time left was always 10 ms: their "while there is time left" loops never stopped, so every
+   heading of a ship (~190 slices: 1.2 s on a fast computer, many seconds on a phone) was baked in ONE go and the picture froze. This stand-in really runs out
+   (about 12 ms a go, one go every ~34 ms); browsers that have the real one keep it. */
+if (typeof window.requestIdleCallback !== 'function') { window.requestIdleCallback = (f, o) => setTimeout(() => { const t = performance.now(); f({didTimeout: false, timeRemaining: () => Math.max(0, 12 - (performance.now() - t))}); }, 34); window.cancelIdleCallback = id => clearTimeout(id); }
 
 /* ---------- what is solid, what is floor ----------
    Three small masks (the ship, each island), each with a place on the map, straight from sea.json (run lengths: no picture to fetch).
@@ -184,11 +191,12 @@ function seaArt() {
   }).catch(e => { OC.art = null; throw e; });
 }
 function isleArt(I) {   // asked for once; drawn from the frame it arrives
-  if (OC.isle[I.id]) return; const A = OC.isle[I.id] = {ok: false, props: []};
+  const A0 = OC.isle[I.id]; if (A0 && !(A0.failT && performance.now() > A0.failT)) return;   // (8 Dec) a picture that did not come: asked again after a pause (2 s, 4 s, ... 15 s), never every frame
+  const A = OC.isle[I.id] = {ok: false, props: [], n: A0 ? A0.n || 0 : 0};
   const dir = I.dir || 'assets/sea/', sk = I.sheet || 'sea/props', rects = I.rects || OC.J.props; OC.propsAsk = OC.propsAsk || {};
   const sheet = IMG[sk] ? Promise.resolve() : (OC.propsAsk[sk] || (OC.propsAsk[sk] = load(sk, dir + 'props.png')));
   Promise.all([load('sea/' + I.id, dir + I.id + '.png'), sheet]).then(() => { A.img = IMG['sea/' + I.id];
-    A.props = I.props.map(q => { const img = seaCut(IMG[sk], rects[q.k], q.flip); return {q, img, x: I.x + q.x, y: I.y + q.y, base: I.y + q.base, a: 1, big: q.k === 'hut' || q.k === 'tower' || (!!I.dir && img.height > 44)}; }); A.ok = true; const r = OC.reg.find(q => q.id === I.id); if (r) seaRead(r, A.img); }).catch(() => { delete OC.isle[I.id]; });   // (its shallows and its sand: seaRead)
+    A.props = I.props.map(q => { const img = seaCut(IMG[sk], rects[q.k], q.flip); return {q, img, x: I.x + q.x, y: I.y + q.y, base: I.y + q.base, a: 1, big: q.k === 'hut' || q.k === 'tower' || (!!I.dir && img.height > 44)}; }); A.ok = true; const r = OC.reg.find(q => q.id === I.id); if (r) seaRead(r, A.img); }).catch(() => { A.n++; A.failT = performance.now() + Math.min(15000, 2000 * A.n); if (!IMG[sk]) delete OC.propsAsk[sk]; });   // (its shallows and its sand: seaRead) | (a sheet that failed is asked for again too)
 }
 
 /* ---------- the server (functions/sea.js), or this computer standing in for it in the lab ---------- */
@@ -238,7 +246,8 @@ SFX.sea_thrash = () => { hiss(.22, {vol: .06, bp: 1200, att: .02}); };
    length: bow to stern, as wide as her hw, across squashed SEA_SQ the way she is drawn. Your boat is pushed out of any she overlaps (through clear water:
    seaSlide; a hunter takes half the push), loses the part of her way that went into it and slides on along it. A knock over SEA_RAM.v: a thud, spray where
    they met, the picture shakes a little. In a fight in her (pq 8) her hull takes a little (NV.hp, never under 1 from a knock; a hard one may leave a spot:
-   nrHit) and a hunter takes a little too (Pete's Iron Ram: more to him, less to you; Isla: "No ramming", so she only bumps). Other players: pushed apart only. */
+   nrHit) and a hunter takes a little too (Pete's Iron Ram: more to him, less to you; Isla: "No ramming", so she only bumps). Other players: no contact at all
+   (8 Dec, seaSolidTo), nor your own boats where you tied them. */
 const SEA_RAM = {v: 28, cool: 700, me: .06, him: .1, cap: 8, ramMe: .5, ramHim: 2};   // (a knock's harm: 2 + over-the-threshold speed x me / him, at most cap / 1.5 x cap; a cannonball is 6-8 to you, 20 to him)
 let SEA_SEEN = [], SEA_SEEN_N = [];
 function seaSeen(B, rider) { if (!B || ((OC.sail || OC.dock) && B === OC.boat) || SEA_SEEN_N.some(o => o.B === B)) return; SEA_SEEN_N.push({B, pl: !!(B.pl || (rider && rider.e && rider.e.remote))}); }
@@ -249,7 +258,11 @@ function seaCap(B, V) { const c = Math.cos(B.a), s = Math.sin(B.a), r = V.hw, f 
 function seaSegNear(a, b) { const ux = a[2] - a[0], uy = a[3] - a[1], vx = b[2] - b[0], vy = b[3] - b[1], rx = a[0] - b[0], ry = a[1] - b[1], A = ux * ux + uy * uy, E = vx * vx + vy * vy, F = vx * rx + vy * ry; let s = 0, t = 0;
   if (A > 1e-6 || E > 1e-6) { if (A <= 1e-6) t = clamp(F / E, 0, 1); else { const C = ux * rx + uy * ry; if (E <= 1e-6) s = clamp(-C / A, 0, 1); else { const Bd = ux * vx + uy * vy, den = A * E - Bd * Bd; s = den > 1e-9 ? clamp((Bd * F - C * E) / den, 0, 1) : 0; t = (Bd * s + F) / E; if (t < 0) { t = 0; s = clamp(-C / A, 0, 1); } else if (t > 1) { t = 1; s = clamp((Bd - C) / A, 0, 1); } } } }
   return [a[0] + ux * s, a[1] + uy * s, b[0] + vx * t, b[1] + vy * t]; }
-function seaShipBump(B, V) { if (B.lock || OC.cut || OC.dock) return; const nv = typeof NV !== 'undefined', L = SEA_SEEN.filter(o => o.B !== B);
+/* (8 Dec 2026, his ask: "remove contact with ships player to player, it should be contact only with NPC pirate ships/boss fights") other PLAYERS' boats
+   (sailing, or tied up where they left them: o.pl) are never solid to yours: you sail through them. Your OWN boats waiting where you tied them (OC.fleet,
+   not locked) are not either: they are yours. Still solid: the hunters, Isla, Blight's ship and every locked quest ship, whoever's fight it is. */
+const seaSolidTo = (o, B) => o.B !== B && !o.pl && !(OC.fleet.includes(o.B) && !o.B.lock);
+function seaShipBump(B, V) { if (B.lock || OC.cut || OC.dock) return; const nv = typeof NV !== 'undefined', L = SEA_SEEN.filter(o => seaSolidTo(o, B));
   if (nv) for (const H of NV.foes) if (!H.sink && !(H.fog > 0) && VES[H.k]) L.push({B: H, foe: 1});
   if (!L.length) return; const now = performance.now(), Rb = Math.max(V.bow, V.stern);
   for (const o of L) { const H = o.B, Vh = ves(H), Rh = Math.max(Vh.bow, Vh.stern); if (Math.abs(H.x - B.x) > Rb + Rh + 2 || Math.abs(H.y - B.y) > (Rb + Rh) * SEA_SQ + 2) continue;
@@ -411,7 +424,7 @@ function boatRemote(e, dt) { const L = e.sl, B = e.sb || (e.sb = {x: L.x, y: L.y
   const k = Math.min(1, dt * 7); B.x += (tx - B.x) * k; B.y += (ty - B.y) * k; B.a += angd(L.a, B.a) * k; B.v += (L.v - B.v) * k;
   e.x = B.x; e.y = B.y; e.path = []; e.todo = null; e.walk = false; e.dir = dirFrom(Math.cos(B.a), Math.sin(B.a)); seaTrail(B, dt); }
 { const ws = wlStep; wlStep = function (e, dt) {
-    if (e.loc === SEA && OC.J) { if (e === WL.me) { if (seaBusy()) { e.walk = false; e.path = []; return; } if (OC.sail) return boatStep(e, dt); } else if (e.remote && e.sl) return boatRemote(e, dt); }
+    if (e.loc === SEA && OC.J) { if (e === WL.me) { if (seaBusy() || SLD.need) { e.walk = false; e.path = []; return; } if (OC.sail) return boatStep(e, dt); } else if (e.remote && e.sl) return boatRemote(e, dt); }   // (8 Dec: SLD.need, the loader is up: you wait where you are)
     return ws(e, dt); }; }
 { const wg = wlGo; wlGo = function (e, x, y, todo) { if (e && e.loc === SEA && ((e.remote && e.sl) || (e === WL.me && (OC.sail || seaBusy())) || !OC.J)) return; if (e && e === WL.me && e.loc === SEA && seaWetGo(e, x, y, todo)) return; return wg.apply(this, arguments); }; }
 { const jv = joyVec; joyVec = function () { const m = WL.me; return m && m.loc === SEA && scene === scenes.town && (OC.sail || seaBusy()) ? null : jv(); }; }   // at the tiller the stick steers; it never walks you
@@ -446,7 +459,10 @@ function seaFound(I) {   // the first time you set foot on an island: the server
   seaOp('seaIsle', {id: I.id}).then(r => { if (r && r.first) seaBanner(I); }, () => seaBanner(I));   // (the server could not be asked: it is still new to this phone)
 }
 function seaBanner(I) { OC.ban = {t: 0, name: String(I.name).toUpperCase()}; sfx('sea_fanfare'); }
-function seaHome() { const m = WL.me; if (!m || OC.sail || seaBusy() || WL.fading) return; seaLeaveDeck(); wlDoor(LAKE); }
+/* (8 Dec 2026, his ask: "when returning to the town from the deep sea make it so they return where they entered from (the ship in the town)") "Sail home"
+   takes you back the way you came: out from the lake's boat (OC.from 'lake') to the lake; out from the town ship, or not known (the lab, an old phone): to the
+   town, on the snow at the ship's gangplank (SEH.back, tbHome), facing away from her (seaOut). */
+function seaHome() { const m = WL.me; if (!m || OC.sail || seaBusy() || WL.fading) return; seaLeaveDeck(); wlDoor(OC.from === 'lake' ? LAKE : -1); }
 
 /* ---------- the round buttons (1 Dec, his note: "make them like the fishing button ... no Board button"): index.html rndBtn, the fishing button's twin.
    #seaBtn: a boat (beside your boat, on foot or swimming: get in; Blight's ship too) or an anchor (at the big ship's wheel: sail home).
@@ -1294,6 +1310,7 @@ SEH.enter = was => { const m = WL.me; OC.in = true; $('#townHud').classList.remo
 // leaving, however it happens (the wheel, a door, the menu): nothing of the sea is left on the screen
 { const fr = scenes.town.frame; scenes.town.frame = function (dt, t) { const m = WL.me; if (OC.in && (!m || m.loc !== SEA)) seaOut(); return fr.call(this, dt, t); }; }
 function seaOut() { if (OC.in && SEA_TUNES.has(MUS.want)) { const m = WL.me; music(m && typeof AMETHYST !== 'undefined' && m.loc === AMETHYST ? 'seaCalm' : scene === scenes.town ? SCENE_TUNE.town : MUS.want); }   /* (2 Dec) the sea's music goes with it (the lake puts its own on; Amethyst Cay keeps the calm one) */
+  { const m = WL.me; if (m && m.loc < 0 && OC.from !== 'lake' && !m.path.length) m.dir = 'left'; } if (SLD.need) seaNeedOff();   // (8 Dec) home at the town ship: facing away from her, up the snow | the sea's loader goes with it
   OC.in = false; $('#townHud').classList.remove('sea'); OC.title = null; OC.sail = false; OC.hop = OC.dock = OC.dig = null; OC.fin = OC.bite = null; OC.daze = 0; OC.deepT = 0; OC.lp = null; OC.mode = null; if (OC.cut) { OC.cut = null; OC.cutS = null; hallBars(false); } OC.fishOn = false; const b = $('#seaBtn'); b.classList.remove('on'); b.dataset.k = ''; $('#seaJump').classList.remove('on'); }
 setInterval(() => { if (OC.in && scene !== scenes.town) seaOut(); }, 400);
 
@@ -1361,7 +1378,7 @@ const seaRod = () => typeof RODS !== 'undefined' && typeof KIT !== 'undefined' &
 function seaGateSpot() { if (!OC.gate) { OC.gate = nearOk(LAKE, 328, 266); } return OC.gate; }
 function seaGate() { if (OC.going || WL.fading || (typeof FISH !== 'undefined' && FISH.on)) return; if (!OC.J) { wlSay('The sea is still loading.'); return; }
   if (!seaRod()) { sfx('nope'); wlSay('You need a Titanium Rod or above to go to the Deep Seas', 'bad'); return; }   // (7 Dec: the same words as the town boat)
-  OC.going = true; seaArt().then(() => { OC.going = false; if (WL.me && WL.me.loc === LAKE && scene === scenes.town) wlDoor(SEA); }, () => { OC.going = false; wlSay('The sea is not loading. Try again.', 'bad'); }); }
+  OC.going = true; seaWait(seaArt(), seaGate).then(() => { OC.going = false; if (WL.me && WL.me.loc === LAKE && scene === scenes.town) { OC.from = 'lake'; wlDoor(SEA); } }, () => { OC.going = false; seaArtStale(); }); }   // (8 Dec: the loader while it comes, "Try again" if it does not)
 { const LH = HALLS[LAKE - 100], tp = LH.tap, jy = LH.joy, fm = LH.from;
   LH.tap = (e, m, x, y) => { if (!(typeof FISH !== 'undefined' && FISH.on) && Math.abs(x - SEA_LBOAT[0]) < 30 && Math.abs(y - SEA_LBOAT[1]) < 20) { const g = seaGateSpot(); wlGo(m, g[0], g[1], () => { m.dir = 'right'; seaGate(); }); return true; } return tp ? tp(e, m, x, y) : false; };
   LH.joy = (m, J) => { const g = seaGateSpot(); if (J.x > .5 && Math.hypot(m.x - g[0], m.y - g[1]) < 9) { seaGate(); return true; } return jy ? jy(m, J) : false; };
@@ -1410,12 +1427,14 @@ function townBoatObj() { if (!XMAS) return null; const B = TOWN_BOAT;
 { const to = treeObjs; treeObjs = function () { const r = to.apply(this, arguments); try { const o = townBoatObj(); if (o) r.push(o); } catch (e) { console.error(e); } return r; }; }
 // the DEEP SEA tag: index.html draws it right after the FISH tag (on top of everyone), the same little tag, wider
 window.townBoatTag = t => { if (!XMAS) return; const P = (tbMine() ? TOWN_BOAT.tide : TOWN_BOAT.img); if (!P || !P.tag) return; seaTag(P.tag[0], P.tag[1], 'DEEP SEA', '#4f9be0', t); };
-function townBoatGo() { const now = performance.now(), m = WL.me; if (!m || now - TOWN_BOAT.t < 1500 || OC.going || WL.fading) return; TOWN_BOAT.t = now;
+function townBoatGo() { const now = performance.now(), m = WL.me; if (!m || now - TOWN_BOAT.t < 600 || OC.going || WL.fading) return;   // (8 Dec: 600 ms, only against a double tap; a refusal no longer holds the next try back)
   m.path = []; m.todo = null; m.walk = false; m.dir = 'back';
-  if (!seaRod()) { sfx('nope'); wlSay('You need a Titanium Rod or above to go to the Deep Seas', 'bad'); return; }
-  if (!OC.J) { wlSay('The sea is still loading.'); return; }
+  if (!seaRod()) { tbNoRod(); return; }
+  TOWN_BOAT.t = now;
+  if (!OC.J) { OC.going = true; seaWait(seaLoad().then(() => { if (!OC.J) throw new Error('no sea'); }), () => { TOWN_BOAT.t = 0; townBoatGo(); }).then(() => { OC.going = false; TOWN_BOAT.t = 0; townBoatGo(); }, () => { OC.going = false; }); return; }   // (the sea's own json not in yet: fetched again, then on)
   const mine = tbMine() && !!TOWN_BOAT.tide;   // (she has to be the one you boarded)
-  OC.going = true; Promise.all([seaArt(), mine ? swArt() : null]).then(() => { OC.going = false; if (WL.me && WL.me.loc < 0 && scene === scenes.town) { TOWN_BOAT.ride = mine; wlDoor(SEA); } }, () => { OC.going = false; wlSay('The sea is not loading. Try again.', 'bad'); }); }
+  OC.going = true; seaWait(Promise.all([seaArt(), mine ? swArt() : null]), () => { TOWN_BOAT.t = 0; townBoatGo(); })
+    .then(() => { OC.going = false; if (WL.me && WL.me.loc < 0 && scene === scenes.town) { TOWN_BOAT.ride = mine; OC.from = 'town'; wlDoor(SEA); } }, () => { OC.going = false; seaArtStale(); }); }
 /* (7 Dec, his ask) THE GANGPLANK: "add a board that allows people to walk over the edge of the boat so they can board it. and pressing the boat walks the
    person over that board to go to the deep seas, not walking on the jetty". A plank from the snow over the water gap onto her deck at the stern (the crate
    that stood there was painted over with deck boards). Tap her, or walk right off the snow onto the plank: you walk to its end on the snow, then over it
@@ -1431,18 +1450,40 @@ function tbPlankDraw(P) { const x0 = X(TB_PLANK.x0 - 4), x1 = X(tbPlankEnd(P) + 
   lx.fillStyle = '#c08350'; lx.fillRect(x0 + 1, y0 + 1, w - 2, 1);                  // the light along its top edge
   lx.fillStyle = '#6e4226'; lx.fillRect(x0 + 1, y0 + h - 2, w - 2, 1);              // the dark along its bottom edge
   for (let x = x0 + 5; x < x1 - 2; x += 6) lx.fillRect(x, y0 + 1, 1, h - 2); }     // the cleats across it
-let tbBoarding = false;
-function tbBoard(m) { const P = tbPic(); if (!P || tbBoarding || OC.going || WL.fading) return;
-  m.dir = 'right';
-  if (!seaRod()) { m.path = []; m.todo = null; m.walk = false; sfx('nope'); wlSay('You need a Titanium Rod or above to go to the Deep Seas', 'bad'); return; }
-  tbBoarding = true; const end = tbPlankEnd(P) + 6;   // over the plank (straight, not the walk mask), onto her deck, then away
-  m.path = [[TB_PLANK.x0 + 12, tbY(P)], [end, tbY(P)]]; m.todo = () => { tbBoarding = false; townBoatGo(); }; if (typeof netMove === 'function') netMove();
-  setTimeout(() => { tbBoarding = false; }, 6000); }
-const tbAtPlank = m => m.loc < 0 && m.x > TB_PLANK.x0 - 10 && m.x < TB_PLANK.x0 + 14 && Math.abs(m.y - tbY(tbPic())) < 8;   // on the snow at the plank's end
-{ const g = southGate, tp = southTownTap;
-  southGate = (m, J) => { if (XMAS && J.x > .5 && Math.abs(J.y) < .7 && tbAtPlank(m)) { tbBoard(m); return true; } return g(m, J); };
-  southTownTap = (m, x, y) => { const P = XMAS && tbPic(); if (P && ((x >= P.x && x < P.x + P.w && y > TOWN_BOAT.y - P.h && y < TOWN_BOAT.y + 1) || (x >= TB_PLANK.x0 - 4 && x < P.x && Math.abs(y - tbY(P)) < 8))) {
-      wlGo(m, TB_PLANK.x0, tbY(P), () => tbBoard(m)); return true; } return tp(m, x, y); }; }
+/* (8 Dec 2026, his note: "make it so they can walk on the board and to the ship, right now theres a bug that isnt letting me walk on the board so i have to tap
+   the ship. even then it doesnt always work"). WHAT WAS WRONG: the plank was never floor (the town's walk grid stops at x 580), so the stick could not step onto
+   it; pushing right at its end set a path over it, but the stick clears your path every frame it is held, so you stood there, and a flag (tbBoarding) stayed
+   set for 6 s, so a tap in that time did nothing; a refusal held the boat for 1.5 s; and a picture that never came left OC.going set for good.
+   NOW: the plank and TB_DECK px of her deck past its end ARE FLOOR (tbGrid: one row of the town's walk grid, the forest.js way, put back exactly as it was if
+   she changes), so the stick and the path finder both go over it. Walk (or tap) onto it: no deep rod, you are stopped at its foot and set back on the snow
+   (tbNoRod); with one, the step onto her deck at its far end is the boarding (tbStep, once each time you get there). Coming at it a little above or below
+   with the stick, you are drawn in to its middle; on it, you walk its middle. A tap on her or the plank: over the plank (one path) and aboard (tbTap). */
+const TB_DECK = 6;
+const tbHome = () => [TB_PLANK.x0 - 6, tbMine() ? 366 : 397];   // on the snow just off the plank's foot (SEH.back)
+const TBW = {g: null, y: 0, x1: 0, was: null, arm: true, say: 0, lt: 0};
+function tbGrid() { if (typeof TOWNG === 'undefined') return; const P = XMAS && tbPic(), y = P ? tbY(P) : 0, x1 = P ? tbPlankEnd(P) + TB_DECK : 0;
+  if (TBW.g === TOWNG && TBW.y === y && TBW.x1 === x1) return;
+  if (TBW.g === TOWNG && TBW.was) for (const [i, v] of TBW.was) TOWNG[i] = v;   // (the old row as it was)
+  TBW.g = TOWNG; TBW.y = y; TBW.x1 = x1; TBW.was = null; if (!P || !TOWNG) return;
+  const gy = Math.floor(y / TG), cells = []; for (let gx = Math.floor((TB_PLANK.x0 + MAPX) / TG); gx <= Math.floor((x1 + MAPX) / TG); gx++) cells.push(gy * TGW + gx);
+  TBW.was = cells.map(i => [i, TOWNG[i]]); for (const i of cells) TOWNG[i] = 1; }   // (TOWNC, the cars' grid, is left alone: no driving aboard)
+function tbNoRod() { const now = performance.now(); if (now - TBW.say > 1200) { TBW.say = now; sfx('nope'); wlSay('You need a Titanium Rod or above to go to the Deep Seas', 'bad'); } }
+// the stick: what joyStep did this frame, then drawn in to the plank's middle, stopped at its foot without a rod, aboard at its far end
+function tbStep(m, dt) { const P = XMAS && m && m.loc < 0 && !WL.fading && tbPic(); if (!P) return; tbGrid();
+  const y = tbY(P), x0 = TB_PLANK.x0, end = tbPlankEnd(P), J = joyVec(), on = m.x > 581 && m.x < end + TB_DECK + 2 && Math.abs(m.y - y) < 7, sp = (typeof wlSpd === 'function' ? wlSpd(m) : 60) * dt;
+  if (J && !m.path.length && !m.ko && !m.seat) {
+    if (!on && J.x > .35 && m.x > x0 - 2 && m.x < 584 && Math.abs(m.y - y) < 14) { m.y += clamp(y - m.y, -sp * J.x, sp * J.x); }   // (at the foot of it, a little off: drawn in onto it)
+    else if (on && Math.abs(m.y - y) > .01) m.y += clamp(y - m.y, -sp, sp); }   // (on it: its middle)
+  if (on && !m.path.length && !seaRod()) { m.x = 577; m.y = y; m.walk = false; m.dir = 'left'; tbNoRod(); return; }   // no deep rod: not one step onto it
+  if (m.x < end - 6) TBW.arm = true;
+  if (on && TBW.arm && m.x >= end - 2 && !m.path.length && !OC.going) { TBW.arm = false; m.x = Math.max(m.x, end); m.y = y; townBoatGo(); } }
+// a tap on her (or the plank): over the plank and aboard (no deep rod: to its foot, and the line)
+function tbTap(m) { const P = tbPic(); if (!P || OC.going || WL.fading) return; tbGrid(); const y = tbY(P), end = tbPlankEnd(P);
+  if (!seaRod()) { wlGo(m, TB_PLANK.x0 + 6, y, () => { m.dir = 'right'; tbNoRod(); }); return; }
+  TBW.arm = false; wlGo(m, end + 2, y, () => { m.dir = 'right'; townBoatGo(); }); if (!m.path.length && !m.todo && Math.hypot(m.x - end - 2, m.y - y) > 3) m.path = [[TB_PLANK.x0 + 6, y], [end + 2, y]], m.todo = () => townBoatGo(); }   // (no way found on the grid, ever: straight over it)
+{ const tp = southTownTap;
+  southTownTap = (m, x, y) => { const P = XMAS && tbPic(); if (P && ((x >= P.x && x < P.x + P.w && y > TOWN_BOAT.y - P.h && y < TOWN_BOAT.y + 1) || (x >= TB_PLANK.x0 - 4 && x < P.x + 4 && Math.abs(y - tbY(P)) < 9))) { tbTap(m); return true; } return tp(m, x, y); }; }
+{ const fr = scenes.town.frame; scenes.town.frame = function (dt, t) { const r = fr.call(this, dt, t); try { const m = WL.me; if (m && m.loc < 0) tbStep(m, Math.min(.05, dt || 0)); } catch (e) { console.error(e); } return r; }; }
 /* THE RIDE OUT ON YOUR BLACK TIDE: the usual ride (OC.cut) with her in the big ship's place. She is brought out of her berth to open water off the big ship,
    bow to the north, you at her wheel and sailing (OC.sail, the way you board her); the ride's camera, wake and anchor follow her (OC.cutS: her box) instead
    of the big ship, and when it ends you are sailing her. The next time you come out she is back at her berth (shipw.js swPlace). */
@@ -1454,7 +1495,50 @@ const TB_RIDE = [SHIP_AT[0] + 560, SHIP_AT[1] + 140];
     return r; }; }
 
 /* ---------- start: one small json (the masks, where things are). The pictures wait until you set off ---------- */
-function seaLoad() { return fetch('assets/sea/sea.json?v=' + (typeof av === 'function' ? av('assets/sea/sea.json') : BUILD)).then(r => r.json()).then(J => { seaSetup(J); seaNet(); seaFishReg(); }).catch(e => console.warn('sea', e)); }
+function seaLoad() { if (OC.J) return Promise.resolve(); if (OC.jsonP) return OC.jsonP;   // (8 Dec) asked again only if it never came (townBoatGo), and never set up twice
+  return OC.jsonP = fetch('assets/sea/sea.json?v=' + (typeof av === 'function' ? av('assets/sea/sea.json') : BUILD)).then(r => r.json()).then(J => { if (OC.J) return; seaSetup(J); seaNet(); seaFishReg(); }).catch(e => { OC.jsonP = null; console.warn('sea', e); }); }
+
+/* ---------- (8 Dec 2026, his ask) THE LOADER AT SEA: "screen freezes in the deep sea. if its loading, add the loader on the screen with a low opacity dark
+   screen like we have when launching the app. my friends app kept freezing and he had to restart multiple times."
+   The launch screen's own #loader (the two runners), on a low-opacity dark screen over the game (#loader.seaLd), never for a blink (250 ms in). Shown:
+     seaWait   while the sea is wanted and not in yet: the town ship (and The Black Tide's pictures), the lake's boat. Over SLD_MAX s, or a picture that
+               fails: "Try again" (does it again) and Close, instead of a screen that waits forever (a picture that never came is asked for again: seaArtStale).
+     seaNeed   at sea, while something right in front of you is not drawn yet: the big ship, the hull you are in, an island you are about to touch (its
+               picture still coming). You wait where you are (wlStep) until it is in; over SLD_MAX s, "Try again" (asks for all of it again).
+   (The freeze itself, the ships' bake queues on an iPhone, is the stand-in at the top of this file; The Black Tide's own baking: shipw.js swPump.) ---------- */
+const SLD_MAX = 20, SLD = {on: 0, tok: 0, off: 0, retry: null, need: '', needT: 0, waits: 0};
+(() => { const st = document.createElement('style');
+  st.textContent = '#loader.seaLd{background:rgba(4,4,14,.55)}#loader .seaTry{display:none;flex-direction:column;align-items:center;gap:10px}#loader.seaFail .seaTry{display:flex}#loader.seaFail>canvas,#loader.seaFail>span{display:none}#loader .seaTry .btn{min-width:150px}';
+  document.head.appendChild(st);
+  const L = $('#loader'), d = document.createElement('div'); d.className = 'seaTry'; d.innerHTML = '<button class="btn red" id="seaTryB">Try again</button><button class="btn dark" id="seaTryX">Close</button>'; L.appendChild(d);
+  const tap = (id, f) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); sfx('click'); f(); });
+  tap('#seaTryB', () => { const r = SLD.retry; SLD.needT = 0; seaLd(0); if (r) try { r(); } catch (er) { console.error(er); } });
+  tap('#seaTryX', () => { SLD.needT = -1e9; seaLd(0); }); })();   // (Close at sea: no loader again for what is missing; you can sail on, and come back)
+function seaLd(s, retry) { const el = $('#loader'); clearTimeout(SLD.off);
+  if (s) { SLD.on = s; SLD.retry = retry || null; el.classList.add('seaLd'); el.classList.toggle('seaFail', s === 2); el.classList.remove('off'); return; }
+  if (!SLD.on) return; SLD.on = 0; SLD.retry = null; el.classList.add('off'); SLD.off = setTimeout(() => { if (!SLD.on) el.classList.remove('seaLd', 'seaFail'); }, 340); }   // (its dim screen kept while it fades)
+// wait for p with the loader up (after 250 ms), at most ms; on a failure or the time running out: "Try again" (retry)
+function seaWait(p, retry, ms) { const tok = ++SLD.tok; SLD.waits++; const sh = setTimeout(() => { if (SLD.tok === tok) seaLd(1); }, 250); let to;
+  const lim = new Promise((_, no) => { to = setTimeout(() => no(new Error('timed out')), ms || SLD_MAX * 1000); });
+  const done = () => { clearTimeout(sh); clearTimeout(to); SLD.waits--; };
+  return Promise.race([p, lim]).then(v => { done(); if (SLD.tok === tok) seaLd(0); return v; }, e => { done(); console.warn('sea loading', e); if (SLD.tok === tok) seaLd(2, retry); throw e; }); }
+// a download that never came back: forgotten, so the next try asks again (not the same request, waiting for ever)
+function seaArtStale() { if (!OC.J) OC.jsonP = null; if (!OC.layers) OC.art = null; if (typeof BTD !== 'undefined' && BTD.art && !BTD.im) BTD.art = null; }
+// what is missing right in front of you at sea ('' = nothing)
+function seaNeed(m, t) { if (!OC.J || OC.cut || !m || m.loc !== SEA) return '';
+  if (!OC.layers) { seaArt().catch(() => {}); return 'ship'; }
+  if ((OC.sail || OC.dock) && !seaHull(OC.boat, t)) { const V = ves(OC.boat); if (V.need) V.need(); return 'hull'; }
+  const x = OC.sail ? OC.boat.x : m.x, y = OC.sail ? OC.boat.y : m.y;
+  for (const k in OC.J.isles) { const I = OC.J.isles[k]; if (x > I.x - 150 && x < I.x + I.w + 150 && y > I.y - 150 && y < I.y + I.h + 150) { const A = OC.isle[k]; if (!A || !A.ok) { isleArt(I); return 'isle'; } } }
+  return ''; }
+function seaNeedOff() { SLD.need = ''; SLD.needT = 0; if (!SLD.waits) seaLd(0); }
+function seaNeedTick(m, dt, t) { if (SLD.waits) return; const k = seaNeed(m, t);
+  if (!k) { if (SLD.need) seaNeedOff(); else SLD.needT = 0; return; }
+  if (k !== SLD.need) { SLD.need = k; if (SLD.needT > 0) SLD.needT = 0; } SLD.needT += dt;
+  if (SLD.needT > SLD_MAX) { if (SLD.on !== 2) seaLd(2, () => { seaArtStale(); for (const q in OC.isle) if (!OC.isle[q].ok) delete OC.isle[q]; OC.propsAsk = {}; if (window.pqArt) try { pqArt(); } catch (e) {} SLD.need = ''; }); }
+  else if (SLD.needT > .35 && SLD.on !== 1) seaLd(1);
+  if (SLD.needT < 0) SLD.need = ''; }   // (closed: you go on without it)
+{ const f = SEH.frame; SEH.frame = function (m, people, dt, t) { const r = f.apply(this, arguments); try { seaNeedTick(m, Math.min(.1, dt || 0), t); } catch (e) { console.error(e); } return r; }; }
 // the lab: seaLab() on the ship | 'cut' the ride out | 'sail' in your boat | 'cay' / 'rock' in your boat beside that island | 'swim' just jumped in off Coconut Cay |
 // 'shark' just jumped in far out, a fin on its way | 'reset' forget the lab's islands and chests
 window.seaLab = k => { const m = WL.me; if (!m || !OC.J) return 'not ready';

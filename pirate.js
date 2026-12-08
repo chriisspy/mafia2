@@ -35,11 +35,17 @@ const pqLab = () => typeof LABLOCAL !== 'undefined' && LABLOCAL;
 // (naval.js refit, kraken.js's broken mast, smug.js's black sails) still go on top. Not loaded yet: asked for, and her stack stands in meanwhile.
 { const sf = stackFrame; stackFrame = function (name, row, ai, tint) { if (name === 'pq_ship' && SHP.on) { const F = SHP.F; if (F) { if (row === 0) return F.hull[shpK(ai)]; if (row === VES.blight.rig) return F.rig[shpK(ai)]; return SHP.blank; } shpLoad(); }
     return sf.apply(this, arguments); }; }
-function stkWrap(name, row, ai, tint) { const k = name + row + '|' + ai + '|' + (tint || ''); if (STK.fr[k]) return STK.fr[k]; const D = STACK[name], im = IMG['stack/' + name]; if (!im) return null;
-  const S = D.s, h = Math.round(S * D.squash), W = S + 4, H = h + D.n + 4, c = mk(W, H), x = c.getContext('2d', {willReadFrequently: true}); x.imageSmoothingEnabled = false; const a = ai / 48 * Math.PI * 2;
-  const one = STK.wone && STK.wone.width === S + 2 ? STK.wone : (STK.wone = mk(S + 2, S + 2)), ox = one.getContext('2d'); ox.imageSmoothingEnabled = false;
+function stkWrap(name, row, ai, tint) { const k = name + row + '|' + ai + '|' + (tint || ''); if (STK.fr[k]) return STK.fr[k]; return stkWrapStep(name, row, ai, tint, 1e9); }
+/* (8 Dec 2026, his note: smooth FPS at the Deep Seas) one angle of a wrapped strip is 10-28 ms of turning (143 slices of 288 px): too much for one frame. stkWrapStep
+   does `lim` slices of it and keeps the half-made picture (STK.wj) for the next go; the same slices, the same order, on the same picture, so the same pixels as all
+   at once (checked). stkWrap (a picture asked for while she is drawn) finishes whatever is left at once, as before. */
+function stkWrapStep(name, row, ai, tint, lim) { const k = name + row + '|' + ai + '|' + (tint || ''); if (STK.fr[k]) return STK.fr[k]; const D = STACK[name], im = IMG['stack/' + name]; if (!im) return null;
+  const S = D.s, h = Math.round(S * D.squash), W = S + 4, H = h + D.n + 4, a = ai / 48 * Math.PI * 2, WJ = STK.wj || (STK.wj = {});
+  let J = WJ[k]; if (!J || J.im !== im) { const c = mk(W, H), x = c.getContext('2d', {willReadFrequently: true}); x.imageSmoothingEnabled = false; J = WJ[k] = {c, x, z: 0, im}; }
+  const c = J.c, x = J.x, one = STK.wone && STK.wone.width === S + 2 ? STK.wone : (STK.wone = mk(S + 2, S + 2)), ox = one.getContext('2d'); ox.imageSmoothingEnabled = false;
   const n = Math.min(D.n, D.len ? D.len[row] | 0 : D.n), b0 = D.b0 ? D.b0[row] | 0 : row;
-  for (let z = 0; z < n; z++) { ox.clearRect(0, 0, S + 2, S + 2); ox.drawImage(im, (z % D.cols) * S, (b0 + Math.floor(z / D.cols)) * S, S, S, 1, 1, S, S); x.setTransform(1, 0, 0, D.squash, W / 2, H - 2 - h / 2 - z); x.rotate(a); x.drawImage(one, -S / 2 - 1, -S / 2 - 1); }
+  let did = 0; for (let left = lim; J.z < n && left > 0; left--, did++) { const z = J.z++; ox.clearRect(0, 0, S + 2, S + 2); ox.drawImage(im, (z % D.cols) * S, (b0 + Math.floor(z / D.cols)) * S, S, S, 1, 1, S, S); x.setTransform(1, 0, 0, D.squash, W / 2, H - 2 - h / 2 - z); x.rotate(a); x.drawImage(one, -S / 2 - 1, -S / 2 - 1); }
+  if (J.z < n || (did && lim < 1e9)) return null; delete WJ[k];   // (baked ahead: its navy line, the slow bit, in a go of its own)
   x.setTransform(1, 0, 0, 1, 0, 0);
   const d = x.getImageData(0, 0, W, H), p = d.data, edge = [], A = (X, Y) => X >= 0 && Y >= 0 && X < W && Y < H && p[(Y * W + X) * 4 + 3] >= 60;
   for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) if (!A(X, Y) && (A(X + 1, Y) || A(X - 1, Y) || A(X, Y + 1) || A(X, Y - 1))) edge.push((Y * W + X) * 4);
@@ -122,7 +128,7 @@ function pirateLoad() { if (typeof OC === 'undefined' || !OC.J) return Promise.r
     // v2 (1 Dec, his note: bigger and grand, you at the wheel): her size for bumping comes from the model (S.bow, S.stern, S.hw: 74, 80, 32); you stand at the wheel on her
     // stern castle (seat, lift), the wheel is a row of its own drawn in front of you or behind you (helm); she bakes 32 angles, not 48 (ang: she is a big stack);
     // the camera pulls back while you sail her so 270 px of sea fit across the screen (view); need = another player sails her before this phone has her picture
-    VES.blight = {st: 'pq_ship', vmax: 84, acc: .7, coast: .35, turn: 1.4, bow: S.bow || 36, stern: S.stern || 36, hw: S.hw || 12, seat: S.wheel, lift: S.qdeck, big: 1, rig: 2, helm: S.helm, ang: shpAng(), view: 340, snd: 'pq_creak', over: pqHoles, need: () => pqArt(), parts: pqRigParts, whl: S.walk && S.walk.wheel ? (S.walk.wheel[0] + S.walk.wheel[1]) / 2 : S.wheel + 12}; VES_IDS.push('blight');
+    VES.blight = {st: 'pq_ship', vmax: 84, acc: .7, coast: .35, turn: 1.4, bow: S.bow || 36, stern: S.stern || 36, hw: S.hw || 12, seat: S.wheel, lift: S.qdeck, big: 1, rig: 2, helm: S.helm, ang: shpAng(), view: 340, snd: 'pq_creak', over: pqHoles, need: () => pqArt(), parts: pqRigPartsDraw, whl: S.walk && S.walk.wheel ? (S.walk.wheel[0] + S.walk.wheel[1]) / 2 : S.wheel + 12}; VES_IDS.push('blight');
     if (S.walk) { const h = S.walk.hwt; let i = h.length - 1; while (i > 0 && h[i] < 7) i--; VES.blight.wl = S.walk.y0 + i; }   // (2 Dec) where her stem meets the sea (sea.js: her bow spray goes there)
     PQ.moor = {cove: OC.moors.findIndex(q => q.id === 'cove' && q.big), amethyst: OC.moors.findIndex(q => q.id === 'amethyst' && q.big), jetty: OC.moors.findIndex(q => q.id === 'cove' && !q.big)};
     PQ.ship = {x: 0, y: 0, a: 0, v: 0, av: 0, k: 'blight', at: PQ.moor.cove, lock: PQ.s < 3}; seaMoorBoat(PQ.moor.cove, PQ.ship); OC.fleet.push(PQ.ship);
@@ -232,11 +238,33 @@ window.seaMarkExtra = () => { const I = pqIsle('amethyst'); if (!I || PQ.s < 3 |
    (32 of them) of her hull and her rig is baked here in the browser's spare time, one at a time, nearest her heading first; her bulwark and wheel rows
    (only drawn with someone at the wheel) once you are sailing her. Kept for good (stackFrame's cache): 32 x 4 pictures of 180 x 191. ---------- */
 function pqBakeAhead(B, sailing) { const want = sailing ? 2 : 1; if ((PQ.bkLevel | 0) >= want) return; PQ.bkLevel = want; const na = VES.blight.ang, fit = typeof nvRefit === 'function' && nvRefit(), rows = (sailing ? [0, 2, 1, VES.blight.helm, 'rp'] : [0, 2]).filter(r => !(fit && r < 2));   // (2 Dec: refitted, her rows 0 and 1 are never drawn: naval.js draws its own)
-  const at = (((Math.round((B.a - Math.PI / 2) / TAU2 * na) % na) + na) % na), q = PQ.bq || (PQ.bq = []);
-  for (let d = 0; d <= na / 2; d++) for (const k of new Set([(at + d) % na, (at - d + na) % na])) for (const r of rows) q.push([r, k * 48 / na]);
-  if (PQ.bkOn) return; PQ.bkOn = true; const idle = window.requestIdleCallback || (f => setTimeout(() => f({timeRemaining: () => 10}), 40));
-  const step = dl => { const q = PQ.bq; let n = dl.didTimeout ? 1 : 0; while (q.length && (n-- > 0 || dl.timeRemaining() > 6)) {   /* (no spare time for 400 ms: one anyway) */ const [r, ai] = q.shift(); if (r === 'rp') { if (!pqRigParts(ai, stackFrame('pq_ship', VES.blight.rig, ai), 24) && PQ.rpj && PQ.rpj[ai]) q.unshift([r, ai]); }   /* (her rig in two: a few slices a go) */ else stackFrame('pq_ship', r, ai); } if (q.length) idle(step, {timeout: 400}); else PQ.bkOn = false; };
-  idle(step, {timeout: 400}); }
+  const at = (((Math.round((B.a - Math.PI / 2) / TAU2 * na) % na) + na) % na), q = PQ.bq = [];
+  for (let d = 0; d <= na / 2; d++) for (const k of new Set([(at + d) % na, (at - d + na) % na])) for (const r of rows) q.push([r, k * 48 / na]); }
+/* (8 Dec 2026, his note: smooth FPS at the Deep Seas) THE PUMP: the queue above is worked a little EVERY FRAME at sea (pqTick), never in the browser's "spare
+   time": its stand-in (no requestIdleCallback, as on an iPhone) always said there was time, so it ran the whole queue in one go (one went 276 ms in Chrome).
+   Now a few slices a go (PQ_LIM: 1-3 ms on a desktop), more while under PQ_BUDGET ms, at least one a frame, and after a slow one a frame off. With the new
+   parts (SHP.on, the default) her hull and rig are pictures already: only her rig's split (pqRigParts) is made here; the old stack's rows only with SHP off.
+   The same pixels as before: only WHEN the work is done changed. */
+const PQ_BUDGET = 5, PQ_LIM = 6;
+function pqPump() { const q = PQ.bq; if (!q || !q.length || !PQ.artOk || !IMG['stack/pq_ship'] || (SHP.on && !SHP.F)) return; if (PQ.bkSkip > 0) { PQ.bkSkip--; return; }   // (her parts still coming: shpLoad bakes the queue again once they are in)
+  const t0 = performance.now(); let one = 0;
+  while (q.length && (!one++ || performance.now() - t0 < PQ_BUDGET)) { const [r, ai] = q[0], rig = VES.blight.rig;
+    if (one > 1 && pqSlow(r === 'rp' ? rig : r, ai) && performance.now() - t0 > 1) break;   // (a slow go (a read-back, a split: 2-10 ms) waits for a fresh frame)
+    if (r === 'rp') { const full = SHP.on ? stackFrame('pq_ship', rig, ai) : stkWrapStep('pq_ship', rig, ai, undefined, PQ_LIM); if (!full) continue;   /* (old stack: her rig row first, a few slices a go) */
+      const J = PQ.rpj && PQ.rpj[ai], M = PQ.rpm && PQ.rpm[ai];
+      if (pqRigParts(ai, full, PQ_LIM) || (!J && !(PQ.rpj && PQ.rpj[ai]) && (M || !(PQ.rpm && PQ.rpm[ai])))) q.shift(); }   // (done, or nothing to make: next)
+    else if (SHP.on) q.shift();   // (her parts are pictures already: nothing to bake)
+    else if (stkWrapStep('pq_ship', r, ai, undefined, PQ_LIM)) q.shift(); }
+  if (performance.now() - t0 > PQ_BUDGET * 3) PQ.bkSkip = 1; }
+// is the next go on this heading a slow one: a picture's navy line, the rig's read-back, or its split
+function pqSlow(row, ai) { const D = STACK.pq_ship, n = Math.min(D.n, D.len ? D.len[row] | 0 : D.n), w = STK.wj && STK.wj['pq_ship' + row + '|' + ai + '|'];
+  if (w && w.z >= n) return true; if (row !== VES.blight.rig) return false; const J = PQ.rpj && PQ.rpj[ai]; if (J && J.z >= n) return true;
+  if (PQ.rpm && PQ.rpm[ai]) { const f = SHP.on ? (SHP.F ? stackFrame('pq_ship', row, ai) : null) : STK.fr['pq_ship' + row + '|' + ai + '|']; return !!(f && !f._rp); } return false; }
+// her rig in two, as sea.js asks for it while she is drawn: made already, or else nothing yet (sea.js then draws her whole rig, the old way, at her exact heading,
+// for the moment it takes) and that heading goes to the front of the pump's queue. (A neighbouring heading's halves would show her rig turned 22 degrees off her hull.)
+function pqRigPartsDraw(ai, full) { if (!full) return null; if (full.width < 8) return []; if (full._rp) return full._rp;
+  const q = PQ.bq || (PQ.bq = []); if (!q.length || q[0][0] !== 'rp' || q[0][1] !== ai) { const i = q.findIndex(e => e[0] === 'rp' && e[1] === ai); if (i > 0) q.splice(i, 1); if (i !== 0) q.unshift(['rp', ai]); }
+  return null; }
 
 /* ---------- HER RIG IN TWO (2 Dec, his note: the ghosts and the player look dumb as she turns): aft of the middle between her masts, and fore of it. sea.js sorts
    each half by where its mast stands on her deck (VES.blight.parts), so a figure between her masts goes behind one and in front of the other, at every heading.
@@ -247,14 +275,14 @@ function pqRigMask(ai, lim) { const M = PQ.rpm || (PQ.rpm = {}); if (M[ai]) retu
   const n = Math.min(D.n, D.len ? D.len[row] | 0 : D.n), b0 = D.b0 ? D.b0[row] | 0 : row, one = PQ.rpOne || (PQ.rpOne = mk(S + 2, S + 2)), ox = one.getContext('2d'); ox.imageSmoothingEnabled = false;
   // (made a few slices at a time when baked ahead, lim: ~50 ms of work on a desktop in all; drawn before then, all at once)
   const J = (PQ.rpj || (PQ.rpj = {}))[ai] || (PQ.rpj[ai] = {z: 0, x: [0, 1].map(() => { const x = mk(W, H).getContext('2d', {willReadFrequently: true}); x.imageSmoothingEnabled = false; return x; })});
-  for (let left = lim || 1e9; J.z < n && left > 0; left--) { const z = J.z++;
+  let did = 0; for (let left = lim || 1e9; J.z < n && left > 0; left--, did++) { const z = J.z++;
     [[0, js], [js, S]].forEach(([y0, y1], k) => { const x = J.x[k];   // (slice rows y0..y1 only, aft half then fore half: the same turn, squash and lift as stkWrap, so the same pixels)
       ox.clearRect(0, 0, S + 2, S + 2); ox.drawImage(im, (z % D.cols) * S, (b0 + Math.floor(z / D.cols)) * S + y0, S, y1 - y0, 1, 1 + y0, S, y1 - y0); x.setTransform(1, 0, 0, D.squash, W / 2, H - 2 - h / 2 - z); x.rotate(a); x.drawImage(one, -S / 2 - 1, -S / 2 - 1); }); }
-  if (J.z < n) return null; delete PQ.rpj[ai]; const m = new Uint8Array(W * H);
+  if (J.z < n || (did && lim)) return null; delete PQ.rpj[ai]; const m = new Uint8Array(W * H);   // (baked ahead: reading it back in a go of its own)
   J.x.forEach((x, k) => { x.setTransform(1, 0, 0, 1, 0, 0); const d = x.getImageData(0, 0, W, H).data; for (let i = 0; i < W * H; i++) if (d[i * 4 + 3] >= 60) m[i] |= k + 1; });
   return M[ai] = {m, W, H}; }
 function pqRigParts(ai, full, lim) { if (!full) return null; if (full.width < 8) return [];   // (no rig to draw: kraken.js's broken mast)
-  if (full._rp) return full._rp; const R = pqRigMask(ai, lim); if (!R || full.width !== R.W || full.height !== R.H) return null;
+  if (full._rp) return full._rp; const had = PQ.rpm && PQ.rpm[ai], R = pqRigMask(ai, lim); if (!R || full.width !== R.W || full.height !== R.H) return null; if (lim && !had) return null;   // (baked ahead: the split in a go of its own)
   const {m, W, H} = R, ms = PQ.J.ship.walk.masts, foreNear = Math.cos(ai / 48 * Math.PI * 2) > 0; let p;   // (her bow down the screen: her fore half is the nearer)
   try { p = full.getContext('2d').getImageData(0, 0, W, H).data; } catch (e) { return null; }
   const P = [new Uint8ClampedArray(p.length), new Uint8ClampedArray(p.length)], bb = [[W, H, -1, -1], [W, H, -1, -1]];
@@ -272,6 +300,7 @@ function pqRigParts(ai, full, lim) { if (!full) return null; if (full.width < 8)
 function pqTick(m, dt, t) { if (!PQ.J) return; const sea = scene === scenes.town && m.loc === SEA, foot = sea && !OC.sail && !seaBusy() && !m.ko && !WL.fading;
   if (!PQ.art && (Math.hypot(m.x - PQ.ship.x, m.y - PQ.ship.y) < 700 || pqOnIsle(m, 'amethyst'))) pqArt();
   if (PQ.artOk && IMG['stack/pq_ship'] && Math.hypot(m.x - PQ.ship.x, m.y - PQ.ship.y) < 700) pqBakeAhead(PQ.ship, OC.sail && OC.boat === PQ.ship);
+  if (sea) pqPump();
   pqFixTick(dt); pqTrapTick(dt, m); pqSurvTick(dt);
   let act = null; const modal = !!document.querySelector('.modal.on');
   pqCoveTick(dt, m, foot && !modal);

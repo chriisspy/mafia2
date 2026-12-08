@@ -83,15 +83,21 @@ function swJob(row, ai) { const k = row + '|' + ai; if (BTD.J.rigs.includes(row)
   if (BTD.fr[k]) return true; const c = swLow(row, ai); if (!c) return false; BTD.fr[k] = c; return true; }
 // the nearest heading already baked (the strip is fetched again: a moment with her a step off her heading rather than not there at all)
 function swNear(get, ai) { for (let d = 1.5; d <= 24; d += 1.5) for (const a of [(ai + d) % 48, (ai - d + 48) % 48]) { const v = get(a); if (v) return v; } return null; }
+/* (8 Dec 2026, the freeze at sea) A HEADING NOT BAKED YET, asked for while she is drawn (she turned faster than the queue): baked there and then only if there
+   is nothing near it to show, or once a frame (BTD.sync, swTick); otherwise the nearest baked heading is shown and hers goes to the front of the queue. Before,
+   every row of every new heading was baked inside the frame (up to 6 at once: a stutter each time she came round, long on a phone). */
+const swFront = (row, ai) => { if (BTD.J.rigs.includes(row)) { for (const r of BTD.J.rigs) BTD.q.unshift([r, ai]); } else BTD.q.unshift([row, ai]); if (!BTD.qOn && BTD.im) BTD.qOn = true; };
 function swFrame(row, ai) { const J = BTD.J; if (!J) return null;
   if (row === J.rig) { const P = swParts(ai, true); return P ? (BTD.prox || (BTD.prox = mk(swW(), 1))) : null; }
   if (J.rigs.includes(row)) return null;
   const k = row + '|' + ai; if (BTD.fr[k]) return BTD.fr[k];
-  if (BTD.im && swJob(row, ai)) return BTD.fr[k];
-  swArt().catch(() => {}); return swNear(a => BTD.fr[row + '|' + a], ai); }
+  const near = swNear(a => BTD.fr[row + '|' + a], ai);
+  if (BTD.im && (!near || BTD.sync-- > 0) && swJob(row, ai)) return BTD.fr[k];
+  if (BTD.im) swFront(row, ai); else swArt().catch(() => {}); return near; }
 function swParts(ai, full) { if (!full || !BTD.J) return null; if (BTD.parts[ai]) return BTD.parts[ai];
-  if (BTD.im) { for (const r of BTD.J.rigs) swJob(r, ai); if (BTD.parts[ai]) return BTD.parts[ai]; }
-  swArt().catch(() => {}); return swNear(a => BTD.parts[a], ai); }
+  const near = swNear(a => BTD.parts[a], ai);
+  if (BTD.im && (!near || BTD.sync-- > 0)) { for (const r of BTD.J.rigs) swJob(r, ai); if (BTD.parts[ai]) return BTD.parts[ai]; }
+  if (BTD.im) swFront(BTD.J.rigs[0], ai); else swArt().catch(() => {}); return near; }
 function swWrap() { if (swWrap.done) return; swWrap.done = true;
   { const sf = stackFrame; stackFrame = function (name, row, ai, tint) { if (name === 'sw_ship') return swFrame(row, ai); return sf.apply(this, arguments); }; }
   { const so = seaBoatObjs; seaBoatObjs = function (out, B, t, rider, ph) { if (B && B.k === 'tide' && B !== BTD.ship) BTD.remoteT = performance.now(); return so.apply(this, arguments); }; }   // (another player sailing one)
@@ -104,19 +110,22 @@ const swAboard = () => typeof OC !== 'undefined' && OC.sail && BTD.ship && OC.bo
 function swNoHunt() { if (typeof NV === 'undefined' || !swAboard()) return; NV.next = performance.now() + 30000;
   for (const H of NV.foes) if (!H.sink && !H.leave) { H.leave = .001; NV.fled = true; } }
 
-// THE BAKE QUEUE, in the browser's spare time: a row at a heading a go (a few ms), nearest her heading first
+// THE BAKE QUEUE: a row at a heading a go (a few ms), nearest her heading first. (8 Dec) Worked a little EVERY FRAME at sea (swPump, from swTick), no longer in
+// the browser's "spare time": on an iPhone there was no such thing (the stand-in never ran out, so all ~190 were baked at once: the freeze), and on Android a
+// busy game left none, so it went one slice every 400 ms. Now: at least one slice a frame, more while under SW_BUDGET ms; after a slow one, a frame off.
 function swAngle(B) { return (((Math.round((B.a - Math.PI / 2) / TAU2 * BT_ANG) % BT_ANG) + BT_ANG) % BT_ANG); }
 // what is still missing: her heading only (moored), or all 32 (sailed), nearest her heading first
 function swMissing(B, all) { const at = swAngle(B), rows = all ? [0, ...BTD.J.rigs, BTD.J.helm, 1] : [0, ...BTD.J.rigs], n = all ? BT_ANG / 2 : 0, q = [];
   for (let d = 0; d <= n; d++) for (const k of new Set([(at + d) % BT_ANG, (at - d + BT_ANG) % BT_ANG])) for (const r of rows) { const ai = k * 48 / BT_ANG; if (!(BTD.J.rigs.includes(r) ? BTD.parts[ai] : BTD.fr[r + '|' + ai])) q.push([r, ai]); }
   return q; }
 function swQueue(B, all) { const want = all ? 2 : 1, at = swAngle(B); if (BTD.want >= want && BTD.qAt === at && (BTD.q.length || BTD.qOn)) return; BTD.want = Math.max(BTD.want, want); BTD.qAt = at;
-  const q = swMissing(B, all); BTD.q = q; if (!q.length || BTD.qOn) return; BTD.qOn = true; const idle = window.requestIdleCallback || (f => setTimeout(() => f({timeRemaining: () => 10}), 40));
-  const step = dl => { if (!BTD.im) { BTD.qOn = false; return; } let n = dl.didTimeout ? 1 : 0; const t0 = performance.now();
-    while (BTD.q.length && (n-- > 0 || dl.timeRemaining() > 6)) { const [r, ai] = BTD.q.shift(); swJob(r, ai); }
-    const C = BTD.cost, d = performance.now() - t0; C.n++; C.ms += d; C.max = Math.max(C.max, d);
-    if (BTD.q.length) idle(step, {timeout: 400}); else { BTD.qOn = false; swDrop(); } };   // (done: the strip is let go; fetched again, from the browser's cache, only if a picture is missing)
-  idle(step, {timeout: 400}); }
+  const q = swMissing(B, all); BTD.q = q; if (q.length) BTD.qOn = true; }
+const SW_BUDGET = 5;
+function swPump() { if (!BTD.qOn) return; if (!BTD.im) { BTD.qOn = false; return; } if (BTD.skip > 0) { BTD.skip--; return; }
+  const t0 = performance.now(); let n = 0;
+  while (BTD.q.length && (!n || performance.now() - t0 < SW_BUDGET)) { const [r, ai] = BTD.q.shift(); swJob(r, ai); n++; }
+  const C = BTD.cost, d = performance.now() - t0; C.n += n; C.ms += d; C.max = Math.max(C.max, d); if (d > 14) BTD.skip = 1;
+  if (!BTD.q.length) { BTD.qOn = false; swDrop(); } }   // (done: the strip is let go; fetched again, from the browser's cache, only if a picture is missing)
 
 /* ---------- WHERE SHE LIES ---------- */
 // her berth at Blight's dock: a big landing of its own (sea.js OC.moors), where you step aboard from the dock (found once the island's walk mask is in)
@@ -137,14 +146,14 @@ function swPlace() { const B = BTD.ship; if (!B || !OC.J) return; const s = swS(
   B.lock = s < 14; if (!F.includes(B)) F.push(B); }
 
 /* ---------- her tick (sea.js seaExtra: every frame at sea) ---------- */
-function swTick(m, dt, t) { if (!BTD.J || !BTD.ship) return; const B = BTD.ship, s = swS();
+function swTick(m, dt, t) { if (!BTD.J || !BTD.ship) return; const B = BTD.ship, s = swS(); BTD.sync = 1;   // (one heading may be baked in this frame's drawing: swFrame)
   if (s !== BTD.lastS) { const was = BTD.lastS; BTD.lastS = s; if (was >= 0 || s >= 12) swPlace(); }
   if (BTD.moor >= 0 && !BTD.foot) swDockFoot();
   const inF = OC.fleet.includes(B), sailing = OC.sail && OC.boat === B, remote = performance.now() - BTD.remoteT < 3000, dist = Math.hypot(m.x - B.x, m.y - B.y);
   if (sailing || remote || (inF && dist < BT_NEAR)) { const all = sailing || remote; if (BTD.im) swQueue(B, all); else if (swMissing(B, all).length) swArt().then(() => swQueue(B, all)).catch(() => {}); }
   else if (BTD.im && !BTD.qOn && dist > BT_FAR) swDrop();
   if (!sailing && !remote && BTD.want === 2 && dist > BT_FAR) BTD.want = 1;
-  swNoHunt(); swBtn(m); }
+  swPump(); swNoHunt(); swBtn(m); }
 
 /* ---------- THE GLOW: her two green lanterns flicker, the rot at her waterline pulses (a few pixels drawn over her hull, never baked) ---------- */
 function swOver(B, bob, t) { const J = BTD.J; if (!J) return; const A = seaDrawA(B), c = Math.cos(A), s = Math.sin(A), X0 = XP(B.x), Y0 = YP(B.y) - bob;
@@ -174,7 +183,7 @@ function swBtn(m) { let on = false; if (swS() >= 14 && !OC.sail && !seaBusy() &&
 function swShot(rows, ai) { const W = swW(), H = swH(), c = mk(W, H), x = c.getContext('2d'); for (const f of rows) if (f) x.drawImage(f.c, f.x, f.y); return swCrop(c); }
 function swCrop(c) { const W = c.width, H = c.height, d = c.getContext('2d').getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = -1, y1 = -1; for (let y = 0; y < H; y++) for (let X = 0; X < W; X++) if (d[(y * W + X) * 4 + 3]) { if (X < x0) x0 = X; if (X > x1) x1 = X; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   if (x1 < 0) return c; const o = mk(x1 - x0 + 1, y1 - y0 + 1); o.getContext('2d').drawImage(c, -x0, -y0); return o; }
-function swTideShot(ai) { return swArt().then(() => { const P = swParts(ai, true) || [], h = swFrame(0, ai), w = swFrame(BTD.J.helm, ai);
+function swTideShot(ai) { return swArt().then(() => { BTD.sync = 9; const P = swParts(ai, true) || [], h = swFrame(0, ai), w = swFrame(BTD.J.helm, ai); BTD.sync = 0;   // (a picture of her at exactly this heading: baked now, never a near one)
   return swShot([h && {c: h, x: 0, y: BTD.T}, w && {c: w, x: 0, y: BTD.T}, ...P.map(p => ({c: p.c, x: p.x, y: p.y + BTD.T}))], ai); }); }
 function swReckShot(ai) { if (typeof PQ === 'undefined' || !PQ.ship) return Promise.resolve(null); const go = () => { const h = stackFrame('pq_ship', 0, ai), r = stackFrame('pq_ship', 2, ai), w = stackFrame('pq_ship', 3, ai);
     if (!h) return null; const c = mk(h.width, h.height), x = c.getContext('2d'); x.drawImage(h, 0, 0); if (w) x.drawImage(w, 0, 0); if (r) x.drawImage(r, 0, 0); return swCrop(c); };

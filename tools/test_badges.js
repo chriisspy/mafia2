@@ -68,5 +68,23 @@ const BG = uid => getAt('lb/' + uid + '/bg');
   // pqLoot (the safety net) also brings the card up to date
   setW('loot', { pq: 14 }); await act('pqLoot', {}, 'loot'); eq(BG('loot'), { b: 1 }, 'pqLoot writes the Blight badge');
 
+  // SHOW OR HIDE (8 Dec): op badgeShow {on}. Hidden = h: 1 on the card beside the badges, kept in the wallet (bh)
+  eq(B.from(7, 14, 1), { g: 1, b: 1, h: 1 }, 'hidden: the card says so');
+  eq(B.from(0, 0, 1), null, 'hidden with no badges: no card');
+  setW('shy', { q: { s: 7 }, pq: 14 }); await act('badges', {}, 'shy');
+  let r2 = await act('badgeShow', { on: false }, 'shy');
+  eq([r2.bh, BG('shy'), getAt('wallet/shy/bh')], [1, { g: 1, b: 1, h: 1 }, 1], 'badgeShow off: hidden on the card, kept in the wallet');
+  await act('badges', {}, 'shy'); eq(BG('shy'), { g: 1, b: 1, h: 1 }, 'the backfill keeps it hidden');
+  setAt('wallet/shy/pq', 13); await act('badges', {}, 'shy'); eq(BG('shy'), { g: 1, h: 1 }, 'still hidden with one badge');
+  setAt('wallet/shy/pq', 14);
+  r2 = await act('badgeShow', { on: true }, 'shy');
+  eq([r2.bh, BG('shy'), getAt('wallet/shy/bh')], [0, { g: 1, b: 1 }, null], 'badgeShow on: shown again, the wallet flag gone');
+  ok((await act('badgeShow', { on: 'no' }, 'shy')).err, 'badgeShow with a bad choice is refused');
+  ok((await act('badgeShow', {}, 'shy')).err, 'badgeShow with no choice is refused');
+  eq(BG('shy'), { g: 1, b: 1 }, '...and changes nothing');
+  setW('shy2', {}); await act('badgeShow', { on: false }, 'shy2'); eq(BG('shy2'), null, 'hiding with no badges: still no card');
+  setAt('wallet/shy2/q', { s: 6 }); await act('qking', { at: 109 }, 'shy2'); eq(BG('shy2'), { g: 1, h: 1 }, 'a badge earned while hidden arrives hidden');
+  setW('king2', { q: { s: 6 } }); setAt('wallet/king2/bh', 1); await act('qking', { at: 109 }, 'king2'); eq(BG('king2'), { g: 1, h: 1 }, 'qking keeps a hidden choice');
+
   console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

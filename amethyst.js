@@ -301,6 +301,7 @@ AMH.frame = (m, people, dt, t, H) => {
   let fx = m.x, fy = m.y + (LAND ? 2 : 24); const T = AM.trap, S = AM.surv;
   if (T) { const P = amSpot('trap'), a = ease(ramp(T.t, 0, 1.8)); fx = lerp(fx, P[0], a); fy = lerp(fy, P[1] - 6, a); }   // (on you and the cave mouth in front of you: a slow lean in, never away)
   else if (S && S.cut) { const C = amSpot('camp')[1], a = ease(ramp(S.t, 0, .8)); fx = lerp(fx, C[0], a); fy = lerp(fy, C[1] - 6, a); }
+  else if (window.amCam) try { const c = amCam(fx, fy, m); if (c) { fx = c[0]; fy = c[1]; } } catch (e) {}   // (8 Dec: jewel.js, the Seeing Stone's rock)
   if (!AM.camOk || Math.hypot(fx - AM.cx, fy - AM.cy) > 700) { AM.cx = fx; AM.cy = fy; AM.camOk = true; }
   const ck = Math.min(1, dt * (T ? 2.5 : 9)); AM.cx += (fx - AM.cx) * ck; AM.cy += (fy - AM.cy) * ck;
   amView(AM.cx + (AM.shx || 0), AM.cy + (AM.shy || 0));

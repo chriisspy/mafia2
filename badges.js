@@ -7,18 +7,24 @@
    Your OWN badges follow your own quest steps (QUEST.s, PQ.s) so they show the moment you finish.
    WHERE: over the head with the name tag (badges LEFT of the name, the tag lifted so they clear the head; Blight then Glimmerkin), in the players
    list, on the leaderboard. Tap one in a list: its name.
-   For other windows (the inventory): window.myBadges() / window.badgesFor(uid) -> [{id, name, line, img}], window.badgeHTML(list) -> <img>s.
-   Lab (this computer, ?lab): badgesLab('both' | 'blight' | 'glim' | 'none' | 'others' | 'clear'). */
+   (8 Dec, his note "slightly too big") over the head they are the 12 x 12 redraws (assets/badges/*-s.png, made by
+   mafia2-art/fixes-8dec/badges/badges12.py), still one badge pixel = one game pixel; the lists and the Inventory keep the 16 x 16 art.
+   SHOW OR HIDE (8 Dec, his ask): the Inventory's "Show badges" switch -> op badgeShow {on} (functions/badges.js). Hidden = wallet.bh = 1 and h: 1 on
+   the card, so every phone leaves them off (over the head, players list, leaderboard); your Inventory still shows the ones you own.
+   For other windows: window.myBadges() (the ones on show) / window.myBadgesOwned() (all yours, for the Inventory) / window.badgesFor(uid)
+   -> [{id, name, line, img}], window.badgeHTML(list) -> <img>s, window.badgesShown() -> true/false, window.badgesShow(on) -> a promise.
+   Lab (this computer, ?lab): badgesLab('both' | 'blight' | 'glim' | 'none' | 'others' | 'othersHidden' | 'clear'). */
 (() => {
   const DEFS = [   // the order they stand in, left to right
     {k: 'b', id: 'blight', name: "Blight's Crest", line: 'defeated Captain Blight', src: 'assets/badges/blight.png'},
     {k: 'g', id: 'glimmerkin', name: 'Glimmerkin Keystone', line: 'finished the Glimmerkin quest', src: 'assets/badges/glimmerkin.png'},
   ];
-  const PX = 16, V = typeof BUILD !== 'undefined' ? '?v=' + BUILD : '';
-  const IMG = {}; for (const d of DEFS) { const i = new Image(); i.src = d.src + V; IMG[d.k] = i; }
+  const PX = 12, V = typeof BUILD !== 'undefined' ? '?v=' + BUILD : '';   // over the head: the 12 x 12 art
+  const IMG = {}; for (const d of DEFS) { const i = new Image(); i.src = d.src.replace('.png', '-s.png') + V; IMG[d.k] = i; }
   const isLab = () => typeof LABLOCAL !== 'undefined' && LABLOCAL;
   const LABK = 'm2lab_badges';
-  let LABB = (() => { try { return JSON.parse(localStorage.getItem(LABK) || 'null') || {}; } catch (e) { return {}; } })();   // {me: {b,g}, others: {name: {b,g}}}
+  let LABB = (() => { try { return JSON.parse(localStorage.getItem(LABK) || 'null') || {}; } catch (e) { return {}; } })();   // {me: {b,g}, others: {name: {b,g,h}}, hide: 1}
+  let BH = null, BHP = 0;   // your choice: 1 = hidden, 0 = shown, null = the wallet has not said yet; BHP = a change on its way to the server
 
   /* ---------- who has which ---------- */
   const CARD = {}, REFS = new Map();   // uid -> {b, g} from lb/{uid}/bg
@@ -34,18 +40,30 @@
     const c = CARD[myUid()]; if (c) { if (c.g) o.g = 1; if (c.b) o.b = 1; }
     return o;
   }
-  function flagsFor(uid) { if (!uid) return {}; if (uid === myUid() || uid === 'me') return mineFlags(); watch(uid); return CARD[uid] || {}; }
-  const list = f => DEFS.filter(d => f && f[d.k]).map(d => ({id: d.id, name: d.name, line: d.line, img: d.src + V}));
-  window.myBadges = () => list(mineFlags());
+  const hidden = () => isLab() ? !!LABB.hide : BH != null ? !!BH : !!(CARD[myUid()] && CARD[myUid()].h);
+  const shown = f => f && f.h ? {} : f;   // a card with h: 1 shows nothing
+  const mine = () => hidden() ? {} : mineFlags();
+  function flagsFor(uid) { if (!uid) return {}; if (uid === myUid() || uid === 'me') return mine(); watch(uid); return shown(CARD[uid]) || {}; }
+  const list = f => DEFS.filter(d => f && !f.h && f[d.k]).map(d => ({id: d.id, name: d.name, line: d.line, img: d.src + V, imgS: d.src.replace('.png', '-s.png') + V}));
+  window.myBadges = () => list(mine());
+  window.myBadgesOwned = () => list(mineFlags());
+  window.badgesShown = () => !hidden();
+  window.badgesShow = on => { on = !!on; const was = BH;
+    if (isLab()) { LABB.hide = on ? 0 : 1; try { localStorage.setItem(LABK, JSON.stringify(LABB)); } catch (e) {} repaint(); return Promise.resolve(); }
+    if (typeof srv !== 'function') return Promise.resolve();
+    BH = on ? 0 : 1; BHP++; repaint();   // straight away here; the server tells everyone else
+    return srv('badgeShow', {on}).then(r => { BHP--; if (r) { BH = r.bh ? 1 : 0; if (r.bg !== undefined && myUid()) { if (r.bg) CARD[myUid()] = r.bg; else delete CARD[myUid()]; } } repaint(); },
+      e => { BHP--; BH = was; repaint(); throw e; }); };
   window.badgeList = f => list(f);
-  window.badgeLabFlags = n => isLab() && LABB.others ? LABB.others[n] || null : null;
+  window.badgeLabFlags = n => isLab() && LABB.others ? LABB.others[n] || null : null;   // (badgeList leaves out a card with h: 1)
   window.badgesFor = uid => list(flagsFor(uid));
-  window.badgeHTML = (L, cls) => (L || []).map(b => `<img class="bdg${cls ? ' ' + cls : ''}" src="${b.img}" data-bdg="${b.id}" alt="${b.name}" draggable="false">`).join('');
+  // (8 Dec, his ask) in the lists too: the 12 x 12 art at 2x (24 css px), so they sit next to the name like they do over the head
+  window.badgeHTML = (L, cls) => (L || []).map(b => `<img class="bdg${cls ? ' ' + cls : ''}" src="${b.imgS || b.img}" data-bdg="${b.id}" alt="${b.name}" draggable="false">`).join('');
 
   // a name over a head -> whose it is ('You' is you; another player by the name the town shows for them)
   function flagsByName(txt) {
-    if (txt === 'You') return mineFlags();
-    if (isLab() && LABB.others && LABB.others[txt]) return LABB.others[txt];
+    if (txt === 'You') return mine();
+    if (isLab() && LABB.others && LABB.others[txt]) return shown(LABB.others[txt]);
     if (typeof PEOPLE !== 'undefined') { const p = PEOPLE.find(q => q && q.uid && q.n === txt); if (p) return flagsFor(p.uid); }
     if (typeof NET !== 'undefined' && NET.ents) for (const e of NET.ents.values()) if (e && e.uid && e.n === txt) return flagsFor(e.uid);
     return null;
@@ -73,7 +91,8 @@
     const L = document.getElementById('plList'); if (!L) return;
     for (const r of L.querySelectorAll('.plr[data-u]')) {
       const b = r.querySelector('.pt b'); if (!b) continue;
-      const html = badgeHTML(badgesFor(r.dataset.u), 'plB'), had = b.querySelector('.bdgs');
+      const lab = isLab() && LABB.others && LABB.others[b.textContent.trim()];   // the lab's pretend players, by name
+      const html = badgeHTML(lab ? badgeList(lab) : badgesFor(r.dataset.u), 'plB'), had = b.querySelector('.bdgs');
       if (had && had.dataset.h === html) continue; if (had) had.remove();
       if (html) { const s = document.createElement('span'); s.className = 'bdgs'; s.dataset.h = html; s.innerHTML = html; b.prepend(s); }
     }
@@ -99,10 +118,15 @@
   }, true);
 
   document.head.insertAdjacentHTML('beforeend', `<style>
-img.bdg{width:32px;height:32px;image-rendering:pixelated;vertical-align:middle;flex:none;cursor:pointer;-webkit-user-drag:none;background:none!important;border:0!important;border-radius:0!important;padding:0!important;margin:0!important;box-shadow:none!important;filter:none!important}
-.bdgs{display:inline-flex;gap:2px;margin-right:6px;vertical-align:middle}.bdgs:empty{display:none}
-.plr .pt b{display:flex;align-items:center}
-.lbWho b{display:flex;align-items:center;min-height:32px}.lbWho b .bdgs{margin:0 5px 0 0}
+img.bdg{width:24px;height:24px;image-rendering:pixelated;vertical-align:middle;flex:none;cursor:pointer;-webkit-user-drag:none;background:none!important;border:0!important;border-radius:0!important;padding:0!important;margin:0!important;box-shadow:none!important;filter:none!important}
+.bdgs{display:inline-flex;gap:2px;margin-right:6px;vertical-align:middle;flex:none}.bdgs:empty{display:none}
+.plr .pt b{display:flex;align-items:center;min-height:24px}
+.lbWho b{display:flex;align-items:center;min-height:24px}.lbWho b .bdgs{margin:0 5px 0 0}
+/* (8 Dec, his ask) both lists on a phone held sideways. The leaderboard is a whole-screen window: the game's sideways rule for windows
+   (#phone.land .modal:not(...)) made it a short box centred on the screen, its top (the month, the X, the title) off the top edge. */
+#phone.land #boardModal{width:auto!important;height:auto!important;margin:0!important;overflow:hidden!important;transform:none!important}
+#phone.land #playersModal.on{display:flex;flex-direction:column;overflow:hidden}#phone.land #playersModal .mhead{flex:none}
+#phone.land #plList{flex:1 1 auto;min-height:0;max-height:none;padding-bottom:2px}
 .bdgTip{position:absolute;z-index:999;max-width:230px;padding:6px 9px 7px;background:#1a1430;color:#fff;border:2px solid #0c0919;border-radius:6px;box-shadow:0 3px 0 #0c0919;pointer-events:none;text-align:center;font:600 13px "Pixelify Sans";line-height:1.25}
 .bdgTip b{display:block;color:#ffd25e;letter-spacing:.5px}.bdgTip small{display:block;font-size:11px;opacity:.85}
 </style>`);
@@ -110,6 +134,7 @@ img.bdg{width:32px;height:32px;image-rendering:pixelated;vertical-align:middle;f
   /* ---------- the backfill: once a session, the server writes your card from your wallet ---------- */
   let asked = false;
   { const wa = walletApply; walletApply = function (w) { wa.apply(this, arguments);
+      if (w && !isLab() && !BHP) { const h = w.bh ? 1 : 0; if (h !== BH) { BH = h; repaint(); } }   // your show/hide choice, as the server keeps it
       if (asked || isLab() || !w || typeof srv !== 'function') return;
       if (myUid()) watch(myUid());
       const c = CARD[myUid()] || {}, need = (((w.q && w.q.s) | 0) >= 7 && !c.g) || ((w.pq | 0) >= 14 && !c.b);
@@ -120,6 +145,7 @@ img.bdg{width:32px;height:32px;image-rendering:pixelated;vertical-align:middle;f
     if (!isLab()) { if (typeof toast === 'function') toast('Only in the lab on this computer'); return; }
     if (k === 'both') LABB.me = {b: 1, g: 1}; else if (k === 'blight') LABB.me = {b: 1}; else if (k === 'glim') LABB.me = {g: 1}; else if (k === 'none') LABB.me = {};
     else if (k === 'others') { LABB.others = {}; const P = (typeof PEOPLE !== 'undefined' ? PEOPLE : []).slice(1).map(p => p.n); [...P, 'mrmafia', 'lily_x', 'big_tom', 'sunnyd', 'ava_k', 'benji', 'noodle', 'the_don'].forEach((n, i) => { LABB.others[n] = [{b: 1, g: 1}, {g: 1}, {b: 1}, {}][i % 4]; }); }
+    else if (k === 'othersHidden') { for (const n in LABB.others || {}) LABB.others[n] = Object.assign({}, LABB.others[n], {h: 1}); }   // as if they all switched theirs off
     else if (k === 'clear') LABB = {};
     try { localStorage.setItem(LABK, JSON.stringify(LABB)); } catch (e) {}
     repaint(); return LABB;

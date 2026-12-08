@@ -504,8 +504,11 @@ CRH.frame = (m, people, dt, t, H, img) => {
   /* (4 Dec QA) once the jewel is out after the win the camera eases back onto you and the jewel (it stayed pulled toward where he sank, which put you
      both under the joystick in portrait) */
   const G = (KC.ph === 'win' || KC.ph === 'done') && KC.jewel, kc = G ? 0 : KC.ph === 'intro' ? .5 : .3, ax = G ? (m.x + G.x) / 2 : m.x, ay = G ? (m.y + G.y) / 2 : m.y;
-  const fx = lerp(ax, K.x, kc), fy = lerp(ay, K.y, kc) + (LAND ? -6 : 8); if (!KC.cam) KC.cam = [fx, fy]; const ck = Math.min(1, dt * (G ? 2.2 : 5)); KC.cam[0] += (fx - KC.cam[0]) * ck; KC.cam[1] += (fy - KC.cam[1]) * ck;
-  const sh = KC.shake > 0 ? KC.shake * 7 : 0; view(img, KC.cam[0] + Math.round(Math.sin(t * .09) * sh), KC.cam[1] + Math.round(Math.cos(t * .12) * sh * .7), 190, {hi: true, void: '#07060f'});
+  /* (8 Dec, his note: sideways "you can't see much above") sideways the fight is one whole scale step further out (he is 134 px tall: at the game's own
+     zoom only his legs showed under the top of the screen), and the camera sits higher: over him while he rises, then on the two of you */
+  const fx = lerp(ax, K.x, kc), fy = LAND ? (G ? ay - 6 : KC.ph === 'intro' ? lerp(ay, K.y, .78) - 16 : lerp(ay, K.y, .45) - 30) : lerp(ay, K.y, kc) + 8; if (!KC.cam) KC.cam = [fx, fy]; const ck = Math.min(1, dt * (G ? 2.2 : 5)); KC.cam[0] += (fx - KC.cam[0]) * ck; KC.cam[1] += (fy - KC.cam[1]) * ck;
+  const sh = KC.shake > 0 ? KC.shake * 7 : 0, vb = VW(), vw = LAND ? vb / Math.max(1, Math.min(Math.round(vb / 190), Math.floor(cv.height / 250))) : 190;   // (sideways: at least ~250 art px of height; cv.height = the screen's H, which this frame's own H hides)
+  view(img, KC.cam[0] + Math.round(Math.sin(t * .09) * sh), KC.cam[1] + Math.round(Math.cos(t * .12) * sh * .7), vw, {hi: true, void: '#07060f'});
   crabGround(t);
   if (KC.inv > 0 && KC.ph === 'fight' && KC.hp > 0) for (const p of people) if (p.e === m && Math.floor(t / 70) % 2) p.alpha = .45;   // a blink while nothing can hurt you
   const hits = drawScene(people, null, img, crabObjs(m, dt, t)); wlFx(dt, m.loc); drawPuffs(dt); cFxDraw(sdt || dt * .2); crabBfx('world');

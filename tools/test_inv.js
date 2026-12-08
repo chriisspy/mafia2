@@ -86,13 +86,18 @@ const fish = (k, n) => Array.from({ length: n }, (_, i) => [k, 20 + i, 10 + i]);
   { setW({ kit: { rods: { twig: 1 }, bait: 50, bag: [[kLake, 30, 7], [kLake, 31, 9], [kLake, 40, 21]] } }); const c0 = W().c, r = await act('fsell', { rod: 'twig' }); eq(r.got, 37, 'fsell pays each fish its own worth (7 + 9 + 21)'); eq(W().c - c0, 37, '...into the coins'); eq(INV.used(W()), 0, '...and the slots are free'); }
 
   // the mine: a rock stays when nothing fits, gold is cut to the room left, a wall always breaks
-  const mineAt = (k, kit) => { setW({ kit: Object.assign({ rods: { twig: 1 }, bait: 50, bag: [], pick: 5 }, kit) }); setAt('wallet/' + UID + '/mine', { lv: 12, k, t: 0, g: 0, n: 0 }); };
-  mineAt('R', { wood: 16 * 32 }); { const r = await act('mbreak', { i: 0 }); eq(r.err, 'Backpack full.', 'mbreak: a gold vein with no room stays'); eq(W().mine.k, 'R', '...still there'); }
-  mineAt('s', { wood: 16 * 32 }); { const r = await act('mbreak', { i: 0 }); eq(r.err, 'Backpack full.', 'mbreak: a stone rock with no room stays'); }
-  mineAt('R', { wood: 15 * 32, gold: 498 }); { const r = await act('mbreak', { i: 0 }); ok(!r.err, 'mbreak: a vein with 2 gold of room breaks'); ok(r.got <= 2 && W().kit.gold <= 500, '...and gives at most the 2 that fit (got ' + r.got + ')'); eq(W().mine.k, '.', '...it is dug out'); }
-  mineAt('R', { wood: 15 * 32, gold: 0 }); { const r = await act('mbreak', { i: 0 }); ok(!r.err && r.got > 0 && !r.full, 'mbreak: with a free slot it pays in full (' + r.got + ')'); }
-  mineAt('', { wood: 16 * 32 }); { const r = await act('mbreak', { i: -1 }); ok(!r.err && r.full === 1, 'mbreak: a plain wall breaks even when full (nothing taken)'); eq(W().kit.stone | 0, 0, '...no stone'); }
-  mineAt('', { wood: 15 * 32 }); { const r = await act('mbreak', { i: -1 }); ok(!r.err && W().kit.stone === 1, 'mbreak: a wall gives its stone when there is a slot'); }
+  // (8 Dec 2026) the mine keeps this week's layout (functions/minegen.js): SPOT = the first thing of that kind on level 12 ('' = a plain wall, by its cell)
+  const MG = require(path.join(FN, 'minegen.js')), MR = require(path.join(FN, 'mine.js')).MR; let SPOT = null;
+  const mineAt = (k, kit) => { setW({ kit: Object.assign({ rods: { twig: 1 }, bait: 50, bag: [], pick: 5 }, kit) }); const wk = MG.week(Date.now(), MR), s = 4242, ls = MG.levelSeed(s, 12);
+    setAt('wallet/' + UID + '/mn', { wk, s, L: {} }); setAt('wallet/' + UID + '/mine', { lv: 12, t: 0, g: 0, v: 2, wk });
+    if (k) SPOT = { i: MG.kinds(MR, ls, 12).indexOf(k) }; else { const G = MG.geo(MR, ls, 12); let c = 0; while (!MG.wallOk(G, c)) c++; SPOT = { c }; } };
+  const spotLeft = () => { const L = (W().mn && W().mn.L && W().mn.L.l12) || {}; return (L.m || '0')[SPOT.i] !== '1'; };
+  mineAt('R', { wood: 16 * 32 }); { const r = await act('mbreak', SPOT); eq(r.err, 'Backpack full.', 'mbreak: a gold vein with no room stays'); ok(spotLeft(), '...still there'); }
+  mineAt('s', { wood: 16 * 32 }); { const r = await act('mbreak', SPOT); eq(r.err, 'Backpack full.', 'mbreak: a stone rock with no room stays'); }
+  mineAt('R', { wood: 15 * 32, gold: 498 }); { const r = await act('mbreak', SPOT); ok(!r.err, 'mbreak: a vein with 2 gold of room breaks'); ok(r.got <= 2 && W().kit.gold <= 500, '...and gives at most the 2 that fit (got ' + r.got + ')'); ok(!spotLeft(), '...it is dug out'); }
+  mineAt('R', { wood: 15 * 32, gold: 0 }); { const r = await act('mbreak', SPOT); ok(!r.err && r.got > 0 && !r.full, 'mbreak: with a free slot it pays in full (' + r.got + ')'); }
+  mineAt('', { wood: 16 * 32 }); { const r = await act('mbreak', SPOT); ok(!r.err && r.full === 1, 'mbreak: a plain wall breaks even when full (nothing taken)'); eq(W().kit.stone | 0, 0, '...no stone'); }
+  mineAt('', { wood: 15 * 32 }); { const r = await act('mbreak', SPOT); ok(!r.err && W().kit.stone === 1, 'mbreak: a wall gives its stone when there is a slot'); }
 
   // logs: as many as fit, the rest stay on the ground
   setW({ kit: { rods: { twig: 1 }, bait: 50, bag: [], wood: 15 * 32 + 30, logs: { 4: 3 } } });

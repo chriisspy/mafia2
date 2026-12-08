@@ -1,7 +1,7 @@
 /* ================= THE INVENTORY (4 Dec 2026, his plan: the Collection becomes the INVENTORY) =================
    The Collection's window (#collModal) is now the INVENTORY, with two tabs:
-     BACKPACK  you, big, wearing your outfit: drag (or the arrows) to turn round, through the four ways a flat outfit faces or all the way round a
-               3D one (stackFrame). The CURRENT SKIN slot beside you: tap it to pick from the outfits you own. Your name, and under it a row kept
+     BACKPACK  you, big, wearing your outfit: drag to turn round, through the four ways a flat outfit faces or all the way round a
+               3D one (stackFrame). Tap yourself (no drag) to pick from the outfits you own (8 Dec, his ask: no arrows, no skin slot). Your name, and under it a row kept
                for QUEST BADGES (window.invBadges([{id, img, name}]) fills it: img = a canvas or a picture's address, 16 px art, shown at 2x).
                On the right (below, upright) the SLOTS: what you have gathered, in stacks. Tap one for what it is (fish: each one's size and worth).
      OWNED     everything the Collection listed, but ONLY what you own (his rule, 4 Dec: a locked outfit is never shown anywhere any more; the fish
@@ -51,9 +51,6 @@
   /* ---------- the window ---------- */
   const st = document.createElement('style');
   st.textContent = `
-#invTabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 10px}#invTabs .btn{display:flex;align-items:center;justify-content:center;gap:6px;font-size:15px;padding:6px 4px 9px;background-color:#3a4467;color:#fff}
-#invTabs .btn.sel{background-color:#ffd25e;color:#4a2a00}
-#collModal.invBagOn>:not(.mhead):not(#invTabs):not(#invBag){display:none!important}#collModal:not(.invBagOn)>#invBag{display:none}
 #collModal .mhead .invWal{display:inline-flex;align-items:center;gap:4px;margin-left:auto;margin-right:8px;font:700 15px 'Pixelify Sans';color:#fff}
 #collModal .mhead .invWal img{image-rendering:pixelated}
 #collCount{display:none}
@@ -62,12 +59,13 @@
 #invWho{text-align:center;min-height:20px}#invWho b{display:block;font:700 18px 'Pixelify Sans';color:#fff;letter-spacing:.5px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #invBadges{display:flex;justify-content:center;flex-wrap:wrap;gap:4px;min-height:6px;margin-top:3px}#invBadges:empty{min-height:0}
 #invBadges button{background:none;border:0;padding:0;cursor:pointer;line-height:0}#invBadges img,#invBadges canvas{width:32px;height:32px;image-rendering:pixelated}
-#invStage{position:relative;height:176px;display:flex;align-items:flex-end;justify-content:center;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
-#invStage.drag{cursor:grabbing}#invCv{image-rendering:pixelated;display:block}
-#invStage .invArr{position:absolute;bottom:50%;transform:translateY(50%);width:34px;height:34px;padding:0;display:flex;align-items:center;justify-content:center;background-color:#3a4467}
-#invStage .invArr.l{left:0}#invStage .invArr.r{right:0}
-#invSkin{position:absolute;left:8px;bottom:8px;width:58px;height:58px;padding:0;border-radius:6px;background:#332b57;border:3px solid #ffd25e;cursor:pointer;line-height:0;box-shadow:inset 0 -3px 0 #0f0b1e}
-#invSkin img{width:44px;height:44px;image-rendering:pixelated;margin:4px auto 0;display:block}
+#invBadges.off button{opacity:.4}
+#invBdgRow{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-top:3px}#invBdgRow #invBadges{margin-top:0}
+#invBdgT{display:none;align-items:center;gap:8px;margin:0;font-size:13px;padding:3px 9px 6px;background-color:#3a4467;color:#fff}#invBdgT.on{display:inline-flex}
+#invWho #invBdgT b{display:inline-block;font:700 11px 'Pixelify Sans';line-height:1.2;letter-spacing:1px;padding:1px 5px;border-radius:3px;background:#0f0b1e;color:#fff;opacity:.85}#invWho #invBdgT b.y{background:#ffd25e;color:#4a2a00;opacity:1}
+#invStage{position:relative;height:222px;margin-top:2px;display:flex;align-items:flex-end;justify-content:center;touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;outline:0}
+#invStage.drag{cursor:grabbing}#invCv{image-rendering:pixelated;display:block;transform-origin:50% 100%;transition:transform .14s cubic-bezier(.3,1.6,.5,1),filter .14s}
+#invStage.press #invCv{transform:scale(1.04,.94);filter:brightness(1.18);transition-duration:.06s}#invStage:focus-visible #invCv{filter:brightness(1.18)}
 #invRight{min-width:0}
 #invGrid{display:grid;grid-template-columns:repeat(4,minmax(0,62px));gap:6px;justify-content:center}
 .invS{position:relative;aspect-ratio:1;min-width:0;background:#1f1a38;border:3px solid #0f0b1e;border-radius:6px;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 3px 0 #0003;cursor:default}
@@ -77,7 +75,7 @@
 .invS b{position:absolute;right:3px;bottom:0;font:700 14px 'Pixelify Sans';color:#fff;text-shadow:2px 0 #0f0b1e,-2px 0 #0f0b1e,0 2px #0f0b1e,0 -2px #0f0b1e,2px 2px #0f0b1e,-2px -2px #0f0b1e,2px -2px #0f0b1e,-2px 2px #0f0b1e}
 .invS.fish{--rc:#7bc96f}.invS.fish:after{content:"";position:absolute;left:4px;top:4px;width:6px;height:6px;background:var(--rc);border:2px solid #0f0b1e}
 #invUp{width:100%;margin-top:10px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:16px}
-#invPop,#invPick{position:absolute;inset:0;background:rgba(15,11,30,.72);display:none;align-items:flex-start;justify-content:center;z-index:3;border-radius:8px;padding-top:8px}
+#invPop,#invPick{position:absolute;inset:0;background:rgba(15,11,30,.72);display:none;align-items:center;justify-content:center;z-index:5;border-radius:4px;padding:10px}
 #invPop.on,#invPick.on{display:flex}
 .invCard{background:#2a2346;border:3px solid #0f0b1e;border-radius:8px;padding:12px;width:min(300px,92%);max-height:92%;overflow-y:auto;box-shadow:0 4px 0 #0009;text-align:center;color:#fff}
 .invCard .ih{display:flex;align-items:center;gap:10px;text-align:left}.invCard .ih .ip{flex:none;width:64px;height:64px;background:#1f1a38;border:3px solid #0f0b1e;border-radius:6px;display:flex;align-items:center;justify-content:center}
@@ -88,15 +86,50 @@
 .invCard .btn{margin-top:12px;width:100%}.invCard #invPickX{width:auto;margin:0;flex:none}
 #invPick .invCard{width:min(380px,100%);padding:10px 8px}#invPick .ogrid{grid-template-columns:repeat(3,minmax(0,1fr));max-height:52vh;overflow-y:auto;overflow-x:hidden;padding:12px 4px 4px;scrollbar-width:none}#invPick .ogrid::-webkit-scrollbar{display:none}
 #phone.land #invPick .ogrid{grid-template-columns:repeat(4,minmax(0,1fr));max-height:58vh}
-#phone.land #invBag{display:grid;grid-template-columns:minmax(200px,40%) 1fr;align-items:start}
-#phone.land #invStage{height:150px}#phone.land #invMe{padding:6px 6px 4px}#phone.land #invWho b{font-size:16px}#phone.land #invSkin{width:50px;height:50px}#phone.land #invSkin img{width:38px;height:38px;margin-top:3px}
+#phone.land #invMe{padding:8px 6px 4px}#phone.land #invWho b{font-size:16px}
 #phone.land #invGrid{grid-template-columns:repeat(8,minmax(0,52px))}#phone.land .invS{aspect-ratio:auto;height:62px;flex-direction:column;gap:1px}#phone.land .invS b{position:static;font-size:11px;line-height:1;text-shadow:none;color:#fff}#phone.land .invS.fish:after{left:2px;top:2px}   /* landscape: the count sits UNDER the picture (the pictures keep their own pixel size) */
 .invOwnH{margin:14px 0 8px}
 .invRod{display:flex;flex-direction:column;align-items:center;gap:4px;background:#332b57;border:3px solid #0f0b1e;border-radius:6px;padding:6px 4px 7px;font:700 13px 'Pixelify Sans';color:#fff;text-align:center}
 .invRod img{height:40px;image-rendering:pixelated}.invRod.on{border-color:#ffd25e}.invRod em{font-style:normal;font-size:10px;letter-spacing:1px;color:#4a2a00;background:#ffd25e;border-radius:2px;padding:1px 5px}
 .invRod canvas{image-rendering:pixelated}.invRod .btn{width:100%;font-size:13px;padding:3px 2px 7px}
 .invDec{position:relative}.invDec img{max-height:44px;max-width:90%}.invDec b.n{position:absolute;right:6px;top:4px;font:700 13px 'Pixelify Sans'}
-#collModal .stT.lock{display:none}`;   /* (his rule) a title you have not earned is not shown */
+#collModal .stT.lock{display:none}
+/* ===== (8 Dec 2026, his ask: "make it look way better and nicer to navigate") =====
+   The name and the two tabs stay where they are; each tab scrolls on its own (#invBag, #invOwn). The tabs are one dark track with the picked one gold.
+   Sideways: the tabs sit in the title row, you and the slots side by side, each its own height; the window sits over the corner buttons. */
+#collModal.on{display:flex;flex-direction:column;overflow:hidden}
+#collModal>.mhead{flex:none;flex-wrap:wrap;row-gap:10px;margin-bottom:10px}
+#collModal>.mhead>b{flex:1 1 auto;min-width:0}
+#collModal #invTabs{order:9;flex:1 0 100%;display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0;padding:4px;background:#1b1532;border:3px solid #0f0b1e;border-radius:8px}
+#collModal #invTabs .btn{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;font-size:15px;padding:7px 4px 10px;background-color:#2a2346;color:#c9c2e6;min-height:42px}
+#collModal #invTabs .btn.sel{background-color:#ffd25e;color:#4a2a00}
+#invBag,#invOwn{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#invBag::-webkit-scrollbar,#invOwn::-webkit-scrollbar,#invRight::-webkit-scrollbar{display:none}
+#collModal:not(.invBagOn) #invBag{display:none!important}#collModal.invBagOn #invOwn{display:none!important}
+#invBag{padding-bottom:4px}#invUp{margin-top:12px}
+#invOwn{padding:0 2px 8px;text-align:left}
+#invOwn>.small,#invOwn .invOwnH,#kpSets>.small{display:flex;align-items:center;gap:8px;margin:18px 0 10px!important;font-size:0!important;opacity:1;text-align:left}
+#invOwn>.small:first-child{margin-top:2px!important}
+#invOwn>.small b,#invOwn .invOwnH b,#kpSets>.small b{flex:none;font:700 13px 'Pixelify Sans';letter-spacing:2px;color:#ffd25e}
+#invOwn>.small:after,#invOwn .invOwnH:after,#kpSets>.small:after{content:"";flex:1;height:3px;background:#3d3466;border-bottom:1px solid #0f0b1e}
+#invOwn #kpSets{margin:0}#invOwn .stG{margin-top:0}
+#kpSets:not(:has(.stT:not(.lock))){display:none}
+#invOwn>.small:has(+.ogrid:empty){display:none}#invOwn>.row:has(#collAll){margin-top:18px}
+#invOwn .ogrid{gap:10px 8px;padding-top:8px}
+#phone.land #collModal{z-index:25!important;width:min(780px,calc(100% - 20px - var(--sl) - var(--sr)))!important;height:calc(100% - 16px)!important;max-height:none!important;padding:10px 14px 12px!important;overflow:hidden!important}
+#phone.land #collModal>.mhead{flex-wrap:nowrap;gap:12px;margin-bottom:8px}
+#phone.land #collModal>.mhead>b{flex:none;order:1}
+#phone.land #collModal #invTabs{order:2;flex:1 1 280px;max-width:340px;margin:0 auto}
+#phone.land #collModal .mhead .invWal{order:3}#phone.land #collModal #collX{order:4}
+#phone.land #collModal #invTabs .btn{min-height:36px;padding:5px 4px 8px;font-size:14px}
+#phone.land #collModal .mhead .invWal{margin-left:0;margin-right:0}
+#phone.land #collModal.invBagOn #invBag{display:grid;grid-template-columns:minmax(220px,36%) minmax(0,1fr);gap:10px;overflow:hidden;padding:0}
+#phone.land #invMe{display:flex;flex-direction:column;min-height:0}
+#phone.land #invStage{flex:1 1 auto;height:auto;min-height:110px}
+#phone.land #invRight{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:0 2px 4px}
+#phone.land #invUp{margin-top:10px}
+#phone.land #invOwn .ogrid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+#invBag.more,#invOwn.more,#invRight.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 22px),#0000);mask-image:linear-gradient(#000 calc(100% - 22px),#0000)}`;   /* (his rule) a title you have not earned is not shown */
   document.head.appendChild(st);
 
   const MD = $('#collModal'), head = MD.querySelector('.mhead');
@@ -104,21 +137,34 @@
   head.querySelector('#collX').insertAdjacentHTML('beforebegin', `<span class="invWal"><i data-ic="aCoin" data-s="2" data-c="solo"></i><span class="coinN">0</span><span id="invCry"></span></span>`);
   { const i = head.querySelector('.invWal i'); if (i && typeof ic === 'function') i.outerHTML = ic('aCoin', 2, 'solo'); }
   head.insertAdjacentHTML('afterend', `<div id="invTabs"><button class="btn" data-t="bag">${ic('bag', 2, 'solo')}Backpack</button><button class="btn" data-t="own">${ic('hanger', 2, 'solo')}Owned</button></div>
-<div id="invBag"><div id="invMe"><div id="invWho"><b id="invName"></b><div id="invBadges"></div></div>
-<div id="invStage"><button class="btn dark invArr l" data-d="-1">${ic('left', 2, 'solo')}</button><canvas id="invCv" width="40" height="48"></canvas><button class="btn dark invArr r" data-d="1">${ic('right', 2, 'solo')}</button>
-<button id="invSkin" title="Outfit"><img alt=""></button></div></div>
+<div id="invBag"><div id="invMe"><div id="invWho"><b id="invName"></b><div id="invBdgRow"><div id="invBadges"></div><button class="btn dark" id="invBdgT">Show badges<b></b></button></div></div>
+<div id="invStage" role="button" tabindex="0" aria-label="Outfits"><canvas id="invCv" width="40" height="48"></canvas></div></div>
 <div id="invRight"><div id="invGrid"></div><button class="btn go" id="invUp"></button></div>
 <div id="invPop"></div><div id="invPick"><div class="invCard"><div class="ih"><b style="flex:1">OUTFITS</b><button class="btn" id="invPickX">${ic('cross', 2, 'solo')}</button></div><div class="ogrid" id="invPickG"></div></div></div></div>`);
   // the Owned tab: rods, pets and decorations join what the Collection listed (all of it only what you own)
   ($('#ckGrid') || head).insertAdjacentHTML('afterend', '<div id="invOwnPets"></div><div id="invOwnRods"></div><div id="invOwnDec"></div>');
+  /* (8 Dec 2026) the window's parts: title row (+ the tabs), #invBag (Backpack), #invOwn (Owned: everything the Collection listed, and whatever another
+     file adds to the window later), the two pop-ups over all of it */
+  head.appendChild($('#invTabs'));
+  const OWN = document.createElement('div'); OWN.id = 'invOwn'; $('#invBag').after(OWN);
+  MD.appendChild($('#invPop')); MD.appendChild($('#invPick'));
+  const KEEPS = new Set(['invBag', 'invOwn', 'invPop', 'invPick']);
+  const tidy = () => { for (const c of [...MD.children]) if (!c.classList.contains('mhead') && !KEEPS.has(c.id)) OWN.appendChild(c); };
+  tidy(); new MutationObserver(tidy).observe(MD, {childList: true});
+  // a soft edge at the bottom while there is more below (none once you reach the end)
+  const more = el => el && el.classList.toggle('more', el.scrollHeight - el.scrollTop - el.clientHeight > 4);
+  for (const id of ['invBag', 'invOwn', 'invRight']) $('#' + id).addEventListener('scroll', e => more(e.currentTarget), {passive: true});
+  const moreAll = () => ['invBag', 'invOwn', 'invRight'].forEach(id => more($('#' + id)));
 
   new MutationObserver(() => { if (!MD.classList.contains('on') && MD.classList.contains('invWas')) MD.classList.remove('invWas'); }).observe(MD, {attributes: true, attributeFilter: ['class']});
   function tab(t) { I.tab = t === 'own' ? 'own' : 'bag'; MD.classList.toggle('invBagOn', I.tab === 'bag'); document.querySelectorAll('#invTabs .btn').forEach(b => b.classList.toggle('sel', b.dataset.t === I.tab));
     if (I.tab === 'own') ownPaint(); else { I.sig = ''; paint(); } }
   $('#invTabs').addEventListener('click', e => { const b = e.target.closest('.btn'); if (!b) return; sfx('click'); tab(b.dataset.t); });
   { const oc = openColl; openColl = function (t) { const r = oc.apply(this, arguments); if (!MD.classList.contains('invWas')) { I.ang = 0; I.to = null; }   // opened afresh: you face the front
+      if (!MD.classList.contains('invWas')) { $('#invBag').scrollTop = 0; OWN.scrollTop = 0; const r = $('#invRight'); if (r) r.scrollTop = 0; }   // opened afresh: both tabs from the top
       MD.classList.add('invWas');
-      if (typeof window.myBadges === 'function') try { window.invBadges(window.myBadges().map(b => ({id: b.id, name: b.name, desc: b.line, img: b.img}))); } catch (er) {}   /* the quest badges (badges.js), if it is there */
+      const myB = window.myBadgesOwned || window.myBadges;
+      if (typeof myB === 'function') try { window.invBadges(myB().map(b => ({id: b.id, name: b.name, desc: b.line, img: b.img}))); } catch (er) {}   /* the quest badges you own (badges.js), if it is there; shown even when hidden from the others */
       tab(t === 'own' ? 'own' : I.tab === 'own' && t === undefined && openColl.keep ? 'own' : 'bag'); openColl.keep = false; loop(); return r; };
     document.querySelectorAll('button').forEach(b => { if (b.onclick === oc) b.onclick = () => openColl(); }); }
   // (tapping an outfit or a room in the Owned tab opens the Collection again to repaint it: it stays on Owned)
@@ -157,7 +203,7 @@
     const f = document.createElement('div'); f.className = 'invPlus'; f.innerHTML = `${ic('bag', 2, 'solo')}+${R.STEP} SLOTS`; $('#invRight').appendChild(f);
     const G = $('#invGrid'); f.style.left = (G.offsetLeft + G.offsetWidth / 2) + 'px'; f.style.top = (G.offsetTop + first.offsetTop - 2) + 'px';   // over the new row, in the middle setTimeout(() => f.remove(), 1700);
     setTimeout(() => { I.sig = ''; if (MD.classList.contains('on')) paint(); }, 1700); }
-  const popAt = P => { const top = MD.scrollTop - $('#invBag').offsetTop; P.style.paddingTop = Math.max(8, top + 14) + 'px'; P.classList.add('on'); };   // the card where you are looking (the window scrolls)
+  const popAt = P => P.classList.add('on');   // (8 Dec) over the whole window, in the middle: the window itself never scrolls now
   /* (7 Dec 2026, his ask: "you cant drop anything in your backpack either. add a drop and a Destroy feature") a slot's card has an amount (- slider +,
      the whole stack to start with; fish: tap one in the list for just that one), DROP (it lands on the ground in front of you: drops.js) and DESTROY
      (asked again first, red: "This can't be undone."). The server does both (functions/inv.js invDrop, invDestroy). Coins and crystals have no slot. */
@@ -235,7 +281,7 @@
   function draw(t) {
     const name = skin(), set = SP[name]; if (!set) return;
     const [W, H] = box(name); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; I.fit = 0; }
-    if (!I.fit) { const st = $('#invStage'), sw = st.clientWidth - 80, sh = st.clientHeight - 4; if (sw > 0 && sh > 0) { const k = Math.max(1, Math.min(6, Math.floor(Math.min(sw / W, sh / H)))); cv.style.width = W * k + 'px'; cv.style.height = H * k + 'px'; I.fit = 1; } }
+    if (!I.fit) { const st = $('#invStage'), sw = st.clientWidth - 16, sh = st.clientHeight - 4; if (sw > 0 && sh > 0) { const k = Math.max(1, Math.min(7, Math.floor(Math.min(sw / W, sh / H)))); cv.style.width = W * k + 'px'; cv.style.height = H * k + 'px'; I.fit = 1; } }
     g.imageSmoothingEnabled = false; g.clearRect(0, 0, W, H);
     const gx = W >> 1, gy = H - 4, D = typeof STACK !== 'undefined' && STACK[name];
     if (D && IMG['stack/' + name]) {
@@ -257,30 +303,38 @@
   function loop() { if (I.raf) return; const step = now => { if (!MD.classList.contains('on')) { I.raf = 0; return; }
       if (I.tab === 'bag') { if (!I.drag && I.to != null) { const d = I.to - I.ang; I.ang += Math.abs(d) < .004 ? d : d * .25; if (I.ang === I.to) I.to = null; }
         draw(now); if (!(Math.floor(now / 300) % 2) !== I.ps) { I.ps = !I.ps; paint(); } who(); }
+      if (now - (I.mt || 0) > 250) { I.mt = now; moreAll(); }
       I.raf = requestAnimationFrame(step); }; I.raf = requestAnimationFrame(step); }
   const isStack = () => typeof STACK !== 'undefined' && STACK[skin()] && IMG['stack/' + skin()];
   const snap = () => { const n = isStack() ? 8 : 4; I.to = Math.round(I.ang * n) / n; };
   const stage = $('#invStage');
-  stage.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; I.drag = {x: e.clientX, a: I.ang, d: isStack() ? 230 : 150}; I.to = null; stage.classList.add('drag'); try { stage.setPointerCapture(e.pointerId); } catch (er) {} });
-  stage.addEventListener('pointermove', e => { const D = I.drag; if (!D) return; const was = Math.round(I.ang * 4); I.ang = D.a + (e.clientX - D.x) / D.d; if (!isStack() && Math.round(I.ang * 4) !== was) sfx('click'); });
-  const up = () => { if (!I.drag) return; I.drag = null; stage.classList.remove('drag'); snap(); };
+  // (8 Dec, his ask) a TAP on you opens your outfits; a DRAG (past 6 px) turns you round instead. Squish while pressed.
+  stage.addEventListener('pointerdown', e => { if (e.button > 0) return; I.drag = {x: e.clientX, y: e.clientY, a: I.ang, d: isStack() ? 230 : 150, mv: 0}; I.to = null; stage.classList.add('press'); try { stage.setPointerCapture(e.pointerId); } catch (er) {} });
+  stage.addEventListener('pointermove', e => { const D = I.drag; if (!D) return;
+    if (!D.mv) { if (Math.abs(e.clientX - D.x) < 6 && Math.abs(e.clientY - D.y) < 6) return; D.mv = 1; D.x = e.clientX; stage.classList.remove('press'); stage.classList.add('drag'); }
+    const was = Math.round(I.ang * 4); I.ang = D.a + (e.clientX - D.x) / D.d; if (!isStack() && Math.round(I.ang * 4) !== was) sfx('click'); });
+  const up = e => { const D = I.drag; if (!D) return; I.drag = null; stage.classList.remove('drag', 'press'); if (D.mv) snap(); else if (e.type === 'pointerup') pick(); };
   stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
-  stage.querySelectorAll('.invArr').forEach(b => b.onclick = () => { const n = isStack() ? 8 : 4; I.to = Math.round(((I.to != null ? I.to : I.ang) + (+b.dataset.d) / n) * n) / n; sfx('click'); });
-  // your name, the badges under it, the outfit slot
-  function who() { const nm = typeof myName !== 'undefined' ? myName : ''; if ($('#invName').textContent !== nm) $('#invName').textContent = nm;
-    const f = typeof face === 'function' ? face(skin()) : ''; const im = $('#invSkin img'); if (f && im.getAttribute('src') !== f) im.src = f; }
+  stage.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+  // your name, the badges under it
+  function who() { const nm = typeof myName !== 'undefined' ? myName : ''; if ($('#invName').textContent !== nm) $('#invName').textContent = nm; bdgT(); }
+  // (8 Dec, his ask) SHOW BADGES: on / off for everyone (badges.js badgesShow -> op badgeShow). Only there when you own one.
+  function bdgT() { const t = $('#invBdgT'), has = I.badges.length > 0 && typeof window.badgesShown === 'function', on = has && badgesShown();
+    t.classList.toggle('on', has); t.setAttribute('aria-pressed', on ? 'true' : 'false'); $('#invBadges').classList.toggle('off', has && !on);
+    const b = t.querySelector('b'), w = on ? 'ON' : 'OFF'; if (b.textContent !== w) { b.textContent = w; b.classList.toggle('y', on); } }
+  $('#invBdgT').onclick = () => { if (I.bdgBusy || typeof window.badgesShow !== 'function') return; const on = !badgesShown(); sfx('click'); I.bdgBusy = 1;
+    badgesShow(on).catch(er => wlSay((er && er.message) || 'Try again.', 'bad')).finally(() => { I.bdgBusy = 0; bdgT(); }); bdgT(); };
   window.invBadges = list => { I.badges = Array.isArray(list) ? list : []; const box = $('#invBadges'); box.innerHTML = '';
     for (const b of I.badges) { const bt = document.createElement('button'); bt.dataset.id = b.id || ''; bt.title = b.name || '';
       let el; if (b.img && b.img.getContext) { el = document.createElement('canvas'); el.width = b.img.width; el.height = b.img.height; el.getContext('2d').drawImage(b.img, 0, 0); } else { el = new Image(); el.src = b.img || ''; el.alt = ''; }
-      bt.appendChild(el); box.appendChild(bt); } };
+      bt.appendChild(el); box.appendChild(bt); } bdgT(); };
   $('#invBadges').addEventListener('click', e => { const bt = e.target.closest('button'); if (!bt) return; const b = I.badges.find(q => (q.id || '') === bt.dataset.id); if (!b) return;
     const P = $('#invPop'); P.innerHTML = `<div class="invCard"><div class="ih"><span class="ip" id="invBdgPic"></span><div><b>${esc(b.name || '')}</b>${b.desc ? `<div class="small">${esc(b.desc)}</div>` : ''}</div></div><button class="btn dark" id="invPopX">OK</button></div>`;
     const c = bt.firstChild.cloneNode(true); if (c.getContext) c.getContext('2d').drawImage(bt.firstChild, 0, 0); c.style.cssText = 'width:48px;height:48px;image-rendering:pixelated'; $('#invBdgPic').appendChild(c); popAt(P); sfx('click'); });
-  // THE OUTFIT SLOT: the outfits you own, nothing else
+  // YOUR OUTFITS (tap yourself): the outfits you own, nothing else
   function pick() { const g2 = $('#invPickG'), me = skin();
     g2.innerHTML = SKINS.filter(s => OWNED.has(s.id)).map(s => `<div class="ocard${s.id === me ? ' sel' : ''}" data-id="${s.id}" style="--rc:${RAR_COL[s.rar]}"><img src="${face(s.id)}" alt=""><span>${s.name}</span><em>${rarName(s.rar)}</em></div>`).join('');
     popAt($('#invPick')); sfx('click'); }
-  $('#invSkin').onclick = pick;
   $('#invPickX').onclick = () => $('#invPick').classList.remove('on');
   $('#invPick').addEventListener('click', e => { if (e.target.id === 'invPick') { $('#invPick').classList.remove('on'); return; } const c = e.target.closest('.ocard'); if (!c) return;
     wear(c.dataset.id); sfx('click'); I.fit = 0; I.ang = 0; I.to = null; $('#invPick').classList.remove('on'); });

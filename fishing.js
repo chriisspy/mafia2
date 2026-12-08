@@ -152,7 +152,93 @@ Object.assign(SFX,{
   fish_warn(){tone(1480,.05,{type:'square',vol:.05});},
   fish_snap(){tone(900,.06,{type:'square',vol:.13,to:190});hiss(.1,{vol:.12,hp:3000});},
   fish_splash(){hiss(.26,{vol:.12,bp:1500});hiss(.12,{vol:.07,lp:900,at:.05});},
-  fish_up(){[523,659,784].forEach((f,i)=>tone(f,.09,{type:'triangle',vol:.11,at:i*.07}));}});
+  fish_up(){[523,659,784].forEach((f,i)=>tone(f,.09,{type:'triangle',vol:.11,at:i*.07}));},
+  /* (8 Dec) the feel: the hook going in, a perfect hook, a fish thrashing (a deep one thuds), almost in, out of the water */
+  fish_set(){tone(150,.13,{type:'triangle',vol:.24,to:62});hiss(.09,{vol:.13,lp:1600});tone(560,.05,{type:'square',vol:.05,to:900,at:.015});},
+  fish_perfect(){[784,1175,1568,2093].forEach((f,i)=>tone(f,.07,{type:'triangle',vol:.08,at:.03+i*.04}));},
+  fish_thrash(){hiss(.2,{vol:.15,bp:950});hiss(.08,{vol:.08,hp:2600,at:.04});tone(130,.1,{type:'sine',vol:.15,to:72});},
+  fish_thud(){tone(68,.3,{type:'sine',vol:.3,to:36});hiss(.26,{vol:.11,lp:520});hiss(.12,{vol:.07,bp:1100,at:.06});},
+  fish_near(){tone(1046,.05,{type:'triangle',vol:.08});tone(1318,.05,{type:'triangle',vol:.08,at:.05});tone(1568,.09,{type:'triangle',vol:.08,at:.1});},
+  fish_out(){hiss(.34,{vol:.17,bp:1300});hiss(.14,{vol:.1,lp:700,at:.02});tone(260,.16,{type:'sine',vol:.13,to:110});}});
+
+/* ================= THE FEEL (8 Dec 2026, his ask: "make fishing and the fishing bar a lot cooler and intense ... a lot more immersive") =================
+   Only what you see, hear and feel: nothing here changes what you catch, or the clock the server checks (fcast / fland).
+     fishShake(a)  the whole picture jolts by whole art pixels (put on in present(), wrapped below); out at sea everything hits a little harder
+     fishFlash(a)  a flash over the screen (a perfect hook, a snap, a rare catch landing)
+     fishDrops     water drops thrown up (they fall back with a gravity of their own)
+     fishBar       the fight's bar: the fish on its line coming in towards your reel, the line's tension under it
+     fishBang      the "!" that pops on a bite
+   Phones that can buzz buzz (navigator.vibrate) on a nibble, the bite, the hook, a thrash, a line about to go, the catch. */
+const fDeep=()=>!!(FISH.P&&FISH.P.deep);
+function fishShake(a){const F=FISH;F.shk=Math.max(F.shk||0,a*(fDeep()?1.35:1));}
+function fishFlash(a,c){const F=FISH;if(a>=(F.fl||0)){F.fl=a;F.flC=c||'255,255,255';}}
+function fishBuzz(p){try{navigator.vibrate&&navigator.vibrate(p);}catch(e){}}
+function fishSnd(f){if(!SND.on)return;try{if(sndCtx())f();}catch(e){}}
+function fishDrops(x,y,n,pw,big){const F=FISH,D=F.dr||(F.dr=[]);for(let i=0;i<n&&D.length<90;i++){const a=Math.random()*6.283,s=.35+Math.random()*.9;
+  D.push({x,y,z:1+Math.random()*2,vx:Math.cos(a)*s*16*pw,vy:Math.sin(a)*s*7*pw,vz:(26+Math.random()*34)*pw,c:Math.random()<.35?'#8fc4ff':'#ffffff',b:big&&Math.random()<.45?2:1});}}
+const fMix=(a,b,k)=>{const p=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)),A=p(a),B=p(b);return'#'+A.map((v,i)=>Math.round(v+(B[i]-v)*k).toString(16).padStart(2,'0')).join('');};
+/* the line's colour from its tension: white, then gold, orange and red; flashing white when it is about to go */
+function fishTenCol(ten,t){if(ten>.86&&Math.floor(t/60)%2)return'#ffffff';return ten<.5?'#eef6ff':ten<.66?fMix('#eef6ff','#ffd25e',(ten-.5)/.16):ten<.8?fMix('#ffd25e','#ff8a3d',(ten-.66)/.14):fMix('#ff8a3d','#e4544f',Math.min(1,(ten-.8)/.1));}
+/* the fish in the bar: a little pixel fish in its rarity's colour, facing your reel. fr 1 = its tail flicked up. big = a big fish (bigger icon) */
+const FIC={};
+function fishIcon(col,fr,big){const k=col+fr+(big?'b':'');if(FIC[k])return FIC[k];const L=big?11:8,Hh=big?7:5,T=big?4:3,w=L+T+2,h=Hh+4,on=new Set(),add=(x,y)=>on.add(x+','+y),cy=(Hh-1)/2;
+  for(let y=0;y<Hh;y++)for(let x=0;x<L;x++){const u=(x-(L-1)/2)/(L/2),v=(y-cy)/(Hh/2);if(u*u+v*v<=1.08)add(x,y);}
+  const ty=Math.round(cy)-(fr?1:0);for(let i=0;i<T;i++)for(let j=-i;j<=i;j++)if(i<T-1||Math.abs(j)===i||!i)add(L-1+i,ty+j);
+  const c=mk(w,h),x=c.getContext('2d'),pts=[...on].map(s=>s.split(',').map(Number));x.fillStyle='#0f0b1e';
+  for(const[px,py]of pts)for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]])if(!on.has((px+dx)+','+(py+dy)))x.fillRect(px+dx+1,py+dy+2,1,1);
+  const dk=fMix(col,'#0f0b1e',.35),lt=fMix(col,'#ffffff',.45);for(const[px,py]of pts){x.fillStyle=py<cy-1?dk:py>cy+.6&&px<L?lt:col;x.fillRect(px+1,py+2,1,1);}
+  x.fillStyle='#0f0b1e';x.fillRect(big?3:2,Math.round(cy)+1,1,1);x.fillStyle='#ffffff';if(big)x.fillRect(2,Math.round(cy)+1,1,1);
+  return FIC[k]=c;}
+/* THE FIGHT'S BAR (8 Dec; it was a thin tension strip). Two rows in a chunky navy box over your head:
+     the line: your reel on the left, the fish on its line, thrashing (it turns and runs on a pull), the water it has come in over behind it,
+               the red zone on the far right where it gets away
+     the tension: fills blue, gold, orange, red; past the mark it flashes and the whole box trembles; a white ghost shows what you just let off
+   When the fish is nearly in, the box and your reel turn gold. */
+function fishBar(cx,top,t){const F=FISH,s=F.hook;if(!s)return;const K=FISHES[s.kind]||FISHES[0],deep=fDeep(),W=66,Hb=22,ten=clamp(F.ten,0,1),hot=ten>.8,near=!F.shark&&F.d<.25,fl=Math.floor(t/60)%2,dtl=F.dtl||.016;
+  F.tenG=Math.max(ten,(F.tenG||0)-dtl*.7);
+  let x0=Math.round(clamp(cx-W/2,3,cam.lw-W-4)),y0=Math.round(clamp(top,Math.min(26,cam.lh*.12),cam.lh-Hb-4))-(near&&Math.floor(t/130)%2?1:0);   /* always on the screen: at sea you may stand at its very edge */
+  if(hot){x0+=Math.round(Math.random()*2-1);y0+=Math.round(Math.random()*2-1);}
+  lx.globalAlpha=.5;lx.fillStyle='#0f0b1e';lx.fillRect(x0+1,y0+Hb,W,2);lx.globalAlpha=1;   /* its hard shadow */
+  lx.fillStyle=hot&&fl?'#e4544f':near?'#ffd25e':'#0f0b1e';lx.fillRect(x0,y0,W,Hb);
+  lx.fillStyle='#2a2346';lx.fillRect(x0+1,y0+1,W-2,Hb-2);lx.fillStyle=near?'#fff1b8':'#3d3466';lx.fillRect(x0+1,y0+1,W-2,1);lx.fillStyle='#1b1532';lx.fillRect(x0+1,y0+Hb-3,W-2,2);
+  /* row 1: the line */
+  const tx=x0+3,tw=W-6,ty=y0+3,th=8,mid=ty+4;lx.fillStyle='#0f0b1e';lx.fillRect(tx-1,ty-1,tw+2,th+2);lx.fillStyle='#16112b';lx.fillRect(tx,ty,tw,th);
+  const rx=tx+1,lo=tx+8,hi=tx+tw-5,pos=clamp(F.d/1.3,0,1),fx=Math.round(lo+(hi-lo)*pos),ex=Math.round(lo+(hi-lo)*(1.15/1.3));
+  lx.fillStyle=deep?'#0e2a5c':'#1f4f9a';lx.fillRect(fx,ty,tx+tw-fx,th);   /* the water it has been pulled in over */
+  lx.fillStyle=deep?'#2a5ea8':'#6fb5ff';for(let x=fx+1;x<tx+tw;x++){const w=(x+Math.floor(t/(F.held?55:140)))%7;if(w===0)lx.fillRect(x,ty+2,1,1);if(w===3)lx.fillRect(x,ty+5,1,1);}
+  const esc=F.d>1.15;for(let y=ty;y<ty+th;y++)for(let x=ex;x<tx+tw;x++)if(((x+y)&1)===0){lx.fillStyle=esc&&fl?'#e4544f':'#5a1830';lx.fillRect(x,y,1,1);}   /* the far end: where it gets away */
+  const lc=near?(fl?'#ffd25e':'#fff1b8'):fishTenCol(ten,t),off=F.held?Math.floor(t/45):0;lx.fillStyle=lc;for(let x=rx+6;x<fx-1;x++)if(((x+off)&3)<2)lx.fillRect(x,mid,1,1);   /* the line, running in while you reel */
+  /* your reel */
+  lx.fillStyle='#0f0b1e';lx.fillRect(rx,ty+1,6,6);lx.fillStyle=near&&fl?'#ffd25e':'#c9c2e6';lx.fillRect(rx+1,ty+2,4,4);lx.fillStyle='#16112b';lx.fillRect(rx+2,ty+3,2,2);
+  {const q=F.held?Math.floor(t/70)%4:0;lx.fillStyle=near?'#ffffff':'#ffd25e';lx.fillRect(rx+[2,3,3,2][q],ty+[3,3,4,4][q],1,1);}   /* its handle spins while you reel */
+  /* the fish: faces your reel; on a pull it turns and runs, thrashing (a stronger fish thrashes harder) */
+  {const str=K.str||.5,big=(K.s|0)>=2||F.shark,burst=F.burst>0||F.shark,run=burst&&Math.floor(t/(170-60*Math.min(1,str)))%3===0,fr=Math.floor(t/(burst?55:150))%2,
+     col=F.shark?'#8a8fa6':K.rar==='junk'?'#9a8f86':FISH_RC[K.rar]||'#7bc96f',im=fishIcon(col,fr,big),amp=burst?Math.min(2,Math.round(.6+str)):hot?1:0,
+     jx=amp?Math.round((Math.random()*2-1)*amp):0,jy=amp?Math.round((Math.random()*2-1)*Math.min(1,amp)):0,ix=fx-(im.width>>1)+jx,iy=mid-(im.height>>1)+jy;
+    if(run){lx.save();lx.translate(ix+im.width,iy);lx.scale(-1,1);lx.drawImage(im,0,0);lx.restore();}else lx.drawImage(im,ix,iy);
+    if(burst&&fl){lx.fillStyle='#ffffff';lx.fillRect(fx+(run?-7:6),ty+1+(Math.floor(t/90)%3),1,1);lx.fillRect(fx+(run?-5:4),ty+th-2,1,1);}   /* spray off it */
+    if((K.rar==='legendary'||K.rar==='secret')&&Math.floor(t/120)%5===0){lx.fillStyle=K.rar==='secret'?'#bfe9ff':'#fff7c2';lx.fillRect(fx-2+Math.floor(t/120)%4,ty+1,1,1);}}
+  /* row 2: the tension */
+  const my=ty+th+3,mh=5,mw=tw,mk8=tx+Math.round(mw*.8);lx.fillStyle='#0f0b1e';lx.fillRect(tx-1,my-1,mw+2,mh+2);lx.fillStyle='#16112b';lx.fillRect(tx,my,mw,mh);lx.fillStyle='#3a1428';lx.fillRect(mk8,my,tx+mw-mk8,mh);
+  const fw=Math.round(mw*ten),gw=Math.round(mw*F.tenG),c=hot&&fl?'#ffffff':ten<.55?fMix('#4f9cff','#8fc4ff',ten/.55):ten<.7?fMix('#8fc4ff','#ffd25e',(ten-.55)/.15):ten<.82?fMix('#ffd25e','#ff8a3d',(ten-.7)/.12):'#e4544f';
+  if(gw>fw){lx.globalAlpha=.45;lx.fillStyle='#ffffff';lx.fillRect(tx+fw,my,gw-fw,mh);lx.globalAlpha=1;}
+  if(fw>0){lx.fillStyle=c;lx.fillRect(tx,my,fw,mh);lx.fillStyle=fMix(c,'#ffffff',.5);lx.fillRect(tx,my,fw,1);lx.fillStyle=fMix(c,'#0f0b1e',.3);lx.fillRect(tx,my+mh-1,fw,1);lx.fillStyle='#ffffff';lx.fillRect(tx+fw-1,my,1,mh-1);}
+  lx.fillStyle=hot&&!fl?'#ffffff':'#c9c2e6';for(let y=my;y<my+mh;y+=2)lx.fillRect(mk8,y,1,1);}   /* the mark: past it, the line is about to go */
+/* THE BITE'S "!" (8 Dec): it pops out big, settles, bobs, and throws out a ring of sparks */
+function fishBang(x,y,t,col){const s=t<.04?1:t<.11?3:2,bob=t>.11?Math.round(Math.sin(t*15)):0,gw=6*s,gh=9*s,bx=Math.round(x-gw/2),by=Math.max(3,Math.round(y-gh)+bob),fl=Math.floor(t*11)%2;
+  if(t<.34){const r=Math.round(gh*.5+t*70),cx=bx+gw/2,cy=by+gh/2;lx.fillStyle=t<.2?'#ffffff':col;for(let i=0;i<8;i++){const a=i*Math.PI/4+.39,ax=Math.round(cx+Math.cos(a)*r),ay=Math.round(cy+Math.sin(a)*r*.8);lx.fillRect(ax-1,ay-1,2,2);}}
+  lx.fillStyle=fl?'#ffffff':'#0f0b1e';lx.fillRect(bx-1,by-1,gw+2,gh+2);lx.fillStyle=col;lx.fillRect(bx,by,gw,gh);lx.fillStyle=fMix(col,'#ffffff',.5);lx.fillRect(bx,by,gw,s);lx.fillStyle=fMix(col,'#0f0b1e',.3);lx.fillRect(bx,by+gh-s,gw,s);
+  lx.fillStyle='#0f0b1e';lx.fillRect(bx+2*s,by+s,2*s,4*s);lx.fillRect(bx+2*s,by+6*s,2*s,2*s);
+  lx.globalAlpha=.5;lx.fillRect(bx,by+gh+1,gw+1,1);lx.globalAlpha=1;}
+/* the line in a fight: slack it bows, taut it runs straight, and under real strain it buzzes (a quick wave along it) */
+function fishLineT(x0,y0,x1,y1,col,bow,wob,ph){lx.fillStyle=col;const L=Math.hypot(x1-x0,y1-y0)||1,nx=-(y1-y0)/L,ny=(x1-x0)/L,sg=ny<0?-1:1,n=Math.max(2,Math.ceil(L*1.2));let qx=null,qy=null;
+  for(let i=0;i<=n;i++){const k=i/n,e=Math.sin(k*Math.PI),o=sg*(e*bow+Math.sin(k*Math.PI*6-ph)*wob*e),x=Math.round(x0+(x1-x0)*k+nx*o),y=Math.round(y0+(y1-y0)*k+ny*o+e*bow*.6);if(x!==qx||y!==qy){lx.fillRect(x,y,1,1);qx=x;qy=y;}}}
+/* the shake and the flash go on the finished picture: present() wrapped (bossfx.js does the same for its own shake; the two add up) */
+if(typeof present==='function'&&!present.fsh){const pr=present;present=function(){const F=FISH,now=performance.now(),dt=Math.min(.1,Math.max(0,(now-(F.pfN||now))/1000));F.pfN=now;let ox=0,oy=0;
+    if(F.shk>0&&typeof cam!=='undefined'){const a=F.shk;ox=Math.round((Math.random()*2-1)*a);oy=Math.round((Math.random()*2-1)*a*.7);if(ox||oy){cam.fx=(cam.fx||0)+ox;cam.fy=(cam.fy||0)+oy;}F.shk=Math.max(0,a-dt*(2.5+a*5));}
+    if(F.top&&F.top.length){if(F.on&&typeof lx!=='undefined'){const k=cam.hi?S:1;lx.save();lx.setTransform(k,0,0,k,0,0);lx.globalAlpha=1;lx.globalCompositeOperation='source-over';try{for(const f of F.top)f();}catch(e){}lx.restore();}F.top=[];}
+    try{return pr.apply(this,arguments);}finally{if(ox||oy){cam.fx-=ox;cam.fy-=oy;}
+      if(F.fl>0){ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=Math.min(.55,F.fl);ctx.fillStyle='rgb('+F.flC+')';ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;F.fl=Math.max(0,F.fl-dt*2.4);}}};present.fsh=1;}
 
 /* ---- bait and the fish book ---- */
 const fishGlim=()=>!!FISH.glim&&glimN()>0&&!(FISH.P&&FISH.P.deep);   /* the Glimmer Bait is for the lake: out at sea a cast uses Joe's */
@@ -257,7 +343,7 @@ function fishPh(p){const F=FISH;F.ph=p;F.t=0;
   if(p==='idle')fishSay(fishBait()?'Hold on the water to cast':'Out of bait');
   else if(p==='charge')fishSay('Let go to cast');
   else if(p==='fly'||p==='wait')fishSay('Wait for a bite...');
-  else if(p==='bite')fishSay('TAP NOW!');
+  else if(p==='bite'){fishSay('TAP NOW!');F.bang0=F.fr;const B=F.bob,rare=!!(F.cand&&FISH_TOUGH[(FISHES[F.cand.kind]||{}).rar]);fishShake(rare||F.shark?1.6:1.1);fishBuzz(rare||F.shark?[40,30,110]:[30,30,70]);if(B)fishDrops(B.x,B.y,rare?12:8,fDeep()?1.2:1,fDeep());}   /* (8 Dec) the bite hits: a jolt, a buzz, the water thrown up */
   else if(p==='fight')fishSay('Hold to reel. Let go on red.');
   if(typeof netMove==='function')netMove();}   /* the others see you cast, wait and reel */
 /* FISH FROM WHERE YOU STAND, THE WAY YOU FACE (his asks, 17 Nov). You can cast up the lake ('back', seen from behind) or across it to the
@@ -301,6 +387,7 @@ function fishCell(){const F=FISH,n=fishLook(),v=fishSide()?'-side':'',k=fishKey(
   if(F.ph==='charge')return 1+Math.min(5,Math.floor(F.pow*6));if(F.ph==='fly')return F.t<.25?7:8;
   if(F.ph==='fight')return F.held?7+(Math.floor(F.fr/150)%2):8;if(F.ph==='idle'||F.ph==='card')return 0;return 8;}
 function fishTick(dt,t,m){const F=FISH;F.fr=t;F.t+=dt;F.dip=Math.max(0,F.dip-dt*5);
+  if(F.dr&&F.dr.length){for(const d of F.dr){d.vz-=dt*150;d.z+=d.vz*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;}F.dr=F.dr.filter(d=>d.z>0);}   /* (8 Dec) the drops in the air */
   /* the fish: always swimming, whether you are fishing or just standing there */
   F.spawnT-=dt;if(F.shad.length<6&&F.spawnT<=0){fishSpawn();F.spawnT=F.shad.length<4?.2:2.5;}
   for(const s of F.shad){s.t+=dt;s.wig+=dt*(s.st==='swim'?5:11);s.born=Math.min(1,s.born+dt*1.5);let sp=s.sp;
@@ -334,33 +421,45 @@ function fishTick(dt,t,m){const F=FISH;F.fr=t;F.t+=dt;F.dip=Math.max(0,F.dip-dt*
     if(!F.cand&&F.t>F.lure){let best=null,bd=1e9;for(const s of F.shad){if(s.st!=='swim')continue;const d=Math.hypot(s.x-B.x,s.y-B.y);if(d<bd){bd=d;best=s;}}
       if(best&&F.sk!=null&&(bd<95||F.t>F.lure+2.5)){best.st='come';best.kind=F.sk;best.s=FISHES[F.sk].s;F.cand=best;}}   /* the fish that comes is the one the server picked */
     const c=F.cand;if(c&&c.st==='come'&&Math.hypot(c.x-B.x,c.y-(B.y+3))<(c.shark?12:4)){c.st='nib';c.nibs=c.shark?0:Math.floor(Math.random()*3);c.nt=c.shark?.12:.5+Math.random()*.6;if(!c.shark)c.a=-Math.PI/2;}
-    if(c&&c.st==='nib'){c.nt-=dt;if(c.nt<=0){if(c.nibs-->0){F.dip=.6;sfx('fish_nib');fishRipple(B.x,B.y,5,.5);c.nt=.55+Math.random()*.7;}
-        else{if(F.sk!=null)c.kind=F.sk;F.dip=2.2;sfx('fish_bite');fishSplash(B.x,B.y);fishRipple(B.x,B.y,10,.7);try{navigator.vibrate&&navigator.vibrate(60);}catch(e){}fishPh('bite');}}}}
+    if(c&&c.st==='nib'){c.nt-=dt;if(c.nt<=0){if(c.nibs-->0){F.dip=.6;sfx('fish_nib');fishRipple(B.x,B.y,5,.5);c.nt=.55+Math.random()*.7;fishBuzz(12);fishDrops(B.x,B.y,2,.5);}
+        else{if(F.sk!=null)c.kind=F.sk;F.dip=2.2;sfx('fish_bite');fishSplash(B.x,B.y);fishRipple(B.x,B.y,10,.7);fishRipple(B.x,B.y,16,1);fishPh('bite');}}}}
   else if(F.ph==='bite'){const c=F.cand,K=FISHES[c.kind];F.dip=Math.max(F.dip,1.2);
-    if(press||(F.shark&&F.t>.45)){c.st='hook';F.hook=c;F.cand=null;F.d=1;F.ten=.25;F.burst=0;F.nextB=1.2+Math.random()*1.5;F.bob.lx=F.bob.x;F.bob.ly=F.bob.y;sfx('fish_hook');fishPh('fight');}
+    if(press||(F.shark&&F.t>.45)){const win=K.win*fishRod().win,perfect=!F.shark&&press&&F.t<=Math.max(.32,win*.38),B=F.bob;   /* (8 Dec) THE HOOK SET: a quick tap is a perfect hook (gold flash, a chime, the line starts a little looser) */
+      c.st='hook';F.hook=c;F.cand=null;F.d=1;F.ten=perfect?.15:.25;F.tenG=0;F.burst=0;F.nextB=1.2+Math.random()*1.5;F.bob.lx=F.bob.x;F.bob.ly=F.bob.y;F.nearOn=0;F.crT=0;F.wasB=0;
+      sfx('fish_hook');fishSnd(SFX.fish_set);if(fDeep())fishSnd(SFX.fish_thud);if(perfect){fishSnd(SFX.fish_perfect);fishFlash(.28,'255,226,120');F.perf=F.fr;}else fishFlash(.12);
+      fishShake(perfect?2.4:1.8);fishBuzz(perfect?[25,25,70]:50);fishSplash(B.x,B.y);fishDrops(B.x,B.y,perfect?16:11,fDeep()?1.3:1.1,fDeep());fishRipple(B.x,B.y,14,.8);fishPh('fight');}
     else if(F.t>K.win*fishRod().win)fishLose('Too slow. It got away.');}
   else if(F.ph==='fight'&&F.shark){const s=F.hook,B=F.bob;   /* THE SHARK: hold or let go, the line races to the top and snaps */
-    F.ten+=dt*.95;F.d+=dt*.5;F.warnT-=dt;if(F.warnT<=0){sfx('fish_warn');F.warnT=.1;}F.reelT-=dt;if(F.reelT<=0){fishSplash(s.x,s.y);F.reelT=.22;}
+    F.ten+=dt*.95;F.d+=dt*.5;F.warnT-=dt;if(F.warnT<=0){sfx('fish_warn');F.warnT=.1;}F.reelT-=dt;if(F.reelT<=0){fishSplash(s.x,s.y);F.reelT=.22;fishShake(1.2+F.ten*1.5);fishDrops(s.x,s.y,6,1.4,true);fishSnd(SFX.fish_thud);fishBuzz(40);}
     const ex=F.near[0],ey=F.near[1],k=clamp(F.d,0,1.6);s.x=lerp(ex,B.lx,k)+Math.sin(t*.02)*10;s.y=lerp(ey,B.ly,k);s.a=Math.atan2(B.ly-ey,B.lx-ex)+Math.sin(t*.02)*.5;if(Math.random()<dt*14)fishRipple(s.x+(Math.random()*2-1)*14,s.y+(Math.random()*2-1)*8,9,.5);
-    if(F.ten>=1){sfx('fish_snap');F.hook=null;s.st='flee';s.t=0;F.bob=null;for(let i=0;i<5;i++)fishSplash(s.x+[0,-16,16,-8,9][i],s.y+[0,3,2,-9,-8][i]);fishRipple(s.x,s.y,22,1.1);fishRipple(s.x,s.y,14,.8);
+    if(F.ten>=1){sfx('fish_snap');fishShake(3.2);fishFlash(.3,'228,84,79');fishDrops(s.x,s.y,20,1.6,true);F.hook=null;s.st='flee';s.t=0;F.bob=null;for(let i=0;i<5;i++)fishSplash(s.x+[0,-16,16,-8,9][i],s.y+[0,3,2,-9,-8][i]);fishRipple(s.x,s.y,22,1.1);fishRipple(s.x,s.y,14,.8);
       try{navigator.vibrate&&navigator.vibrate([90,40,140]);}catch(e){}F.shark=0;F.sk=null;fop('flose').catch(()=>{});wlSay('A shark snapped your line!','bad');fishPh('idle');}}
   else if(F.ph==='fight'){const s=F.hook,K=FISHES[s.kind],B=F.bob,RD=fishRod();
     F.nextB-=dt;if(F.burst>0)F.burst-=dt;else if(F.nextB<=0&&K.str>0){F.burst=.6+Math.random()*.7;F.nextB=F.burst+(1.3+Math.random()*2.2/K.str)/RD.ten;fishSplash(s.x,s.y);}
     const pull=K.str*(FISH_TOUGH[K.rar]||1)*Math.max(.4,1-F.t/45)*(F.burst>0?1.5:.35);   /* it tires as the fight goes on, so no tug of war lasts for ever */
-    if(F.held){F.d-=dt*(F.burst>0?.09:.34)*RD.reel/(1+K.str*.25);F.ten+=dt*(.5+pull*.75)*RD.ten;F.reelT-=dt;if(F.reelT<=0){sfx('fish_reel');F.reelT=.07;}}
+    const prog=clamp(1-F.d,0,1);   /* (8 Dec) how far in it is: the reel clicks faster and higher the closer it gets */
+    if(F.held){F.d-=dt*(F.burst>0?.09:.34)*RD.reel/(1+K.str*.25);F.ten+=dt*(.5+pull*.75)*RD.ten;F.reelT-=dt;if(F.reelT<=0){fishSnd(()=>tone(1050+700*prog+Math.random()*180,.016,{type:'square',vol:.03}));F.reelT=.085-.042*prog;}}
     else{F.ten-=dt*.95;F.d+=dt*pull*.085*RD.ten;}
     F.ten=Math.max(0,F.ten);F.warnT-=dt;if(F.ten>.8&&F.warnT<=0){sfx('fish_warn');F.warnT=.16;}
+    /* (8 Dec) THE FEEL OF THE FIGHT: a pull jolts the picture (harder for a stronger fish, harder still out at sea) and throws water; a line under strain creaks,
+       faster as it tightens; near the snap the picture trembles and the phone ticks; nearly in, a rising chime */
+    {const B0=F.burst>0,str=K.str*(FISH_TOUGH[K.rar]||1);if(B0&&!F.wasB){fishShake(.7+str*.9);fishDrops(s.x,s.y,5+Math.round(str*6),.9+str*.35,fDeep()||str>1.5);fishSnd(fDeep()||str>1.6?SFX.fish_thud:SFX.fish_thrash);fishBuzz(Math.round(18+24*str));}F.wasB=B0;
+      if(F.held&&F.ten>.6){F.crT-=dt;if(F.crT<=0){const q=(F.ten-.6)/.4;fishSnd(()=>{tone(150+q*140,.12,{type:'sawtooth',vol:.018+q*.03,vib:[34,22+q*30],to:120+q*90});hiss(.07,{vol:.02+q*.03,bp:2400+q*1500});});F.crT=.3-.17*q;if(F.ten>.84)fishBuzz(9);}}else F.crT=0;
+      if(F.ten>.86)fishShake(.5);
+      if(F.d<.25&&!F.nearOn){F.nearOn=1;fishSnd(SFX.fish_near);fishBuzz(15);}}
     const ex=F.near[0],ey=F.near[1],k=clamp(F.d,0,1.3),side=Math.sin(t*.004+s.wig*.2)*(8+14*K.str)*Math.min(1,k*1.5)*(F.burst>0?1.5:1);
-    const nx=lerp(ex,B.lx,k)+side,ny=lerp(ey,B.ly,k);s.a=Math.atan2(ny-s.y,nx-s.x)+(F.held?Math.PI:0);s.x=nx;s.y=ny;if(Math.random()<dt*5)fishRipple(s.x,s.y,6,.5);
-    if(F.ten>=1){sfx('fish_snap');F.hook=null;s.st='flee';s.t=0;s.a=-Math.PI/2;F.bob=null;wlSay('The line snapped!','bad');fishPh('idle');}
-    else if(F.d>=1.3){fishLose('It got away.');}
-    else if(F.d<=0){s.gone=true;F.hook=null;fishSplash(s.x,s.y);sfx('fish_up');F.land={kind:s.kind,x0:s.x,y0:s.y,t:0,bottle:F.bottle&&window.PQ_BOTTLE?1:0};F.bob=null;F.ph='land';F.t=0;}}
-  else if(F.ph==='land'){F.land.t+=dt;if(F.land.t>=.6&&!F.landAsk){F.landAsk=true;fop('fland').then(r=>{F.landAsk=false;F.land=null;F.sk=null;F.bottle=0;if(r.bottle){fishPh('idle');if(window.pirateBottle)pirateBottle(r);return;}if(r.full){fishPh('idle');sfx('nope');wlSay('Backpack full','bad');return;}   /* (4 Dec) THE BACKPACK (inv.js): no room for it, so it got away */   /* the message in a bottle: not a fish, no card of its own, no bag (pirate.js) */F.ph='card';if(r.plaque)F.plaque=1;fishCard(r.k,r.cm,r.g);brag('fish',{fk:r.k,cm:r.cm});netMove();}).catch(e=>{F.landAsk=false;F.land=null;F.sk=null;wlSay(e.message,'bad');fishPh('idle');});}}   /* the server puts it in your bag */
+    const nx=lerp(ex,B.lx,k)+side,ny=lerp(ey,B.ly,k);s.a=Math.atan2(ny-s.y,nx-s.x)+(F.held?Math.PI:0);s.x=nx;s.y=ny;if(Math.random()<dt*(F.burst>0?12:5))fishRipple(s.x,s.y,F.burst>0?8:6,.5);if(F.burst>0&&Math.random()<dt*10)fishDrops(s.x,s.y,1,.6);
+    if(F.ten>=1){sfx('fish_snap');fishShake(2.8);fishFlash(.22,'228,84,79');fishBuzz([60,30,120]);fishDrops(s.x,s.y,10,1.1);F.hook=null;s.st='flee';s.t=0;s.a=-Math.PI/2;F.bob=null;wlSay('The line snapped!','bad');fishPh('idle');}
+    else if(F.d>=1.3){fishDrops(s.x,s.y,6,.8);fishLose('It got away.');}
+    else if(F.d<=0){s.gone=true;F.hook=null;fishSplash(s.x,s.y);sfx('fish_up');fishSnd(SFX.fish_out);const rr=K.rar,big=rr==='legendary'||rr==='secret'||rr==='epic';fishDrops(s.x,s.y,big?22:15,1.3,true);fishShake(big?2.2:1.4);fishBuzz(big?[30,30,30,30,90]:[25,25,50]);
+      F.land={kind:s.kind,x0:s.x,y0:s.y,t:0,rar:rr,bottle:F.bottle&&window.PQ_BOTTLE?1:0};F.bob=null;F.ph='land';F.t=0;}}
+  else if(F.ph==='land'){F.land.t+=dt;if(F.land.t>=.6&&!F.landAsk){F.landAsk=true;{const rr=F.land.rar,c=FISH_RC[rr]||'#ffffff',rgb=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)).join(',');   /* (8 Dec) it lands in your hands: a rare one or better flashes in its colour, the best shake the screen */
+      if(rr==='legendary'||rr==='secret'){fishFlash(.42,rgb);fishShake(2.6);fishBuzz([40,30,40,30,160]);}else if(rr==='epic'){fishFlash(.3,rgb);fishShake(1.6);fishBuzz([30,30,90]);}else if(rr==='rare'){fishFlash(.18,rgb);fishBuzz(40);}else fishBuzz(20);}fop('fland').then(r=>{F.landAsk=false;F.land=null;F.sk=null;F.bottle=0;if(r.bottle){fishPh('idle');if(window.pirateBottle)pirateBottle(r);return;}if(r.full){fishPh('idle');sfx('nope');wlSay('Backpack full','bad');return;}   /* (4 Dec) THE BACKPACK (inv.js): no room for it, so it got away */   /* the message in a bottle: not a fish, no card of its own, no bag (pirate.js) */F.ph='card';if(r.plaque)F.plaque=1;fishCard(r.k,r.cm,r.g);brag('fish',{fk:r.k,cm:r.cm});netMove();}).catch(e=>{F.landAsk=false;F.land=null;F.sk=null;wlSay(e.message,'bad');fishPh('idle');});}}   /* the server puts it in your bag */
 }
 /* ---- what you caught ---- */
 function fishCard(i,cm,gain){const F=FISH,K=FISHES[i];
   const L=F.log[K.id]||(F.log[K.id]={n:0,best:0}),isNew=!L.n,rec=!isNew&&cm>L.best&&K.rar!=='junk';L.n++;L.best=Math.max(L.best,cm);fishSaveLog();
-  fishPic($('#fcCv'),i,2);$('#fcName').textContent=K.name;$('#fcName').style.color=K.rar==='junk'?'':FISH_RC[K.rar];$('#fcStage').style.setProperty('--rc',FISH_RC[K.rar]);$('#fishModal').classList.toggle('sec',K.rar==='secret');   /* Secret: white on near-black, like the Collection */
+  fishPic($('#fcCv'),i,2);$('#fcName').textContent=K.name;$('#fcName').style.color=K.rar==='junk'?'':FISH_RC[K.rar];$('#fcStage').style.setProperty('--rc',FISH_RC[K.rar]);$('#fishModal').classList.toggle('sec',K.rar==='secret');$('#fishModal').classList.toggle('hot',K.rar==='epic'||K.rar==='legendary'||K.rar==='secret');   /* Secret: white on near-black, like the Collection */
   $('#fcTag').textContent=isNew?'NEW':rec?'RECORD':'';$('#fcTag').style.display=isNew||rec?'':'none';
   $('#fcInfo').innerHTML=`<b${K.rar==='secret'?' class="secb"':` style="color:${FISH_RC[K.rar]}"`}>${K.rar.toUpperCase()}</b> · ${cm} cm · <span class="wal">worth ${ic('coin',2)}${fishPay(gain)}</span>`;
   $('#fcAgain').textContent=window.invAnyFish&&!invAnyFish()?'Backpack full':fishBait()?'Cast again':'Out of bait';$('#fishModal').classList.add('on');
@@ -425,22 +524,32 @@ const fishHost=window.fishHost={
     for(const p of fishers)p.sh=sheetOf(p);
     return{me,rest:rest.filter(p=>!p.sh),fishers};},
   /* you, with the rod */
-  drawMe(me,m,t,hits){const F=FISH,B=F.bob,R=fishRider(m);if((!me&&!R)||!F.on)return;
-    const c=R?null:fishCell(),tip=fishTip(m),px=XP(R?R[0]:m.x),py=YP(R?R[1]:m.y);
+  drawMe(me,m,t,hits){const F=FISH,B=F.bob,R=fishRider(m);F.top=[];if((!me&&!R)||!F.on)return;
+    const c=R?null:fishCell(),tip=fishTip(m),py=YP(R?R[1]:m.y),fight=F.ph==='fight'&&F.hook,
+      jx=fight&&F.held&&(F.burst>0||F.ten>.84||F.shark)?(Math.floor(t/45)%2?1:-1):0,px=XP(R?R[0]:m.x)+jx;tip[0]+=jx;   /* (8 Dec) a hard pull yanks you about */
+    if(fight){const h=F.hook,dx=h.x-tip[0],dy=h.y-tip[1],L=Math.hypot(dx,dy)||1,bend=F.held?1+Math.round(clamp(F.ten,0,1)*2.4):0;F.tipB=bend?[tip[0]+dx/L*bend,tip[1]+dy/L*bend+bend*.6]:null;}else F.tipB=null;   /* the rod's tip bows toward the fish (the line is drawn from it) */
     if(R){const fm={x:R[0],y:R[1]},fr=F.face==='front',hx=fishSide()?fm.x+fishSide()*5:fr?fm.x-8:fm.x+8,ry=fm.y-9;fishLine(X(hx),Y(ry),X(tip[0]),Y(tip[1]),'#3a2413');fishLine(X(hx)+1,Y(ry),X(tip[0])+1,Y(tip[1]),ROD_COL[KIT.rod]||ROD_COL.twig);}   /* a rider: the rod only (the boat draws you) */
     else if(c!=null){shadow(px,py,6,2,.28);const sh=IMG[fishKey()];if(fishSide()<0){lx.save();lx.translate(px,0);lx.scale(-1,1);lx.drawImage(sh,c*64,0,64,64,-32,py-56,64,64);lx.restore();}else lx.drawImage(sh,c*64,0,64,64,px-32,py-56,64,64);
       const G=ROD_GLINT[KIT.rod];if(G&&Math.floor(t/110)%G[1]===0){lx.fillStyle=G[0][Math.floor(t/330)%G[0].length];lx.fillRect(X(tip[0])+(Math.floor(t/770)%3)-1,Y(tip[1])-1+(Math.floor(t/770)%2),1,1);}   /* the Golden Rod glints (and the three above it, each in its own light) */hits.set(me,{cx:px,top:py-36});}
     else{const fr=F.face==='front',hx=fishSide()?m.x+fishSide()*5:fr?m.x-8:m.x+8,ry=m.y-9-fishUp(),air=(STACK[fishLook()]||{}).hover>0||fr,rod=()=>{fishLine(X(hx),Y(ry),X(tip[0]),Y(tip[1]),'#3a2413');fishLine(X(hx)+1,Y(ry),X(tip[0])+1,Y(tip[1]),ROD_COL[KIT.rod]||ROD_COL.twig);};   /* (his note, 21 Nov) an outfit with no rod pictures of its own: the rod is drawn BEHIND them, so it comes out from behind the body like a held rod (in front it cut across them and looked like a bug). Only the hovering Alien keeps it in front, as he asked for that one (and anyone facing you, fishing down the screen) */if(!air)rod();const h=drawChar({...me,dir:F.face||'back',walk:false});if(h)hits.set(me,h);if(air)rod();}
     /* the line, the float, the fish on the end of it */
-    if(B&&F.ph!=='fight'){const dip=Math.round(Math.min(2,F.dip)),bx=X(B.x),by=Y(B.y-B.z)+(F.ph==='fly'?0:dip+Math.round(Math.sin(t*.004)*.6));
+    if(B&&F.ph!=='fight'){const dip=Math.round(Math.min(2,F.dip)),sw=fDeep()?Math.round(Math.sin(t*.0024)*1.4):0,bx=X(B.x),by=Y(B.y-B.z)+(F.ph==='fly'?0:dip+sw+Math.round(Math.sin(t*.004)*.6));   /* (8 Dec) out at sea the float rides the swell */
       fishLine(X(tip[0]),Y(tip[1]),bx,by-2,'#eef6ff',F.ph==='fly'?0:5);
-      if(dip<2){lx.fillStyle='#14203c';lx.fillRect(bx-2,by-3,4,5);lx.fillStyle='#e4544f';lx.fillRect(bx-1,by-2,2,2);lx.fillStyle='#fff';lx.fillRect(bx-1,by,2,1);}}
-    if(F.ph==='fight'&&F.hook){const col=F.ten>.8?'#e4544f':F.ten>.55?'#ffd25e':'#eef6ff';fishLine(X(tip[0]),Y(tip[1]),X(F.hook.x),Y(F.hook.y),col,F.held?0:4);
-      const bx=Math.round(px)-21,by=Math.round(py)-52,w=42;lx.fillStyle='#14203c';lx.fillRect(bx-1,by-1,w+2,7);lx.fillStyle='#2a3a66';lx.fillRect(bx,by,w,5);
-      lx.fillStyle='#3f86e0';lx.fillRect(bx,by,Math.round(w*.55),5);lx.fillStyle='#ffd25e';lx.fillRect(bx+Math.round(w*.55),by,Math.round(w*.25),5);   /* blue = safe, yellow = getting tight, red = about to snap (he asked for the yellow back, 18 Nov) */lx.fillStyle='#e4544f';lx.fillRect(bx+Math.round(w*.8),by,w-Math.round(w*.8),5);
-      const nx=bx+Math.round(clamp(F.ten,0,1)*(w-1));lx.fillStyle='#14203c';lx.fillRect(nx-1,by-3,3,11);lx.fillStyle='#fff';lx.fillRect(nx,by-2,1,9);}
-    if(F.ph==='bite'&&Math.floor(t/90)%2){const bx=X(B?B.x:m.x)-3,by=Y(B?B.y:m.y-30)-20;   /* the "!" pops up over the fish on the hook, not over you (his call, 17 Nov) */lx.fillStyle='#14203c';lx.fillRect(bx-1,by-1,8,11);lx.fillStyle=F.shark?'#ff4a3d':F.cand&&FISH_TOUGH[FISHES[F.cand.kind].rar]?'#ff7ac8':'#ffd25e';   /* yellow, or PINK when what is on the hook is rare or better (his call, 18 Nov); RED for the shark */lx.fillRect(bx,by,6,9);lx.fillStyle='#14203c';lx.fillRect(bx+2,by+1,2,4);lx.fillRect(bx+2,by+6,2,2);}
-    if(F.land){const L=F.land,k=Math.min(1,L.t/.6),fx=lerp(X(L.x0),px,k),fy=lerp(Y(L.y0),py-44,k)-Math.sin(k*Math.PI)*26;if(L.bottle)lx.drawImage(PQ_BOTTLE,Math.round(fx)-8,Math.round(fy)-8);else lx.drawImage(IMG['fish/sheet'],L.kind*48,0,48,32,Math.round(fx)-24,Math.round(fy)-16,48,32);}
+      if(dip<2){lx.fillStyle='#14203c';lx.fillRect(bx-2,by-3,4,5);lx.fillStyle='#e4544f';lx.fillRect(bx-1,by-2,2,2);lx.fillStyle='#fff';lx.fillRect(bx-1,by,2,1);}
+      else if(F.ph==='bite'){lx.fillStyle='#ffffff';const q=Math.floor(t/70)%3;lx.fillRect(bx-2+q,by-1-q,1,1);lx.fillRect(bx+1-q,by-3+q%2,1,1);}}   /* it has gone under: bubbles where it was */
+    if(F.ph==='fight'&&F.hook){const h=F.hook,ten=clamp(F.ten,0,1),T0=F.tipB||tip,slack=F.held?0:clamp(1-ten*1.4,0,1);   /* (8 Dec) the line: bowed when slack, straight when taut, buzzing under strain */
+      if(F.tipB){lx.fillStyle=ROD_COL[KIT.rod]||ROD_COL.twig;fishLine(X(tip[0]),Y(tip[1]),X(T0[0]),Y(T0[1]),ROD_COL[KIT.rod]||ROD_COL.twig,0);}
+      fishLineT(X(T0[0]),Y(T0[1]),X(h.x),Y(h.y),fishTenCol(ten,t),slack*6,ten>.6?(ten-.6)*4.5:0,t*.045);
+      const fz=Math.floor(t/80)%3;lx.fillStyle='#ffffff';if(F.burst>0||F.shark){lx.fillRect(X(h.x)-3+fz,Y(h.y)-2-fz,1,1);lx.fillRect(X(h.x)+2-fz,Y(h.y)-3+(fz&1),1,1);}   /* white water where it fights */
+      F.top.push(()=>fishBar(px,py-68,t));}   /* the bar goes on last of all (present(), below): nothing in the place (a ship's lantern, a tree) is ever drawn over it */
+    if(F.ph==='bite'){const x=X(B?B.x:m.x),y=Y(B?B.y:m.y-30)-16;   /* the "!" pops up over the fish on the hook, not over you (his call, 17 Nov) */
+      fishBang(x,y,Math.max(0,(t-(F.bang0||t))/1000),F.shark?'#ff4a3d':F.cand&&FISH_TOUGH[FISHES[F.cand.kind].rar]?'#ff7ac8':'#ffd25e');}   /* yellow, or PINK when what is on the hook is rare or better (his call, 18 Nov); RED for the shark */
+    if(F.land)F.top.push(()=>{const L=F.land;if(!L)return;const k=Math.min(1,L.t/.6),fx=lerp(X(L.x0),px,k),fy=lerp(Y(L.y0),py-52,k)-Math.sin(k*Math.PI)*30+(k>=1?Math.round(Math.sin(t*.012)):0),flip=k<1?Math.floor(L.t/.08)%2:Math.floor(t/260)%2;   /* (8 Dec) it comes out flapping */
+      if(L.bottle)lx.drawImage(PQ_BOTTLE,Math.round(fx)-8,Math.round(fy)-8);
+      else{const sh=IMG['fish/sheet'],gx=Math.round(clamp(fx,25,cam.lw-25)),gy=Math.round(Math.max(fy,18));if(flip){lx.save();lx.translate(gx,0);lx.scale(-1,1);lx.drawImage(sh,L.kind*48,0,48,32,-24,gy-16,48,32);lx.restore();}else lx.drawImage(sh,L.kind*48,0,48,32,gx-24,gy-16,48,32);
+        const n={rare:4,epic:6,legendary:9,secret:9}[L.rar]||0;if(n){const col=FISH_RC[L.rar];for(let i=0;i<n;i++){const ph=Math.floor(t/90+i*2.3)%4;if(ph===3)continue;const a=i*2.39+t*.0016,r=16+((i*7+Math.floor(t/60))%9),sx=gx+Math.round(Math.cos(a)*r*1.2),sy=gy+Math.round(Math.sin(a)*r*.8);
+          lx.fillStyle=ph===1?'#ffffff':col;lx.fillRect(sx,sy,1,1);if(ph===1){lx.fillRect(sx-1,sy,3,1);lx.fillRect(sx,sy-1,1,3);}}}}});   /* a rare one or better sparkles in its colour */
+    if(F.dr)for(const d of F.dr){lx.fillStyle=d.c;lx.fillRect(X(d.x),Y(d.y-d.z),d.b,d.b);}   /* the drops in the air */
     if(F.moon&&window.moonDraw)moonDraw(t,m,px,py);   /* the Glow Bait's light under the float, and the Moon stone coming up (keystones.js) */
   },
   /* THE OTHERS FISHING (his ask, 18 Nov): they face the water with a rod out, the line runs to their float, bobbing */
@@ -561,6 +670,9 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #glimChip{pointer-events:auto;cursor:pointer;background:#0b1230;color:#bfe9ff;border-color:#05060f;opacity:.7}#glimChip.on{opacity:1;border-color:#bfe9ff;box-shadow:0 0 0 2px #05060f,0 0 10px #7ec4ff,0 3px 0 #0009}
 #fishModal.sec #fcStage{background:#05060f;box-shadow:inset 0 0 0 3px #05060f,0 0 12px #7ec4ff}#fishModal.sec #fcName,#fcInfo b.secb{background:#05060f;color:#eaf6ff;border-radius:5px;padding:1px 9px 3px}#fishModal.sec #fcName{display:inline-block;margin:0 auto 4px}
 #fishBookModal .fcard.sec{background:#05060f;color:#eaf6ff}#fishBookModal .fcard.sec em{opacity:1}
+#fishModal.on #fcStage{animation:fcDrop .42s both}#fishModal.on.hot #fcStage{animation:fcDrop .42s both,fcGlow .24s .42s 4 both}
+@keyframes fcDrop{0%{transform:translateY(-24px);animation-timing-function:steps(1,end)}15%{transform:translateY(-12px);animation-timing-function:steps(1,end)}30%{transform:translateY(0);animation-timing-function:steps(1,end)}45%{transform:translateY(4px);animation-timing-function:steps(1,end)}62%{transform:translateY(-2px);animation-timing-function:steps(1,end)}80%,100%{transform:translateY(0)}}
+@keyframes fcGlow{0%,49%{box-shadow:inset 0 0 0 3px #1a1430,0 0 0 3px #fff}50%,100%{box-shadow:inset 0 0 0 3px #1a1430,0 0 0 3px var(--rc)}}
 #fishBookGrid .fdeep{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:10px 2px 0;font-size:18px}
 </style>`);
 $('#glimChip').onclick=()=>{const F=FISH;if(F.on&&F.ph!=='idle')return;if(!F.glim&&!fishNight()){sfx('nope');wlSay('The Glimmer Bait only glows at night.','bad');return;}F.glim=!F.glim;sfx('click');glimPaint();if(F.on)fishPh('idle');};

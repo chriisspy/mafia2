@@ -756,7 +756,7 @@ function krCloseTick(A, dt) { const T = A.t;
   }   // (his splashes: krKoralSea, as he is drawn)
 function krCloseNext() { const A = KRA.A; if (!A || A.ph !== 'koral' || !A.said) return; if (sayTyping()) { sayFinish(); return; } sayOff(); A.ph = 'close'; A.t = 0; }
 function krCloseDraw(dt, t) { const A = KRA.A, B = krShip(), LW = cam.lw, LH = cam.lh, tf = lx.getTransform(); seaView(B ? B.x : SEA_W / 2, B ? B.y : SEA_H / 2, 1);
-  const L0 = cam.lw, H0 = cam.lh, tf0 = lx.getTransform(), Z = Math.max(1, Math.min(2, Math.floor(L0 / 190)));   // (a close-up: twice the game's scale when the screen is wide enough to hold him)
+  const L0 = cam.lw, H0 = cam.lh, tf0 = lx.getTransform(), Z = LAND ? 1 : Math.max(1, Math.min(2, Math.floor(L0 / 190)));   // (a close-up: twice the game's scale when the screen is wide enough to hold him; never sideways (8 Dec): a wide, short screen doubled showed only Koral's arms under the black bar)
   cam.lw = Math.ceil(L0 / Z); cam.lh = Math.ceil(H0 / Z); lx.setTransform(tf0.a * Z, 0, 0, tf0.d * Z, 0, 0);
   try { krClose(A, dt, t); } finally { cam.lw = L0; cam.lh = H0; lx.setTransform(tf0); } }
 // a dotted ring on the water (a ripple), crisp
@@ -902,7 +902,7 @@ function krClose(A, dt, t) { const T = A.t, tt = t / 1000, W = cam.lw, H = cam.l
   const gl = kp < 0 ? 0 : ramp(kp, 0, 2.2), up = kp < 0 ? 0 : ease(ramp(kp, 3.6, 8.0));   // his glow from below | how far out of the water he has risen
   const rk = A.ph === 'close' ? ease(ramp(T, KRN.T.reach[0], KRN.T.reach[0] + KRN.T.reach[1])) : -1;   // he lifts his claw and comes a little nearer (0 .. 1)
   cam.x = 3200 - (W >> 1); cam.y = 1700 - (H >> 1); seaWater(t * .5, 0); lx.fillStyle = `rgba(4,3,14,${(.7 - .22 * gl).toFixed(3)})`; lx.fillRect(0, 0, W, H);
-  const cx = W >> 1, cy = Math.round(H * .6), ky = Math.round(H * .36); krWaveSet(ky, cx, 61, t, KRA.ks && KRA.ks.mo || 0);   // (the swell his rings ride; krKoralSea sets it again for him)
+  const cx = W >> 1, cy = Math.round(H * (LAND ? .7 : .6)), ky = Math.round(H * (LAND ? .5 : .36)); krWaveSet(ky, cx, 61, t, KRA.ks && KRA.ks.mo || 0);   // (the swell his rings ride; krKoralSea sets it again for him) (8 Dec: sideways the screen is short and the black bars eat its top: you and his waterline lower, so his crown clears the bar)
   // 1  THE WATER GLOWS PURPLE FROM BELOW, BULGES; rings spread from it
   const gy0 = ky + Math.round(44 * (1 - ease(ramp(kp, 2.5, 7))));   // (the light is down where he is, and comes up with him)
   if (gl > 0) { lights([[cam.x + cx, cam.y + gy0 + 6, 84 * gl, '150,70,255', .55 * gl, 3], [cam.x + cx, cam.y + gy0 + 4, 30 * gl, '230,190,255', .5 * gl, 4]], t);
@@ -1190,8 +1190,8 @@ function krWrap() { if (krWrap.done || typeof SEH === 'undefined') return; krWra
         hits = fr(m, people, dt, t, H); try { krOver(m, dt, t); krWakeOver(KRA.A); } catch (e) { console.error(e); } if (KRA.A) hits = new Map(); }
       if (KRA.A) { const C = KRA.cost, d = performance.now() - f0; C.n++; C.ms += d; C.max = Math.max(C.max, d); } return hits; }; }
   { const se = window.seaExtra; window.seaExtra = (out, m, dt, t, onScr) => { if (se) se(out, m, dt, t, onScr); try { krObjs(out, m, dt, t); } catch (e) { console.error(e); } }; }
-  { const sc = window.seaCam; window.seaCam = (fx, fy, m) => { const A = KRA.A, B = krShip(), L = KRA.L; if (L) return [L.x - 30, lerp(L.y0, L.y, .7) - 70]; if (A && B && A.ph !== 'W') { if (A.cam) return A.cam;   // (batch 6: the rematch says where to look)
-        return krShipCam(A, B, A.ph === 'rise' ? .3 * ease(ramp(A.t, 0, 2.5)) : A.ph === 'rage' ? .1 : 0); } return sc ? sc(fx, fy, m) : null; }; }   // (3 Dec, his call: on her, krShipCam)
+  { const sc = window.seaCam; window.seaCam = (fx, fy, m) => { const A = KRA.A, B = krShip(), L = KRA.L; if (L) return [L.x - 30, lerp(L.y0, L.y, .7) - (LAND ? 52 : 70)]; if (A && B && A.ph !== 'W') { if (A.cam) return A.cam;   // (batch 6: the rematch says where to look) (8 Dec: the launch sideways, a short screen: a little lower, so more of her shows as she slides)
+        return krShipCam(A, B, A.ph === 'rise' ? (LAND ? .48 : .3) * ease(ramp(A.t, 0, 2.5)) : A.ph === 'rage' ? .1 : 0); } return sc ? sc(fx, fy, m) : null; }; }   // (3 Dec, his call: on her, krShipCam)
   { const eh = window.seaEnterHook; window.seaEnterHook = () => { if (eh) eh(); try { if (KRA.A) krEnd(); if (KRA.L) krLaunchEnd(); krFleet(); if (KRA.dinghy && krS() >= 9) seaMoorBoat(KRA.moor, KRA.dinghy); if (krS() >= 11 && PQ.ship && OC.fleet.includes(PQ.ship)) krMoorShip(); krNvSt(); } catch (e) { console.error(e); } }; }   // (pirate.js ties her up at the cove each time you come out: The Reckoning lives at the Key)
   { const jb = window.jwBusy; window.jwBusy = () => (jb ? jb() : false) || !!KRA.A; }
   { const sf = stackFrame; stackFrame = function (name, row, ai, tint) { if (name === 'pq_ship' && KRA.mast && row === (VES.blight.rig || 2)) return SEA_BLANK; return sf.apply(this, arguments); }; }

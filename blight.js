@@ -1014,7 +1014,7 @@ function blCrash(dt, m) { const B = BL.B, F = BLH.fl; BL.t += dt; const T = BL.t
 const BL_VW = {duel: [176, 200], pit: [340, 300], end: [350, 200], endg: [150, 170]};   // (3 Dec, his "case by case") each shot's least art-pixel width and height
 function blShotS(ph) { if (BL.part === 2 && BL.closeS) { const sw0 = typeof VW === 'function' ? VW() : W; return LAND ? Math.max(1, Math.round(sw0 / 150)) : Math.max(1, Math.floor(Math.min(sw0 / 150, H / 170))); }   // (his fall: close, the two of you and the ghosts round you just fit)
   const k = BL.part === 2 ? 'pit' : ph === 'end' ? (BL.endShot === 2 ? 'end' : 'endg') : 'duel', [w, h] = BL_VW[k], sw = typeof VW === 'function' ? VW() : W;
-  return LAND ? Math.max(1, Math.round(sw / w)) : Math.max(1, Math.floor(Math.min(sw / w, H / h))); }
+  return LAND ? Math.max(1, Math.min(Math.round(sw / w), Math.floor(H / h))) : Math.max(1, Math.floor(Math.min(sw / w, H / h))); }   // (8 Dec, his note: sideways "you can't see much above": the shot's least HEIGHT counts sideways too)
 /* ================= THE FRAME (both places) ================= */
 function blHallFrame(m, people, dt, t, H, img) {
   const f0 = performance.now(); if (!BL.on || !BL.ok) { view(img, m.x, m.y, 190, {hi: true}); return drawScene(people, null, img, []); }
@@ -1043,7 +1043,7 @@ function blHallFrame(m, people, dt, t, H, img) {
   else if (ph === 'crash' && BLH.fl) { const F = BLH.fl, B = BL.B; fx = lerp(F.x, B ? B.x : F.x, BL.sub ? .3 : 0); fy = (BL.sub ? lerp(F.y - 10, B ? B.y - 20 : F.y, .4) : F.y - 16 - F.z * .8) + dy0; }   // the ending: the ghosts close round him (a close shot), then, after a cut, the King and Koral either side of you (wide, centred on the three of you)
   else { const foe = BL.M && !BL.M.gone ? [BL.M.x, BL.M.y - 30] : BL.B ? [BL.B.x, BL.B.y - 10] : [m.x, m.y]; fx = lerp(m.x, foe[0], .42); fy = lerp(m.y, foe[1], .32) + dy0;
     if (cam.lw > 20) {   // the duel and its cutscenes: keep BOTH of you in the picture: you with a margin, him with his body (the giant's, as he changes, is wide and tall)
-      const big = BL.M && !BL.M.gone, hw = cam.lw / 2 - 14, hh = cam.lh / 2 - 12, bw = big ? 46 : 12, top = big ? BL.M.y - 120 : BL.B ? BL.B.y - 40 : m.y - 30, hud = 34;
+      const big = BL.M && !BL.M.gone, hw = cam.lw / 2 - 14, hh = cam.lh / 2 - 12 - (LAND && $('#hbarT.on') ? Math.ceil(cam.lh * .13) : 0), bw = big ? 46 : 12, top = big ? BL.M.y - 120 : BL.B ? BL.B.y - 40 : m.y - 30, hud = 34;   // (8 Dec: hh, sideways, inside the black bars when they are on)
       const x0 = Math.max(m.x, foe[0] + bw) - hw, x1 = Math.min(m.x, foe[0] - bw) + hw; fx = x0 <= x1 ? clamp(fx, x0, x1) : (m.x + foe[0]) / 2;
       const y0 = Math.max(m.y + 6, (big ? BL.M.y : foe[1]) + 8) - hh, y1 = Math.min(m.y - 28, top) + hh - hud; fy = y0 <= y1 ? clamp(fy, y0, y1) : (y0 + y1) / 2; } }
   if (!BL.cam || BL.camS !== S) { BL.cam = [fx, fy]; BL.camS = S; } const ck = Math.min(1, dt * (ph === 'pin' ? 2.2 : 4)); BL.cam[0] += (fx - BL.cam[0]) * ck; BL.cam[1] += (fy - BL.cam[1]) * ck;

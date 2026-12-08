@@ -11,7 +11,9 @@
    THE BLACKSMITH: a chibi like the cast (tools/make_smith.py). He smelts gold (10 chunks = 15 coins, his numbers 25 Nov), sells pickaxes
    and swaps crystals for gold chunks.
    Server ops (functions/mine.js): mgo, mbreak, mfall, mpick, mcry, smelt, smeltGet. The server decides what is in every rock, so nothing here can be
-   faked. mineLocal() = the same rules on this computer only (the ?lab on localhost, or while the ops are not deployed).
+   faked. (8 Dec 2026, his ask: going up and down the ladder gave a whole new level) A LEVEL STAYS THE SAME all week: its shape, rocks and veins
+   come from a seed (functions/minegen.js, the same file the server uses), what you broke stays broken, gold grows back one spot at a time and
+   now and then a crystal turns up (mineSync, further down). Stone rocks (one every 45 s) and plain walls (one every 90 s) grow back too, slower, and never where you stand or in your way out. mineLocal() = the same rules on this computer only (the ?lab on localhost, or while the ops are not deployed).
    MR = the numbers. THE SAME NUMBERS LIVE IN functions/mine.js: change both. */
 
 const MR = {
@@ -22,7 +24,8 @@ const MR = {
   hp: {s: 3, g: 4, r: 6, w: 4, G: 5, R: 7, e: 30, u: 36, d: 44},            // s stone, g gold rock, r rich rock, w plain wall, G gold vein, R rich vein, e emerald, u ruby, d diamond
   rocks: 16, veins: 8, rockOdds: [[70, 28, 2], [64, 32, 4], [58, 36, 6], [53, 38, 9], [48, 40, 12], [44, 41, 15], [40, 42, 18], [36, 43, 21], [32, 44, 24], [28, 45, 27], [24, 45, 31], [20, 45, 35]],   // per level: stone, gold, rich (out of 100)
   cryFrom: 7, cryOdds: [0, 0, 0, 0, 0, 0, 1 / 400, 1 / 300, 1 / 200, 1 / 80, 1 / 100, 1 / 110]   /* (4 Dec, his intent: level 10 is THE level for finds; 11-12 rarer finds, bigger crystals via cryMix) */   /* (3 Dec, his call: 'less common in the mines' but 'slightly more common in level 10'. Level 10 is now the best level to find one; 11-12 still give the bigger ones (cryMix). Was 280, 200, 140, 96, 68, 48) */   /* (27 Nov 2026, his call) 1 in 350 rocks on level 7, easier each level down */, cryMix: [0, 0, 0, 0, 0, 0, [90, 10, 0], [80, 20, 0], [70, 25, 5], [62, 30, 8], [50, 35, 15], [40, 38, 22]], cryYield: {e: 1, u: 2, d: 4}, cryKeep: 3,   // a crystal rock under a break: the chance, which one, how many crystals
-  goldMul: [1, 1.25, 1.5, 1.8, 2.1, 2.5, 3, 3.5, 4, 4.6, 5.3, 6],                                                // round 3, his note: "the lower you go ... the more gold chunks there are in each rock": gold rocks and veins pay this many times more per level
+  goldMul: [1.2, 1.5, 1.8, 2.16, 2.52, 3, 3.6, 4.2, 4.8, 5.52, 6.36, 7.2],                                     // round 3, his note: "the lower you go ... the more gold chunks there are in each rock": gold rocks and veins pay this many times more per level. (8 Dec 2026, "pay slightly more": all 1.2x; was 1, 1.25, 1.5, 1.8, 2.1, 2.5, 3, 3.5, 4, 4.6, 5.3, 6)
+  regrowMs: 120000, stoneRegrowMs: 45000, wallRegrowMs: 90000, cryTickMs: 120000, resetDays: 7, resetTz: 'Australia/Sydney',                            // (8 Dec 2026) THE MINE THAT STAYS THE SAME (functions/minegen.js): gold grows back one spot every 2 min per level, stone one every 45 s, a dug wall one every 90 s; every 2 min a level rolls once for a new crystal; a new layout every 7 days (Monday, Sydney)
   bait: {n: 5, price: 150, max: 20},                                          // (26 Nov) GLIMMER BAIT, sold by Pip once he is mended: this many for this many coins, and the most you can carry (op gbuy)
   crackHits: 5,                                                               // (25 Nov) the cracked wall on level 12 (THE GLIMMERKIN, further down): this many swings with any pickaxe
   hearts: 3, fallLoss: .2,                                                    // (25 Nov) 3 hearts in the mine; passing out costs this share of the gold chunks you carry
@@ -36,7 +39,7 @@ function mineLoad() {
   const L = (k, src) => load(k, src).catch(() => {});
   const lay = fetch('assets/smithy/layout.json?v=' + av('assets/smithy/layout.json')).then(r => r.ok ? r.json() : null).then(smithyLayout).catch(e => console.warn(e))   /* (27 Nov 2026, his ask) the map builder's file, before the mask is made */
     .then(() => Promise.all([...new Set(SM_PROPS.map(q => q.lib))].map(k => L('sp/' + k, `assets/builder/props/${k}.png`)).concat(SM_D.walk ? [L('smwalk', 'assets/interiors/smithy-walk.png')] : [])));
-  return Promise.all([lay, L('hall/smithy', 'assets/interiors/smithy.png'), L('smith/front', 'assets/final/smith/front.png'),
+  return Promise.all([lay, addScript('functions/minegen.js').catch(e => console.warn(e))   /* (8 Dec 2026) the mine's layout and memory, the very file the server runs */, L('hall/smithy', 'assets/interiors/smithy.png'), L('smith/front', 'assets/final/smith/front.png'),
     L('mine/rocks', 'assets/mine/rocks.png'), L('mine/props', 'assets/mine/props.png'), L('smith/work', 'assets/final/smith/work.png'),
     fetch('assets/final/smith/work.json?v=' + BUILD).then(r => r.json()).then(j => { SMW.rows = j.rows; SMW.cell = j.cell; }).catch(() => {}), L('mine/walls', 'assets/mine/walls.png'), L('mine/floor', 'assets/mine/floor.png'), L('mine/lift', 'assets/mine/lift.png'),
     ...['forge', 'anvil', 'counter', 'toolrack', 'barrel', 'coal', 'grindstone', 'coins'].map(k => L('sm/' + k, `assets/smithy/${k}.png`)),
@@ -72,26 +75,29 @@ function mineLocal(op, d) {
   W.gold |= 0; W.cry |= 0; W.pick |= 0; W.cs = W.cs || ''; const day = 'h' + Math.floor(Date.now() / 3600000); if (W.dk !== day) { W.dk = day; W.m = 0; W.c = 0; }
   const sync = () => { GOLD.n = W.gold; GOLD.cry = W.cry; GOLD.pick = W.pick; GOLD.job = W.sm || null; GOLD.smd = +W.smd || 0; goldChip(); save(); };
   const roll = odds => { let r = Math.random() * 100; for (let i = 0; i < odds.length; i++) { r -= odds[i]; if (r < 0) return i; } return 0; };
-  if (op === 'mgo') { const lv = d.lv | 0; if (lv < 1 || lv > MR.levels) bad('No such level.'); if (W.pick < mNeed(lv)) bad('You need a better pickaxe to go deeper.');
-    let k = ''; for (let i = 0; i < MR.rocks; i++) k += 'sgr'[roll(MR.rockOdds[lv - 1])]; for (let i = 0; i < MR.veins; i++) k += Math.random() * 100 < 10 + lv * 6 ? 'R' : 'G';
-    if (lv >= MR.cryFrom) k += W.cs; W.mine = {lv, k, t: Date.now()}; sync(); return {lv, k}; }
-  if (op === 'mbreak') { const M = W.mine; if (!M) bad('You are not in the mine.'); const i = d.i | 0, lv = M.lv, k0 = M.k; let k = 'w'; if (!(lv >= 1 && lv <= MR.levels) || W.pick < mNeed(lv)) bad('You are not in the mine.');
-    if (i >= 0) { k = M.k[i]; if (!k || k === '.') bad('That is already dug out.'); }
-    if (isCry(k) && W.pick < 4) bad('Only a gold pickaxe can break crystal.');
-    if (i >= 0) M.k = M.k.slice(0, i) + '.' + M.k.slice(i + 1);
+  if (op === 'mgo' || op === 'mbreak') {   // (8 Dec 2026) the same order as functions/mine.js, through the same functions/minegen.js
+    const now = Date.now() + (W.warp | 0), K = {cs: W.cs}, R = labMR(), w = {mn: W.mn};
+    if (op === 'mgo') { const lv = d.lv | 0; if (lv < 1 || lv > MR.levels) bad('No such level.'); if (W.pick < mNeed(lv)) bad('You need a better pickaxe to go deeper.');
+      const mn = MG.ready(w, K, R, now), s = MG.levelSeed(mn.s, lv), k = MG.kinds(R, s, lv), L = MG.level(mn, lv, k.length, now, R); MG.pass(R, mn, K, lv, L, k, s, now);
+      W.mn = mn; W.cs = K.cs; W.mine = {lv, t: now, v: 2, wk: mn.wk}; sync(); return {lv, k, s, ws: mn.s, wk: mn.wk, v: JSON.parse(JSON.stringify(MG.view(R, L, K, lv, mn))), now}; }   // (a copy, as the server's answer is)
+    const M = W.mine; if (!M || M.v !== 2) bad('You are not in the mine.'); const lv = M.lv; if (!(lv >= 1 && lv <= MR.levels) || W.pick < mNeed(lv)) bad('You are not in the mine.');
+    const mn = MG.ready(w, K, R, now); W.mn = mn; W.cs = K.cs; if (mn.wk !== M.wk) { save(); bad('The mine has shifted. Go up or down a level.'); }
+    const s = MG.levelSeed(mn.s, lv), k = MG.kinds(R, s, lv), L = MG.level(mn, lv, k.length, now, R), G = MG.geo(R, s, lv); MG.pass(R, mn, K, lv, L, k, s, now);
+    const T = MG.target(R, G, k, L, K, lv, d, m => { save(); bad(m); }), kk = T.k; if (isCry(kk) && W.pick < 4) bad('Only a gold pickaxe can break crystal.');
     const r = Math.random(); let got = 0, gc = 0;
-    if (isCry(k)) { gc = Math.min(MR.cryYield[k], MR.dayCry - W.c); W.cs = W.cs.replace(k, ''); }
-    else got = k === 's' ? (r < .2 ? 1 : 0) : k === 'w' ? (r < .08 ? 1 : 0) : k === 'g' ? 1 + (r < .35) : k === 'r' ? 2 + Math.floor(r * 3) : k === 'G' ? 2 + (r < .3) : 3 + Math.floor(r * 3);
-    if ('grGR'.includes(k)) got = Math.floor(got * MR.goldMul[lv - 1] + Math.random());
+    if (isCry(kk)) gc = Math.min(MR.cryYield[kk], MR.dayCry - W.c);
+    else got = kk === 's' ? (r < .2 ? 1 : 0) : kk === 'w' ? (r < .08 ? 1 : 0) : kk === 'g' ? 1 + (r < .35) : kk === 'r' ? 2 + Math.floor(r * 3) : kk === 'G' ? 2 + (r < .3) : 3 + Math.floor(r * 3);
+    if ('grGR'.includes(kk)) got = Math.floor(got * MR.goldMul[lv - 1] + Math.random());
     got = Math.max(0, Math.min(got, MR.dayGold - W.m));
-    let st = k === 's' || k === 'w' ? 1 : 0, full = 0;   // (4 Dec) THE BACKPACK (inv.js), the same as functions/mine.js: a rock stays when nothing fits, gold past the room is lost, a wall always breaks
-    if (window.invRoom && !isCry(k)) { if (st && invRoom('stone') < 1) { if (i >= 0) { M.k = k0; bad('Backpack full.'); } st = 0; full = 1; }
-      const rg = invRoom('gold', st ? {stone: 1} : null); if (got > rg) { if (i >= 0 && !st && !rg) { M.k = k0; bad('Backpack full.'); } got = rg; full = 1; } }
+    let st = kk === 's' || kk === 'w' ? 1 : 0, full = 0; const rock = T.t === 'i';   // (4 Dec) THE BACKPACK (inv.js), the same as functions/mine.js: a rock stays when nothing fits, gold past the room is lost, a wall always breaks
+    if (window.invRoom && !isCry(kk)) { if (st && invRoom('stone') < 1) { if (rock) { save(); bad('Backpack full.'); } st = 0; full = 1; }
+      const rg = invRoom('gold', st ? {stone: 1} : null); if (got > rg) { if (rock && !st && !rg) { save(); bad('Backpack full.'); } got = rg; full = 1; } }
+    MG.take(T, L, K, now);
     if (st && window.matLab && window.matHave) { const H = matHave(); matLab(true, (H.stone | 0) + 1, H.wood | 0); }   // the lab's stone lives with build.js's
     W.m += got; W.gold += got; W.c += gc; W.cry += gc;
     let grow = null; const lab = typeof LABLOCAL !== 'undefined' && LABLOCAL && LABM.cryAlways ? LABM.cryAlways : '';   // the lab only: LABM.cryAlways = 'e' | 'u' | 'd' puts a crystal under every break, to look at them
-    if (!isCry(k) && lv >= MR.cryFrom && W.cs.length < MR.cryKeep && (lab || Math.random() < MR.cryOdds[lv - 1])) { const c = lab || 'eud'[roll(MR.cryMix[lv - 1])]; W.cs += c; grow = {i: M.k.length, k: c}; M.k += c; }
-    sync(); return {got, gc, st, gold: W.gold, cry: W.cry, grow, cap: W.m >= MR.dayGold, full}; }
+    if (!isCry(kk) && lv >= MR.cryFrom && MG.cryWaiting(mn, K) < MR.cryKeep && (lab || Math.random() < MR.cryOdds[lv - 1])) { const x = MG.under(R, G, T); if (x) { const c = lab || 'eud'[roll(MR.cryMix[lv - 1])]; L.c[x] = c; grow = {x, k: c}; } }
+    W.cs = K.cs; W.mine.t = now; sync(); return {got, gc, st, gold: W.gold, cry: W.cry, grow, cap: W.m >= MR.dayGold, full, now, v: JSON.parse(JSON.stringify(MG.view(R, L, K, lv, mn)))}; }
   if (op === 'qcrack' || op === 'qpip') { const Q = W.q || (W.q = {s: 0}); if (!W.mine || W.mine.lv !== MR.levels) bad('You are not there.');   // the same order as functions/quest.js
     if (op === 'qcrack') { if (Q.s < 1) Q.s = 1; QUEST.s = Q.s; save(); return {s: Q.s}; }
     if (Q.s < 1) bad('Not yet.'); const got = Q.s === 1; if (got) Q.s = 2; QUEST.s = Q.s; save(); return {s: Q.s, got}; }
@@ -132,9 +138,16 @@ const jobDur = J => J && J.d > 0 ? +J.d : smeltMs();
 const smeltCool = () => (typeof LABLOCAL !== 'undefined' && LABLOCAL && LABM.smeltCool) || MR.smeltCool;
 const coolLeft = () => GOLD.job ? 0 : Math.max(0, (+GOLD.smd || 0) + smeltCool() - Date.now());
 async function mop(op, d) {
+  const r = await mop0(op, d); if (op === 'mgo' && r && r.v && r.s != null) mineGot(r); return r;
+}
+async function mop0(op, d) {
   if ((typeof LABLOCAL !== 'undefined' && LABLOCAL) || GOLD.local) return mineLocal(op, d);
   try { return await srv(op, d); } catch (e) { if (/Unknown action/i.test(String(e && e.message))) return mineLocal(op, d); throw e; }
 }
+/* (8 Dec 2026) THE LAB'S CLOCK for the mine that stays the same: LABM.regrowMs = 10000 grows gold back every 10 s instead of 2 min,
+   LABM.cryTickMs the same for the crystal rolls, LABM.stoneRegrowMs / LABM.wallRegrowMs for stone and walls, mineWarp(ms) moves the lab's mine clock on (mineWarp(7 * 864e5) = next week's layout). */
+const labMR = () => typeof LABLOCAL !== 'undefined' && LABLOCAL ? Object.assign({}, MR, LABM.regrowMs ? {regrowMs: +LABM.regrowMs} : {}, LABM.cryTickMs ? {cryTickMs: +LABM.cryTickMs} : {}, LABM.stoneRegrowMs ? {stoneRegrowMs: +LABM.stoneRegrowMs} : {}, LABM.wallRegrowMs ? {wallRegrowMs: +LABM.wallRegrowMs} : {}) : MR;
+function mineWarp(ms) { LABM.warp = (LABM.warp | 0) + (ms | 0); try { localStorage.setItem('m2lab_mine', JSON.stringify(LABM)); } catch (e) {} if (MN.off != null) MN.off += ms | 0; mineSync(0, true); return LABM.warp; }
 
 /* ---------- THE BLACKSMITH'S, inside ---------- */
 const SMITH_AT = [240, 119];   // where he stands, behind his counter
@@ -339,33 +352,20 @@ const hash = n => { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n ^= n >>> 4; n
 const rockAt = (x, y) => MN.rocks.find(r => r.gx === x && r.gy === y);
 const blocked = (x, y) => !isFloor(x, y) || !!rockAt(x, y) || (MN.shaft && MN.shaft[0] === x && MN.shaft[1] === y);
 
-/* the shape of a level: a wandering dig from where you come in. Level 1 has the way out at the bottom; the others a ladder up. */
-function mineGeo(lv) {
-  const M = MN; M.den = false; M.crack = null; M.lift = null; M.lv = lv; M.cell.fill(1); M.rocks = []; M.veins = new Map(); M.wdmg = new Map(); M.lamps = []; M.keep = new Set(); M.fx = []; M.shaft = null; DIG.on = null;
-  const R = n => Math.floor(Math.random() * n); let ex, ey;
-  if (lv === 1) { ex = 11; ey = MGH - 3; M.cell[mci(ex, MGH - 2)] = 0; M.cell[mci(ex, MGH - 1)] = 0; M.keep.add(mci(ex - 1, MGH - 2)).add(mci(ex + 1, MGH - 2)); }
-  else { ex = 5 + R(MGW - 10); ey = 7 + R(MGH - 11); M.keep.add(mci(ex, ey - 1)).add(mci(ex, ey - 2)).add(mci(ex, ey - 3)); }   // the ladder's wall stays a full wall: nothing dug behind it
-  M.entry = [ex, ey];
-  let x = ex, y = ey, dx = 0, dy = -1, n = 0; const want = 92 + lv * 3;
-  const carve = (cx, cy) => { for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const X0 = cx + a, Y0 = cy + b; if (inCave(X0, Y0) && !M.keep.has(mci(X0, Y0)) && M.cell[mci(X0, Y0)]) { M.cell[mci(X0, Y0)] = 0; n++; } } };
-  M.cell[mci(ex, ey)] = 0; n++;
-  for (let it = 0; it < 4000 && n < want; it++) { carve(x, y); if (Math.random() < .42) [dx, dy] = [[1, 0], [-1, 0], [0, 1], [0, -1]][R(4)];
-    const nx = x + dx, ny = y + dy; if (inCave(nx, ny) && inCave(nx + 1, ny + 1)) { x = nx; y = ny; } else [dx, dy] = [-dx, -dy];
-    if (it % 90 === 89) { const f = []; for (let i = 0; i < MGW * MGH; i++) if (!M.cell[i]) f.push(i); const c = f[R(f.length)]; x = c % MGW; y = (c / MGW) | 0; } }
-  if (lv > 1) M.cell[mci(ex, ey - 1)] = 1;
-  { const lx0 = ex + 2, ly0 = ey - 1; M.lift = [lx0, ly0]; M.cell[mci(lx0, ly0)] = 1; M.keep.add(mci(lx0, ly0));   // THE ELEVATOR (26 Nov): two squares along from where you arrive. Its square counts as rock (nothing dug, nothing walked through); the floor in front of it is open
-    for (const a of [-1, 0, 1]) { const X0 = lx0 + a, Y0 = ly0 + 1; if (inCave(X0, Y0) && !M.keep.has(mci(X0, Y0))) M.cell[mci(X0, Y0)] = 0; } }
-  // ONE CAVE: the ladder's wall can cut where you land off from the rest. Any floor you cannot walk to gets a tunnel dug to it (never through the ladder's wall).
-  for (let guard = 0; guard < 12; guard++) { const d = mineFlood(ex, ey, () => false); let lost = false; for (let i = 0; i < MGW * MGH; i++) if (!M.cell[i] && d[i] < 0) { lost = true; break; } if (!lost) break;
-    const prev = new Int32Array(MGW * MGH).fill(-1), q = []; for (let i = 0; i < MGW * MGH; i++) if (d[i] >= 0) { prev[i] = i; q.push(i); } let hit = -1;
-    for (let h = 0; h < q.length && hit < 0; h++) { const c = q[h], cx = c % MGW, cy = (c / MGW) | 0; for (const [a2, b2] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X0 = cx + a2, Y0 = cy + b2, i = mci(X0, Y0); if (!inCave(X0, Y0) || prev[i] >= 0 || M.keep.has(i)) continue; prev[i] = c; if (!M.cell[i]) { hit = i; break; } q.push(i); } }
-    if (hit < 0) break; for (let c = prev[hit]; d[c] < 0; c = prev[c]) M.cell[c] = 0; }
-  // the shaft down: the floor cell furthest from where you came in
-  if (lv < MR.levels) { const d = mineFlood(ex, ey, () => false); let best = -1, bd = -1; for (let i = 0; i < MGW * MGH; i++) if (d[i] > bd && !(lv === 1 && ((i / MGW) | 0) >= MGH - 2) && Math.max(Math.abs(i % MGW - ex), Math.abs(((i / MGW) | 0) - ey)) >= 4) { bd = d[i]; best = i; } if (best >= 0) M.shaft = [best % MGW, (best / MGW) | 0]; }
-  // NOTHING ON OR ROUND A LADDER (round 3, his note): the cells round the shaft, and in front of and beside the ladder up, are open floor
-  for (const [cx, cy, top] of [M.shaft ? [M.shaft[0], M.shaft[1], -1] : null, lv > 1 ? [ex, ey, 0] : null].filter(Boolean)) for (let b = top; b <= 1; b++) for (let a = -1; a <= 1; a++) { const X0 = cx + a, Y0 = cy + b; if (inCave(X0, Y0) && !M.keep.has(mci(X0, Y0))) M.cell[mci(X0, Y0)] = 0; }
-  if (lv === MR.levels) crackPick(); mineHaz(); M.dirty = true;
+/* the shape of a level (8 Dec 2026: functions/minegen.js geo, the same dig the server makes, from this week's seed): a wandering dig from where
+   you come in, the lift, the shaft down, level 12's crack, the veins. Level 1 has the way out at the bottom; the others a ladder up. The danger
+   (mineHaz, and level 11's Ember pool in keystones.js) is laid out with the seed's own dice too, so a level is the same every time you come in. */
+function mineGeo(lv, seed) {
+  const M = MN; M.den = false; M.crack = null; M.lift = null; M.lv = lv; M.rocks = []; M.veins = new Map(); M.wdmg = new Map(); M.lamps = []; M.fx = []; M.shaft = null; DIG.on = null; M.k = ''; M.st = null; M.spot = []; M.kpos = [];
+  if (seed == null) seed = mineSeed(lv); M.gs = seed; const G = M.G = MG.geo(MR, seed, lv);
+  M.cell.set(G.cell); M.keep = new Set(G.keep); M.entry = G.entry.slice(); M.lift = G.lift.slice(); M.shaft = G.shaft ? G.shaft.slice() : null;
+  if (G.crack) M.crack = {i: G.crack.i, gx: G.crack.gx, gy: G.crack.gy, open: QUEST.s >= 1};
+  const mr = Math.random; Math.random = MG.stream(seed, 'haz'); try { mineHaz(); } finally { Math.random = mr; }   // (only while it lays the danger out: the seed's dice)
+  M.cell0 = M.cell.slice(); M.dirty = true;
 }
+const mineSeed = lv => MN.ws != null ? MG.levelSeed(MN.ws, lv) : lv * 7919;   // this week's, once the server (or the wallet) has said it
+function mineGot(r) { MN.ws = r.ws; MN.wk = r.wk; MN.rs = {lv: r.lv, s: r.s, k: r.k || '', v: r.v}; if (r.now) MN.off = r.now - Date.now(); }
+{ const _wa = walletApply; walletApply = function (w) { _wa(w); try { if (!GOLD.local && w && w.mn && window.MG && w.mn.wk === MG.week(Date.now(), MR) && MN.ws == null) MN.ws = w.mn.s; } catch (e) {} }; }
 const nearLadder = (x, y) => (MN.shaft && Math.max(Math.abs(MN.shaft[0] - x), Math.abs(MN.shaft[1] - y)) <= 1) || Math.max(Math.abs(MN.entry[0] - x), Math.abs(MN.entry[1] - y)) <= 1 || nearCrack(x, y, 1) || nearLift(x, y);   // on a ladder or one of the 8 cells round it (and the floor in front of level 12's crack)
 const liftAt = (x, y) => !!MN.lift && MN.lift[0] === x && MN.lift[1] === y, nearLift = (x, y) => !!MN.lift && Math.abs(x - MN.lift[0]) <= 1 && Math.abs(y - MN.lift[1]) <= 1;   // the elevator's square | the squares round it: no rock, no danger
 function mineFlood(sx, sy, stop) {   // steps from (sx, sy) over the open floor; -1 = cannot be reached
@@ -373,27 +373,73 @@ function mineFlood(sx, sy, stop) {   // steps from (sx, sy) over the open floor;
   for (let h = 0; h < q.length; h++) { const c = q[h], cx = c % MGW, cy = (c / MGW) | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X0 = cx + a, Y0 = cy + b; if (X0 < 0 || Y0 < 0 || X0 >= MGW || Y0 >= MGH) continue; const i = mci(X0, Y0); if (d[i] >= 0 || MN.cell[i] || stop(X0, Y0)) continue; d[i] = d[c] + 1; q.push(i); } }
   return d;
 }
-/* what is in it: k = the server's list (16 rocks, 8 wall veins, then any crystal rocks still waiting for you) */
+/* what is in it: k = the server's list (16 rocks, then 8 wall veins). Where each one is comes from the seed, worked out on the level as it was
+   first dug (cell0), so it never moves; then what you broke is taken away and the crystals standing in it are put down (mineShow). */
 function mineFill(k) {
-  const M = MN, [ex, ey] = M.entry, R = n => Math.floor(Math.random() * n); M.rocks = []; M.veins = new Map(); M.lamps = [];
-  const ck = M.crack && !M.keep.has(M.crack.i) ? M.crack.i : -1; if (ck >= 0) M.keep.add(ck);   // no vein and no lamp on the cracked wall
+  const M = MN, [ex, ey] = M.entry; k = k || ''; M.cell.set(M.cell0); M.rocks = []; M.veins = new Map(); M.wdmg = new Map(); M.lamps = []; M.spot = []; M.kpos = []; M.k = k;
+  const R = M.rs; M.st = R && R.lv === M.lv && R.s === M.gs && R.k === k && R.v ? JSON.parse(JSON.stringify(R.v)) : null;
+  const rnd = MG.stream(M.gs, 'fill'); rnd(); rnd();
+  const ck = M.crack && !M.keep.has(M.crack.i) ? M.crack.i : -1; if (ck >= 0) M.keep.add(ck);   // no lamp on the cracked wall
   const stop = (x, y) => !!rockAt(x, y) || (M.shaft && M.shaft[0] === x && M.shaft[1] === y) || hazStop(x, y);
   const okAll = () => { const d = mineFlood(ex, ey, stop), near = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const X0 = x + a, Y0 = y + b; return X0 >= 0 && Y0 >= 0 && X0 < MGW && Y0 < MGH && d[mci(X0, Y0)] >= 0; });
     return M.rocks.every(r => near(r.gx, r.gy)) && (!M.shaft || near(M.shaft[0], M.shaft[1])); };
   const free = []; for (let y = 3; y <= MGH - 3; y++) for (let x = 2; x <= MGW - 3; x++) if (!M.cell[mci(x, y)] && !nearLadder(x, y) && !M.haz.has(mci(x, y))) free.push([x, y]);
-  free.sort(() => Math.random() - .5);
-  const put = (kind, i) => { while (free.length) { const [x, y] = free.pop(); const r = mkRock(x, y, kind, i); M.rocks.push(r); if (okAll()) return r; M.rocks.pop(); } return null; };
-  for (let i = 0; i < k.length; i++) { const ch = k[i]; if ('sgr'.includes(ch) || isCry(ch)) put(ch, i); }
-  // veins: walls whose face you can see (floor to the south of them)
-  const faces = []; for (let y = 3; y <= MGH - 3; y++) for (let x = 2; x <= MGW - 3; x++) if (M.cell[mci(x, y)] && !M.keep.has(mci(x, y)) && isFloor(x, y + 1) && !rockAt(x, y + 1)) faces.push(mci(x, y));
-  faces.sort(() => Math.random() - .5);
-  { const more = []; for (let y = 3; y <= MGH - 3; y++) for (let x = 2; x <= MGW - 3; x++) if (mineable(x, y) && !faces.includes(mci(x, y))) more.push(mci(x, y)); more.sort(() => Math.random() - .5); faces.unshift(...more); }   // not enough faces: the rest go in walls you see from the side or from above
-  for (let i = 0; i < k.length; i++) if ('GR'.includes(k[i]) && faces.length) M.veins.set(faces.pop(), {k: k[i], i});
-  for (let n = 0; n < 3 && faces.length; n++) { const i = faces.pop(); if (isFloor(i % MGW, ((i / MGW) | 0) + 1)) M.lamps.push(i); }
+  MG.shuffle(free, rnd);
+  const put = () => { while (free.length) { const [x, y] = free.pop(); M.rocks.push(mkRock(x, y, 's', -1)); if (okAll()) return [x, y]; M.rocks.pop(); } return null; };
+  if (k) { for (let i = 0; i < MR.rocks && i < k.length; i++) { const p = put(); M.spot[i] = p ? {gx: p[0], gy: p[1]} : null; }
+    for (let j = 0; j < MR.veins; j++) { const c = M.G.veins[j]; M.spot[MR.rocks + j] = c != null && M.cell[c] && !M.keep.has(c) ? {cell: c, gx: c % MGW, gy: (c / MGW) | 0} : null; }   // (level 11's Ember pool can take a vein's wall: that one is not there)
+    for (let n = 0; n < MR.cryKeep; n++) { const p = put(); M.kpos[n] = p ? {gx: p[0], gy: p[1]} : null; } }   // crystals waiting from an older week (kit.cs)
+  M.rocks = [];
+  const vc = new Set(M.G.veins), faces = []; for (let y = 3; y <= MGH - 3; y++) for (let x = 2; x <= MGW - 3; x++) { const i = mci(x, y); if (M.cell[i] && !M.keep.has(i) && !vc.has(i) && isFloor(x, y + 1)) faces.push(i); }
+  MG.shuffle(faces, rnd); for (let n = 0; n < 3 && faces.length; n++) M.lamps.push(faces.pop());
   if (ck >= 0) M.keep.delete(ck);
-  M.dirty = true;
+  mineShow(false); M.dirty = true;
 }
-function mkRock(gx, gy, k, i) { return {gx, gy, k, i, hp: 0, max: 0, st: 0, a: Math.floor(Math.random() * 16), shake: 0, flash: 0, born: 0}; }
+/* WHAT THE SERVER SAYS vs. WHAT IS DRAWN (8 Dec 2026): called when a level is filled, after every break, and twice a second (mineSync).
+   A gold rock or vein that grew back, or a crystal that turned up, comes up out of the floor with a sparkle (anim) - never on top of you. */
+function mineShow(anim) {
+  const M = MN, S = M.st, k = M.k, m = WL.me; if (!k || M.den) return;
+  const onMe = (gx, gy, r) => !!m && m.loc === MINE && m.x > gx * CS - r && m.x < gx * CS + CS + r && m.y > gy * CS - r && m.y < gy * CS + CS + r;   // your feet in that square (r px of room round it)
+  const pop = (gx, gy, cry) => { const x = gx * CS + 8, y = gy * CS + 6; if (WL.fx) for (let i = 0; i < (cry ? 4 : 5); i++) WL.fx.push({k: 'spark', x: x + (Math.random() - .5) * 16, y: y + (Math.random() - .5) * 12, t: -i * .12, loc: MINE});
+    if (cry) { sfx('rare'); M.shake = .3; } else sfx('mgrow'); };
+  const dust = (gx, gy) => { mineChips(gx * CS + 8, gy * CS + 6, 's', 6); sfx('mpop'); };   // stone and walls coming back: a puff of grit, no sparkle
+  // (8 Dec) nothing grows back where it would shut you off from the ladder: if you can walk to it now, you still can with this square filled
+  let base = null; const px = m ? Math.floor(m.x / CS) : -1, py = m ? Math.floor((m.y - 3) / CS) : -1;
+  const cuts = (gx, gy) => { if (!m || m.loc !== MINE || px < 0 || py < 0 || px >= MGW || py >= MGH) return false; if (px === gx && py === gy) return true;
+    const [ex, ey] = M.entry, stop = (x, y) => !!rockAt(x, y) || hazStop(x, y);
+    if (base == null) base = mineFlood(ex, ey, stop)[mci(px, py)] >= 0; if (!base) return false;
+    return mineFlood(ex, ey, (x, y) => (x === gx && y === gy) || stop(x, y))[mci(px, py)] < 0; };
+  for (let i = 0; i < k.length; i++) { const P = M.spot[i]; if (!P) continue; const here = !S || S.m[i] !== '1';
+    if (P.cell == null) { const r = M.rocks.find(q => q.i === i && !q.x);
+      if (here && !r) { if (anim && (onMe(P.gx, P.gy, 3) || rockAt(P.gx, P.gy) || cuts(P.gx, P.gy))) continue; const q = mkRock(P.gx, P.gy, k[i], i); if (anim) { q.born = .5; if (k[i] === 's') dust(P.gx, P.gy); else pop(P.gx, P.gy); } M.rocks.push(q); M.dirty = true; base = null; }
+      else if (!here && r && !(DIG.on && DIG.on.T && DIG.on.T.r === r)) { M.rocks.splice(M.rocks.indexOf(r), 1); M.dirty = true; } }
+    else { const c = P.cell, on = !!M.cell[c] && M.veins.has(c);
+      if (here && !on) { if (anim && (onMe(P.gx, P.gy, 5) || rockAt(P.gx, P.gy) || cuts(P.gx, P.gy))) continue; base = null; M.cell[c] = 1; M.veins.set(c, {k: k[i], i}); M.wdmg.delete(c); if (anim) pop(P.gx, P.gy); M.dirty = true; }
+      else if (!here && M.cell[c]) { M.cell[c] = 0; M.veins.delete(c); M.wdmg.delete(c); M.dirty = true; } } }
+  if (S) for (const c of MG.dugList(S)) if (M.cell[c] && !M.keep.has(c) && !M.veins.has(c)) { M.cell[c] = 0; M.wdmg.delete(c); M.dirty = true; }
+  if (S && M.cell0 && M.G) for (let c = 0; c < M.cell.length; c++) if (!M.cell[c] && M.cell0[c] && MG.wallOk(M.G, c) && !MG.dugHas(S, c)) {   // (8 Dec) a dug wall that grew back
+    const gx = c % MGW, gy = (c / MGW) | 0; if (anim && (onMe(gx, gy, 5) || rockAt(gx, gy) || cuts(gx, gy))) continue;
+    M.cell[c] = 1; M.wdmg.delete(c); M.dirty = true; base = null; if (anim) dust(gx, gy); }
+  // the crystal rocks: S.c (r<spot> | w<cell>) and the ones waiting from an older week (S.cs, k<n>)
+  const want = new Map(); if (S) { for (const x in S.c) if (isCry(S.c[x])) want.set(x, S.c[x]); [...(S.cs || '')].forEach((c, n) => want.set('k' + n, c)); }
+  for (const r of M.rocks.slice()) if (r.x && want.get(r.x) !== r.k && !(DIG.on && DIG.on.T && DIG.on.T.r === r)) { M.rocks.splice(M.rocks.indexOf(r), 1); M.dirty = true; }
+  for (const [x, c] of want) { if (M.rocks.some(r => r.x === x)) continue; const n = +x.slice(1), P = x[0] === 'r' ? M.spot[n] : x[0] === 'w' ? {gx: n % MGW, gy: (n / MGW) | 0} : M.kpos[n];
+    if (!P || !isFloor(P.gx, P.gy) || rockAt(P.gx, P.gy) || (anim && onMe(P.gx, P.gy, 3))) continue;
+    const q = mkRock(P.gx, P.gy, c, -1); q.x = x; if (anim) { q.born = .5; pop(P.gx, P.gy, true); } M.rocks.push(q); M.dirty = true; }
+}
+/* the clock: gold growing back and the crystal rolls, worked out here from the server's own times with the server's own rules
+   (functions/minegen.js pass), so it shows the moment it happens; the server works out the same thing when you next break something */
+const MSY = {t: 0};
+function mineSync(dt, now) {
+  const M = MN; MSY.t -= dt; if (!now && MSY.t > 0) return; MSY.t = .5;
+  const S = M.st, m = WL.me; if (!S || !M.k || M.den || !m || m.loc !== MINE || MN.busy) return;
+  const t = Date.now() + (M.off || 0), lv = M.lv, others = {}; for (let j = 0; j < (S.wo | 0); j++) others['o' + j] = 'e';
+  MG.pass(labMR(), {L: {['l' + lv]: S, o: {c: others}}}, {cs: S.cs || ''}, lv, S, M.k, M.gs, t);
+  mineShow(true);
+}
+SFX.mpop = () => { tone(190, .06, {type: 'triangle', vol: .05}); tone(120, .1, {type: 'sine', vol: .045, at: .03}); };   // (8 Dec) stone or a wall growing back: a soft knock
+SFX.mgrow = () => { tone(1175, .09, {type: 'sine', vol: .05}); tone(1568, .12, {type: 'sine', vol: .045, at: .07}); tone(2093, .16, {type: 'triangle', vol: .03, at: .14}); };
+function mkRock(gx, gy, k, i) { return {gx, gy, k, i, hp: 0, max: 0, st: 0, a: hash(mci(gx, gy) * 29 + (MN.gs | 0)) % 16, shake: 0, flash: 0, born: 0}; }   // (8 Dec) the same turn every visit
 
 /* ---------- drawing the stacks ---------- */
 function rockRow(r) { return (isCry(r.k) ? MR.levels * 9 + 'eud'.indexOf(r.k) * 3 : (MN.lv - 1) * 9 + 'sgr'.indexOf(r.k) * 3) + r.st; }
@@ -492,7 +538,9 @@ MNH.enter = () => { LIFT.ride = null; mineHeal(); goldChip.sig = ''; goldChip();
 /* ask the server what is in this level; the screen stays dark until it answers */
 function mineStock(lv, then) {
   const xf = $('#xfade'); let done = false; MN.busy = true;
-  Promise.resolve().then(() => mop('mgo', {lv})).then(r => { done = true; if (WL.me && WL.me.loc === MINE && MN.lv === lv) { mineFill(r.k || ''); mineBake(); } }, e => { done = true; wlSay(e.message, 'bad'); })
+  Promise.resolve().then(() => mop('mgo', {lv})).then(r => { done = true; const m = WL.me; if (m && m.loc === MINE && MN.lv === lv && !MN.den) {
+      if (r.s != null && MN.gs !== r.s) { mineGeo(lv, r.s); const sp = mineSpawn(); m.x = sp[0]; m.y = sp[1]; m.dir = sp[2]; m.path = []; m.todo = null; m.walk = false; netMove(); }   // (8 Dec) not the seed this phone guessed (a new week): the real level, and you at its ladder
+      mineFill(r.k || ''); mineBake(); } }, e => { done = true; wlSay(e.message, 'bad'); })
     .then(() => { MN.busy = false; xf.classList.remove('on'); if (then) then(); });
   setTimeout(() => { if (!done) xf.classList.add('on'); }, 0);
 }
@@ -511,8 +559,8 @@ const mineable = (x, y) => !MN.den && inCave(x, y) && MN.cell[mci(x, y)] && !MN.
 const tgtOf = (x, y) => { const r = rockAt(x, y); return r ? {r, gx: x, gy: y} : mineable(x, y) ? {w: mci(x, y), gx: x, gy: y} : null; };
 const tgtPt = T => T.r ? [T.gx * CS + 8, T.gy * CS + 2] : [T.gx * CS + 8, T.gy * CS + CS - (isFloor(T.gx, T.gy + 1) ? 10 : 2)];   // the spot the pick lands on
 function tgtInfo(T) {   // its kind, the server's number for it, and how hurt it is
-  if (T.r) return {k: T.r.k, i: T.r.i, o: T.r};
-  const v = MN.veins.get(T.w); let d = MN.wdmg.get(T.w); if (!d) { d = {hp: 0, max: 0, st: 0, shake: 0}; MN.wdmg.set(T.w, d); } return {k: crackShut(T.w) ? 'c' : v ? v.k : 'w', i: v ? v.i : -1, o: d};   // 'c' = level 12's cracked wall
+  if (T.r) return {k: T.r.k, q: T.r.x ? {x: T.r.x} : {i: T.r.i}, o: T.r};   // (8 Dec) q = what the server is asked to break: a spot, a wall's cell, or a crystal
+  const v = MN.veins.get(T.w); let d = MN.wdmg.get(T.w); if (!d) { d = {hp: 0, max: 0, st: 0, shake: 0}; MN.wdmg.set(T.w, d); } return {k: crackShut(T.w) ? 'c' : v ? v.k : 'w', q: v ? {i: v.i} : {c: T.w}, o: d};   // 'c' = level 12's cracked wall
 }
 /* where to stand to hit it: beside a rock if you can (you see the swing best side on); under a wall's face */
 function tgtStands(T) {
@@ -569,7 +617,7 @@ function digStart(T) {
   DIG.on = {T, t: 0, hit: false, x: m.x, y: m.y, n: 0};
 }
 function digTick(dt) {
-  const M = MN; M.shake = Math.max(0, M.shake - dt);
+  const M = MN; M.shake = Math.max(0, M.shake - dt); mineSync(dt);   // (8 Dec) gold growing back, crystals turning up
   for (const r of M.rocks) { if (r.shake > 0) r.shake -= dt; if (r.flash > 0) r.flash -= dt; if (r.born > 0) r.born -= dt; }
   for (const d of M.wdmg.values()) if (d.shake > 0) d.shake -= dt;
   const m = WL.me; if (!m) return;
@@ -586,7 +634,7 @@ function digHit(T) {
   const inf = tgtInfo(T), o = inf.o, [tx, ty] = tgtPt(T); o.hp--; o.shake = .2; if (T.r) T.r.flash = .07; MN.shake = .1;
   const st = o.hp <= 0 ? 2 : o.hp <= o.max / 3 ? 2 : o.hp <= o.max * 2 / 3 ? 1 : 0; if (st !== o.st) { o.st = st; if (T.w != null) MN.dirty = true; }
   sfx(isCry(inf.k) ? 'mgem' : 'pick'); mineChips(tx, ty, inf.k, 7);
-  if (o.hp <= 0 && inf.k !== 'c' && inf.i >= 0 && !isCry(inf.k) && window.invRoom && invRoom(inf.k === 's' ? 'stone' : 'gold') < 1) { o.hp = 1; if (window.invFull) invFull(); return; }   // (4 Dec) THE BACKPACK (inv.js): no room for what it gives, so it stays (the server would refuse it too)
+  if (o.hp <= 0 && inf.k !== 'c' && inf.q && inf.q.i != null && !isCry(inf.k) && window.invRoom && invRoom(inf.k === 's' ? 'stone' : 'gold') < 1) { o.hp = 1; if (window.invFull) invFull(); return; }   // (4 Dec) THE BACKPACK (inv.js): no room for what it gives, so it stays (the server would refuse it too)
   if (o.hp <= 0) { if (inf.k === 'c') crackBreak(T); else digBreak(T, inf); }
 }
 function mineChips(x, y, k, n) {
@@ -606,14 +654,20 @@ function digBreak(T, inf) {
   else { const X0 = T.gx * CS + 8, Y0 = T.gy * CS + 8, h = wallH(T.gx, T.gy); for (let z = 0; z < h; z += 2) M.fx.push({k: 'slice', row, z: z === h - 1 ? WZ - 1 : z, x: X0, y: Y0, h: z, vx: (Math.random() - .5) * 46, vy: 8 + Math.random() * 22, vh: 10 + Math.random() * 50, a: 0, va: (Math.random() - .5) * 3, t: 0, l: .4 + Math.random() * .25});
     M.cell[T.w] = 0; M.veins.delete(T.w); M.wdmg.delete(T.w); }
   M.dirty = true; DIG.ask = true;
-  mop('mbreak', {i: inf.i}).then(res => { DIG.ask = false; const m = WL.me;
+  const S = M.st, was = S && JSON.parse(JSON.stringify(S)), q = inf.q, lv0 = M.lv;
+  if (S) { const K = {cs: S.cs || ''}; MG.take(q.x != null ? {t: 'x', x: q.x} : q.c != null ? {t: 'w', c: q.c} : {t: 'i', i: q.i, k: inf.k}, S, K, Date.now() + (M.off || 0)); S.cs = K.cs; }
+  if (q.x && q.x[0] === 'k') for (const r of M.rocks) if (r.x && r.x[0] === 'k' && +r.x[1] > +q.x[1]) r.x = 'k' + (+r.x[1] - 1);   // the older crystals left move up the list
+  mop('mbreak', q).then(res => { DIG.ask = false; const m = WL.me;
+    if (res.v && M.st && M.lv === lv0 && !M.den) { M.st = JSON.parse(JSON.stringify(res.v)); if (res.now) M.off = res.now - Date.now(); mineShow(true); }
     if (res.got > 0) { sfx('coin'); for (let i = 0; i < Math.min(5, res.got); i++) M.fx.push({k: 'fly', img: GOLD_ICON, x: tx, y: ty, t: -i * .07, l: .5}); headSay(m, `${goldImg(2)} <b>+${res.got}</b>`, {t: 2, cls: 'res'}); }
     if (res.gc > 0) { sfx('rare'); for (let i = 0; i < Math.min(6, res.gc + 2); i++) M.fx.push({k: 'fly', img: CRY_ICON, x: tx, y: ty, t: -i * .08, l: .6}); headSay(m, `${cryImg(2)} <b>+${res.gc}</b>`, {t: 3, cls: 'res'}); if (WL.fx) for (let i = 0; i < 3; i++) WL.fx.push({k: 'spark', x: tx + (Math.random() - .5) * 16, y: ty - 4 + (Math.random() - .5) * 12, t: -i * .1, loc: MINE}); }
     if (res.cap && !res.got && !res.gc && !isCry(inf.k) && performance.now() - MN.said > 20000) { MN.said = performance.now(); wlSay(`No more gold for now. The mine fills up again in ${Math.max(1, Math.ceil((3600000 - Date.now() % 3600000) / 60000))} min.`); }
-    if (res.grow && !blocked(T.gx, T.gy) && !nearLadder(T.gx, T.gy) && m.loc === MINE) { const r = mkRock(T.gx, T.gy, res.grow.k, res.grow.i);   // (beside a ladder it waits for your next visit instead: nothing may stand there) r.born = .5; M.rocks.push(r); M.dirty = true; sfx('rare'); M.shake = .3;   // a crystal rock under it
-      if (WL.fx) for (let i = 0; i < 4; i++) WL.fx.push({k: 'spark', x: tx + (Math.random() - .5) * 18, y: ty + (Math.random() - .5) * 14, t: -i * .12, loc: MINE}); }
+    // (a crystal rock under it comes up through mineShow above: res.v has it standing where it was found)
     if (res.full && window.invFull) invFull();
-  }, e => { DIG.ask = false; wlSay(e.message, 'bad'); });
+  }, e => { DIG.ask = false; const msg = String(e && e.message || '');
+    if (/shifted/i.test(msg)) { mineStock(MN.lv); return; }   // a new week began down here: the new level
+    if (was && M.st === S && !/already dug/i.test(msg)) { M.st = was; mineShow(true); }   // refused for another reason: it is still there, so it comes back
+    wlSay(msg, 'bad'); });
 }
 
 /* THE PICKAXE: drawn in code at any angle, on the art's own pixels (so every outfit can swing every pickaxe). Angle 0 = pointing right. */
@@ -801,11 +855,18 @@ function lavaTile(gx, gy, fr) {   // one cell of a pool, 4 frames; the pattern r
     x.fillStyle = d === 0 ? '#2a0a12' : d === 1 ? '#a8241a' : v > 1.5 ? '#fff0a0' : v > .7 ? '#ffc23c' : v < -1.4 ? '#b8321a' : v < -.7 ? '#e85a1c' : '#ff8a22'; x.fillRect(px, py, 1, 1); }
   return C[key] = c;
 }
-function fallShadow(f) {   // the warning: a shadow that grows where the rock will land, a pale rim so it shows on the black floors too, grit trickling down onto it
-  const k = clamp(f.t / f.l, 0, 1), hw = Math.round(2 + k * 5), cx = X(f.x), cy = Y(f.y);
-  for (let dy = -2; dy <= 2; dy++) { const w = Math.round(hw * Math.sqrt(1 - (dy / 2.7) ** 2)); lx.fillStyle = `rgba(4,3,10,${(.4 + k * .4).toFixed(2)})`; lx.fillRect(cx - w, cy + dy, w * 2, 1);
-    lx.fillStyle = `rgba(255,236,214,${(.18 + k * .3).toFixed(2)})`; if (Math.abs(dy) === 2) lx.fillRect(cx - w, cy + dy, w * 2, 1); else { lx.fillRect(cx - w - 1, cy + dy, 1, 1); lx.fillRect(cx + w, cy + dy, 1, 1); } }
-  lx.fillStyle = '#d8d0c8'; for (let i = 0; i < 3; i++) { const q = (f.t * 2.2 + i * .37) % 1; lx.fillRect(cx - 3 + i * 3, cy - Math.round((1 - q) * 34), 1, 1); } }
+function fallShadow(f) {   // the warning where a rock will land: a bold red ring (2px, dark outline both sides so it reads on every floor) that tightens 14 -> 9 px as it nears,
+  // a faint red fill that pulses faster as it nears, a flicker in the last moments, a small dark shadow and grit trickling down. Drawn only: the hit test (mineDanger) is a 7.5 px ellipse, the ring stays a little bigger than that (at the end the 7.5 x 5.8 hit area sits just inside the red, at the start the ring is ~2x it)
+  const k = clamp(f.t / f.l, 0, 1), cx = Math.round(X(f.x)), cy = Math.round(Y(f.y)) + 3, rx = Math.round(14 - 5 * k), ry = Math.round(rx * .78);   // centred where the hit test centres (your feet 3 px below the rock's spot), same 1.3 squash
+  const beat = .5 + .5 * Math.sin(f.t * (10 + 11 * k)), hot = k > .8 && Math.floor(f.t * 16) % 2,
+    ink = ['', 'rgba(20,2,6,.85)', hot ? '#ff9a8a' : '#ff2b2b', `rgba(255,40,40,${(.14 + .16 * beat + .12 * k).toFixed(2)})`];
+  const e = (dx, dy, r) => (dx / (rx + r)) ** 2 + (dy / (ry + r)) ** 2;
+  const cls = (dx, dy) => e(dx, dy, 1.5) > 1 ? 0 : e(dx, dy, .5) > 1 ? 1 : e(dx, dy, -1.5) > 1 ? 2 : e(dx, dy, -2.5) > 1 ? 1 : 3;   // 0 outside, 1 dark outline, 2 red ring, 3 fill
+  for (let y = -ry - 2; y < ry + 2; y++) { let run = 0, c0 = 0;
+    for (let x = -rx - 2; x <= rx + 2; x++) { const c = x < rx + 2 ? cls(x + .5, y + .5) : 0;
+      if (c !== c0) { if (c0) { lx.fillStyle = ink[c0]; lx.fillRect(cx + run, cy + y, x - run, 1); } c0 = c; run = x; } } }
+  const hw = Math.round(2 + k * 3); lx.fillStyle = `rgba(4,3,10,${(.35 + k * .35).toFixed(2)})`; lx.fillRect(cx - hw, cy, hw * 2, 1); lx.fillRect(cx - hw + 1, cy - 1, hw * 2 - 2, 1); lx.fillRect(cx - hw + 1, cy + 1, hw * 2 - 2, 1);
+  lx.fillStyle = '#d8d0c8'; for (let i = 0; i < 3; i++) { const q = (f.t * 2.2 + i * .37) % 1; lx.fillRect(cx - 3 + i * 3, cy - 3 - Math.round((1 - q) * 34), 1, 1); } }
 function mineHazObjs(objs, t) {
   const M = MN; if (!M.haz.size && !M.falls.length) return; const fr = Math.floor(t / 240) % 4;
   for (const [i, h] of M.haz) { const gx = i % MGW, gy = (i / MGW) | 0;
@@ -922,13 +983,7 @@ const mArt = () => MN.den ? 6 : MN.lv;   // the stone a place is drawn in: the d
 
 /* ---------- the crack, on level 12 ---------- */
 const crackAt = i => !!MN.crack && MN.crack.i === i, crackShut = i => crackAt(i) && !MN.crack.open;
-function crackPick() {   // called by mineGeo before the danger is laid out: a tall wall face you can walk up to, away from the ladder
-  const M = MN, [ex, ey] = M.entry, W = (x, y) => x < 0 || y < 0 || x >= MGW || y >= MGH || !!M.cell[mci(x, y)], c = [], d = [];
-  for (let y = 4; y <= MGH - 4; y++) for (let x = 3; x <= MGW - 4; x++) { if (!M.cell[mci(x, y)] || M.keep.has(mci(x, y)) || !isFloor(x, y + 1) || !W(x, y - 1) || !W(x, y - 2)) continue;
-    if (Math.max(Math.abs(x - ex), Math.abs(y + 1 - ey)) <= 3) continue; (W(x - 1, y) && W(x + 1, y) ? c : d).push([x, y]); }
-  const L = c.length ? c : d; if (!L.length) return; const [gx, gy] = L[Math.floor(Math.random() * L.length)];
-  M.crack = {i: mci(gx, gy), gx, gy, open: QUEST.s >= 1}; M.keep.add(mci(gx, gy - 1)).add(mci(gx, gy - 2));   // the rock over it stays, so its face stays tall
-}
+// (8 Dec 2026) where the crack goes is part of the level's layout now: functions/minegen.js geo (it was crackPick here)
 const nearCrack = (x, y, r) => !!MN.crack && Math.max(Math.abs(x - MN.crack.gx), Math.abs(y - MN.crack.gy - 1)) <= r;   // the floor in front of it
 function crackSprite(open, fr) {
   const key = 'crack' + (open ? 'o' : fr); if (MN.cache[key]) return MN.cache[key]; const c = mk(16, 22), x = c.getContext('2d'), P = (col, a, b, w, h) => { x.fillStyle = col; x.fillRect(a, b, w || 1, h || 1); };

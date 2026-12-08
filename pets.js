@@ -24,7 +24,7 @@
   // the strips: each one is registered as a stack the moment its picture is in (px: 1 = at the cast's own pixel size)
   fetch('assets/pets/pets.json?v=' + BUILD).then(r => r.json()).then(M => { for (const id in M) { if (!PETS[id]) continue; const m = M[id];
     STACK[key(id)] = {s: m.s, n: m.n, squash: m.squash, hover: 0, ground: 1, px: 1, rows: m.rows || 1};
-    load('stack/' + key(id), 'assets/pets/' + id + '.png').then(() => { P.ready[id] = true; petsPaint(); }).catch(() => {}); } }).catch(() => {});
+    load('stack/' + key(id), 'assets/pets/' + id + '.png').then(() => { P.ready[id] = true; if (P.id === id) warm(id); petsPaint(); }).catch(() => {}); } }).catch(() => {});
 
   /* HOW EACH ONE MOVES (his asks, 28 Nov). The strips carry the pictures (tools/make_pets.py: FRAMES); this says which one, and where it is drawn.
        Blob HOPS: an arc up and down as he goes, squashed flat the moment he lands.
@@ -37,7 +37,16 @@
     chicken: (t, mv) => { if (!mv) return {row: 0, lift: 0}; const k = Math.sin(t * .016); return {row: k > 0 ? 1 : 2, lift: Math.abs(k) > .8 ? 1 : 0, yaw: Math.round(k * 3), sway: Math.round(k * 1.5)}; },
     golem: (t, mv) => mv ? {row: [1, 0, 2, 0][Math.floor(t / 150) % 4], lift: Math.floor(t / 150) % 2 ? 0 : 1} : {row: 0, lift: 0},
     dragon: (t, mv) => ({row: [0, 1, 2, 1][Math.floor(t / (mv ? 85 : 130)) % 4], lift: 10 + Math.round(Math.sin(t * .004) * 2), shadow: true})};
-  const frame = (id, row, ai) => { const D = STACK[key(id)]; return D && P.ready[id] ? stackFrame(key(id), Math.min(row | 0, (D.rows || 1) - 1), ai) : null; };
+  /* (8 Dec 2026, his note: walking with a pet made his phone choppy) Measured: every angle the pet had not turned to before was built right then, in the
+     middle of a frame (6-7 ms on a desktop, several times that on a phone), 20-47 of them in ten seconds of walking. Now all of a pet's angles are built
+     in the background (stackWarm: a few at a time, the way it faces first) the moment it is out, and until an angle is ready the nearest ready one is drawn.
+     A frame never waits for a build. */
+  const warm = id => { const pf = typeof WL !== 'undefined' && WL.me && WL.me.pf; if (id && PETS[id] && P.ready[id] && STACK[key(id)]) stackWarm(key(id), STACK[key(id)].rows || 1, pf ? Math.round((pf.a || 0) / (Math.PI * 2) * 48) : 0); };
+  const frame = (id, row, ai) => { const D = STACK[key(id)]; if (!D || !P.ready[id]) return null; const k = key(id), R = D.rows || 1; row = Math.min(row | 0, R - 1);
+    if (stackHas(k, row, ai)) return stackFrame(k, row, ai);
+    stackWarm(k, R, ai);
+    for (const r of row ? [row, 0] : [0]) for (let d = 1; d <= 24; d++) { if (stackHas(k, r, (ai + d) % 48)) return stackFrame(k, r, (ai + d) % 48); if (stackHas(k, r, (ai - d + 48) % 48)) return stackFrame(k, r, (ai - d + 48) % 48); }
+    return stackFrame(k, row, ai); };   // nothing of it built yet: this one now (once)
   const SHADOW = (() => { const c = mk(15, 6), x = c.getContext('2d'); x.fillStyle = 'rgba(15,11,30,.38)'; x.fillRect(3, 0, 9, 6); x.fillRect(1, 1, 13, 4); x.fillRect(0, 2, 15, 2); return c; })();   // a small solid oval (no blur: the game's shadows are hard-edged)
 
   /* FOLLOWING: it trots after you and stops a little way behind; it turns to face the way it is going. If you leave the place it is in
@@ -73,7 +82,7 @@
 
   // the wallet says what you own and which one is out
   { const wa = walletApply; walletApply = function (w) { wa(w); P.own = (w && w.pets) || {}; const had = !!P.egg; P.egg = (w && w.kit && w.kit.egg) || null;
-      if (P.egg && !had && P.seen && window.itemGot) itemGot('A PET EGG', EGG, '255,210,94');   /* you just found one (not on the first wallet of the session) */ P.seen = true; const was = P.id; P.id = w && w.pet && PETS[w.pet] ? w.pet : null; petsPaint(); if (was !== P.id && typeof netMove === 'function') netMove(); }; }   // tell the others the moment it changes
+      if (P.egg && !had && P.seen && window.itemGot) itemGot('A PET EGG', EGG, '255,210,94');   /* you just found one (not on the first wallet of the session) */ P.seen = true; const was = P.id; P.id = w && w.pet && PETS[w.pet] ? w.pet : null; warm(P.id); petsPaint(); if (was !== P.id && typeof netMove === 'function') netMove(); }; }   // tell the others the moment it changes
 
   /* ---------- what the shop and the Inventory use (4 Dec 2026: pets moved from the Collection to the Shop's crystal shop, his call) ----------
        PETSHOP.list()          every pet, cheapest first: {id, name, price, desc, own, out}
@@ -93,7 +102,7 @@
   const got = id => { const shop = $('#shopModal'), back = shop && shop.classList.contains('on') && typeof openShop === 'function' ? () => openShop() : null;   // OK on the card goes back to the Shop
     if (window.itemGot && frame(id, 0, 0)) itemGot(PETS[id][0].toUpperCase(), frame(id, 0, 0), '140,220,255', back); };
   const cryNow = r => { if (r && typeof r.cry === 'number' && typeof GOLD !== 'undefined' && !GOLD.local) { GOLD.cry = r.cry; if (typeof goldChip === 'function') goldChip(); } };   // shown at once (the wallet follows)
-  const out = id => { const was = P.id; P.id = id || null; if (was !== P.id && typeof netMove === 'function') netMove(); };
+  const out = id => { const was = P.id; P.id = id || null; warm(P.id); if (was !== P.id && typeof netMove === 'function') netMove(); };
   async function buy(id) { if (!PETS[id]) throw new Error('No such pet.'); const r = await srv('petBuy', {id}); P.own = Object.assign({}, P.own, {[id]: 1}); cryNow(r); out(id); sfx('rare'); got(id); tell(); }   // the server puts a new pet out at once
   async function set(id) { id = id && PETS[id] ? id : ''; await srv('petSet', {id}); out(id); sfx('click'); tell(); }
   async function hatch() { const r = await srv('eggHatch'); sfx('rare'); P.egg = null; if (r.pet && PETS[r.pet]) { P.own = Object.assign({}, P.own, {[r.pet]: 1}); out(r.pet); got(r.pet); } else if (r.cry) wlSay('+' + r.cry + ' crystals', 'good'); tell(); return r; }
@@ -102,5 +111,5 @@
   window.petDraw = draw; window.petFollow = set;
   setInterval(() => { if (P.egg && !eggLeft() && !P.eggTold) { P.eggTold = 1; tell(); } else if (eggLeft()) P.eggTold = 0; }, 5000);   // the egg just became ready to hatch
   window.eggLab = ago => { P.egg = ago == null ? null : {t: Date.now() - ago}; petsPaint(); };   // the lab: an egg found `ago` ms ago
-  window.petsLab = (id, own) => { P.own = own || {alien: 1, chicken: 1, golem: 1, dragon: 1}; P.id = id || null; petsPaint(); if (typeof netMove === 'function') netMove(); };   // the lab: try a pet without buying it
+  window.petsLab = (id, own) => { P.own = own || {alien: 1, chicken: 1, golem: 1, dragon: 1}; P.id = id || null; warm(P.id); petsPaint(); if (typeof netMove === 'function') netMove(); };   // the lab: try a pet without buying it
 })();

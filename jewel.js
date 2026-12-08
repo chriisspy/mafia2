@@ -181,7 +181,7 @@ function jwPlaceDraw(k, t, jx) {   // the place itself, the camera on it (the ca
   lx.fillStyle = 'rgba(70,20,120,.28)'; lx.fillRect(0, 0, cam.lw, cam.lh); }
 
 /* ---------- THE CUTSCENE ---------- */
-function jwCutStart() { const m = WL.me; JW.cut = {ph: 'A', t: 0, skip: PQ.s >= 7, cam: [m.x, m.y + (LAND ? 2 : 24)], said: -1, lines: false}; hallBars(true); jwRot(); jwShipPrep(); sfx('jw_rise'); jwCracks(); AM.shx = AM.shy = 0; m.dir = 'back'; }
+function jwCutStart() { const m = WL.me, c0 = AM.camOk && AM.cx != null ? [AM.cx, AM.cy] : null; JW.cut = {ph: 'A', t: 0, skip: PQ.s >= 7, cam: c0 ? c0.slice() : [m.x, m.y + (LAND ? 2 : 24)], cam0: c0, said: -1, lines: false}; hallBars(true); jwRot(); jwShipPrep(); sfx('jw_rise'); jwCracks(); AM.shx = AM.shy = 0; m.dir = 'back'; }
 function jwCracks() { if (JW.cracks) { for (const c of JW.cracks) c.n = 0; return; } const C = jwCr(), sp = AM.J.spots, rnd = (() => { let s = 9; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   const starts = [[JW.front[0], JW.front[1] - 8, 1.0], [sp.camp[1][0], sp.camp[1][1], 1.25], [sp.jetty[0], sp.jetty[1] - 40, 1.4], [sp.trap[0] - 60, sp.trap[1] + 90, 1.15], [250, 700, 1.5], [700, 760, 1.6], [560, 380, 1.3], [300, 420, 1.45]];
   JW.cracks = []; for (const [x0, y0, at] of starts) { if (amLevel(x0, y0) < 0) continue; const P = []; let x = x0, y = y0, a = Math.atan2(C[1] - y, C[0] - x);
@@ -306,7 +306,7 @@ function jwRevealInit(K) { const R = JW.R, I = R.I, B = rotSpot('blight'); K.c0 
 function jwReveal(dt, t) { const K = JW.cut, T = K.t, P = JW.P, R = JW.R, I = R.I, Bp = rotSpot('blight'), bx = Bp[0] + 2, by = Bp[1], Cr = rotSpot('crater');
   if (!K.c0) jwRevealInit(K);
   // THE CAMERA: down off the crater to him (one long ease), then a slow drift and a little nearer; a jolt when he swells
-  const g = ease(ramp(T, .3, 7.2)); let cx = lerp(Cr[0] + 8, bx + 12, g) + Math.sin(T * .23) * 2.5 * g, cy = lerp(Cr[1] + 70, by - 20, g) + 6 * ease(ramp(T, 7.2, 34)) + Math.sin(T * .31) * 1.5 * g;
+  const g = ease(ramp(T, .3, 7.2)); let cx = lerp(Cr[0] + 8, bx + 12, g) + Math.sin(T * .23) * 2.5 * g, cy = lerp(Cr[1] + 70, by - 20 + (LAND ? 22 : 0), g) + 6 * ease(ramp(T, 7.2, 34)) + Math.sin(T * .31) * 1.5 * g;   // (8 Dec: sideways a little lower, so he stands clear above his words, inside the black bars)
   if (T >= JW_TF.monster && T < JW_TF.monster + .8) { const s = 2.4 * (1 - (T - JW_TF.monster) / .8); cx += (Math.random() * 2 - 1) * s; cy += (Math.random() * 2 - 1) * s * .6; }
   jwCam(cx, cy); seaWater(t, 0); try { seaSwellDraw(t, 0); } catch (e) {}
   lx.drawImage(R.img, X(I.x), Y(I.y)); if (R.foam.length) lx.drawImage(R.foam[Math.floor(t / 330) % 4], X(I.x), Y(I.y));
@@ -403,7 +403,7 @@ function jwTick(m, dt) { if (!JW.ok || !AM.ok) return; if (!JW.item) jwPlace(); 
    
     if (K.ph === 'A') { const sh = (.4 + 2.4 * ramp(K.t, .8, 3.4) + (K.t > 3.6 && K.t < 4.1 ? 2 : 0)) * (1 - ramp(K.t, 5, 5.6)); AM.shx = Math.round((Math.random() * 2 - 1) * sh); AM.shy = Math.round((Math.random() * 2 - 1) * sh * .6);
       if (K.t >= 3.6 && !K.beam) { K.beam = true; sfx('jw_beam'); }
-      const toC = ease(ramp(K.t, 1.4, 3.2)), H = jwHead(K.t), up = ease(ramp(K.t, 4.1, 4.7)), C = jwCr(), cx0 = m.x, cy0 = m.y + (LAND ? 2 : 24);
+      const toC = ease(ramp(K.t, 1.4, 3.2)), H = jwHead(K.t), up = ease(ramp(K.t, 4.1, 4.7)), C = jwCr(), c0 = K.cam0 || [m.x, m.y + (LAND ? 2 : 24)], cx0 = c0[0], cy0 = c0[1];   // (8 Dec) from where the camera was, over the rock
       K.cam = [lerp(lerp(cx0, C[0], toC), H[0], up), lerp(lerp(cy0, C[1] + 10, toC), H[1] + cam.lh * .2, up)];
       if (K.t >= JW_T.A) { K.ph = 'B'; K.t = 0; AM.shx = AM.shy = 0; sfx('jw_whoosh'); } }
     else if (K.ph === 'B') { if (K.t >= JW_T.B) { K.ph = 'C'; K.t = 0; } }
@@ -456,6 +456,11 @@ window.jwCost = () => { const F = JW.fc; if (!F || !F.n) return null; const r = 
 { const q = quiet; quiet = function (now) { const m = WL.me; if (m && m.loc === AMETHYST && scene === scenes.town && (jwHold() || JW.ring)) return false; return q(now); }; }
 setInterval(() => { if (scene !== scenes.town || !WL.me || WL.me.loc !== AMETHYST) { if (JW.cut) { JW.cut = null; sayOff(); hallBars(false); } JW.float = null; JW.gl = null; JW.ring = null; } }, 400);
 window.jwBusy = () => jwHold();
+/* (8 Dec, his note: "the seeing stone selector camera is way too down. move it up a bit") at the rock the camera lifts onto the stone and its ring of
+   pictures (the medallions hang up to ~80 px over the hollow; you stand ~40 px under it), leaning in as you walk up and back out as you walk away */
+window.amCam = (fx, fy, m) => { if (!JW.item || !JW.hole || PQ.s < 6) return null;
+  const k = Math.max(JW.ring || JW.float || JW.gl || JW.cut ? 1 : 0, clamp((64 - jwDist(m)) / 40, 0, 1)); if (k <= 0) return null; const e = ease(k);
+  return [lerp(fx, JW.hole[0], e * .6), lerp(fy, JW.hole[1] - (LAND ? 24 : 16), e)]; };
 /* (4 Dec, his note) THE HUD OUT OF THE WAY: while the ring is up, the left button column (chat, trophy, quest, map) goes, so no medallion sits under it;
    from the pick through the whole vision, every HUD thing goes but the letterbox bars and his words (the joystick and the tabs come back with the ring) */
 (() => { const st = document.createElement('style'); const L = ['#chatBtn', '#boardBtn', '#pqBtn', '#mapBtn', '#mossBtn'].map(q => '#phone.jwRing ' + q).join(',');
