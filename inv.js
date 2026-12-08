@@ -133,7 +133,7 @@
   document.head.appendChild(st);
 
   const MD = $('#collModal'), head = MD.querySelector('.mhead');
-  head.querySelector('b').textContent = 'INVENTORY';
+  head.querySelector('b').textContent = 'COLLECTION';   // (8 Dec 2026, his call: the title reads COLLECTION)
   head.querySelector('#collX').insertAdjacentHTML('beforebegin', `<span class="invWal"><i data-ic="aCoin" data-s="2" data-c="solo"></i><span class="coinN">0</span><span id="invCry"></span></span>`);
   { const i = head.querySelector('.invWal i'); if (i && typeof ic === 'function') i.outerHTML = ic('aCoin', 2, 'solo'); }
   head.insertAdjacentHTML('afterend', `<div id="invTabs"><button class="btn" data-t="bag">${ic('bag', 2, 'solo')}Backpack</button><button class="btn" data-t="own">${ic('hanger', 2, 'solo')}Owned</button></div>

@@ -96,7 +96,7 @@ function mineLocal(op, d) {
     if (st && window.matLab && window.matHave) { const H = matHave(); matLab(true, (H.stone | 0) + 1, H.wood | 0); }   // the lab's stone lives with build.js's
     W.m += got; W.gold += got; W.c += gc; W.cry += gc;
     let grow = null; const lab = typeof LABLOCAL !== 'undefined' && LABLOCAL && LABM.cryAlways ? LABM.cryAlways : '';   // the lab only: LABM.cryAlways = 'e' | 'u' | 'd' puts a crystal under every break, to look at them
-    if (!isCry(kk) && lv >= MR.cryFrom && MG.cryWaiting(mn, K) < MR.cryKeep && (lab || Math.random() < MR.cryOdds[lv - 1])) { const x = MG.under(R, G, T); if (x) { const c = lab || 'eud'[roll(MR.cryMix[lv - 1])]; L.c[x] = c; grow = {x, k: c}; } }
+    if (!isCry(kk) && lv >= MR.cryFrom && MG.cryWaiting(mn, K) < MR.cryKeep && (lab || Math.random() < MR.cryOdds[lv - 1])) { const x = MG.under(R, G, T, L, k); if (x) { const c = lab || 'eud'[roll(MR.cryMix[lv - 1])]; L.c[x] = c; grow = {x, k: c}; } }
     W.cs = K.cs; W.mine.t = now; sync(); return {got, gc, st, gold: W.gold, cry: W.cry, grow, cap: W.m >= MR.dayGold, full, now, v: JSON.parse(JSON.stringify(MG.view(R, L, K, lv, mn)))}; }
   if (op === 'qcrack' || op === 'qpip') { const Q = W.q || (W.q = {s: 0}); if (!W.mine || W.mine.lv !== MR.levels) bad('You are not there.');   // the same order as functions/quest.js
     if (op === 'qcrack') { if (Q.s < 1) Q.s = 1; QUEST.s = Q.s; save(); return {s: Q.s}; }

@@ -192,7 +192,7 @@ const L = lv => W().mn.L['l' + lv];
         for (let t = 1; t < 40; t++) { n += MG.pass(MR, { L: { l2: Lr } }, { cs: '' }, 2, Lr, kk, s2, t * MR.wallRegrowMs + 10).walls.length; const blk = Uint8Array.from(G.cell); for (const c of MG.dugList(Lr)) blk[c] = 0; const d = MG.flood(blk, ex, ey); for (let i = 0; i < MG.N; i++) if (!blk[i] && d[i] < 0) hole = true; }
         eq(n, 4, 'wall: a 2 x 2 room dug out fills back in'); ok(!hole, '...never leaving a pocket'); } }
     // never beside the ladder or the lift, never under a crystal
-    let nw = -1, nlv = 0; for (let lv = 2; lv <= 6 && nw < 0; lv++) { const Gl = MG.geo(MR, MG.levelSeed(W().mn.s, lv), lv); for (let c = 0; c < MG.N && nw < 0; c++) if (MG.wallOk(Gl, c) && MG.nearStop(Gl, c)) { nw = c; nlv = lv; } }
+    let nw = -1, nlv = 0; for (let lv = 2; lv <= 12 && nw < 0; lv++) { const Gl = MG.geo(MR, MG.levelSeed(W().mn.s, lv), lv); for (let c = 0; c < MG.N && nw < 0; c++) if (MG.wallOk(Gl, c) && MG.nearStop(Gl, c)) { nw = c; nlv = lv; } }
     ok(nw >= 0, 'wall: a level with a wall beside its ladder or lift (level ' + nlv + ')'); if (nw >= 0) { await act('mgo', { lv: nlv }); ok(!(await brk({ c: nw })).err, 'wall: dig one beside the ladder / lift'); NOW += 3 * 3600000; v = (await act('mgo', { lv: nlv })).v; ok(MG.dugHas(v, nw), 'wall: three hours later it is still open (nothing grows beside the ladder, the lift or the crack)'); await act('mgo', { lv: 2 }); }
     const Lc = MG.level({ L: {} }, 2, kk.length, 0, MR); Lc.ct = 1e12; MG.dugSet(Lc, tun[2]); Lc.w = { ['w' + tun[2]]: 0 }; Lc.c = { ['w' + tun[2]]: 'e' };
     MG.pass(MR, { L: { l2: Lc } }, { cs: '' }, 2, Lc, kk, s2, 1e9); ok(MG.dugHas(Lc, tun[2]), 'wall: nothing grows under a crystal standing where the wall was');

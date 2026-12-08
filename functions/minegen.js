@@ -196,11 +196,12 @@
     if (T.t === 'w') { dugSet(L, T.c); if (!L.w || typeof L.w !== 'object') L.w = {}; L.w['w' + T.c] = now; return; }
     L.m = L.m.slice(0, T.i) + '1' + L.m.slice(T.i + 1); if (GOLDK.includes(T.k) || T.k === 's') L.t['s' + T.i] = now;
   }
-  // a crystal found under what was broken stands where it was (the old rule: now and then, deep down, under any rock or wall you break)
-  function under(MR, G, T) {
-    if (T.t === 'w') return nearStop(G, T.c) ? null : 'w' + T.c;
-    if (T.t === 'i' && T.i >= MR.rocks) { const c = G.veins[T.i - MR.rocks]; return c == null || nearStop(G, c) ? null : 'r' + T.i; }
-    return T.t === 'i' ? 'r' + T.i : null;
+  // (8 Dec 2026, his call: crystal rocks are SEPARATE rocks, never under a gold rock or a wall) a crystal found by a break pops up on its own,
+  // on a random empty rock spot of the level (a rock already broken, no crystal there), never on the spot just broken. None free: no crystal.
+  function under(MR, G, T, L, k, rnd) {
+    const me = T && T.t === 'i' ? T.i : -1, free = [];
+    for (let i = 0; i < MR.rocks && i < k.length; i++) if (i !== me && L.m[i] === '1' && !L.c['r' + i]) free.push(i);
+    return free.length ? 'r' + free[Math.floor((rnd || Math.random)() * free.length) % free.length] : null;
   }
   const view = (MR, L, K, lv, mn) => { let here = 0; for (const v of Object.values(L.c)) if (isCry(v)) here++;   // wo = crystals waiting on your other levels (the phone's clock needs them for the cap)
     return { m: L.m, t: L.t, r: L.r, rs: L.rs, d: L.d, w: L.w, rw: L.rw, c: L.c, ct: L.ct, cs: lv >= MR.cryFrom ? K.cs : '', wo: Math.max(0, cryWaiting(mn, K) - here - (lv >= MR.cryFrom ? K.cs.length : 0)) }; };

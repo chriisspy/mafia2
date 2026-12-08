@@ -79,9 +79,9 @@ module.exports = ({ tx, spend, bad, dayKey, flag }) => {
         const rg = IV.room(w, 'gold', st ? { stone: 1 } : null); if (got > rg) { if (rock && !st && !rg) bad(IV.FULL); got = rg; full = 1; } }
       w.day.m += got; K.gold += got; w.day.mc += gc; K.cry += gc;
       if (st) K.stone = (K.stone | 0) + 1;
-      // now and then, deep down, a crystal rock sits under what you broke: it stands there (L.c) until you break it, this week or (kit.cs) later
+      // now and then, deep down, a break turns up a crystal rock: it pops up on its own empty spot (L.c, never under a rock or wall) until you break it, this week or (kit.cs) later
       let grow = null;
-      if (!isCry(kk) && lv >= MR.cryFrom && MG.cryWaiting(mn, K) < MR.cryKeep && Math.random() < MR.cryOdds[lv - 1]) { const x = MG.under(MR, G, T);
+      if (!isCry(kk) && lv >= MR.cryFrom && MG.cryWaiting(mn, K) < MR.cryKeep && Math.random() < MR.cryOdds[lv - 1]) { const x = MG.under(MR, G, T, L, k);
         if (x) { const c = 'eud'[roll(MR.cryMix[lv - 1])]; L.c[x] = c; grow = { x, k: c }; } }
       const egg = !!(global.M2_EGG && global.M2_EGG(w, 'mine'));   // a pet egg, now and then (functions/keep.js eggRoll)
       return { got, gc, st, egg, gold: K.gold, cry: K.cry, grow, cap: w.day.m >= MR.dayGold, full, now, v: MG.view(MR, L, K, lv, mn) };
