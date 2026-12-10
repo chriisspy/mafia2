@@ -245,7 +245,7 @@
        your account (inv.js questItemHas -> the server's kit.qi), so that is for good, on any phone. Until you pick it up he can still come, or a player
        who walked away from him would never get the quest. (The test bar's CREEP button still brings him, to look at him.) */
     if(!CM.m&&CM.next!==1&&window.questItemHas&&questItemHas('creepnote'))return people;
-    if(!LAB&&!CM.m)return people;
+    /* (10 Dec, his word: "yes unlock it") the creepy man comes for every player now, not only in the test: the quest is live */
     if(!CM.m){if(!CM.next)CM.next=t+(150+Math.random()*210)*1000;   /* (his note: "slightly rare") once every 2.5 to 6 minutes of night, on each player's own dice: nobody else sees yours */if(DN.nk<.95){if(CM.next!==1)CM.next=0;return people;}if(t<CM.next)return people;
       const left=Math.random()<.5,x=cam.x+(left?5:cam.lw-5),y=cam.y+cam.lh*(Math.random()<.5?.29+Math.random()*.1:.55+Math.random()*.09);   /* (his yes, 9 Dec) never behind the buttons: only the clear strip of the screen's sides, between the chat/trophy buttons and the joystick/action button */   /* (his note: further away) right on the edge, and well above or below you, never level with you */
       if(Math.abs(x-me.x)<50){CM.next=t+5000;return people;}CM.m={x,y,sx:x,sy:y,left,t0:t,run:false,pl,last:t,px:me.x,py:me.y};CN.drop=null;}
