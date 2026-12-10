@@ -50,8 +50,11 @@ const L = lv => W().mn.L['l' + lv];
     let floorOk = true; for (let s = 1; s < 60; s++) for (let lv = 1; lv <= 12; lv++) { const G = MG.geo(MR, s * 7919, lv), d = MG.flood(G.cell, G.entry[0], G.entry[1]); for (let i = 0; i < MG.N; i++) if (!G.cell[i] && d[i] < 0) floorOk = false;
       if (G.veins.length !== MR.veins) floorOk = false; if (lv < 12 && !G.shaft) floorOk = false; if (lv === 12 && !G.crack) floorOk = false; }
     ok(floorOk, 'geo: 700 caves, every one is one cave with its shaft, 8 veins, and level 12 its crack');
-    eq(MG.week(Date.UTC(2026, 11, 6, 12, 59), MR) + 1, MG.week(Date.UTC(2026, 11, 6, 13, 0), MR), 'week: turns at Monday 00:00 Sydney (Sunday 13:00 UTC in summer)');
-    eq(MG.week(Date.UTC(2026, 11, 7, 0, 0), MR), MG.week(Date.UTC(2026, 11, 13, 12, 59), MR), 'week: the same all week'); }
+    const MW = Object.assign({}, MR, { resetHours: 0 });   // the old weekly way still works when resetHours is 0
+    eq(MG.week(Date.UTC(2026, 11, 6, 12, 59), MW) + 1, MG.week(Date.UTC(2026, 11, 6, 13, 0), MW), 'week: turns at Monday 00:00 Sydney (Sunday 13:00 UTC in summer)');
+    eq(MG.week(Date.UTC(2026, 11, 7, 0, 0), MW), MG.week(Date.UTC(2026, 11, 13, 12, 59), MW), 'week: the same all week');
+    eq(MR.resetHours, 4, 'turn: the layout is new every 4 hours');
+    eq(MG.week(Date.UTC(2026, 11, 8, 3, 59), MR) + 1, MG.week(Date.UTC(2026, 11, 8, 4, 0), MR), 'turn: a new one on the 4 hours'); eq(MG.week(Date.UTC(2026, 11, 8, 0, 0), MR), MG.week(Date.UTC(2026, 11, 8, 3, 59), MR), 'turn: the same inside them'); }
 
   /* ---------- 1. the same level after you leave and come back ---------- */
   setW({});
@@ -138,8 +141,8 @@ const L = lv => W().mn.L['l' + lv];
   /* ---------- 6. the weekly reset ---------- */
   { setW({}); NOW = Date.UTC(2026, 11, 8, 2, 0, 0); const a = await act('mgo', { lv: 8 }); await brk({ i: 0 }); const s0 = W().mn.s, wk0 = W().mn.wk;
     setAt('wallet/' + UID + '/mn/L/l8/c', { r0: 'u' });   // a ruby found and not broken
-    NOW = Date.UTC(2026, 11, 13, 12, 50); eq((await act('mgo', { lv: 8 })).s, a.s, 'week: Sunday 11:50 pm Sydney, still the same level');
-    NOW = Date.UTC(2026, 11, 13, 12, 59); await act('mgo', { lv: 8 }); NOW = Date.UTC(2026, 11, 13, 13, 0, 30);
+    NOW = Date.UTC(2026, 11, 8, 3, 50); eq((await act('mgo', { lv: 8 })).s, a.s, 'turn: ten minutes before the 4 hours are up, still the same level');
+    NOW = Date.UTC(2026, 11, 8, 3, 59); await act('mgo', { lv: 8 }); NOW = Date.UTC(2026, 11, 8, 4, 0, 30);
     eq((await brk({ i: 1 })).err, 'The mine has shifted. Go up or down a level.', 'week: a break just after midnight on the level you walked into last week: refused (the phone walks in again)');
     const b = await act('mgo', { lv: 8 }); ok(!b.err && W().mn.wk === wk0 + 1 && W().mn.s !== s0, 'week: Monday 00:00 Sydney, a new seed'); ok(b.s !== a.s, '...level 8 is a new level');
     eq(b.v.m, '0'.repeat(24), '...everything in it whole again'); eq(W().kit.cs, 'u', '...and the ruby you had not broken waits for you (kit.cs)');
@@ -193,7 +196,7 @@ const L = lv => W().mn.L['l' + lv];
         eq(n, 4, 'wall: a 2 x 2 room dug out fills back in'); ok(!hole, '...never leaving a pocket'); } }
     // never beside the ladder or the lift, never under a crystal
     let nw = -1, nlv = 0; for (let lv = 2; lv <= 12 && nw < 0; lv++) { const Gl = MG.geo(MR, MG.levelSeed(W().mn.s, lv), lv); for (let c = 0; c < MG.N && nw < 0; c++) if (MG.wallOk(Gl, c) && MG.nearStop(Gl, c)) { nw = c; nlv = lv; } }
-    ok(nw >= 0, 'wall: a level with a wall beside its ladder or lift (level ' + nlv + ')'); if (nw >= 0) { await act('mgo', { lv: nlv }); ok(!(await brk({ c: nw })).err, 'wall: dig one beside the ladder / lift'); NOW += 3 * 3600000; v = (await act('mgo', { lv: nlv })).v; ok(MG.dugHas(v, nw), 'wall: three hours later it is still open (nothing grows beside the ladder, the lift or the crack)'); await act('mgo', { lv: 2 }); }
+    ok(nw >= 0, 'wall: a level with a wall beside its ladder or lift (level ' + nlv + ')'); if (nw >= 0) { await act('mgo', { lv: nlv }); ok(!(await brk({ c: nw })).err, 'wall: dig one beside the ladder / lift'); NOW += 20 * 60000;   /* (11 Dec) was 3 hours: the whole layout is new every 4 now, and 20 minutes is 13 wall regrows */ v = (await act('mgo', { lv: nlv })).v; ok(MG.dugHas(v, nw), 'wall: twenty minutes later it is still open (nothing grows beside the ladder, the lift or the crack)'); await act('mgo', { lv: 2 }); }
     const Lc = MG.level({ L: {} }, 2, kk.length, 0, MR); Lc.ct = 1e12; MG.dugSet(Lc, tun[2]); Lc.w = { ['w' + tun[2]]: 0 }; Lc.c = { ['w' + tun[2]]: 'e' };
     MG.pass(MR, { L: { l2: Lc } }, { cs: '' }, 2, Lc, kk, s2, 1e9); ok(MG.dugHas(Lc, tun[2]), 'wall: nothing grows under a crystal standing where the wall was');
     const Ls = MG.level({ L: {} }, 2, kk.length, 0, MR); Ls.ct = 1e12; Ls.m = Ls.m.slice(0, stone[1]) + '1' + Ls.m.slice(stone[1] + 1); Ls.t = { ['s' + stone[1]]: 0 }; Ls.c = { ['r' + stone[1]]: 'e' };

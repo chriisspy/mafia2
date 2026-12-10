@@ -33,7 +33,10 @@
 
   // the layout's week: Monday 00:00 Sydney, MR.resetDays long (7 = weekly)
   const FMT = {};
+  // (11 Dec, his ask: "make the mine layouts change per person every few hours throughout the day") MR.resetHours set: the layout's turn is that many
+  // hours long instead (counted from 00:00 UTC), numbered from 1e6 up so it can never be taken for a week's number. Each player still has their own seed.
   function week(now, MR) {
+    if (MR.resetHours > 0) return 1e6 + Math.floor(now / (MR.resetHours * 36e5));
     const tz = MR.resetTz || 'Australia/Sydney', f = FMT[tz] || (FMT[tz] = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }));
     const s = f.format(new Date(now)), days = Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 864e5;
     return Math.floor((days + 3) / (MR.resetDays || 7));   // 1 Jan 1970 was a Thursday: + 3 makes a 7-day week start on a Monday
