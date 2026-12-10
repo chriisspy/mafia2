@@ -1619,7 +1619,7 @@ const hidden=s=>s.rar==='secret'&&!OWNED.has(s.id);   /* a secret thing is not l
 const OWNED=new Set(SKINS.filter(s=>s.rar==='common').map(s=>s.id).concat('r_classic')); // what this player has unlocked: the common outfits to start, the rest come from the Mafia case
 const ROLE_SPR={mafia:'mafia',doctor:'doctor',jester:'jester',detective:'detective'};
 const IMG={};
-const BUILD='12101704'; // changes every push, so phones never show an old picture from their cache
+const BUILD='12101718'; // changes every push, so phones never show an old picture from their cache
 document.getElementById('buildTag').textContent='v'+BUILD;
 /* (27 Nov 2026, his report: "sometimes when i join a world it goes black") whatever breaks is written, small, after the version number, so a screenshot of the corner says what it was */
 function errTag(where,e){try{const m=String(e&&e.message||e).slice(0,70),ln=((e&&e.stack||'').match(/:(\d+):\d+/)||[])[1]||'';if(errTag.last===where+m)return;errTag.last=where+m;document.getElementById('buildTag').textContent='v'+BUILD+' '+where+(ln?' '+ln:'')+' '+m;}catch(_){}} // which version this is, so an old cached copy is easy to spot
@@ -1997,16 +1997,20 @@ function footImg(day,dir,side){const k=(day?'d':'n')+dir+side;if(FOOTI[k])return
   for(let y=0;y<H;y++)for(let i=0;i<W;i++){const ch2=FOOT_PAT[y][side>0?W-1-i:i];if(ch2==='.')continue;x.fillStyle=C[ch2];
     const[a,b]=rot===0?[i,y]:rot===1?[H-1-y,i]:rot===2?[W-1-i,H-1-y]:[y,W-1-i];x.fillRect(a,b,1,1);}
   return FOOTI[k]=c;}
-function footprints(people,day){const M=snowMask(day);if(!M)return;const now=performance.now();
+/* (10 Dec, his ask: "add footprints to the south") the same prints on any other snowy ground: M = that ground's own snow (snowOf), pl = the place, so a print stays where it was made */
+const SNOWO=new WeakMap();
+function snowOf(im){let M=SNOWO.get(im);if(M)return M;try{const c=mk(im.width,im.height),x=c.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(0,0,c.width,c.height).data,m=new Uint8Array(c.width*c.height);
+  for(let i=0;i<m.length;i++){const r=d[i*4],g=d[i*4+1],b=d[i*4+2],l=(r+g+b)/3;m[i]=b>=r-6&&l>160&&g>=r-10?1:0;}M={m,w:c.width,h:c.height,ox:im.ox||0};}catch(e){M=null;}SNOWO.set(im,M);return M;}
+function footprints(people,day,M0,pl){const M=M0||snowMask(day);if(!M)return;const now=performance.now();pl=pl||'';
   /* one print each time a foot lands in the walk cycle (his note: not two per step). The walk cycle is 8 frames of 95 ms, a foot
      lands every 4 frames; the old sprites bob every 150 ms. Left and right feet take turns, either side of the path. */
   for(const p of people){if(!p.walk||p.pose||(p.alpha??1)<.4||FLY[p.name]||(STACK[p.name]&&!STACK[p.name].walk))continue;const key=p.e||((p.p&&(p.p.kind+(p.p.lbl||p.p.i||'')))||p.name+(p.phase||''));
     const set=SP[p.name],cyc=set&&set.poses&&set.poses.walk_front_0?380:150,st=Math.floor(((p.t??now)+(p.phase||0))/cyc);
     const L=FOOTK.get(key),x=Math.round(p.x),y=Math.round(p.y);if(L&&L.st===st)continue;FOOTK.set(key,{st});if(!L)continue;
     if(x+M.ox<0||y<0||x+M.ox>=M.w||y>=M.h||!M.m[y*M.w+x+M.ox])continue;const up=p.dir==='front'||p.dir==='back',side=st%2?1:-1;
-    FOOT.push({x:x+(up?side*2:0),y:y+(up?0:side*2),dir:p.dir,side,t:now,day});}
+    FOOT.push({x:x+(up?side*2:0),y:y+(up?0:side*2),dir:p.dir,side,t:now,day,pl});}
   while(FOOT.length&&now-FOOT[0].t>1600)FOOT.shift();if(FOOT.length>400)FOOT.splice(0,FOOT.length-400);
-  for(const f of FOOT){if(f.day!==day)continue;const im=footImg(day,f.dir,f.side);lx.globalAlpha=Math.max(0,1-(now-f.t)/1600);
+  for(const f of FOOT){if(f.day!==day||f.pl!==pl)continue;const im=footImg(day,f.dir,f.side);lx.globalAlpha=Math.max(0,1-(now-f.t)/1600);
     lx.drawImage(im,X(f.x)-(im.width>>1),Y(f.y)-(im.height>>1));}
   lx.globalAlpha=1;}
 /* (25 Nov, his note: "the character should obviously be in front of the mine entrance") A BUILDING'S OWN BOTTOM EDGE: a building sorts by one
@@ -2020,6 +2024,7 @@ function sortYOf(p,pr){let y=p.sortY??p.y;for(const o of pr){if(y>=o.base)contin
 function drawScene(people,occ,img,objs){
   if(CARFX.marks.length&&img&&(img===IMG.town||img===IMG.townBase||img===DAYIMG.town||img===DAYIMG.ground))carMarks();   /* tyre marks lie on the ground, under everyone */
   if(XMAS&&img&&(img===IMG.town||img===IMG.townBase||img===DAYIMG.town||img===DAYIMG.ground))footprints(people,img===DAYIMG.town||img===DAYIMG.ground);
+  else if(XMAS&&img&&img.width&&scene===scenes.town&&WL.me&&WL.me.loc>=100){const H=hallOf(WL.me.loc);if(H&&H.k==='south'){try{footprints(people,true,snowOf(img),'south');}catch(e){}}}   /* the South's snow */
   const pr=(objs||[]).filter(o=>o&&o.prof&&o.img&&o.img.width);
   const items=[...people.map(p=>({y:pr.length?sortYOf(p,pr):p.sortY??p.y,p})),...(occ||[]).map(o=>({y:o.base,o})),...(objs||[]).map(ob=>({y:ob.base,ob}))].sort((a,b)=>a.y-b.y);
   const hits=new Map();

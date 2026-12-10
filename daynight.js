@@ -129,6 +129,18 @@
     if(cb.width!==cam.lw||cb.height!==cam.lh){cb.width=cam.lw;cb.height=cam.lh;}cbx.globalCompositeOperation='source-over';cbx.globalAlpha=1;cbx.clearRect(0,0,cb.width,cb.height);
     cbx.globalCompositeOperation='lighter';cbx.imageSmoothingEnabled=true;for(const[dx,dy,w]of night?[[0,0,.2],[1,0,.12],[-1,0,.12],[0,1,.12],[0,-1,.12],[2,0,.06],[-2,0,.06],[0,2,.06],[1,1,.05],[-1,1,.05],[1,-1,.05],[-1,-1,.05]]:[[0,0,.4],[1,0,.15],[-1,0,.15],[0,1,.15],[0,-1,.15]]){cbx.globalAlpha=w;cbx.drawImage(cl,dx,dy,cam.lw,cam.lh);}cbx.globalAlpha=1;
     lx.save();lx.globalAlpha=night?.34*(1-(s?Math.min(1,s.a/.44):0)):.3*Math.min(1,s.a/.44);lx.drawImage(cb,0,0,cam.lw,cam.lh);lx.restore();}
+  /* SHIPS AND BOATS ON THE DEEP OCEAN (10 Dec, his ask: "add the shadows/day night to the deep seas"). A boat is not an ordinary thing in the scene (sea.js
+     draws her picture itself, pitched on the swell), so she had no shadow. Every boat drawn this frame is noted (seaBoatObjs, wrapped below), and her own
+     picture throws it: her bottom edge swept along the water, and (a ship) her masts and sails leaned away from the sun from her middle line. */
+  /* On their own layer, and darker and bluer than the land's shadows: the land's purple, as faint as it is, does not show on dark blue water at all. */
+  const SB=[],wl=mk(1,1),wlx=wl.getContext('2d');
+  function seaShadows(s){if(typeof seaHull!=='function'||!SB.length)return;const t=performance.now(),slx=wlx,k0=cam.hi?S:1,tw=cam.lw*k0,th=cam.lh*k0;if(wl.width!==tw||wl.height!==th){wl.width=tw;wl.height=th;}
+    wlx.setTransform(1,0,0,1,0,0);wlx.globalCompositeOperation='source-over';wlx.clearRect(0,0,tw,th);wlx.setTransform(k0,0,0,k0,0,0);wlx.imageSmoothingEnabled=false;
+    for(const B of SB){const P=seaHull(B,t);if(!P||!P.im||!P.im.width)continue;const{V,im,cy,ox}=P,px=XP(B.x)-ox,py=YP(B.y)-cy;if(px>cam.lw+160||px+im.width<-160||py>cam.lh+160||py+im.height<-160)continue;
+      const l=lieOf(im,s.sx,s.sy,V.big?30:8);slx.drawImage(l.c,px-l.ox,py);   /* her hull: its bottom edge swept along the water, as far as her sides are high */
+      if(V.rig&&typeof stackFrame==='function'){const r=stackFrame(P.N,V.rig,P.ai);if(r&&r.width===im.width){const e=shadowOf(r,cy,s.sx,s.sy,false);slx.drawImage(e.c,px-e.ox,py+cy-1);}}}   /* her masts and sails stand on her middle line: what falls past her side lands on the water */
+    wlx.setTransform(1,0,0,1,0,0);wlx.globalCompositeOperation='source-in';wlx.fillStyle='#020a22';wlx.fillRect(0,0,tw,th);wlx.globalCompositeOperation='source-over';
+    lx.save();lx.globalAlpha=Math.min(.5,s.a*1.15);lx.drawImage(wl,0,0,cam.lw,cam.lh);lx.restore();}
   function shadows(people,occ,objs,s){
     /* ONE layer for every shadow (his note, 9 Dec: two shadows that meet become one, never a darker patch). In smooth-follow mode the layer is at the screen's sharpness, so a person's shadow sits on the same screen pixel as their feet */
     const k0=cam.hi?S:1,tw=cam.lw*k0,th=cam.lh*k0;if(sl.width!==tw||sl.height!==th){sl.width=tw;sl.height=th;}slx.setTransform(1,0,0,1,0,0);slx.clearRect(0,0,tw,th);slx.setTransform(k0,0,0,k0,0,0);slx.imageSmoothingEnabled=false;
@@ -176,7 +188,7 @@
 
   DN.baseOf=baseOf;DN.shadowOf=shadowOf;DN.lieOf=lieOf;DN.stackLie=stackLie;DN.sun=sun;DN.sl=sl;DN.sb=sb;
   /* WHERE (9 Dec, his call: "boss fights and interiors don't need the shadows. just the open maps"): the town, the South, the race track and the lake (and any new place marked out:true). Not the boss arenas, not any room. */
-  const NOT={crabpit:1,blpit:1,bldock:1,forest:1,hollow:1,amethyst:1};   /* the Deep Ocean and its cays: left alone for now (dark water of its own, the boss fights happen out there, and it could not be tested without a boat) */   /* the Forgotten Forest and the Hidden Temple are painted as night already (their own mood): no sun there, and no second night on top */
+  const NOT={crabpit:1,blpit:1,bldock:1,forest:1,hollow:1,amethyst:1};   /* (10 Dec: tried the sun and the night on Amethyst Cay for his "deep seas" ask: she is painted as a dark purple night already, with her own fireflies, so the sun's shadows looked wrong and the night went pitch black. Left out, like the Forest.) */   /* the Deep Ocean and its cays: left alone for now (dark water of its own, the boss fights happen out there, and it could not be tested without a boat) */   /* the Forgotten Forest and the Hidden Temple are painted as night already (their own mood): no sun there, and no second night on top */
   function live(img,people){if(scene!==scenes.town||!people)return null;const m=WL.me;if(!m)return null;
     if(m.loc<0)return img&&img===DAYIMG.ground&&people.length?'town':null;
     if(m.loc<100)return null;const H=hallOf(m.loc);return H&&(H.out||H.k==='lake')&&!NOT[H.k]?H.k:null;}
@@ -261,13 +273,15 @@
     if(m.run){m.x+=(m.left?-1:1)*235*dt;   /* (his note: run quicker; was 150) */if(m.x<cam.x-24||m.x>cam.x+cam.lw+24){CN.drop={x:m.sx+(m.left?12:-12),y:m.sy,pl:m.pl,t};CM.m=null;CM.next=0;return people;}}
     const own=!!SP.creep;return people.concat([{name:own?'creep':'mafia',dir:m.run?(m.left?'left':'right'):(me.x<m.x?'left':'right'),x:m.x,y:m.y,t,phase:3.3,walk:m.run,tint:own?undefined:SHADOW_TINT,noName:true}]);}
   const ds0=drawScene;drawScene=function(people,occ,img,objs){
+    if(!DN.sbw&&typeof seaBoatObjs==='function'){DN.sbw=1;const f=seaBoatObjs;seaBoatObjs=function(out,B){if(B&&SB.length<40)SB.push(B);return f.apply(this,arguments);};}   /* (which boats are on the screen this frame: for their shadows) */
     const pl=live(img,people);if(pl){const first=!DN.pending;if(objs)for(const o of objs)if(o&&o.img&&!o.alphaArt)o.img=bare(o.img);DN.f=now();DN.nk=1-sm(.2,.27,DN.f)+sm(.775,.86,DN.f);DN.pending=true;DN.place=pl;const s=sun(DN.f);if(first){   /* (a place that draws its people in two goes, the lake, gets its shadows with the first) */if(pl==='south'||(pl!=='south'&&CM.m)){   /* (his call, 9 Dec: "lets just make it in the south only"; anywhere else he just goes) */try{people=creep(people,pl);}catch(e){console.warn('daynight creep',e);}}const keep=new Set(people.filter(p=>p.noShadow));for(const p of people)p.sunSh=false;
+      if(s&&pl==='sea'){try{seaShadows(s);}catch(e){console.warn('daynight sea',e);}}
       if(s){try{shadows(people,occ,objs,s);}catch(e){console.warn('daynight shadows',e);}}
       if(s){try{contacts(people,occ,objs,keep,s,false);}catch(e){console.warn('daynight contacts',e);}}
       if(!s||s.a<.43){try{contacts(people,occ,objs,keep,s,true);}catch(e){console.warn('daynight night',e);}}
       try{noteDraw(pl);}catch(e){}
       for(const p of people)if(!keep.has(p))p.noShadow=true;   /* the round black shadow is never drawn here: by day the sun shadow stands in for it, at night the soft one */}}
-    const R=ds0.call(this,people,occ,img,objs);if(pl){try{creepFog();whisper(!!CM.m);}catch(e){}}else if(CM.m){try{const H=WL.me&&hallOf(WL.me.loc);if(!H||H.k!=='south'){CM.m=null;CM.next=0;whisper(false);}}catch(e){}}   /* (walked indoors: he and his sound go) */return R;};
+    SB.length=0;const R=ds0.call(this,people,occ,img,objs);if(pl){try{creepFog();whisper(!!CM.m);}catch(e){}}else if(CM.m){try{const H=WL.me&&hallOf(WL.me.loc);if(!H||H.k!=='south'){CM.m=null;CM.next=0;whisper(false);}}catch(e){}}   /* (walked indoors: he and his sound go) */return R;};
   const dp0=drawProp;drawProp=function(o){if(DN.pending&&DN.nk>.5&&dayMode){dayMode=false;try{return dp0.apply(this,arguments);}finally{dayMode=true;}}return dp0.apply(this,arguments);};   /* at night the lamps and bulbs are his lit ones */
   const pr0=present;present=function(){if(DN.pending){DN.pending=false;try{wash(performance.now());}catch(e){console.warn('daynight wash',e);}}return pr0.apply(this,arguments);};
 
