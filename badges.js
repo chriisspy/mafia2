@@ -18,6 +18,8 @@
   const DEFS = [   // the order they stand in, left to right
     {k: 'b', id: 'blight', name: "Blight's Crest", line: 'defeated Captain Blight', src: 'assets/badges/blight.png'},
     {k: 'g', id: 'glimmerkin', name: 'Glimmerkin Keystone', line: 'finished the Glimmerkin quest', src: 'assets/badges/glimmerkin.png'},
+    {k: 'yh', id: 'ynhelp', name: 'The Open Letter', line: 'set the Postman free', src: 'assets/badges/ynhelp.png'},   // "You're Next" (10 Dec 2026): the Help ending, white
+    {k: 'yk', id: 'ynkill', name: 'The Black Letter', line: 'became the Postman', src: 'assets/badges/ynkill.png'},   // the Kill ending, black (one ending per account, so never both)
   ];
   const PX = 12, V = typeof BUILD !== 'undefined' ? '?v=' + BUILD : '';   // over the head: the 12 x 12 art
   const IMG = {}; for (const d of DEFS) { const i = new Image(); i.src = d.src.replace('.png', '-s.png') + V; IMG[d.k] = i; }
@@ -37,7 +39,8 @@
   function mineFlags() {
     if (isLab() && LABB.me) return LABB.me;
     const o = {}; if (typeof QUEST !== 'undefined' && (QUEST.s | 0) >= 7) o.g = 1; if (typeof PQ !== 'undefined' && (PQ.s | 0) >= 14) o.b = 1;
-    const c = CARD[myUid()]; if (c) { if (c.g) o.g = 1; if (c.b) o.b = 1; }
+    try { if (localStorage.getItem('m2_yn_end') === '1') { const p = localStorage.getItem('m2_yn_pick'); if (p === 'help') o.yh = 1; else if (p === 'kill') o.yk = 1; } } catch (e) {}   // the ending seen on this phone (next.js)
+    const c = CARD[myUid()]; if (c) { if (c.g) o.g = 1; if (c.b) o.b = 1; if (c.yh) o.yh = 1; if (c.yk) o.yk = 1; }
     return o;
   }
   const hidden = () => isLab() ? !!LABB.hide : BH != null ? !!BH : !!(CARD[myUid()] && CARD[myUid()].h);
@@ -143,7 +146,7 @@ img.bdg{width:24px;height:24px;image-rendering:pixelated;vertical-align:middle;f
   /* ---------- the lab ---------- */
   window.badgesLab = k => {
     if (!isLab()) { if (typeof toast === 'function') toast('Only in the lab on this computer'); return; }
-    if (k === 'both') LABB.me = {b: 1, g: 1}; else if (k === 'blight') LABB.me = {b: 1}; else if (k === 'glim') LABB.me = {g: 1}; else if (k === 'none') LABB.me = {};
+    if (k === 'both') LABB.me = {b: 1, g: 1}; else if (k === 'blight') LABB.me = {b: 1}; else if (k === 'glim') LABB.me = {g: 1}; else if (k === 'white') LABB.me = {b: 1, g: 1, yh: 1}; else if (k === 'black') LABB.me = {b: 1, g: 1, yk: 1}; else if (k === 'none') LABB.me = {};
     else if (k === 'others') { LABB.others = {}; const P = (typeof PEOPLE !== 'undefined' ? PEOPLE : []).slice(1).map(p => p.n); [...P, 'mrmafia', 'lily_x', 'big_tom', 'sunnyd', 'ava_k', 'benji', 'noodle', 'the_don'].forEach((n, i) => { LABB.others[n] = [{b: 1, g: 1}, {g: 1}, {b: 1}, {}][i % 4]; }); }
     else if (k === 'othersHidden') { for (const n in LABB.others || {}) LABB.others[n] = Object.assign({}, LABB.others[n], {h: 1}); }   // as if they all switched theirs off
     else if (k === 'clear') LABB = {};

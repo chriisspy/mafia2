@@ -136,7 +136,7 @@
   head.querySelector('b').textContent = 'COLLECTION';   // (8 Dec 2026, his call: the title reads COLLECTION)
   head.querySelector('#collX').insertAdjacentHTML('beforebegin', `<span class="invWal"><i data-ic="aCoin" data-s="2" data-c="solo"></i><span class="coinN">0</span><span id="invCry"></span></span>`);
   { const i = head.querySelector('.invWal i'); if (i && typeof ic === 'function') i.outerHTML = ic('aCoin', 2, 'solo'); }
-  head.insertAdjacentHTML('afterend', `<div id="invTabs"><button class="btn" data-t="bag">${ic('bag', 2, 'solo')}Backpack</button><button class="btn" data-t="own">${ic('hanger', 2, 'solo')}Owned</button></div>
+  head.insertAdjacentHTML('afterend', `<div id="invTabs"><button class="btn" data-t="bag">${ic('bag', 2, 'solo')}Backpack</button><button class="btn" data-t="own">${ic('hanger', 2, 'solo')}Owned</button><button class="btn" data-t="qst" id="invQstT" title="Quest items" aria-label="Quest items"></button></div>
 <div id="invBag"><div id="invMe"><div id="invWho"><b id="invName"></b><div id="invBdgRow"><div id="invBadges"></div><button class="btn dark" id="invBdgT">Show badges<b></b></button></div></div>
 <div id="invStage" role="button" tabindex="0" aria-label="Outfits"><canvas id="invCv" width="40" height="48"></canvas></div></div>
 <div id="invRight"><div id="invGrid"></div><button class="btn go" id="invUp"></button></div>
@@ -147,8 +147,9 @@
      file adds to the window later), the two pop-ups over all of it */
   head.appendChild($('#invTabs'));
   const OWN = document.createElement('div'); OWN.id = 'invOwn'; $('#invBag').after(OWN);
+  const QST = document.createElement('div'); QST.id = 'invQst'; OWN.after(QST);
   MD.appendChild($('#invPop')); MD.appendChild($('#invPick'));
-  const KEEPS = new Set(['invBag', 'invOwn', 'invPop', 'invPick']);
+  const KEEPS = new Set(['invBag', 'invOwn', 'invQst', 'invPop', 'invPick']);
   const tidy = () => { for (const c of [...MD.children]) if (!c.classList.contains('mhead') && !KEEPS.has(c.id)) OWN.appendChild(c); };
   tidy(); new MutationObserver(tidy).observe(MD, {childList: true});
   // a soft edge at the bottom while there is more below (none once you reach the end)
@@ -157,8 +158,52 @@
   const moreAll = () => ['invBag', 'invOwn', 'invRight'].forEach(id => more($('#' + id)));
 
   new MutationObserver(() => { if (!MD.classList.contains('on') && MD.classList.contains('invWas')) MD.classList.remove('invWas'); }).observe(MD, {attributes: true, attributeFilter: ['class']});
-  function tab(t) { I.tab = t === 'own' ? 'own' : 'bag'; MD.classList.toggle('invBagOn', I.tab === 'bag'); document.querySelectorAll('#invTabs .btn').forEach(b => b.classList.toggle('sel', b.dataset.t === I.tab));
-    if (I.tab === 'own') ownPaint(); else { I.sig = ''; paint(); } }
+  function tab(t) { I.tab = t === 'own' ? 'own' : t === 'qst' ? 'qst' : 'bag'; MD.classList.toggle('invBagOn', I.tab === 'bag'); MD.classList.toggle('invQstOn', I.tab === 'qst'); document.querySelectorAll('#invTabs .btn').forEach(b => b.classList.toggle('sel', b.dataset.t === I.tab));
+    if (I.tab === 'own') ownPaint(); else if (I.tab === 'qst') qstPaint(); else { I.sig = ''; paint(); } }
+  /* QUEST ITEMS (9 Dec 2026, his ask: "whatever quest/world items you collect or pick up can go into your collection in quest items. make the quest
+     items button be the quest button icon"): a third tab, its button the Quest button's own art (assets/pirate/quest-btn.png, pressed while it is open).
+     In it: every quest or world thing you hold, tap one to look at it again. Two sources:
+       the pirate quest's own things (pirate.js PQ_ITEMS: riddle, Seeing Stone, Blight's island, fog chart, lantern, ghost crew, harpoon gun), held or not by the quest's own state;
+       the Glimmerkin hunt's (Moon Snips, Moonmoss, the torn map, Glow Bait, the four Keystones), from the hunt's own step and flags (QUEST);
+       anything another file hands over: questItemDef(id, {name, img (address or canvas), view}) says what it is, questItemGive(id) puts it in, questItemHas(id).
+     WHERE IT IS KEPT (his call the same day: "save the quest items on the server. i want all quest items old or new to be in that collection"): every
+     quest's own things come from that quest's step, which the server already keeps, so old ones show at once on any phone. A handed-over thing goes
+     to the wallet (op qiGive -> kit.qi, functions/inv.js; only ids the server knows) and comes back with the wallet. It is also kept on this device
+     (m2_qitems) so it shows at once and in the lab; whatever was only on this device is sent up the next time the wallet arrives. */
+  const QD = {}; let QH = []; try { QH = JSON.parse(localStorage.getItem('m2_qitems') || '[]') || []; } catch (e) {}
+  window.questItemDef = (id, d) => { QD[id] = d; if (I.tab === 'qst' && MD.classList.contains('on')) qstPaint(); };
+  window.questItemHas = id => QH.includes(id);
+  const qSave = () => { try { localStorage.setItem('m2_qitems', JSON.stringify(QH)); } catch (e) {} if (I.tab === 'qst' && MD.classList.contains('on')) qstPaint(); };
+  let QSRV = null; const qUp = id => { if (isLab() || typeof srv !== 'function' || (QSRV && QSRV.includes(id))) return; srv('qiGive', {id}).then(r => { if (r && Array.isArray(r.qi)) QSRV = r.qi; }, () => {}); };
+  window.questItemLabSet = ids => { if (!isLab()) return; QH = ids.slice(); qSave(); };   // the lab only (10 Dec, the GRAVE test menu in next.js): what you hold, set outright
+  window.questItemGive = id => { const had = QH.includes(id); if (!had) { QH.push(id); qSave(); } qUp(id); return !had; };
+  { const wa2 = walletApply; walletApply = function (w) { wa2(w); try { if (isLab()) return; const q = w && w.kit && w.kit.qi; QSRV = Array.isArray(q) ? q.slice() : []; let ch = false;
+        for (const id of QSRV) if (!QH.includes(id)) { QH.push(id); ch = true; } if (ch) qSave(); for (const id of QH) if (!QSRV.includes(id)) qUp(id); } catch (e) {} }; }
+  function qstList() { const out = [];
+    try { if (typeof PQ !== 'undefined' && typeof PQ_ITEMS !== 'undefined' && PQ.s >= 1) { const s = PQ.s | 0;
+        for (const [k, ok] of [['note', true], ['stone', s >= 5], ['skull', s >= 7], ['chart', true], ['lantern', true], ['ghost', true], ['harpoon', true]]) { if (!ok) continue; let it = null; try { it = PQ_ITEMS[k](); } catch (e) {} if (it) out.push(it); } } } catch (e) {}
+    try { if (typeof QUEST !== 'undefined' && QUEST.s >= 1) { const s = QUEST.s | 0, G = v => { try { return v(); } catch (e) { return null; } };
+        const L = [[s >= 2, 'Moon Snips', () => SNIPS_ICON], [s >= 3, 'Moonmoss', () => MOSS_ICON], [s >= 4, 'Torn map', () => MAP_ICON], [s >= 4, 'Glow Bait', () => BAIT_ICON],
+          [QUEST.moon, 'Moon Keystone', () => ksImg('moon')], [QUEST.fang, 'Fang Keystone', () => ksImg('fang')], [QUEST.hearth, 'Hearth Keystone', () => ksImg('hearth')], [QUEST.ember, 'Ember Keystone', () => ksImg('ember')]];
+        for (const [ok, name, ic] of L) { if (!ok) continue; const cv = G(ic); out.push({name, cv: cv && cv.width ? cv : null}); } } } catch (e) {}
+    for (const id of QH) if (QD[id]) out.push(QD[id]);
+    return out; }
+  function qstPaint() { QST.innerHTML = ''; const g = document.createElement('div'); g.className = 'qgrid'; QST.appendChild(g);
+    for (const it of qstList()) { const b = document.createElement(it.view ? 'button' : 'div'); b.className = (it.view ? 'btn dark ' : '') + 'qit'; const src = it.cv || it.img;
+      if (src && src.width) { const c = document.createElement('canvas'), sc = it.sc || (Math.max(src.width, src.height) <= 32 ? 2 : 1); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); c.style.width = src.width * sc + 'px'; c.style.height = src.height * sc + 'px'; b.appendChild(c); }
+      else if (typeof src === 'string') { const im = new Image(); im.onload = () => { im.style.width = im.naturalWidth * 2 + 'px'; im.style.height = im.naturalHeight * 2 + 'px'; }; im.src = src; b.appendChild(im); }
+      const t = document.createElement('span'); t.textContent = it.name; b.appendChild(t);
+      if (it.view) b.onclick = () => { sfx('click'); MD.classList.remove('on'); it.view(); };
+      g.appendChild(b); } }
+  { const qs = document.createElement('style'), qa = 'assets/pirate/quest-btn.png?v=' + (typeof av === 'function' ? av('assets/pirate/quest-btn.png') : BUILD);
+    qs.textContent = `#invTabs#invTabs{grid-template-columns:1fr 1fr 40px}
+#collModal #invTabs #invQstT#invQstT{min-height:0;width:32px;height:32px;padding:0!important;margin:auto;border:0!important;background:url(${qa}) 0 0/32px 64px no-repeat!important;clip-path:none!important;box-shadow:none!important;image-rendering:pixelated;transform:none!important}
+#collModal #invTabs #invQstT#invQstT.sel{background-position:0 -32px!important}
+#invQst{display:none;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:2px 2px 8px}
+#collModal.invQstOn #invQst{display:block}#collModal.invQstOn #invOwn{display:none!important}
+#invQst .qgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+#invQst .qit{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:84px;margin:0;padding:8px 4px 10px;background-color:#2a2346;border-radius:6px;color:#fff;font-size:13px;text-align:center}
+#invQst .qit canvas,#invQst .qit img{image-rendering:pixelated;flex:none}`; document.head.appendChild(qs); }
   $('#invTabs').addEventListener('click', e => { const b = e.target.closest('.btn'); if (!b) return; sfx('click'); tab(b.dataset.t); });
   { const oc = openColl; openColl = function (t) { const r = oc.apply(this, arguments); if (!MD.classList.contains('invWas')) { I.ang = 0; I.to = null; }   // opened afresh: you face the front
       if (!MD.classList.contains('invWas')) { $('#invBag').scrollTop = 0; OWN.scrollTop = 0; const r = $('#invRight'); if (r) r.scrollTop = 0; }   // opened afresh: both tabs from the top

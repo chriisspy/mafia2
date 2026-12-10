@@ -132,6 +132,7 @@ const FISH_JUNK=[8,5,3];
 const FISH_KOI=[20,35,55],FISH_NIGHT=[18,6];
 const LABF=(()=>{try{return JSON.parse(localStorage.getItem('m2lab_fish')||'null')||{};}catch(e){return{};}})();   /* the local test lab's own fishing (fishLocal below) */
 function fishNight(){if(typeof LABLOCAL!=='undefined'&&LABLOCAL&&LABF.night!=null)return!!LABF.night;   /* the lab only: LABF.night = 1 / 0 sets the clock */
+  if(window.gameClock)try{return!!gameClock().night;}catch(e){}   /* (10 Dec) night is the GAME clock's night now (daynight.js; the server checks the same clock, functions/index.js gameF) */
   let h=new Date().getHours();try{h=+new Intl.DateTimeFormat('en-GB',{timeZone:'Australia/Sydney',hour:'2-digit',hour12:false}).format(new Date())%24;}catch(e){}return h>=FISH_NIGHT[0]||h<FISH_NIGHT[1];}
 const glimLab=()=>typeof LABLOCAL!=='undefined'&&LABLOCAL&&typeof LABM!=='undefined';
 function glimN(){return glimLab()?LABM.gb|0:KIT.gb|0;}   /* how many Glimmer Bait you hold (the lab keeps its own beside the lab's mine: LABM.gb) */

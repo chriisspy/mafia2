@@ -202,6 +202,11 @@ const L = lv => W().mn.L['l' + lv];
     const day = Math.round(86400000 / MR.stoneRegrowMs + 86400000 / MR.wallRegrowMs); ok(day > 3 * 300, 'rate: one level alone grows back ' + day + ' breaks a day (Break 300 rocks needs 300)');
     ok((W().kit.stone | 0) > st0, 'stone: the stone is paid into the kit'); }
 
+  /* the crystal log (10 Dec): a wallet write that changes kit.cry leaves a line in crylog/{uid}; one that does not, leaves none */
+  { const w = W(); w.kit.cry = 7; setAt('wallet/' + UID, w); setAt('crylog', null); const r = await act('mcry', { n: 3 }); await new Promise(z => setTimeout(z, 5));
+    const L = Object.values(getAt('crylog/' + UID) || {}); eq([r.cry, L.length, L[0] && L[0].op, L[0] && L[0].d, L[0] && L[0].a, L[0] && L[0].id], [4, 1, 'mcry', -3, 4, '3'], 'crylog: trading 3 crystals leaves one line');
+    await act('tkSync', {}); await new Promise(z => setTimeout(z, 5)); eq(Object.keys(getAt('crylog/' + UID) || {}).length, 1, 'crylog: a write that moves no crystals leaves none'); }
+
   Date.now = realNow;
   console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -92,9 +92,15 @@ function take(w, d, bad) {
   K.bag = bag.filter((b, i) => !idx.has(i)); return { k, n, f: go.map(q => q[0]) }; }
 const num = (v, lo, hi) => { const n = Math.round(+v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : null; };
 
+const QI = ['creepnote', 'yndiary', 'ynribbon', 'ynring', 'ynlamp'];   // the world pick-ups the Quest items tab keeps (inv.js on the phone: questItemGive)
 module.exports = {
   START, STEP, UPG, MAX, STACK, FISH, FULL, DROP_MS, DROP_MAX, lvl, slots, count, used, limit, fits, over, room, anyFish, layout, NEED, need, prune, take,
   ops: ({ tx, bad, spend }) => ({
+    // QUEST ITEMS (9 Dec 2026, his call: "save the quest items on the server"): a world thing you picked up that no quest's own step already records
+    // (the creepy man's note). Kept on the wallet (kit.qi, a list of ids), so it follows the account. Only ids on QI are taken. A quest's own things
+    // (the riddle, the Seeing Stone, the Keystones ...) are NOT here: the phone works those out from the quest's step, which the server already keeps.
+    qiGive: (uid, d) => tx(uid, w => { const id = String((d && d.id) || ''); if (!QI.includes(id)) bad('Unknown item.');
+      const a = Array.isArray(w.kit.qi) ? w.kit.qi : (w.kit.qi = []); if (!a.includes(id)) a.push(id); return { qi: a }; }),
     // one more row of slots (+STEP), for coins (his prices). The most there is: MAX.
     invUp: (uid) => tx(uid, w => { const i = lvl(w); if (i >= UPG.length) bad('Your backpack is as big as it gets.'); spend(w, UPG[i]); w.kit.iu = i + 1;
       return { iu: i + 1, slots: slots(w), c: w.c }; }),

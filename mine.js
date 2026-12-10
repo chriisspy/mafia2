@@ -142,7 +142,7 @@ async function mop(op, d) {
 }
 async function mop0(op, d) {
   if ((typeof LABLOCAL !== 'undefined' && LABLOCAL) || GOLD.local) return mineLocal(op, d);
-  try { return await srv(op, d); } catch (e) { if (/Unknown action/i.test(String(e && e.message))) return mineLocal(op, d); throw e; }
+  try { return await srv(op, d); } catch (e) { throw e; }   // (10 Dec 2026, his call) the live game NEVER falls back to this phone's own pretend numbers any more: a mine action the server does not know is an error. (Crystals mined in that mode were gone on the next reload.) Only the lab on this computer uses mineLocal
 }
 /* (8 Dec 2026) THE LAB'S CLOCK for the mine that stays the same: LABM.regrowMs = 10000 grows gold back every 10 s instead of 2 min,
    LABM.cryTickMs the same for the crystal rolls, LABM.stoneRegrowMs / LABM.wallRegrowMs for stone and walls, mineWarp(ms) moves the lab's mine clock on (mineWarp(7 * 864e5) = next week's layout). */

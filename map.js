@@ -61,6 +61,7 @@
   padding:calc(12px + env(safe-area-inset-top)) calc(12px + var(--sr,0px)) calc(10px + env(safe-area-inset-bottom)) calc(12px + var(--sl,0px));background:#1c1538}
 #tmapModal.on{display:flex;flex-direction:column}
 #tmapModal .mhd{display:flex;justify-content:space-between;align-items:center;flex:none;margin-bottom:8px}
+#tmapClock{margin-left:auto;margin-right:10px;font:700 22px 'Pixelify Sans';letter-spacing:1px;color:#fff;text-shadow:0 2px 0 #0f0b1e}#tmapClock.night{color:#9fb4ff}
 #tmapModal .mhd b{font:700 22px 'Pixelify Sans';letter-spacing:1px;color:#ffd25e;text-shadow:0 2px 0 #0f0b1e}
 #tmapX{width:40px;height:40px;padding:0;display:flex;align-items:center;justify-content:center}
 #tmapScroll{flex:1;min-height:0;overflow:auto;border:3px solid #0f0b1e;border-radius:6px;background:#0c0919;scrollbar-width:none}
@@ -82,7 +83,7 @@
   document.head.appendChild(st);
 
   const ref = $('#beerModal'), d = document.createElement('div'); d.className = 'modal'; d.id = 'tmapModal';
-  d.innerHTML = `<div class="mhd"><b id="tmapT">MAP</b><button class="btn dark" id="tmapX">${ic('cross', 2, 'solo')}</button></div>
+  d.innerHTML = `<div class="mhd"><b id="tmapT">MAP</b><span id="tmapClock"></span><button class="btn dark" id="tmapX">${ic('cross', 2, 'solo')}</button></div>
 <div id="tmapScroll"><div id="tmapIn"><canvas id="tmapCv" width="8" height="8"></canvas></div></div><div id="tmapInfo"></div>`;
   ref.parentNode.insertBefore(d, ref);
   const TM = {which: 'town', W: 1, H: 1, ox: 0, list: [], sel: null};
@@ -117,7 +118,10 @@
     document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on'));
     $('#tmapT').textContent = TM.which === 'south' ? 'THE SOUTH' : 'THE TOWN'; TM.sel = null; $('#tmapInfo').classList.remove('on'); $('#tmapInfo').innerHTML = '';
     try { paint(); TM.list = PLACES[TM.which](); } catch (e) { console.error(e); TM.list = []; }
-    d.classList.add('on'); layout(); sfx('click'); };
+    d.classList.add('on'); layout(); sfx('click'); tick(); };
+  /* (9 Dec) THE TIME ON THE MAP (his ask: "allow players to see the time when they open the map"): the game clock, daynight.js */
+  function tick() { const el = $('#tmapClock'); if (!el || !window.gameClock) return; const c = gameClock(); el.textContent = c.text; el.classList.toggle('night', c.night); }
+  setInterval(() => { if (d.classList.contains('on')) tick(); }, 500);
   window.tmapShut = () => { d.classList.remove('on'); sfx('close'); };
   $('#tmapX').onclick = tmapShut;
   const b = $('#townMap'); if (b) b.onclick = tmapOpen;

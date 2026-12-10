@@ -31,11 +31,12 @@ const swSave = () => { try { localStorage.setItem('m2lab_shipw', JSON.stringify(
 
 /* ---------- the server (functions/shipw.js), or this computer standing in for it in the lab ---------- */
 function swLocal(op, d) { const bad = m => { throw new Error(m); };
-  if (op === 'swPick') { if (swS() < 14) bad('Not yet.'); const k = d && d.k; if (k !== 'tide' && k !== 'reck') bad('No such ship.'); BTL.pick = k; swSave(); return {pick: k}; }
+  if (op === 'swPick') { if (swS() < 14) bad('Not yet.'); const k = d && d.k; if (k !== 'tide' && k !== 'reck' && !(k === 'dead' && swDead())) bad('No such ship.'); BTL.pick = k; swSave(); return {pick: k}; }
   bad('Unknown action.'); }
 const swOp = (op, d) => swLab() ? Promise.resolve().then(() => swLocal(op, d || {})) : srv(op, d);
-{ const wa = walletApply; walletApply = function (w) { wa(w); if (swLab()) return; const p = w && w.shipw && w.shipw.pick; BTD.pick = p === 'tide' || p === 'reck' ? p : null; }; }
-const swPick = () => swLab() ? (BTL.pick || null) : BTD.pick;
+{ const wa = walletApply; walletApply = function (w) { wa(w); if (swLab()) return; const p = w && w.shipw && w.shipw.pick; BTD.pick = p === 'tide' || p === 'reck' || p === 'dead' ? p : null; }; }
+const swDead = () => typeof dlOwn === 'function' && !!dlOwn();   /* (10 Dec) The Dead Letter (deadletter.js) is a third ship Pete can keep at the Key, for those who own her */
+const swPick = () => { const p = swLab() ? (BTL.pick || null) : BTD.pick; return p === 'dead' && !swDead() ? null : p; };
 
 /* ---------- start: one small json; she goes into VES now (so every phone gives her the same number), her pictures wait until she is near ---------- */
 function shipwLoad() { if (typeof OC === 'undefined' || !OC.J || typeof VES === 'undefined' || !VES.blight) return Promise.resolve();
@@ -141,7 +142,8 @@ function swPlace() { const B = BTD.ship; if (!B || !OC.J) return; const s = swS(
   if (s < 12 || !(window.rotSpot && rotSpot('dock'))) { if (F.includes(B)) F.splice(F.indexOf(B), 1); return; }
   if (OC.sail && OC.boat === B) return;   // (you are sailing her)
   const pick = s >= 14 ? swPick() : null, key = typeof KRA !== 'undefined' && KRA.big >= 0 ? KRA.big : -1;
-  if (pick === 'tide' && key >= 0) { seaMoorBoat(key, B); if (R && F.includes(R) && !(OC.sail && OC.boat === R)) { F.splice(F.indexOf(R), 1); if (OC.boat === R) OC.boat = OC.mine; } }   // she is at the Key; The Reckoning in Pete's yard
+  if (pick === 'dead' && key >= 0) { const i = swDockMoor(); if (i >= 0) seaMoorBoat(i, B); if (R && F.includes(R) && !(OC.sail && OC.boat === R)) { F.splice(F.indexOf(R), 1); if (OC.boat === R) OC.boat = OC.mine; } }   // The Dead Letter has the Key: The Black Tide at Rot Island, The Reckoning in the yard
+  else if (pick === 'tide' && key >= 0) { seaMoorBoat(key, B); if (R && F.includes(R) && !(OC.sail && OC.boat === R)) { F.splice(F.indexOf(R), 1); if (OC.boat === R) OC.boat = OC.mine; } }   // she is at the Key; The Reckoning in Pete's yard
   else { const i = swDockMoor(); if (i >= 0) seaMoorBoat(i, B); if (pick === 'reck' && R && !F.includes(R) && typeof krMoorShip === 'function') { F.push(R); krMoorShip(); } }
   B.lock = s < 14; if (!F.includes(B)) F.push(B); }
 
@@ -189,13 +191,13 @@ function swReckShot(ai) { if (typeof PQ === 'undefined' || !PQ.ship) return Prom
     if (!h) return null; const c = mk(h.width, h.height), x = c.getContext('2d'); x.drawImage(h, 0, 0); if (w) x.drawImage(w, 0, 0); if (r) x.drawImage(r, 0, 0); return swCrop(c); };
   if (IMG['stack/pq_ship']) return Promise.resolve(go()); if (window.pqArt) pqArt(); return (PQ.art || Promise.resolve()).then(go, () => null); }
 function swPickOpen() { document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); const box = $('#swCards'); box.innerHTML = ''; const cur = swPick() || 'reck';
-  for (const [k, name] of [['reck', 'The Reckoning'], ['tide', BT_NAME]]) { const b = document.createElement('button'); b.className = k === cur ? 'on' : ''; b.dataset.k = k; b.innerHTML = `<span>${name}</span>`; box.appendChild(b);
-    (k === 'tide' ? swTideShot(9) : swReckShot(9)).then(c => { if (c) b.insertBefore(c, b.firstChild); }).catch(() => {});
+  for (const [k, name] of [['reck', 'The Reckoning'], ['tide', BT_NAME], ...(swDead() ? [['dead', 'The Dead Letter']] : [])]) { const b = document.createElement('button'); b.className = k === cur ? 'on' : ''; b.dataset.k = k; b.innerHTML = `<span>${name}</span>`; box.appendChild(b);
+    (k === 'dead' ? dlPic(9).then(c => c && swCrop(c)) : k === 'tide' ? swTideShot(9) : swReckShot(9)).then(c => { if (c) b.insertBefore(c, b.firstChild); }).catch(() => {});
     b.onclick = () => swChoose(k); }
   $('#swPick').classList.add('on'); sfx('pq_note'); }
 function swChoose(k) { const d = $('#swPick'); if (k === (swPick() || 'reck')) { d.classList.remove('on'); return; }
   swOp('swPick', {k}).then(r => { if (!swLab()) BTD.pick = r.pick; d.classList.remove('on'); const xf = $('#xfade'); xf.classList.add('on'); sfx('pq_creak');
-    setTimeout(() => { swPlace(); setTimeout(() => xf.classList.remove('on'), 120); }, 320); }, e => toast(e.message)); }
+    setTimeout(() => { swPlace(); if (typeof dlPlace === 'function') dlPlace(true); setTimeout(() => xf.classList.remove('on'), 120); }, 320); }, e => toast(e.message)); }
 
 /* ---------- for the other modules ---------- */
 // loot.js: the YOU GOT card's picture
@@ -224,3 +226,5 @@ window.shipwLab = k => { if (!swLab()) { toast('Only in the lab on this computer
 if (typeof LAB !== 'undefined' && LAB) { const add = () => { const g = document.querySelector('#seaLabModal .slg'); if (!g) return false;
     for (const [n, k] of [['Black Tide: moored at Rot', 'rot'], ['Black Tide: yours', 'yours'], ['Black Tide: picker', 'picker']]) { const b = document.createElement('button'); b.className = 'btn dark'; b.textContent = n; b.onclick = () => { try { shipwLab(k); } catch (e) { console.error(e); toast(e.message); } }; g.appendChild(b); } return true; };
   if (!add()) { const iv = setInterval(() => { if (add()) clearInterval(iv); }, 500); } }
+// (10 Dec) The Dead Letter (deadletter.js) loads right after her, so 'dead' comes after 'tide' in VES_IDS on every phone
+{ const sl = shipwLoad; window.shipwLoad = () => sl().then(() => typeof addScript === 'function' ? addScript('deadletter.js') : null).then(() => window.deadLoad && deadLoad()).catch(e => console.warn('deadletter', e)); }

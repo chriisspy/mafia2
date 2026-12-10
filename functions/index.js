@@ -38,7 +38,12 @@ const pick = a => a[rnd(a.length)];
 // the day in Sydney, for the daily coins / free spin (everyone playing is in Australia)
 const dayKey = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 // night at the lake: the hours in C.fishNight ([from, to], Sydney), when the Glimmer Bait glows
-const fishNight = () => { const h = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Australia/Sydney', hour: '2-digit', hour12: false }).format(new Date()) % 24; return h >= C.fishNight[0] || h < C.fishNight[1]; };
+// (9 Dec) THE GAME CLOCK: one day = 48 real minutes (2880 s), the same sum as the game's daynight.js, so the sky a player sees and this check agree.
+// A little slack at dusk and dawn (0.01 of a day, about half a minute) so a cast sent right on the edge is not refused.
+const gameF = () => ((Date.now() / 1000) % 2880) / 2880;
+const gSm = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+const gNight = f => (1 - gSm(.2, .27, f) + gSm(.775, .86, f)) > .5;
+const fishNight = () => { const f = gameF(); return gNight(f) || gNight((f + .01) % 1) || gNight((f + .99) % 1); };
 const ALL_IDS = new Set([...C.skins.map(s => s.id), ...C.rooms.map(r => r.id), ...C.ckItems.map(c => c.id)]);
 // SECRET (26 Nov 2026): the rarity above Mythic. Only the Glimmerkin hunt gives these (functions/quest.js qking): never a case, the wheel, the lab button or a market stall
 const SECRET = new Set([...C.skins, ...C.rooms].filter(s => s.rar === 'secret').map(s => s.id));
@@ -67,15 +72,22 @@ function rollRar(odds) { let r = Math.random(), rar = Object.keys(odds)[0]; for 
 // seen yet (the phone shows it, coinpop.js); 2 = seen (op compSeen). Add a line here to give someone coins back; an id is paid once ever.
 const COMPS = { yuwIdCzNuAamWfwb9MtiZwQxoKK2: [{ id: 'slots1', amt: 3000 }] };   // anthony: the slot button looked broken (7 Dec)
 function compPay(w, uid) { const L = COMPS[uid]; if (!L) return; w.cmp = w.cmp || {}; for (const k of L) if (!w.cmp[k.id]) { w.c = (w.c | 0) + k.amt; w.cmp[k.id] = 1; } }
+// THE CRYSTAL LOG (10 Dec 2026, his call, after a friend's 30 crystals were gone and nothing could say where): every time a wallet write changes
+// kit.cry, one line goes to crylog/{uid}: when, which op, how many (d, + or -), how many were left (a), and what was asked for (id). Nobody can read
+// it but him (no rule for it = closed; the admin SDK writes it). Every crystal change in the game goes through tx(), so nothing is missed.
+// Read one player's:  firebase database:get /crylog/<uid> --project mafia2-c0146   (the uid: /usernames/<name>)
+const cryLog = (uid, ctx, y0, y1) => { const d = (ctx && ctx.d) || {}, id = d.id != null ? d.id : d.k != null ? d.k : d.n != null ? d.n : null;
+  const row = { t: Date.now(), op: String((ctx && ctx.op) || '?').slice(0, 24), d: y1 - y0, a: y1 }; if (id != null) row.id = String(id).slice(0, 40);
+  try { return Promise.resolve(db.ref('crylog/' + uid).push(row)).catch(() => {}); } catch (e) { return null; } };   // the log must never break a wallet write
 // the wallet changes in one transaction: fn(w) changes it and returns what the phone needs to know
 let KEEP = null;   // set once the ops are assembled (below)
 async function tx(uid, fn) {
-  let out, err, c0 = 0, c1 = 0, did = false; const ctx = ALS.getStore();
+  let out, err, c0 = 0, c1 = 0, y0 = 0, y1 = 0, did = false; const ctx = ALS.getStore();
   const res = await db.ref('wallet/' + uid).transaction(cur => {
-    err = null; c0 = c1 = 0;
+    err = null; c0 = c1 = 0; y0 = y1 = 0;
     if (cur === null) return { probe: 1 };   // nothing cached yet: this guess never sticks (the wallet exists), the database answers with the real one
     try { const w = norm(cur); compPay(w, uid); c0 = w.c | 0;   /* (7 Dec) a one-time make-good, before c0: never counted as earned */ INV.prune(w);   /* (7 Dec) dropped things older than 10 minutes are gone (functions/inv.js DROP) */ if (ctx && ctx.uid === uid) INV.need(w, ctx.op, ctx.d, bad);   /* the backpack: an op that could give more than fits is refused before it rolls (functions/inv.js NEED) */
-      out = fn(w); c1 = w.c | 0; did = false;
+      y0 = (w.kit && w.kit.cry) | 0; out = fn(w); c1 = w.c | 0; y1 = (w.kit && w.kit.cry) | 0; did = false;
       if (ctx && !ctx.bumped && KEEP) { KEEP.bump(w, uid, ctx.op, ctx.d, out, c1 - c0); did = true; }   // the daily tasks count the op in this same write (functions/keep.js), once an op
       w.ts = Date.now(); delete w.probe; return w; }
     catch (e) { err = e; return; }   // abort: nothing changes
@@ -83,6 +95,7 @@ async function tx(uid, fn) {
   if (err) throw err;
   if (!res.committed) bad('Try again.');
   if (did) ctx.bumped = true;
+  if (y1 !== y0) cryLog(uid, ctx, y0, y1);
   if (ctx && EARN.has(ctx.op) && c1 !== c0) { const n = c1 - c0 - ((out && out[NOLB]) | 0); if (n) await BOARD.earn(uid, n).catch(() => {}); }   // the leaderboard's "coins earned this month"
   return out;
 }
@@ -460,7 +473,9 @@ Object.assign(OPS, require('./rot.js')({ tx, bad }));   // ROT ISLAND (2 Dec 202
 Object.assign(OPS, require('./blight.js')({ tx, bad, flag }));   // THE BLIGHT BOSS (2 Dec 2026, batch 6): functions/blight.js
 Object.assign(OPS, require('./shipw.js')({ tx, bad }));   // THE BLACK TIDE (batch 6): swPick (functions/shipw.js)
 Object.assign(OPS, require('./pqrewards.js').ops({ tx, bad }));   // THE QUEST REWARDS (batch 6): pqLoot safety net (functions/pqrewards.js)
-Object.assign(OPS, require('./haunt.js')({ db, tx, bad, flag }));   // HAUNT, the Ghost Pirate's power (3 Dec 2026): hauntGo, hauntEnd (functions/haunt.js)
+Object.assign(OPS, require('./haunt.js')({ db, tx, bad, flag }));
+Object.assign(OPS, require('./yn.js')({ tx, bad, flag, dayKey }));   // THE "YOU'RE NEXT" QUEST (10 Dec 2026): ynPick, ynStart, ynWin (functions/yn.js)
+// (the line above it:) HAUNT, the Ghost Pirate's power (3 Dec 2026): hauntGo, hauntEnd (functions/haunt.js)
 // the world leaderboard (27 Nov): coins earned this month, time played, the monthly prize: functions/board.js
 const BOARD = require('./board.js')({ db, bad, tx, C });
 Object.assign(OPS, BOARD.ops);
