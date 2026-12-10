@@ -53,8 +53,8 @@ const L = lv => W().mn.L['l' + lv];
     const MW = Object.assign({}, MR, { resetHours: 0 });   // the old weekly way still works when resetHours is 0
     eq(MG.week(Date.UTC(2026, 11, 6, 12, 59), MW) + 1, MG.week(Date.UTC(2026, 11, 6, 13, 0), MW), 'week: turns at Monday 00:00 Sydney (Sunday 13:00 UTC in summer)');
     eq(MG.week(Date.UTC(2026, 11, 7, 0, 0), MW), MG.week(Date.UTC(2026, 11, 13, 12, 59), MW), 'week: the same all week');
-    eq(MR.resetHours, 4, 'turn: the layout is new every 4 hours');
-    eq(MG.week(Date.UTC(2026, 11, 8, 3, 59), MR) + 1, MG.week(Date.UTC(2026, 11, 8, 4, 0), MR), 'turn: a new one on the 4 hours'); eq(MG.week(Date.UTC(2026, 11, 8, 0, 0), MR), MG.week(Date.UTC(2026, 11, 8, 3, 59), MR), 'turn: the same inside them'); }
+    eq(MR.resetHours, 3, 'turn: the layout is new every 3 hours');
+    eq(MG.week(Date.UTC(2026, 11, 8, 2, 59), MR) + 1, MG.week(Date.UTC(2026, 11, 8, 3, 0), MR), 'turn: a new one on the 3 hours'); eq(MG.week(Date.UTC(2026, 11, 8, 0, 0), MR), MG.week(Date.UTC(2026, 11, 8, 2, 59), MR), 'turn: the same inside them'); }
 
   /* ---------- 1. the same level after you leave and come back ---------- */
   setW({});
@@ -96,7 +96,7 @@ const L = lv => W().mn.L['l' + lv];
   MR.stoneRegrowMs = SRM; MR.wallRegrowMs = WRM;
 
   /* ---------- 4. gold grows back one by one (stone on its own clock) ---------- */
-  { setW({}); NOW = Date.UTC(2026, 11, 8, 2, 0, 0); const kk = (await act('mgo', { lv: 5 })).k, gold = [...kk].map((c, i) => 'grGR'.includes(c) ? i : -1).filter(i => i >= 0), stone = [...kk].map((c, i) => c === 's' ? i : -1).filter(i => i >= 0);
+  { setW({}); NOW = Date.UTC(2026, 11, 8, 0, 0, 0);   /* (11 Dec) was 2:00: this test runs for over an hour and must stay inside one 3-hour layout */ const kk = (await act('mgo', { lv: 5 })).k, gold = [...kk].map((c, i) => 'grGR'.includes(c) ? i : -1).filter(i => i >= 0), stone = [...kk].map((c, i) => c === 's' ? i : -1).filter(i => i >= 0);
     for (const i of gold.concat(stone)) await brk({ i });
     const tLast = NOW; const t0 = L(5).t['s' + gold[0]];
     NOW = t0 + MR.regrowMs - STEP - 1; let v = (await act('mgo', { lv: 5 })).v; eq(v.m[gold[0]], '1', 'regrow: just before 2 min, the first gold is still gone');
@@ -141,8 +141,8 @@ const L = lv => W().mn.L['l' + lv];
   /* ---------- 6. the weekly reset ---------- */
   { setW({}); NOW = Date.UTC(2026, 11, 8, 2, 0, 0); const a = await act('mgo', { lv: 8 }); await brk({ i: 0 }); const s0 = W().mn.s, wk0 = W().mn.wk;
     setAt('wallet/' + UID + '/mn/L/l8/c', { r0: 'u' });   // a ruby found and not broken
-    NOW = Date.UTC(2026, 11, 8, 3, 50); eq((await act('mgo', { lv: 8 })).s, a.s, 'turn: ten minutes before the 4 hours are up, still the same level');
-    NOW = Date.UTC(2026, 11, 8, 3, 59); await act('mgo', { lv: 8 }); NOW = Date.UTC(2026, 11, 8, 4, 0, 30);
+    NOW = Date.UTC(2026, 11, 8, 2, 50); eq((await act('mgo', { lv: 8 })).s, a.s, 'turn: ten minutes before the 3 hours are up, still the same level');
+    NOW = Date.UTC(2026, 11, 8, 2, 59); await act('mgo', { lv: 8 }); NOW = Date.UTC(2026, 11, 8, 3, 0, 30);
     eq((await brk({ i: 1 })).err, 'The mine has shifted. Go up or down a level.', 'week: a break just after midnight on the level you walked into last week: refused (the phone walks in again)');
     const b = await act('mgo', { lv: 8 }); ok(!b.err && W().mn.wk === wk0 + 1 && W().mn.s !== s0, 'week: Monday 00:00 Sydney, a new seed'); ok(b.s !== a.s, '...level 8 is a new level');
     eq(b.v.m, '0'.repeat(24), '...everything in it whole again'); eq(W().kit.cs, 'u', '...and the ruby you had not broken waits for you (kit.cs)');
