@@ -68,7 +68,10 @@ def find_head(fr, ref):
 
 def frames(g):
     raw = np.asarray(Image.open(os.path.join(ART, 'raw', g + '.png')).convert('RGB').resize((4096, 1024), Image.BOX))
-    sh = np.asarray(Image.open(f'assets/npc/{g}.png').convert('RGBA')); x, y, w, h, _ = META[g]['right']; ref = sh[y:y + h, x:x + w]
+    sh = np.asarray(Image.open(f'assets/npc/{g}.png').convert('RGBA')); x, y, w, h, _ = META[g]['right']; ref = sh[y:y + h, x:x + w]; new = None
+    old = os.path.join(ART, f'_{g}-old-skin.png')                    # (11 Dec, his word: "what happened to the lumberjacks details in his face and beard? use this one") the job frames were painted from
+    if os.path.exists(old):                                          # the plainer skin: they are read against THAT one, then every pixel still equal to it takes the new skin's pixel
+        new = ref; sh = np.asarray(Image.open(old).convert('RGBA')); ref = sh[y:y + h, x:x + w]; assert ref.shape == new.shape
     pal = sorted({tuple(int(v) for v in c[:3]) for c in sh.reshape(-1, 4) if c[3] > 0})
     out = []
     for i in range(4):
@@ -77,6 +80,8 @@ def frames(g):
         if n > 1:
             sz = nd.sum(fg, lab, range(1, n + 1)); keep = [k + 1 for k, s in enumerate(sz) if s >= 12]; fg = np.isin(lab, keep)
         a = snap(px, fg, pal); hx, hy = find_head(a, ref)
+        if new is not None:
+            win = a[hy:hy + h, hx:hx + w]; same = (ref[..., 3] > 0) & (win == ref).all(2); win[same] = new[same]; print(g, i, 'took the new skin on', int(same.sum()), 'of', int((ref[..., 3] > 0).sum()))
         top = a[:hy, hx:hx + w]; top[(top[..., :3].min(2) > 170) & (top[..., 3] > 0)] = 0   # a pale crumb sitting on the hat
         ys, xs = np.nonzero(a[..., 3]); x0, x1, y0 = xs.min(), xs.max() + 1, ys.min(); y1 = max(ys.max() + 1, hy + h)
         b = np.zeros((y1 - y0, x1 - x0, 4), np.uint8); b[:a[y0:y1, x0:x1].shape[0]] = a[y0:y1, x0:x1]
