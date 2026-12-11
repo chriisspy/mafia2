@@ -390,6 +390,8 @@ function fishCell(){const F=FISH,n=fishLook(),v=fishSide()?'-side':'',k=fishKey(
 function fishTick(dt,t,m){const F=FISH;F.fr=t;F.t+=dt;F.dip=Math.max(0,F.dip-dt*5);
   if(F.dr&&F.dr.length){for(const d of F.dr){d.vz-=dt*150;d.z+=d.vz*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;}F.dr=F.dr.filter(d=>d.z>0);}   /* (8 Dec) the drops in the air */
   /* the fish: always swimming, whether you are fishing or just standing there */
+  /* (11 Dec, his catch: far from the big ship "no fish pop up") the six fish kept their first homes for good, so out at sea they stayed where you first stood (by the ship). Fish left far behind the box round you go, and new ones come up where you are now. */
+  if(F.P&&F.shad.length){const b=F.P.spawnBox(F.m||m),g=150,n=F.shad.length;F.shad=F.shad.filter(s=>s===F.cand||s===F.hook||s.st!=='swim'||(s.x>b[0]-g&&s.x<b[0]+b[2]+g&&s.y>b[1]-g&&s.y<b[1]+b[3]+g));if(F.shad.length<n)F.spawnT=Math.min(F.spawnT,.2);}
   F.spawnT-=dt;if(F.shad.length<6&&F.spawnT<=0){fishSpawn();F.spawnT=F.shad.length<4?.2:2.5;}
   for(const s of F.shad){s.t+=dt;s.wig+=dt*(s.st==='swim'?5:11);s.born=Math.min(1,s.born+dt*1.5);let sp=s.sp;
     if(s.st==='swim'){if(s.t>3||Math.hypot(s.tx-s.x,s.ty-s.y)<3){const p=fishSpot(s.hx,s.hy,60);if(p){s.tx=p[0];s.ty=p[1];}s.t=0;}}
