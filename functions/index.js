@@ -454,7 +454,7 @@ const OPS = {
 };
 
 // the market + the maker unlock (24 Nov): functions/market.js
-Object.assign(OPS, require('./market')({ db, tx, spend, bad, C }));
+Object.assign(OPS, require('./market')({ db, tx, spend, bad, C, dayKey }));   // (11 Dec) + the NPC keepers (npcBuy) and the old stalls' refund (mkSweep)
 // racing (24 Nov): car parts, the car setup, lap times: functions/race.js
 Object.assign(OPS, require('./race.js')({ tx, spend, bad }));
 // the mine + the Blacksmith (24 Nov): levels, pickaxes, crystals, smelting: functions/mine.js

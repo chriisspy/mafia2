@@ -48,8 +48,8 @@
         items: [[typeof GOLD_ICON !== 'undefined' ? pic(GOLD_ICON.toDataURL()) : '', 'Gold: smelt it at the Blacksmith', ''], [typeof CRY_ICON !== 'undefined' ? pic(CRY_ICON.toDataURL()) : '', 'Crystals: rare, from level 7 down', '']]});
       const xs = S_STALLS.map(s => s[0]), ys = S_STALLS.map(s => s[1]);
       out.push({k: 'market', n: 'MARKET', box: [Math.min(...xs), Math.min(...ys), Math.max(...xs) + 49, Math.max(...ys) + 56],
-        d: 'Eight stalls. Rent one and sell what you own at your own prices, or shop at somebody else\'s.',
-        items: [[ic('aShop', 2, 'solo'), 'Your own stall', coin((typeof STALL_PRICE !== 'undefined' ? STALL_PRICE : 2500).toLocaleString())]]});
+        d: 'Six keepers sell plants, bait, supplies, curios and crystals. New things every day.',
+        items: []});
       out.push({k: 'race', n: 'RACE TRACK', box: [S_RACE.x - 70, S_RACE.y0 - 6, S_RACE.x + 16, S_RACE.y1 + 6], d: 'Take the road out to the right to race.', items: []});
       out.push({k: 'town', n: 'THE TOWN', box: [S_ENTRY.x0 - 30, 0, S_ENTRY.x1 + 30, 40], below: true, d: 'Walk up this road to go back to the town.', items: []});
       return out;
