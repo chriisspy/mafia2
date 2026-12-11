@@ -11,8 +11,11 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); GAME = os.path.dirname(HERE); os.chdir(GAME); sys.path.insert(0, HERE)
 ART = os.path.normpath(os.path.join(GAME, '..', 'mafia2-art', 'npcs'))
 NPCS = [('mabel', 'pinkbob'), ('gus', 'mechanic'), ('wren', 'redcap'), ('otis', 'detective'), ('nell', 'ponytail'), ('barnaby', 'mechanic'),
-        ('pia', 'ponytail'), ('bram', 'mechanic'), ('odette', 'pinkbob'), ('hank', 'mechanic'), ('saffi', 'detective'), ('vesper', 'ponytail'), ('jory', 'redcap'), ('edna', 'pinkbob'), ('dale', 'mechanic'), ('ruth', 'ponytail'), ('toby', 'redcap')]   # (Barnaby was on the Fisherman: he kept the red sunglasses. His catch: "why did you give the seaman glasses?")
+        ('pia', 'ponytail'), ('bram', 'mechanic'), ('odette', 'pinkbob'), ('hank', 'mechanic'), ('saffi', 'detective'), ('vesper', 'ponytail'), ('jory', 'redcap'), ('edna', 'pinkbob'), ('dale', 'mechanic'), ('ruth', 'ponytail'), ('toby', 'redcap'),
+        ('barkeep', 'mechanic'), ('walt', 'mechanic'), ('silas', 'detective'), ('finn', 'redcap'), ('cole', 'detective')]   # (11 Dec) the Tavern's own: the bartender and four regulars (his call: an old man and a pirate, not the miner woman) (tavernfolk.js)
+NPCS = [n for n in NPCS if os.path.exists(os.path.join(ART, 'raw', n[0] + '.png')) or 'anchors' in sys.argv]   # (Barnaby was on the Fisherman: he kept the red sunglasses. His catch: "why did you give the seaman glasses?")
 VIEWS = ('front', 'back', 'left', 'right')
+DETAIL = ('mabel', 'wren', 'otis', 'nell', 'barnaby', 'barkeep', 'walt', 'silas', 'finn', 'cole')   # painted with the richer shading: more colours kept
 if 'anchors' in sys.argv:
     K = 24; W, H = 4096, 1024
     for g, c in NPCS:
@@ -66,10 +69,12 @@ os.makedirs('assets/npc', exist_ok=True); META = {}; rows = []
 for g, c in NPCS:
     raw = os.path.join(ART, 'raw', g + '.png'); small = os.path.join(ART, 'raw', '_' + g + '-4k.png')
     Image.open(raw).convert('RGB').resize((4096, 1024), Image.BOX).save(small)
-    ps.SHEET = small; ps.PAL = palette(small)
+    ps.SHEET = small; ps.PAL = palette(small, 40 if g in DETAIL else 22) + ([(246, 247, 251)] if g in DETAIL else [])   # (11 Dec) the detailed repaints carry more tones: 22 colours turned white beards blue and cheeks red
     V = {}
     for nm, (s, cell) in zip(VIEWS, ps.read_views()):
         V[nm] = ps.close_outline(ps.drop_spurs(s), g + ' ' + nm); print(g, nm, V[nm].shape[1], 'x', V[nm].shape[0], 'cell', cell)
+    if g == 'mabel':                                                 # his note (11 Dec): "remove the mouth from the old lady" (the detailed repaint gave her one)
+        f = V['front']; skin = (254, 210, 170); m = (np.abs(f[..., :3].astype(int) - (204, 127, 111)).sum(2) < 30) & (f[..., 3] > 0); m[:16] = False; m[24:] = False; print('mabel mouth pixels', int(m.sum())); f[m, :3] = skin
     if g == 'otis':                                                  # his note (11 Dec): "add more shading in the mayors hair". The painting came back one flat grey.
         for nm in VIEWS: V[nm] = shade_hair(V[nm], nm == 'back')
     out = {v: (V[v], V[v].shape[1] / 2) for v in VIEWS}
@@ -81,6 +86,7 @@ for g, c in NPCS:
             a = walk_side(S, k); out[f'walk_{side}_{k}'] = ((a[:, ::-1].copy() if flip else a), S.shape[1] / 2)
     # (11 Dec, his ask: "sitting on a bench", "actively doing stuff") sitting, seen from the front; bending down, both ways
     out['sit_front'] = (ps.sit_straight(V['front']), V['front'].shape[1] / 2)
+    for v in ('back', 'left', 'right'): out['sit_' + v] = (ps.sit_straight(V[v]), V[v].shape[1] / 2)   # (11 Dec) on the Tavern's stools they face every way (tavernfolk.js)
     for side, flip in (('right', False), ('left', True)):
         S = V[side][:, ::-1].copy() if flip else V[side]; b = ps.bent(S); f = S.shape[1] / 2
         out[f'bend_{side}'] = (b[:, ::-1].copy(), b.shape[1] - f) if flip else (b, f)

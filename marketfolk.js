@@ -20,13 +20,13 @@
     {id: 'odette', n: 'Odette', plot: 1, first: ["Odette. I find nice things for people's homes.", 'I have opinions about rugs.'],
       life: [['A lamp changes a whole room.', 'A bad lamp changes it too.'], ['I sewed all morning and sold nothing.', 'Good morning, all the same.'], ['My own cabin is a mess.', "Don't tell anybody."], ['Saffi and I swap stock when it is slow.', 'She always wins.']]},
     {id: 'bram', n: 'Bram', plot: 2, first: ["Bram. Bait's fresh.", "Don't ask how fresh."],
-      life: [['I dig the worms myself, by the mine.', 'Best soil for miles.'], ['My hands smell like the sea.', "I've stopped noticing. Others haven't."], ['Caught a boot yesterday. A good boot.', "Still looking for the other one."], ['Fish bite best before rain.', 'So do I, my wife says.']]},
+      life: [['The old sailors buy my best bait and never fish with it.', 'They throw it over the side on the way out.', '"For the neighbours," one told me.'], ['I dig the worms myself, by the mine.', 'Best soil for miles.'], ['My hands smell like the sea.', "I've stopped noticing. Others haven't."], ['Caught a boot yesterday. A good boot.', "Still looking for the other one."], ['Fish bite best before rain.', 'So do I, my wife says.']]},
     {id: 'hank', n: 'Hank', plot: 3, first: ['Hank. Wood, stone, a bit of gold.', "If it's heavy, I sell it."],
       life: [['Lost my hair hauling stone uphill.', "That's what I tell people."], ['A good plank is worth more than a bad friend.', 'I have plenty of planks.'], ['My back clicks when it is going to rain.', "It's clicking now."], ['The smith and I argue about nails.', 'Twenty years now.']]},
     {id: 'saffi', n: 'Saffi', plot: 5, first: ['Saffi. I sell the things nobody needs.', 'Those are the best things.'],
-      life: [['I carried that arcade box across a desert.', 'It still works. Mostly.'], ['Every thing on this stall has a story.', 'Some of them are true.'], ['I change my prices when I am in a good mood.', 'Today is a good mood.'], ['My father sold spice. I sell wonder.', 'It keeps longer.']]},
+      life: [['A sailor sold me a lantern that only lights under water.', 'He would not say who made it.', 'He kept looking at the sea.'], ['I carried that arcade box across a desert.', 'It still works. Mostly.'], ['Every thing on this stall has a story.', 'Some of them are true.'], ['I change my prices when I am in a good mood.', 'Today is a good mood.'], ['My father sold spice. I sell wonder.', 'It keeps longer.']]},
     {id: 'vesper', n: 'Vesper', plot: 6, first: ['Vesper.', 'One a day. No more.'],
-      life: [['They hum, if you hold them to your ear.', "Don't. It is rude."], ['I do not say where they come from.', 'They would not like it.'], ['People ask why the price never moves.', 'The crystal decides.'], ['It is quiet at this end of the market.', 'I chose it.']]},
+      life: [['They are not mined. They are given.', 'Something small and bright below decides who to.', 'That is all.'], ['They hum, if you hold them to your ear.', "Don't. It is rude."], ['I do not say where they come from.', 'They would not like it.'], ['People ask why the price never moves.', 'The crystal decides.'], ['It is quiet at this end of the market.', 'I chose it.']]},
   ];
   const SHOP = [
     {id: 'jory', n: 'Jory', spd: 46, first: ["I'm Jory! I run errands!", "Can't stop long!"],

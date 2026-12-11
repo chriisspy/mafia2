@@ -136,7 +136,7 @@
     const put=(im,wx,wy,gl,wall)=>{if(!im||!im.width)return;const B=baseOf(im),gr=wall?B.wide:Math.min(B.bot,Math.round(gl-wy));if(gr<3)return;
       if(!wall&&B.lie){const e=lieOf(im,s.sx,s.sy,Math.max(4,Math.min(14,Math.round(B.th*.7)))),px=X(wx),py=Y(wy);if(px>cam.lw+60||px+im.width<-60||py>cam.lh+20||py+im.height<-20)return;slx.drawImage(e.c,px-e.ox,py);return;}
       const k=gr>70?.5:gr>40?.75:1,sx=Math.round(s.sx*k*16)/16,sy=Math.round(s.sy*k*16)/16;   /* tall things throw a shorter shadow, or a hut's would cross the whole square */
-      const px=X(wx),py=Y(wy)+gr;if(px>cam.lw+140||px+im.width<-140||py<-4||py>cam.lh+90)return;
+      const px=X(wx),py=Y(wy)+gr;if(px>cam.lw+140||px+im.width<-140||py<-(im.height*Math.abs(sy)+48)||py>cam.lh+90)return;   /* (11 Dec, his catch: "the shadows flicker on and off sometimes" as you walk) a thing whose foot had just gone off the top of the screen lost its whole shadow at once, though the shadow still reached down into view: now it stays until the shadow itself has left */
       const e=shadowOf(im,gr,sx,sy,false);slx.drawImage(e.c,px-e.ox,py-1);
       /* a building is a box, not a flat board: the same shadow again from the middle and the back of its floor, so it hugs the side the sun is not on
          and never leaves a bare wedge between the wall and the shadow */
@@ -159,6 +159,7 @@
 
   /* ---- the wash, with the lights cut out of it ---- */
   const ll=mk(1,1),llx=ll.getContext('2d');
+  const TAV_LIT=[[25,91,30,.9],[46,91,30,.9],[129,91,30,.9],[149,91,30,.9],[66,93,22,.95],[108,93,22,.95],[87,104,34,.5]];   /* on the Tavern's own picture: x, y, how wide, how strong (the last: the light spilling out at the door) */
   function wash(t){const f=DN.f,c=tintAt(f),nk=DN.nk;if(nk<=0&&c[0]>=254&&c[1]>=254&&c[2]>=254)return;
     if(ll.width!==cam.lw||ll.height!==cam.lh){ll.width=cam.lw;ll.height=cam.lh;}
     llx.globalCompositeOperation='source-over';llx.fillStyle=`rgb(${c})`;llx.fillRect(0,0,ll.width,ll.height);
@@ -170,6 +171,7 @@
       GS.lamps.forEach((g,i)=>spot(g.x,g.y+10,g.r*1.9,'255,196,130',.95,i));
       GS.bulbs.forEach((g,i)=>spot(g.x,g.y+6,g.r*3,'255,186,120',.5,i*3+2));
       (GLOWS.town||[]).forEach((g,i)=>spot(g.x,g.y,g.r*1.6,g.col,Math.min(.95,g.a*3),i+40));
+      {const tv=typeof BUILDINGS!=='undefined'&&BUILDINGS.find(b=>b.k==='tavern');if(tv)TAV_LIT.forEach(([x,y,r,al],i)=>spot(tv.x+x,tv.y+y,r,'255,186,110',al,i+90));}   /* (11 Dec, his ask: "make the tavern lights be on at night from the outside") its four windows and the two door lanterns */
       TOWN.cabins.forEach((cb,ci)=>{const T=typeof cabLights==='function'&&cabLights(ci);if(T){const fx=cb.cx+CABIN_FRAME.dx,fy=cb.top+CABIN_FRAME.dy-cabUp(ci);T.glow.forEach((g,i)=>spot(fx+g.x,fy+g.y+8,g.r*2.2,T.spot||'255,190,120',.75,ci*3+i));return;}const W=GLOWS.win&&GLOWS.win[ci];if(W)W.forEach((g,i)=>spot(cb.cx+g.dx,cb.top+g.dy+8,g.r*2.2,'255,190,120',.75,ci*3+i));
         else cb.win.forEach(([x,y],i)=>spot(x,y+8,i<2?30:22,'255,190,120',.75,ci*3+i));});}}
     lx.save();lx.globalCompositeOperation='multiply';lx.drawImage(ll,0,0);lx.restore();
