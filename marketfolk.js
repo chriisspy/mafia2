@@ -90,10 +90,39 @@
     const a = q.line[i - 1], b = q.line[i], f = (d - q.cum[i - 1]) / Math.max(1e-6, q.cum[i] - q.cum[i - 1]);
     return {x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, dir: dirFrom(b[0] - a[0], b[1] - a[1]), walk: true, stop: null};
   }
+  /* ---------- CLOSING TIME (11 Dec, his ask: at dark "the stalls close and a message appears: The Market will open at 10:00 tomorrow"):
+     as it gets dark everyone walks off the map their own way, keepers too; they walk back in a little before 10:00. ---------- */
+  const HOME = {pia: ['top', 400], odette: ['left', 300], bram: ['right', 300], hank: ['top', 400], saffi: ['left', 520], vesper: ['right', 520], jory: ['top', 400], edna: ['left', 420], ruth: ['right', 420], dale: ['bottom', 400], toby: ['top', 400]};
+  const HOMESAY = {pia: [['Packing up. The plants need their sleep too.', 'So do I.']], odette: [["That's me closed.", 'Home to my own messy cabin.']], bram: [['Shutting up. Worms keep till morning.', "I'm for my bed."]], hank: [["Too dark to count planks.", 'Home. Back by ten.']],
+    saffi: [['The wonders sleep at night.', 'So does the one who sells them.']], vesper: [['Closed.', 'They do not like the dark.']], jory: [['Last errand! Then home!', 'Mum does a stew on market days.']], edna: [['Past my bedtime, dear.', 'It was past it an hour ago.']],
+    ruth: [['Home. Baths. Bed. Three of them.', 'Then me.']], dale: [['Hens want shutting in.', "I'm away up the road."]], toby: [["Yeah, I'm going.", "Home's that way. Probably."]]};
+  const homeTime = p => { let f = .5; try { f = gameClock().f; } catch (e) { return false; } return f >= .8 + p.i * .003 || f < .395 + p.i * .0015; };
+  function exitOf(p) { if (p.exit) return p.exit; const L = loc(), H = hallOf(L), ok = (x, y) => hallOk(L, x, y), tries = [HOME[p.w.id] || ['top', 400], ['top', 400], ['left', 400], ['right', 400], ['bottom', 400]];
+    for (const [side, v] of tries) { let best = null, bd = 1e9;
+      if (side === 'left' || side === 'right') { for (let y = 8; y < H.h - 8; y += 4) for (const d of [2, 6, 10, 14]) { const x = side === 'left' ? d : H.w - 1 - d; if (ok(x, y) && Math.abs(y - v) < bd) { bd = Math.abs(y - v); best = [x, y]; } } if (best) return p.exit = {at: best, off: [side === 'left' ? -30 : H.w + 30, best[1]]}; }
+      else { for (let x = 8; x < H.w - 8; x += 4) for (const d of [2, 6, 10, 14]) { const y = side === 'top' ? d : H.h - 1 - d; if (ok(x, y) && Math.abs(x - v) < bd) { bd = Math.abs(x - v); best = [x, y]; } } if (best) return p.exit = {at: best, off: [best[0], side === 'top' ? -34 : H.h + 34]}; } }
+    return p.exit = {at: [p.x, p.y], off: [p.x, -34]}; }
+  const along = (p, path, left) => { while (left > 0 && path.length) { const g = path[0], dd = Math.hypot(g[0] - p.x, g[1] - p.y); if (dd <= left) { p.x = g[0]; p.y = g[1]; left -= dd; path.shift(); } else { p.dir = dirFrom(g[0] - p.x, g[1] - p.y); p.x += (g[0] - p.x) / dd * left; p.y += (g[1] - p.y) / dd * left; left = 0; } } };
+  const spot = p => { const s = stall(p.w.plot); return [s[0] + 24, s[1] + 44]; }, front = p => { const s = stall(p.w.plot); let q = [s[0] + 24, s[1] + 66]; try { q = nearOk(loc(), q[0], q[1]); } catch (e) {} return q; };
+  const spd = p => (p.w.spd || 30) * 1.15;
+  /* -> true while this one is away, leaving or (a keeper) walking back in: the day's own moves wait */
+  function night(p, dt, me) { const L = loc();
+    if (homeTime(p)) { if (!p.init) p.away = true; p.init = true; p.stop = null; p.back = null; p.ret = null;
+      if (!p.away) { if (p.hold) { p.walk = false; if (T.talk && T.talk.p === p) { if (me) p.dir = dirFrom(me.x - p.x, me.y - p.y); } else if (performance.now() > p.hold) { p.hold = 0; p.hm = null; } }
+        else { if (!p.hm) { const E = exitOf(p), a = p.keeper && !p.out ? front(p) : [p.x, p.y]; let q = null; try { q = hallPath(L, a[0], a[1], E.at[0], E.at[1]); } catch (e) {} p.hm = {path: [...(p.keeper && !p.out ? [a] : []), ...(q && q.length ? q : [E.at]), E.off]}; p.out = true; }
+          along(p, p.hm.path, spd(p) * dt); p.walk = true; if (!p.hm.path.length) { p.away = true; p.hm = null; p.walk = false; } } }
+      p.e.x = p.x; p.e.y = p.y; p.e.dir = p.dir; p.e.walk = p.walk; return true; }
+    if (p.away || p.hm) { const E = exitOf(p); if (p.away) { p.x = E.at[0]; p.y = E.at[1]; } p.away = false; p.hm = null; p.hold = 0;
+      if (p.keeper) { const a = front(p); let q = null; try { q = hallPath(L, p.x, p.y, a[0], a[1]); } catch (e) {} p.ret = {path: [...(q && q.length ? q : [a]), spot(p)]}; } else p.back = {path: null, at: 0}; }
+    p.init = true;
+    if (p.keeper && p.ret) { if (p.hold) { p.walk = false; if (!(T.talk && T.talk.p === p) && performance.now() > p.hold) p.hold = 0; } else { along(p, p.ret.path, spd(p) * dt); p.walk = true; if (!p.ret.path.length) { p.ret = null; p.out = false; p.walk = false; } }
+      p.e.x = p.x; p.e.y = p.y; p.e.dir = p.dir; p.e.walk = p.walk; return true; }
+    return false; }
   function step(dt) {
     const L = loc(); if (T.grid !== hallOf(L)) build();
     const now = (typeof serverNow === 'function' ? serverNow() : Date.now()) + T.skew, me = WL.me;
     for (const p of N) { if (!p.ok) continue;
+      if (night(p, dt, me)) continue;
       if (p.keeper) {   /* behind the counter: mostly facing you, a look to the side now and then, and towards whoever is talking to them */
         const who = N.find(o => !o.keeper && o.stop && o.stop.with === p.w.id && Math.hypot(o.x - p.x, o.y - p.y) < 40), k = Math.floor((now + p.i * 2300) / 2600) % 7;
         p.dir = T.talk && T.talk.p === p ? 'front' : who ? (who.x < p.x - 5 ? 'left' : who.x > p.x + 5 ? 'right' : 'front') : k === 2 ? 'left' : k === 5 ? 'right' : 'front'; p.walk = false; p.e.x = p.x; p.e.y = p.y; p.e.dir = p.dir; continue; }
@@ -109,10 +138,10 @@
   }
   /* a shopper and the one they came to see are really together right now */
   const pairOf = p => { const o = !p.keeper && p.stop && p.stop.with && BY[p.stop.with]; return o && o.ok && !p.hold && !o.hold && (o.keeper || o.stop) && Math.hypot(o.x - p.x, o.y - p.y) < 44 ? o : null; };
-  const drawOf = (p, now) => { const o = {e: p.e, p, name: p.skin, dir: p.dir, x: p.x, y: p.y, t: now, phase: p.e.phase, walk: p.walk}; if (p.keeper) o.sortY = stall(p.w.plot)[1] + 47; return o; };
+  const drawOf = (p, now) => { const o = {e: p.e, p, name: p.skin, dir: p.dir, x: p.x, y: p.y, t: now, phase: p.e.phase, walk: p.walk}; if (p.keeper && !p.out) o.sortY = stall(p.w.plot)[1] + 47; return o; };
   { const ds = drawScene; drawScene = function (people, occ, img, objs) {
       if (people && !occ && inMk()) { const now = performance.now(), dt = Math.min(.1, (now - (T.last || now)) / 1000); T.last = now;
-        let mine = null; try { step(dt); const live = N.filter(p => p.ok && (p.keeper || p.plan)); mine = live.map(p => drawOf(p, now)); people = people.concat(mine);
+        let mine = null; try { step(dt); const live = N.filter(p => p.ok && (p.keeper || p.plan) && !p.away); mine = live.map(p => drawOf(p, now)); people = people.concat(mine);
           const extra = [], done = {};
           for (const p of live) { const o = pairOf(p); if (!o || done[p.w.id] || done[o.w.id]) continue; if (!o.keeper && pairOf(o) === p) done[o.w.id] = 1;
             const who = Math.floor((now + p.i * 500) / 1700) % 2 === 0 ? p : o; extra.push({img: bubble(), x: Math.round(who.x) - 5, y: Math.round(who.y) - 47 + (Math.floor(now / 420) % 2), base: 1e9}); }
@@ -121,7 +150,7 @@
       return ds.call(this, people, occ, img, objs); }; }
 
   /* ---------- talking to them ---------- */
-  function pick(p) { const w = p.w, n = +lsG('m2_mf_n_' + w.id) || 0; lsS('m2_mf_n_' + w.id, String(n + 1)); if (!n) return w.first;
+  function pick(p) { const w = p.w, n = +lsG('m2_mf_n_' + w.id) || 0; lsS('m2_mf_n_' + w.id, String(n + 1)); if (!n) return w.first; if (p.hm) { const H = HOMESAY[w.id]; if (H) return H[Math.floor(Math.random() * H.length)]; }
     const c = w.life.map((L, i) => ({L, i})).filter(o => !p.said.includes(o.i)), o = (c.length ? c : w.life.map((L, i) => ({L, i})))[Math.floor(Math.random() * (c.length || w.life.length))];
     p.said.push(o.i); if (p.said.length > w.life.length - 1) p.said.shift(); return o.L; }
   function line() { const K = T.talk; try { sfx('pip'); } catch (e) {} sayLine(K.L[K.i]); }
@@ -131,18 +160,21 @@
   function end() { const K = T.talk; if (!K) return; T.talk = null; T.cool = performance.now() + 500; K.p.hold = K.p.keeper ? 0 : performance.now() + 900; try { sayOff(); } catch (e) {} }
   function next() { const K = T.talk; if (!K) return; if (typeof sayTyping === 'function' && sayTyping()) { sayFinish(); return; } if (++K.i < K.L.length) { line(); return; } end(); }
   function go(p) { const m = WL.me, d = Math.hypot(p.x - m.x, p.y - m.y); if (d < NEAR + 6) { talk(p); return; }
-    p.hold = performance.now() + 9000; p.back = null; T.want = p; const a = Math.atan2(m.y - p.y, m.x - p.x); let q = [p.x + Math.cos(a) * 22, p.y + Math.sin(a) * 10]; try { q = nearOk(loc(), q[0], q[1]); } catch (e) {}
-    wlGo(m, q[0], q[1], () => { if (T.want === p) talk(p); }); }
-  const nearest = () => { const m = WL.me; let best = null, bd = NEAR; for (const p of N) { if (!p.ok) continue; const d = Math.hypot(p.x - m.x, p.y - m.y); if (d < bd) { bd = d; best = p; } } return best; };
+    p.hold = performance.now() + 25000; p.back = null; T.want = p; const a = Math.atan2(m.y - p.y, m.x - p.x); let q = [p.x + Math.cos(a) * 22, p.y + Math.sin(a) * 10]; try { q = nearOk(loc(), q[0], q[1]); } catch (e) {}
+    wlGo(m, q[0], q[1], () => { if (T.want === p) talk(p); });
+    if (T.want === p && !T.talk && !m.path.length) { if (d < 90) talk(p); else { p.hold = 0; T.want = null; } } }
+  const nearest = () => { const m = WL.me; let best = null, bd = NEAR; for (const p of N) { if (!p.ok || p.away) continue; const d = Math.hypot(p.x - m.x, p.y - m.y); if (d < bd) { bd = d; best = p; } } return best; };
   cv.addEventListener('pointerdown', e => { if (!inMk() || WL.fading || document.querySelector('.modal.on')) return;
     if (T.talk) { e.stopImmediatePropagation(); next(); return; }
-    const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; let best = null, bd = 30;
-    for (const p of N) { const q = p.scr; if (!q || p.keeper) continue; const d = Math.hypot(q.x - px, q.y + 18 - py); if (d < bd) { bd = d; best = p; } }   /* a keeper's tap is their stall's (the shop) */
+    const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, u = S / DPR; let best = null, bd = 1e9;   /* the whole body counts, head to feet (his catch: a tap did not always start the talk) */
+    for (const p of N) { const q = p.scr; if (!q || p.away || (p.keeper && !p.out)) continue; const dx = Math.abs(q.x - px), dy = Math.abs(q.y + 11 * u - py); if (dx < 13 * u && dy < 17 * u && dx + dy < bd) { bd = dx + dy; best = p; } }   /* a keeper's tap is their stall's (the shop) */
     if (best && !WL.me.ko) { e.stopImmediatePropagation(); WL.sel = null; try { wlMenu(); } catch (x) {} go(best); } }, true);
 
   const btn = rndBtn('mfBtn', 'chat', 'Talk');
   btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (T.talk) { next(); return; } const p = inMk() && nearest(); if (p) talk(p); });
   function tick() { const m = WL.me, K = T.talk, on = inMk();
+    if (T.want && !T.talk && on && !T.want.away && Math.hypot(T.want.x - m.x, T.want.y - m.y) < NEAR && !m.path.length) talk(T.want);
+    { const shut = on && typeof marketClosed === 'function' && marketClosed(); if (shut && !T.told) { T.told = true; try { wlSay('The Market will open at 10:00 tomorrow'); } catch (e) {} } else if (!shut) T.told = false; }   /* walked into a closed market: told once */
     for (const p of N) { const h = on && p.hit; p.scr = h ? {x: (h.cx - (cam.fx || 0)) * S / DPR, y: (h.top - (cam.fy || 0)) * S / DPR} : null; }   /* (11 Dec, his call) no names over their heads */
     if (K && (!on || Math.hypot(K.p.x - m.x, K.p.y - m.y) > 60 || m.ko)) end();
     const show = on && !m.car && !m.ko && !document.querySelector('.modal.on') && (!!T.talk || !!nearest());

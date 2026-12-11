@@ -21,6 +21,9 @@ function marketLoad() {
 // today's stock (the same sum the server does)
 function mkStock() { const d = dayKey(); if (MK.day !== d || !MK.stock) { if (typeof NPCSHOP === 'undefined') return {}; MK.day = d;
   MK.stock = NPCSHOP.stock(d, id => { const x = typeof DECOR !== 'undefined' && DECOR.by[id]; return x && !x.quest ? x.price : 0; }); } return MK.stock; }
+/* (11 Dec, his ask) the stalls close when it gets dark and open at 10:00 (the game clock, daynight.js; the server checks the same) */
+window.marketClosed = () => { try { const c = gameClock(); return c.f < 10 / 24 || c.f >= .8; } catch (e) { return false; } };
+const MK_SHUT = 'The Market will open at 10:00 tomorrow';
 const mkKeeper = i => (typeof NPCSHOP !== 'undefined' && NPCSHOP.STALLS[i]) || null;
 
 /* ---------- the old stalls of this world: closed and refunded, once ---------- */
@@ -54,7 +57,7 @@ async function mkOp(op, d) {
 window.marketCol = i => { const s = mkKeeper(i); return s ? s.col : i % 3; };
 function marketStallDraw(i, x, y) {
   const s = mkKeeper(i); if (!s) return;
-  const nm = s.name.slice(0, 12), w = nm.length * 4 + 3, px = X(x + 24) - Math.floor(w / 2), py = Y(y + 40);
+  const nm = marketClosed() ? 'CLOSED' : s.name.slice(0, 12), w = nm.length * 4 + 3, px = X(x + 24) - Math.floor(w / 2), py = Y(y + 40);
   lx.fillStyle = '#1a1430'; lx.fillRect(px - 1, py - 1, w + 2, 9); lx.fillStyle = '#fff6df'; lx.fillRect(px, py, w, 7); lx.fillStyle = '#1a1430'; pxText(lx, nm, px + 2, py + 1);
 }
 const THUMB = {};
@@ -149,8 +152,8 @@ function mkScene() {
     g.fillStyle = red ? A[0] : '#f6f1e4'; g.fillRect(x, 0, P, 16); g.fillRect(x + 1, 16, P - 2, 3); g.fillRect(x + 2, 19, P - 4, 1); g.fillRect(x + 3, 20, P - 6, 1);
     g.fillStyle = red ? A[1] : '#d5cdbd'; g.fillRect(x, 13, P, 3); g.fillRect(x + 1, 18, P - 2, 1); g.fillRect(x + 2, 19, P - 4, 1); g.fillRect(x + 3, 20, P - 6, 1); }
 }
-function marketOpen(i) { if (!WL.me) return; const s = mkKeeper(i); if (!s) return; MK.plot = i; MK.sel = 0; $('#mkMsg').textContent = ''; sfx('click'); $('#mkModal').classList.add('on'); mkPaint();
-  clearInterval(MK.tick); MK.tick = setInterval(() => { if ($('#mkModal').classList.contains('on')) mkScene(); else clearInterval(MK.tick); }, 120); }
+function marketOpen(i) { if (!WL.me) return; const s = mkKeeper(i); if (!s) return; if (marketClosed()) { wlSay(MK_SHUT); sfx('nope'); return; } MK.plot = i; MK.sel = 0; $('#mkMsg').textContent = ''; sfx('click'); $('#mkModal').classList.add('on'); mkPaint();
+  clearInterval(MK.tick); MK.tick = setInterval(() => { if (!$('#mkModal').classList.contains('on')) { clearInterval(MK.tick); return; } if (marketClosed()) { $('#mkX').click(); wlSay(MK_SHUT); return; } mkScene(); }, 120); }
 function mkPaint() {
   const i = MK.plot, s = mkKeeper(i), M = $('#mkModal'), c = $('#mkScene'); paintCoins(); if (!s) return;
   const items = mkStock()[i] || [], it = items[MK.sel] || items[0], left = it ? it.lim - (MK.me.nb[i + ':' + it.k] | 0) : 0;

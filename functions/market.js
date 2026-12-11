@@ -17,7 +17,8 @@
 const STALL_PRICE = 2500, PLOTS = 8, MAKER_PRICE = 7500, BAIT_MAX = 200;
 const SHOP = require('./npcshop.js');
 
-module.exports = ({ db, tx, spend, bad, C, dayKey }) => {
+module.exports = ({ db, tx, spend, bad, C, dayKey, gameF }) => {
+  const shut = () => { if (!gameF) return false; const f = gameF(); return f < 10 / 24 - .004 || f >= .8 + .004; };   // closed from dark till 10:00 on the game clock (a few seconds of grace each side)
   const W = wid => { if (!/^[-\w]+$/.test(String(wid || ''))) bad('Bad world.'); return 'worlds/' + wid; };
   const member = async (wid, uid) => { if (!(await db.ref(W(wid) + '/members/' + uid).get()).exists()) bad('You are not in that world.'); };
   const owner = async wid => (await db.ref(W(wid) + '/meta/owner').get()).val();
@@ -45,6 +46,7 @@ module.exports = ({ db, tx, spend, bad, C, dayKey }) => {
 
     // ---------- the keepers ----------
     npcBuy: (uid, d) => tx(uid, w => {
+      if (shut()) bad('The Market will open at 10:00 tomorrow');
       const plot = plotOf(d.plot), it = ((stockOf()[plot]) || []).find(x => x.k === String(d.k)); if (!it) bad('That is gone for today.');
       const q = Math.max(1, Math.min(d.q | 0 || 1, it.lim)), day = dayKey(), key = plot + ':' + it.k;
       if (w.day.nk !== day) { w.day.nk = day; w.day.nb = {}; } w.day.nb = w.day.nb || {};

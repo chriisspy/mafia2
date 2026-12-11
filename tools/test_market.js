@@ -39,7 +39,9 @@ const fish = (k, n) => Array.from({ length: n }, (_, i) => [k, 20 + i, 10 + i]);
 const SHOP = require(path.join(FN, 'npcshop.js'));
 const actAs = async (uid, op, d) => { try { return await IDX.act({ auth: { uid, token: { firebase: { sign_in_provider: 'google.com' } } }, data: { op, dev: 'dev' + uid + 'xxxxx', ...(d || {}) } }); } catch (e) { return { err: e.message }; } };
 const mkW = (uid, w) => setAt('wallet/' + uid, Object.assign({ c: 1000, own: {}, kit: { rods: { twig: 1 }, bait: 5, bag: [] }, day: {}, fl: {}, dr: { b: 0, t: 0 }, paid: {}, ts: 1, born: 1 }, w));
+const realNow = Date.now, atF = f => { Date.now = () => Math.floor(realNow() / 2880000) * 2880000 + Math.round(f * 2880000); };
 (async () => {
+  atF(.5);   // midday on the game clock: the market is open
   // stock: same for a day, every thing priced, crystal 2500
   const dp = id => { const d = C.decor.find(x => x.id === id); return d ? d.price : 0; };
   const s1 = SHOP.stock('2026-12-11', dp), s2 = SHOP.stock('2026-12-11', dp), s3 = SHOP.stock('2026-12-12', dp);
@@ -52,6 +54,7 @@ const mkW = (uid, w) => setAt('wallet/' + uid, Object.assign({ c: 1000, own: {},
   let r = await act('npcBuy', { plot: 6, k: '0' }); ok(!r.err, 'buy a crystal ' + (r.err || '')); eq(W().c, 3500, 'paid 2,500'); eq(W().kit.cry | 0, 1, 'got 1 crystal');
   r = await act('npcBuy', { plot: 6, k: '0' }); ok(/all for today/.test(r.err || ''), 'crystal limit 1 a day'); eq(W().c, 3500, 'no coins taken');
   const today = Object.values(SHOP.stock(W().day.nk, dp)[0])[0]; r = await act('npcBuy', { plot: 0, k: today.k }); ok(!r.err, 'buy a plant'); eq(W().dec[today.id], 1, 'plant is home'); eq(W().c, 3500 - today.price, 'paid its price');
+  atF(.9); setW({ c: 6000 }); r = await act('npcBuy', { plot: 2, k: '0' }); ok(/open at 10:00/.test(r.err || ''), 'closed at night'); eq(W().c, 6000, 'no coins taken at night'); atF(.3); r = await act('npcBuy', { plot: 2, k: '0' }); ok(/open at 10:00/.test(r.err || ''), 'closed before 10:00'); atF(.5);
   r = await act('npcBuy', { plot: 4, k: '0' }); ok(r.err, 'empty plot sells nothing');
   setW({ c: 10 }); r = await act('npcBuy', { plot: 2, k: '0' }); ok(/Not enough/i.test(r.err || ''), 'too poor: ' + r.err);
   setW({ c: 5000, kit: { rods: { twig: 1 }, bait: 5, bag: [], wood: 16 * 32 } }); const hk = SHOP.stock(require(path.join(FN,'index.js')) && W().day.nk || '', dp);

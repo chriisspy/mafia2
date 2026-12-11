@@ -122,6 +122,10 @@
   /* (9 Dec) THE TIME ON THE MAP (his ask: "allow players to see the time when they open the map"): the game clock, daynight.js */
   function tick() { const el = $('#tmapClock'); if (!el || !window.gameClock) return; const c = gameClock(); el.textContent = c.text; el.classList.toggle('night', c.night); }
   setInterval(() => { if (d.classList.contains('on')) tick(); }, 500);
+  /* (11 Dec, his ask) THE TIME, TOP RIGHT of the screen while you walk about, in the map clock's look */
+  { const hud = document.querySelector('#townHud'); if (hud) { hud.insertAdjacentHTML('beforeend', '<span id="hudClock"></span>');
+      document.head.insertAdjacentHTML('beforeend', `<style>#hudClock{position:absolute;right:14px;top:calc(60px + env(safe-area-inset-top));z-index:6;pointer-events:none;font:700 22px 'Pixelify Sans';letter-spacing:1px;color:#fff;text-shadow:0 2px 0 #0f0b1e,2px 0 0 #0f0b1e,-2px 0 0 #0f0b1e,0 -2px 0 #0f0b1e}#hudClock.night{color:#9fb4ff}</style>`);
+      setInterval(() => { const el = $('#hudClock'); if (!el || !window.gameClock) return; const c = gameClock(); if (el.textContent !== c.text) el.textContent = c.text; el.classList.toggle('night', c.night); }, 500); } }
   window.tmapShut = () => { d.classList.remove('on'); sfx('close'); };
   $('#tmapX').onclick = tmapShut;
   const b = $('#townMap'); if (b) b.onclick = tmapOpen;
