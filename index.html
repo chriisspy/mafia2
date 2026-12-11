@@ -1619,7 +1619,7 @@ const hidden=s=>s.rar==='secret'&&!OWNED.has(s.id);   /* a secret thing is not l
 const OWNED=new Set(SKINS.filter(s=>s.rar==='common').map(s=>s.id).concat('r_classic')); // what this player has unlocked: the common outfits to start, the rest come from the Mafia case
 const ROLE_SPR={mafia:'mafia',doctor:'doctor',jester:'jester',detective:'detective'};
 const IMG={};
-const BUILD='12111229'; // changes every push, so phones never show an old picture from their cache
+const BUILD='12111235'; // changes every push, so phones never show an old picture from their cache
 document.getElementById('buildTag').textContent='v'+BUILD;
 /* (27 Nov 2026, his report: "sometimes when i join a world it goes black") whatever breaks is written, small, after the version number, so a screenshot of the corner says what it was */
 function errTag(where,e){try{const m=String(e&&e.message||e).slice(0,70),ln=((e&&e.stack||'').match(/:(\d+):\d+/)||[])[1]||'';if(errTag.last===where+m)return;errTag.last=where+m;document.getElementById('buildTag').textContent='v'+BUILD+' '+where+(ln?' '+ln:'')+' '+m;}catch(_){}} // which version this is, so an old cached copy is easy to spot
@@ -4661,7 +4661,7 @@ function wlStep(e,dt){carStep(e,dt);if(abStep(e,dt))return;   /* hanging in a UF
 /* SITTING IN THE LOBBY CABINS (13 Nov, his ask): tap the chair, the bed, the armchair or the computer (Chrispy Clicker),
    the same as your own cabin at night. Everyone in the cabin sees it: the seat goes out with your position. Tap to get up. */
 const SEATK=['bed','chair','arm'];
-function wlSeat(k,e){const R=ROOM;
+function wlSeat(k,e){const R=ROOM;if(/^bn/.test(k)&&window.benchSeat)return benchSeat(k);   /* a town bench (npcs.js) */
   if(/^tv/.test(k)){const q=TAV_SEATS[+k.slice(2)];return{stand:tavStand(q),sit:q.sit,hop:[q.sx,q.sit[1]],din:q.din,dout:q.dout,lift:5,sortY:q.sit[1],dur:.38,hall:true};}   /* a Tavern stool: a little hop on and off */
   if(/^bj/.test(k)){const[ti,j]=k.slice(2).split('_').map(Number),q=HALLS[1].spots.find(q=>q.k==='bj'&&q.i===ti).seats[j],dx=q.sit[0]-q.stand[0],dy=q.sit[1]-q.stand[1];   /* a blackjack stool */
     return{stand:q.stand,sit:q.sit,hop:[q.st[0],q.sit[1]],din:q.din,dout:q.dout,lift:q.side?5:0,sortY:q.sit[1],dur:q.side?.38:.01,hall:true};}   /* the aisle stool: a hop; the curve's three: on and off in an instant (his call) */
@@ -4669,7 +4669,7 @@ function wlSeat(k,e){const R=ROOM;
   if(k==='chair')return{stand:R.chair.stand,sit:R.chair.sit,din:'right',dout:'left',lift:3,sortY:196,dur:.45};
   return{stand:R.arm.stand,sit:R.arm.sit,din:'left',dout:'right',lift:4,sortY:195,dur:.4};}
 const seatTaken=(e,k)=>wlAll().some(q=>q!==e&&q.loc===e.loc&&q.seat&&q.seat.k===k);
-function wlSit(e,k){if(e.ko||e.loc<0||(e.loc>=100&&!/^(bj|tv)/.test(k)))return;if(seatTaken(e,k)){if(e===WL.me)wlSay('Someone is already there.');return;}
+function wlSit(e,k){if(e.ko||(e.loc<0&&!/^bn/.test(k))||(e.loc>=100&&!/^(bj|tv)/.test(k)))return;if(seatTaken(e,k)){if(e===WL.me)wlSay('Someone is already there.');return;}
   const s=wlSeat(k,e);e.path=[];e.todo=null;e.walk=false;e.act=null;e.x=s.stand[0];e.y=s.stand[1];e.seat={k,t:0};
   if(e.loc===WL.me.loc)sfx('sit');if(e===WL.me){netMove();if(k==='bed')wlSay('Lights out. Tap to get up.');
     if(k==='chair')setTimeout(()=>{if(scene===scenes.town&&e.seat&&e.seat.k==='chair'&&!e.seat.out)$('#pcModal').classList.add('on');},450);
@@ -5089,6 +5089,7 @@ cv.addEventListener('pointerdown',e=>{if(scene!==scenes.town||WL.fading||documen
     for(const k of SEATK)if(inR(ROOM[k].hit,x,y)){const s=ROOM[k].stand;wlGo(m,s[0],s[1],()=>wlSit(m,k));return;}
     if(y>198||inR(ROOM.door.hit,x,y)){wlGo(m,98,195,()=>wlDoor(-1));return;}
     wlGo(m,clamp(x,17,179),clamp(y,77,193));holdWalk(e,scenes.town,(x,y)=>{const m=WL.me;if(m.loc>=0&&m.loc<100&&!m.ko&&y<=186)wlGo(m,clamp(x,17,179),clamp(y,77,193));});return;}
+  if(m.seat){wlUp(m);return;}if(window.benchTap&&benchTap(m,x,y))return;   /* (11 Dec, his ask) sit on a town bench; a tap gets you up */
   if(Math.hypot(x-WHEEL_AT[0],y-(WHEEL_AT[1]-27))<26){wlGo(m,WHEEL_AT[0],WHEEL_AT[1]+14,()=>{m.dir='back';wheelOpen();});return;}
   const ci=TOWN.cabins.findIndex(c=>Math.abs(x-c.cx)<34&&y>c.top-32&&y<c.top+32);   // the walls and the door (the roof is not: tap it to walk round the back)
   if(ci>=0){const c=TOWN.cabins[ci];wlGo(m,c.cx,c.top+36,()=>wlDoor(ci));return;}
@@ -5314,8 +5315,8 @@ function netApply(){if(!NET.on)return;const pl=NET.players||{},mine=pl[NET.uid],
     if(m.s!==e.ms){e.ms=m.s;e.fish=m.f||null;e.pet=m.pt||null;e.tr=m.tr||null;e.nc=m.nc||null;   /* their trail and name colour (cx.js) */if(window.pwIn)pwIn(e,m.pw||null);   /* what they ride, their entrance, their cabin (powers.js) */if(typeof raceNetIn==='function'&&raceNetIn(e,m))return;   /* on the race track they are a car (race.js) */if(e.loc!==m.loc||Math.hypot(e.x-m.x,e.y-m.y)>48){e.loc=m.loc;e.x=m.x;e.y=m.y;e.path=[];e.walk=false;}
       if(!!m.car!==!!e.car)carToggle(e,!!m.car);
       if(!e.ko&&!e.act){if(Math.hypot(m.tx-e.x,m.ty-e.y)>2)wlGo(e,m.tx,m.ty);else{e.path=[];e.walk=false;if(m.dir)e.dir=m.dir;}}
-      const sk=SEATK.includes(m.seat)||/^(bj\d_\d|tv\d+)$/.test(m.seat||'')?m.seat:null,cur=e.seat&&!e.seat.out?e.seat.k:null;   /* the blackjack and tavern stools too, so a shared table shows who is sat at it */
-      if(sk!==cur&&!e.ko&&e.loc>=0){if(sk){const s=wlSeat(sk,e);e.path=[];e.todo=null;e.walk=false;e.act=null;e.x=s.stand[0];e.y=s.stand[1];e.seat={k:sk,t:0};if(e.loc===WL.me.loc)sfx('sit');}else e.seat={k:cur,t:0,out:true};}}});
+      const sk=SEATK.includes(m.seat)||/^(bj\d_\d|tv\d+|bn\d_\d)$/.test(m.seat||'')?m.seat:null,cur=e.seat&&!e.seat.out?e.seat.k:null;   /* the blackjack and tavern stools too, so a shared table shows who is sat at it */
+      if(sk!==cur&&!e.ko&&(e.loc>=0||/^bn/.test(sk||cur||''))){if(sk){const s=wlSeat(sk,e);e.path=[];e.todo=null;e.walk=false;e.act=null;e.x=s.stand[0];e.y=s.stand[1];e.seat={k:sk,t:0};if(e.loc===WL.me.loc)sfx('sit');}else e.seat={k:cur,t:0,out:true};}}});
   for(const[u,e]of[...NET.ents])if(!keep.has(u)){if(e.bubEl)e.bubEl.remove();NET.ents.delete(u);wlSay(`${e.n||'Someone'} left.`);}
   WL.bots=others.map(([u])=>NET.ents.get(u));NET.sawRoster=true;gameLobbyUI();if(WL.sel&&!WL.bots.includes(WL.sel)){WL.sel=null;wlMenu();}}
 const netM=()=>{const m=WL.me,l=m.path.length?m.path[m.path.length-1]:m.joyT||[m.x,m.y];return{x:Math.round(m.x),y:Math.round(m.y),tx:Math.round(l[0]),ty:Math.round(l[1]),loc:m.loc,dir:m.dir,car:m.car?1:0,seat:m.seat&&!m.seat.out?m.seat.k:null,f:FISH.on?{fc:FISH.face||'back',rd:(typeof KIT!=='undefined'&&KIT.rod)||'twig',ph:FISH.ph,bx:FISH.bob?Math.round(FISH.bob.x):null,by:FISH.bob?Math.round(FISH.bob.y):null}:null,r:typeof raceNetM==='function'?raceNetM():null,pt:window.petOut?petOut():null,tr:window.cxOut?cxOut().t:null,nc:window.cxOut?cxOut().n:null,pw:window.pwOut?pwOut():null,s:++NET.seq};};   /* pt: the pet following you (pets.js), so the others see it */   /* r: on the race track, your car (race.js) */   /* f: fishing, so the others see your rod and float (his ask) */

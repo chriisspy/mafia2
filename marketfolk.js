@@ -143,7 +143,7 @@
   const btn = rndBtn('mfBtn', 'chat', 'Talk');
   btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (T.talk) { next(); return; } const p = inMk() && nearest(); if (p) talk(p); });
   function tick() { const m = WL.me, K = T.talk, on = inMk();
-    for (const p of N) { const h = on && p.hit; p.scr = h ? {x: (h.cx - (cam.fx || 0)) * S / DPR, y: (h.top - (cam.fy || 0)) * S / DPR} : null; if (h) nameTag(h, p.w.n, '#fff'); }
+    for (const p of N) { const h = on && p.hit; p.scr = h ? {x: (h.cx - (cam.fx || 0)) * S / DPR, y: (h.top - (cam.fy || 0)) * S / DPR} : null; }   /* (11 Dec, his call) no names over their heads */
     if (K && (!on || Math.hypot(K.p.x - m.x, K.p.y - m.y) > 60 || m.ko)) end();
     const show = on && !m.car && !m.ko && !document.querySelector('.modal.on') && (!!T.talk || !!nearest());
     if (btn.classList.contains('on') !== show) btn.classList.toggle('on', show); if (!show) return;

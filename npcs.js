@@ -18,7 +18,7 @@
   const lsG = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsS = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const hour = () => { try { const c = gameClock(); return c.night ? 'night' : c.f >= .24 && c.f < .42 ? 'morning' : c.f >= .68 ? 'evening' : 'day'; } catch (e) { return 'day'; } };
   const DAY = 300, HINT = {after: 5, gap: 8, odds: 1 / 14};
-  const BENCH = [[209, 498], [519, 416]];   /* top-left of each bench (48 x 24, assets/npc/bench.png: Nano Banana 3, tools/make_bench.py; his ask "make the bench look better"): the grass patch south of the square, where he pointed | by the lake */
+  const BENCH = [[209, 498]];   /* (11 Dec, his call) the one by the lake is gone */   /* top-left of each bench (48 x 24, assets/npc/bench.png: Nano Banana 3, tools/make_bench.py; his ask "make the bench look better"): the grass patch south of the square, where he pointed | by the lake */
   const seat = (b, i) => [BENCH[b][0] + 11 + i * 22, BENCH[b][1] + 20], seatStand = (b, i) => [BENCH[b][0] + 11 + i * 22, BENCH[b][1] + 30];   /* (11 Dec) the top-down bench is 44 x 22 */
 
   /* ---------- who they are, what they do, what they say ----------
@@ -63,12 +63,12 @@
       hour: {morning: [['Morning inspection.', 'Everything is where I left it. Excellent.']], evening: [['Another day governed.']], night: [['A mayor never sleeps.', 'He rests his eyes. With authority.']]},
       hint: [["Someone's been asking about old stones. Four of them.", 'Not in my records. And I keep excellent records.'], ["Build something for the town and I'll cut the ribbon.", 'I have my own scissors.']]},
     {id: 'nell', n: 'Nell', spd: 30,
-      day: [{t: 0, at: [140, 560], do: 'bend', dir: 'right', tag: 'pick'}, {t: 50, at: [420, 540], do: 'bend', dir: 'left', tag: 'pick'}, {t: 98, at: [330, 250], do: 'bend', dir: 'right', tag: 'pick'}, {t: 134, at: [594, 229], do: 'chat', dir: 'left', with: 'mabel', tag: 'chat'}, {t: 200, bench: [1, 0], tag: 'bench', with: 'wren'}, {t: 268, at: [100, 360], do: 'bend', dir: 'left', tag: 'pick'}],
+      day: [{t: 0, at: [140, 560], do: 'bend', dir: 'right', tag: 'pick'}, {t: 50, at: [420, 540], do: 'bend', dir: 'left', tag: 'pick'}, {t: 98, at: [330, 250], do: 'bend', dir: 'right', tag: 'pick'}, {t: 134, at: [594, 229], do: 'chat', dir: 'left', with: 'mabel', tag: 'chat'}, {t: 200, at: [530, 446], do: 'look', dir: 'right', tag: 'bench', with: 'wren'}, {t: 268, at: [100, 360], do: 'bend', dir: 'left', tag: 'pick'}],
       first: ['...Oh. Hello.', "I'm Nell. I pick things. Herbs, mostly."],
       life: [['Sage for throats. Thyme for chests.', 'Mint for when you just want something nice.'], ['I like it out here early.', "Before everyone's talking."], ['My hands always smell of rosemary.', 'I stopped noticing years ago.'], ['I dry everything in my rafters.', 'You have to duck to get to the bed.'], ['The frost came early.', 'I lost half the lavender.'],
         ["I talk to the plants a little. They're good listeners.", "Don't tell the mayor."], ['My mother taught me. Her mother taught her.', "I've nobody to teach yet."]],
       folk: [['Mabel wants rosemary every week. She pays in bread.', "It's a fair trade."], ['Wren follows me round asking what everything is.', "I don't mind. She remembers all of it."], ["Gus cut his hand last month. Wouldn't let me look at it.", 'I looked at it.'], ['Barnaby asked for something for his knees. I gave him tea.', 'Knees are just knees, at his age.']],
-      at: {pick: [['Winter cress.', "It doesn't mind the snow."], ['Careful where you step.', "That's not a weed. Well, it is. But it's mine."]], bench: [["I sit by the water when my basket's full.", "Or when it isn't."]], chat: [['Mabel was telling me about her oven. Again.', 'I like hearing it.']]},
+      at: {pick: [['Winter cress.', "It doesn't mind the snow."], ['Careful where you step.', "That's not a weed. Well, it is. But it's mine."]], bench: [["I stand by the water when my basket's full.", "Or when it isn't."]], chat: [['Mabel was telling me about her oven. Again.', 'I like hearing it.']]},
       hour: {morning: [["The dew's still on.", 'Best time to pick.']], evening: [["The light's going soft.", 'Things smell stronger now.']], night: [['Some things only open at night.', 'You have to come out for them.']]},
       hint: [['I picked past the gap in the west trees once.', "Couldn't find the path back for hours."], ['Some bait only works when the stars are out.', "A fisherman told me. He wasn't joking."]]},
     {id: 'barnaby', n: 'Barnaby', spd: 26,
@@ -139,8 +139,15 @@
   }
   /* two of them are really standing (or sitting) together right now */
   const talking = p => { const o = p.stop && p.stop.with && BY[p.stop.with]; return !!o && !p.hold && !o.hold && !!o.stop && Math.hypot(o.x - p.x, o.y - p.y) < 48; };
+  /* (11 Dec, his ask) players sit on the benches too: the game's own seats (wlSit, key bn<bench>_<seat>), so everyone in the town sees it */
+  const seatUser = (b, i) => { try { return wlAll().some(q => q.seat && q.seat.k === 'bn' + b + '_' + i); } catch (e) { return false; } };
+  const seatNpc = (b, i) => N.some(p => p.ok && p.mode === 'sit' && p.stop && p.stop.bench && p.stop.bench[0] === b && p.stop.bench[1] === i);
+  window.benchSeat = k => { const [b, i] = k.slice(2).split('_').map(Number); return {stand: seatStand(b, i), sit: seat(b, i), din: 'front', dout: 'front', lift: 3, sortY: BENCH[b][1] + 21, dur: .38, hall: true}; };
+  window.benchTap = (m, x, y) => { const b = BENCH.findIndex(q => x > q[0] - 2 && x < q[0] + 46 && y > q[1] - 8 && y < q[1] + 24); if (b < 0) return false;
+    let i = x < BENCH[b][0] + 22 ? 0 : 1; const busy = j => seatUser(b, j) || seatNpc(b, j); if (busy(i)) i = 1 - i; if (busy(i)) { wlSay('Someone is already there.'); return true; }
+    const s = seatStand(b, i); let g = s; try { g = nearOk(-1, s[0], s[1]); } catch (e) {} wlGo(m, g[0], g[1], () => wlSit(m, 'bn' + b + '_' + i)); return true; };
   function drawOf(p, now) { const o = {e: p.e, p, name: p.skin, dir: p.dir, x: p.x, y: p.y, t: now, phase: p.e.phase, walk: p.walk};
-    if (p.mode === 'sit' && p.stop && p.stop.bench) { const q = seat(p.stop.bench[0], p.stop.bench[1]); o.x = q[0]; o.y = q[1]; o.pose = 'sit'; o.dir = 'front'; o.walk = false; o.sortY = BENCH[p.stop.bench[0]][1] + 21; }
+    if (p.mode === 'sit' && p.stop && p.stop.bench && !seatUser(p.stop.bench[0], p.stop.bench[1])) { const q = seat(p.stop.bench[0], p.stop.bench[1]); o.x = q[0]; o.y = q[1]; o.pose = 'sit'; o.dir = 'front'; o.walk = false; o.sortY = BENCH[p.stop.bench[0]][1] + 21; }
     else if (p.mode === 'bend' && !p.hold && Math.floor((now + p.i * 700) / 1500) % 3 < 2) { o.pose = 'bend'; o.dir = p.dir === 'left' ? 'left' : 'right'; }
     return o; }
   const inTown = () => { const m = WL.me; return !!m && scene === scenes.town && m.loc < 0; };
@@ -181,7 +188,7 @@
   const btn = rndBtn('npcBtn', 'chat', 'Talk');
   btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (T.talk) { next(); return; } const p = inTown() && nearest(); if (p) talk(p); });
   function tick() { const m = WL.me, K = T.talk;
-    for (const p of N) { const h = inTown() && p.hit; p.scr = h ? {x: (h.cx - (cam.fx || 0)) * S / DPR, y: (h.top - (cam.fy || 0)) * S / DPR} : null; if (h) nameTag(h, p.w.n, '#fff'); }   /* their name over their head, like anyone's */
+    for (const p of N) { const h = inTown() && p.hit; p.scr = h ? {x: (h.cx - (cam.fx || 0)) * S / DPR, y: (h.top - (cam.fy || 0)) * S / DPR} : null; }   /* (11 Dec, his call) no names over their heads */
     if (K && (!inTown() || Math.hypot(K.p.x - m.x, K.p.y - m.y) > 60 || m.ko)) end();   /* walked off mid-sentence */
     const show = inTown() && !m.car && !m.ko && !document.querySelector('.modal.on') && (!!T.talk || !!nearest());
     if (btn.classList.contains('on') !== show) btn.classList.toggle('on', show); if (!show) return;
