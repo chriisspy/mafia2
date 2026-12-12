@@ -121,6 +121,9 @@ body{font-family:"Pixelify Sans",system-ui,sans-serif;font-variant-ligatures:non
 #punchBtn::before{content:'';position:absolute;inset:0;background:var(--pb) 0 0/100% 100%;image-rendering:pixelated;opacity:.72}   /* the disc is see-through like the stick's; the fist on it is solid */
 #punchBtn img{position:relative;image-rendering:pixelated}
 #punchBtn.on{display:flex}
+/* (12 Dec, his asks) the Gravedigger fight: a slightly bigger hit button; sideways, a bigger stick too (1.2 = the stick's art pixel goes from 5 to 6 px) */
+#phone.dgf #dgBtn{transform:scale(1.14);transform-origin:100% 100%}#phone.dgf #dgBtn:active{transform:scale(1.07)}
+#phone.dgf.land #dgBtn{transform:scale(1.2)}#phone.dgf.land #dgBtn:active{transform:scale(1.13)}#phone.dgf.land #joy{transform:scale(1.2);transform-origin:0 100%}
 /* THE FISH BUTTON at the lake (his call, 17 Nov): the same round navy button as the punch, across from the stick. Grey where you cannot fish. */
 #fishRodBtn{position:absolute;right:22px;bottom:143px;width:84px;height:84px;z-index:8;display:none;align-items:center;justify-content:center;border:0;padding:0;background:none;touch-action:none;pointer-events:auto;cursor:pointer}
 #fishRodBtn::before{content:'';position:absolute;inset:0;background:var(--pb) 0 0/100% 100%;image-rendering:pixelated;opacity:.72}
@@ -1619,7 +1622,7 @@ const hidden=s=>s.rar==='secret'&&!OWNED.has(s.id);   /* a secret thing is not l
 const OWNED=new Set(SKINS.filter(s=>s.rar==='common').map(s=>s.id).concat('r_classic')); // what this player has unlocked: the common outfits to start, the rest come from the Mafia case
 const ROLE_SPR={mafia:'mafia',doctor:'doctor',jester:'jester',detective:'detective'};
 const IMG={};
-const BUILD='12121705'; // changes every push, so phones never show an old picture from their cache
+const BUILD='12121745'; // changes every push, so phones never show an old picture from their cache
 document.getElementById('buildTag').textContent='v'+BUILD;
 /* (27 Nov 2026, his report: "sometimes when i join a world it goes black") whatever breaks is written, small, after the version number, so a screenshot of the corner says what it was */
 function errTag(where,e){try{const m=String(e&&e.message||e).slice(0,70),ln=((e&&e.stack||'').match(/:(\d+):\d+/)||[])[1]||'';if(errTag.last===where+m)return;errTag.last=where+m;document.getElementById('buildTag').textContent='v'+BUILD+' '+where+(ln?' '+ln:'')+' '+m;}catch(_){}} // which version this is, so an old cached copy is easy to spot
@@ -1656,7 +1659,7 @@ const lo=mk(1,1), lx=lo.getContext('2d');
 const lc=mk(1,1), lcx=lc.getContext('2d'); // light layer (kept inside the room)
 let S=1;const cam={x:0,y:0,img:null,lw:1,lh:1,void:'#07060f'};
 function view(img,cx,cy,viewW,o={}){
-  {const b=VW();S=o.s||Math.max(1,o.fit?Math.floor(Math.min(b/viewW,LAND&&o.topCss!=null?(H+2)/img.height:1e9)):Math.round(b/viewW));}   /* sideways, a whole ROOM (fit + topCss) must also fit the screen's height */if(LAND&&o.s&&o.topCss==null&&img.width*S<W)S=W/img.width;   /* sideways, the films: never narrower than the screen (no black bars at the sides) */
+  {const b=VW();S=o.s||Math.max(1,o.fit?Math.floor(Math.min(b/viewW,LAND&&o.topCss!=null?(H+2)/img.height:1e9)):Math.round(b/viewW));}   /* sideways, a whole ROOM (fit + topCss) must also fit the screen's height */if(LAND&&o.s&&o.topCss==null&&!o.bars&&img.width*S<W)S=W/img.width;   /* sideways, the films: never narrower than the screen (no black bars at the sides) */
   let lw=Math.ceil(W/S)+1,lh=Math.ceil(H/S)+1; // o.s = an exact zoom (may be a fraction while it glides); +1 = room to slide by part of a pixel
   /* SMOOTH FOLLOW (o.hi, 13 Nov): the scene is drawn straight at the screen's own sharpness (every art pixel is still a clean S x S block),
      so the camera AND the people can sit on screen pixels, not whole art pixels: the ground glides and whoever the camera follows stays

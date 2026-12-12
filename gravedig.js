@@ -573,11 +573,11 @@
       else if (ph === 'win') { winTick(sdt); handsTick(sdt, m); G.dark = Math.max(0, G.dark - sdt * .4); }
       cracksTick(sdt, m); moundsTick(sdt, m); spTick(sdt);
     }
-    if (G.ph === 'fall' && ph === 'fall') { view(img, m.x, m.y, 196, {hi: true, s: shotS(), void: '#000', novig: true}); fallDraw(t, m); const b = $('#dgBtn'); if (b) rndShow(b, false); return new Map(); }
+    if (G.ph === 'fall' && ph === 'fall') { view(img, m.x, m.y, 196, {hi: true, s: shotS(), bars: true, void: '#000', novig: true}); fallDraw(t, m); const b = $('#dgBtn'); if (b) rndShow(b, false); return new Map(); }
     const S = shotS(), B = G.B, c0 = geo().cam, dy0 = LAND ? -6 : 8, fx = lerp(c0[0], (m.x + B.x) / 2, .35), fy = lerp(c0[1], (m.y + B.y) / 2 - 10, .35) + dy0;
     if (!G.cam || G.camS !== S || G.camL !== loc()) { G.cam = [fx, fy]; G.camS = S; G.camL = loc(); } const ck = Math.min(1, dt * 4); G.cam[0] += (fx - G.cam[0]) * ck; G.cam[1] += (fy - G.cam[1]) * ck;
     const sh = G.shake > 0 ? G.shake * 6 : 0;
-    view(img, G.cam[0] + Math.round(Math.sin(t * .09) * sh), G.cam[1] + Math.round(Math.cos(t * .12) * sh * .7), 196, {hi: true, s: S, void: '#000', novig: true});
+    view(img, G.cam[0] + Math.round(Math.sin(t * .09) * sh), G.cam[1] + Math.round(Math.cos(t * .12) * sh * .7), 196, {hi: true, s: S, bars: true, void: '#000', novig: true});
     ground(t);
     for (const p of people) if (p.e === m) { if (G.hideMe || lying(m)) p.alpha = 0; else if (G.inv > 0 && ph === 'fight' && G.hp > 0 && Math.floor(t / 70) % 2) p.alpha = .45; if (G.carry > 0) p.lift = G.carry; }
     bfxTick();
@@ -759,8 +759,10 @@
   function bfxTick() { const F = window.bossFx; if (!F || !G.bfx || !F.on) return; F.hp(Math.max(0, G.hp) / N.hearts); F.boss(G.B ? Math.max(0, G.B.hp) / (G.B.F === 1 ? N.hp1 : N.hp2) : 1); }
   function hud(t) { const ph = G.ph, B = G.B, show = ph === 'fight' || ph === 'candles' || ph === 'taunt' || ph === 'yank' || (ph === 'land' && G.t > 1.6);
     if (!show && ph !== 'lost') { if (window.bossFx && bossFx.barHide && bossFx.barOn && bossFx.barOn()) bossFx.barHide(); return; }
-    const top = Math.max(youTop(), 6) + 4, g = typeof schnOn === 'function' && schnOn();
-    if (typeof HEART !== 'undefined' && ph !== 'land') for (let i = 0; i < N.hearts; i++) { const im = HEART[i < G.hp ? (g ? 2 : 0) : 1], sh = G.red > 0 && i === G.hp ? (Math.floor(t / 40) % 2 ? 1 : -1) : 0; lx.drawImage(im, 0, 0, 7, 7, 6 + i * 16 + sh, top, 14, 14); }
+    /* (12 Dec, his catch) sideways the menu, players and chat buttons run down the left edge, over the hearts: there the hearts sit beside them, at the top */
+    let hx = 6, top = Math.max(youTop(), 6) + 4; if (LAND) { try { const c = $('#c').getBoundingClientRect(), bb = $('#menuBtn').getBoundingClientRect(); if (c.width && bb.width) { hx = Math.ceil((bb.right - c.left) / c.width * cam.lw) + 5; top = 6; } } catch (e) {} }
+    const g = typeof schnOn === 'function' && schnOn();
+    if (typeof HEART !== 'undefined' && ph !== 'land') for (let i = 0; i < N.hearts; i++) { const im = HEART[i < G.hp ? (g ? 2 : 0) : 1], sh = G.red > 0 && i === G.hp ? (Math.floor(t / 40) % 2 ? 1 : -1) : 0; lx.drawImage(im, 0, 0, 7, 7, hx + i * 16 + sh, top, 14, 14); }
     if (window.bossFx && bossFx.bar && ph !== 'lost') { const two = B.F === 2 && ph !== 'land';
       bossFx.bar({name: 'The Gravedigger', theme: two || ph === 'land' && G.sub >= 2 ? '#9dffb0' : '#4fd17a', icon: 'skull', phases: two ? [4 / 14, 9 / 14] : [4 / 12, 8 / 12], below: 20});
       bossFx.barSet(ph === 'land' ? G.fill : Math.max(0, B.hp) / (two ? N.hp2 : N.hp1)); } }
@@ -804,6 +806,7 @@
   { const q = quiet; quiet = function (now) { return here() && G.ph !== 'over' ? false : q(now); }; }
   try { const b = rndBtn('dgBtn', 'fist', 'Hit'); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); hit(); }); } catch (e) { console.warn('dgBtn', e); }
   addEventListener('keydown', e => { if (!here() || e.code !== 'Space' || /INPUT|TEXTAREA/.test((e.target && e.target.tagName) || '')) return; if (G.ph === 'over') return; e.preventDefault(); if (G.say) sayTap(); else hit(); });
+  setInterval(() => { try { const ph = document.getElementById('phone'); if (ph && ph.classList.contains('dgf') !== !!G.on) ph.classList.toggle('dgf', !!G.on); } catch (e) {} }, 300);
   setInterval(() => { if (!G.on) { const b = $('#dgBtn'); if (b && b.classList.contains('on')) rndShow(b, false); return; }
     const m = WL.me; if (scene !== scenes.town || !m || (m.loc !== CRYPT && m.loc !== OSS && !WL.fading)) out(); }, 400);
   sheetTry();

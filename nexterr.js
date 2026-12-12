@@ -134,9 +134,9 @@
 
   /* ================= the quest's next-step line ================= */
   const LINES = {
-    ribbon: here => here ? (night() ? "Follow Lily's light" : "Lily's light only shows at night") : "Lily's light is in the town at night",
-    ring: here => here && !night() ? `The bride's ring washes up on ${ringName()} at night` : `The bride's ring washed up on ${ringName()}`,
-    lamp: here => here && MN.lv === LAMP_LV ? "The miner's lamp glows on this level" : `The miner's lamp is on mine level ${LAMP_LV}`};
+    ribbon: here => here ? (night() ? "A small light is out tonight" : "Lily only played after dark") : "Lily used to play in the town",
+    ring: here => here && !night() ? 'The tide gives things back at night' : 'The bride was lost at sea',
+    lamp: here => here && MN.lv === LAMP_LV ? "Something glows down here" : "The miner never came back up"};
   function hint() { try { const m = WL.me; if (!m) return null; const act = Object.keys(ID).filter(k => on(ID[k])); if (!act.length) return null; if (at(MINE)) return null;   /* the mine's own LEVEL line sits where the hint goes */
       const here = {ribbon: inTown(), ring: at(SEA), lamp: at(MINE)}; for (const k of act) if (here[k]) return LINES[k](true);
       return LINES[act[0]](false); } catch (e) { return null; } }
