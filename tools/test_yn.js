@@ -23,5 +23,8 @@ let ok = 0, no = 0; const t = (n, c) => { c ? ok++ : (no++, console.log('FAIL', 
   t('mail once a day', await err(O.ynMail('b')) === 'Already collected today.' && W.b.c === 10150);
   t('help gives no outfit', !(W.b.own && W.b.own.postman) && !W.b.kit.qi.includes('ynshovel'));
   now += 864e5; t('mail next day', (await O.ynMail('b')).got === 150 && W.b.c === 10300);
+  t('dig needs the kill ending', await err(O.ynDig('b')) === 'Not yet.');
+  { const c0 = W.a.c; let sum = 0, bad0 = false; for (let i = 0; i < 3; i++) { const d = await O.ynDig('a'); if (!(d.got === 0 || (d.got >= 40 && d.got <= 120)) || d.n !== i + 1) bad0 = true; sum += d.got; } t('three digs a day, coins or dirt', !bad0 && W.a.c === c0 + sum);
+    t('no fourth dig', await err(O.ynDig('a')) === 'Nothing left to dig today.' && W.a.c === c0 + sum); now += 864e5; t('digs again next day', (await O.ynDig('a')).n === 1); }
   console.log(ok + ' passed, ' + no + ' failed'); Date.now = realNow; process.exit(no ? 1 : 0);
 })();

@@ -8,6 +8,9 @@
 //   ynStart      the fight begins (needs a pick).
 //   ynWin        he is beaten. Refused under MIN_MS after ynStart (two fights, 26 hits: nobody is that quick). Pays COINS once.
 // THE SAME COINS NUMBER LIVES IN next.js (YN_COINS, for the lab's card only). (10 Dec 2026, his call: 10,000.)
+// ynDig (12 Dec 2026, his ask: the shovel "sometimes can find buried coins"): the Kill ending's shovel digs DIGS mounds a day (Sydney's day); each one
+//   is coins DIG_P of the time, DIG_MIN..DIG_MAX of them (about the mailbox's 150 a day on average: my numbers). wallet.yn.dg = { k: day, n: dug today }.
+const DIGS = 3, DIG_P = .6, DIG_MIN = 40, DIG_MAX = 120;
 const MIN_MS = 60000, MAX_MS = 2 * 60 * 60000, COINS = 10000, MAIL = 150,   // MAIL: the mailbox's coins, once a day (10 Dec 2026, his call: 150)
   KEEPS = ['ynribbon', 'ynring', 'ynlamp'];
 module.exports = ({ tx, bad, flag, dayKey }) => {
@@ -28,6 +31,8 @@ module.exports = ({ tx, bad, flag, dayKey }) => {
       Y.w = 1; Y.t = 0; let coins = 0; if (!Y.c) { Y.c = 1; coins = COINS; w.c = (w.c | 0) + COINS; }
       grant(w); return { p: Y.p, got: true, coins }; }).catch(async e => { if (e && e.message === 'Far too quick.' && flag) await flag(uid, 'gravedigger fight too fast'); throw e; }),
     // ynMail: the mailbox by the Postman's Hut (the Help ending's reward, so: picked help and won). m = the day it last paid (Sydney, as every daily).
+    ynDig: (uid) => tx(uid, w => { if (!w) return null; const Y = obj(w, 'yn'); if (Y.p !== 'kill' || !Y.w) bad('Not yet.'); const k = dayKey(), g = obj(Y, 'dg'); if (g.k !== k) { g.k = k; g.n = 0; }
+      if ((g.n | 0) >= DIGS) bad('Nothing left to dig today.'); g.n = (g.n | 0) + 1; const got = Math.random() < DIG_P ? DIG_MIN + Math.floor(Math.random() * (DIG_MAX - DIG_MIN + 1)) : 0; if (got) w.c = (w.c | 0) + got; return { got, n: g.n, day: k }; }),
     ynMail: (uid) => tx(uid, w => { if (!w) return null; const Y = obj(w, 'yn'); if (Y.p !== 'help' || !Y.w) bad('Not yet.'); const k = dayKey(); if (Y.m === k) bad('Already collected today.'); Y.m = k; w.c = (w.c | 0) + MAIL; return { got: MAIL, day: k }; }),
   };
 };

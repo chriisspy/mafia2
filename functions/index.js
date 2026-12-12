@@ -40,7 +40,11 @@ const dayKey = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Syd
 // night at the lake: the hours in C.fishNight ([from, to], Sydney), when the Glimmer Bait glows
 // (9 Dec) THE GAME CLOCK: one day = 48 real minutes (2880 s), the same sum as the game's daynight.js, so the sky a player sees and this check agree.
 // A little slack at dusk and dawn (0.01 of a day, about half a minute) so a cast sent right on the edge is not refused.
-const gameF = () => ((Date.now() / 1000) % 2880) / 2880;
+// (12 Dec) A TOWN THAT SLEPT THROUGH THE NIGHT (sleepskip.js) is ahead of the clock by clk.o seconds: the phone says which town (d.cp), `act` reads it (skewOf).
+const gameF = () => { const st = ALS.getStore(), sk = (st && st.d && +st.d._skew) || 0; return (((Date.now() / 1000 + sk) % 2880) + 2880) % 2880 / 2880; };
+const skewOf = async (uid, cp) => { try { cp = String(cp || ''); let who = null;
+    if (/^worlds\/[-\w]{1,40}\/live$/.test(cp)) who = cp.replace(/\/live$/, '') + '/members/' + uid; else if (/^lobbies\/[-\w]{1,20}$/.test(cp)) who = cp + '/players/' + uid; else return 0;
+    if (!(await db.ref(who).get()).exists()) return 0; const o = +(await db.ref(cp + '/clk/o').get()).val(); return o > 0 && o < 1e9 ? o : 0; } catch (e) { return 0; } };
 const gSm = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
 const gNight = f => (1 - gSm(.2, .27, f) + gSm(.775, .86, f)) > .5;
 const fishNight = () => { const f = gameF(); return gNight(f) || gNight((f + .01) % 1) || gNight((f + .99) % 1); };
@@ -500,6 +504,7 @@ exports.act = onCall({ region: 'asia-southeast1', maxInstances: 10 }, async req 
   else if (DEV_REQUIRED) throw new HttpsError('failed-precondition', 'Update the game first.');
   if (d.op !== 'init') { const has = (await db.ref('wallet/' + uid + '/ts').get()).exists(); if (!has) await OPS.init(uid, {}); }
   d._google = !!(req.auth.token && req.auth.token.firebase && req.auth.token.firebase.sign_in_provider === 'google.com');
+  d._skew = d.cp ? await skewOf(uid, d.cp) : 0;
   const r = await ALS.run({ op: d.op, d, uid }, () => f(uid, d)) || {};
   return r;
 });

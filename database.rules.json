@@ -136,6 +136,10 @@
               ".write": "auth != null && auth.uid === $uid"
             }
           },
+          "clk": {
+            ".write": "auth != null && root.child('worlds').child($wid).child('members').child(auth.uid).exists()",
+            ".validate": "newData.hasChildren(['o', 'at']) && newData.child('o').isNumber() && newData.child('at').val() === now && newData.child('o').val() >= (data.child('o').exists() ? data.child('o').val() : 0) && newData.child('o').val() <= (data.child('o').exists() ? data.child('o').val() : 0) + 2880"
+          },
           "mchat": {
             "$id": {
               ".write": "auth != null && !data.exists() && root.child('worlds').child($wid).child('members').child(auth.uid).exists()"
@@ -167,6 +171,10 @@
           "$uid": {
             ".write": "auth != null && auth.uid === $uid"
           }
+        },
+        "clk": {
+          ".write": "auth != null && root.child('lobbies').child($code).child('players').child(auth.uid).exists()",
+          ".validate": "newData.hasChildren(['o', 'at']) && newData.child('o').isNumber() && newData.child('at').val() === now && newData.child('o').val() >= (data.child('o').exists() ? data.child('o').val() : 0) && newData.child('o').val() <= (data.child('o').exists() ? data.child('o').val() : 0) + 2880"
         },
         "mchat": {
           "$id": {

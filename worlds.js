@@ -56,6 +56,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .wmem{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:2px solid #0001}
 .wmem img:not(.btn img){width:36px;height:36px;border-radius:5px;image-rendering:pixelated;object-fit:cover;background:#0001}
 .wmem .wn{flex:1;min-width:0;font:700 17px "Pixelify Sans"}.wmem .wn small{display:block;font:600 12px "Pixelify Sans";opacity:.65}
+.wmem .seen{font:600 12px "Pixelify Sans";font-style:normal;opacity:.7;text-align:right;line-height:1.15;white-space:nowrap}
 .wmem .on{width:9px;height:9px;border-radius:2px;background:#5fc46f;box-shadow:0 0 0 2px #1a1430}
 .wmem .btn{font-size:13px;padding:3px 8px 6px}
 .wmRow{display:flex;gap:6px;align-items:center}.wmRow .hin{margin-top:0;font-size:16px;text-align:left;flex:1;min-width:0}
@@ -110,7 +111,8 @@ async function worldAccept(wid){await netLoad();const u=acctUser();if(!u)throw n
 async function worldEnter(wid,back){await netLoad();const u=acctUser();if(!u)throw new Error('Sign in with Google first.');
   let w=null;try{w=(await NET.db.ref('worlds/'+wid).get()).val();}catch(e){}
   if(!w||!w.members||!w.members[u.uid]){NET.db.ref('userWorlds/'+u.uid+'/'+wid).remove().catch(()=>{});throw new Error(w?'You are not in that world any more.':'That world is gone.');}
-  const me=w.members[u.uid];NET.db.ref('worlds/'+wid+'/members/'+u.uid).update({n:myName,p:wPhoto(),skin:PEOPLE[0].skin}).catch(()=>{});
+  const me=w.members[u.uid];NET.db.ref('worlds/'+wid+'/members/'+u.uid).update({n:myName,p:wPhoto(),skin:PEOPLE[0].skin,seen:TS()}).catch(()=>{});
+  try{WORLD.seenRef=NET.db.ref('worlds/'+wid+'/members/'+u.uid+'/seen');WORLD.seenRef.onDisconnect().set(TS()).catch(()=>{});}catch(e){}   /* (12 Dec, his ask: "Last online") when you were last in this world: stamped as you come in, as you leave and if the phone drops */
   if(back){const g=w.live&&w.live.game;if(!g||!g.roles||!g.pl||!g.pl[NET.uid]||(g.left&&g.left[NET.uid])||Date.now()+NET.off-(g.t0||0)>3600000)return false;}
   WORLD.wid=wid;WORLD.meta=w.meta;WORLD.members=w.members||{};WORLD.invites=w.invites||{};
   await netEnter('w:'+wid,(w.live&&w.live.players)||{},false,{path:'worlds/'+wid+'/live',slot:+me.s||0,world:wid});
@@ -119,7 +121,7 @@ async function worldEnter(wid,back){await netLoad();const u=acctUser();if(!u)thr
     if(!v||!v.members||!v.members[NET.uid]){netLeave();homeMsg(v?'You were removed from that world.':'That world was deleted.',true);return;}
     WORLD.meta=v.meta;WORLD.members=v.members||{};WORLD.invites=v.invites||{};worldPaint();},()=>{});
   worldPaint();return true;}
-function worldOff(){if(WORLD.wref){WORLD.wref.off();WORLD.wref=null;}WORLD.wid=null;$('#worldModal').classList.remove('on');}
+function worldOff(){if(WORLD.seenRef){try{WORLD.seenRef.set(TS()).catch(()=>{});WORLD.seenRef.onDisconnect().cancel().catch(()=>{});}catch(e){}WORLD.seenRef=null;}if(WORLD.wref){WORLD.wref.off();WORLD.wref=null;}WORLD.wid=null;$('#worldModal').classList.remove('on');}
 
 /* ---- the world's own box at the top of the town, and its window ---- */
 /* THE WORLD'S PICTURE for its card on the home screen: every so often while you walk round the town, the screen is saved (small) on this phone */
@@ -139,10 +141,14 @@ setInterval(worldShot,15000);
 function worldPaint(){const box=$('#townCodeBox');if(!box)return;const on=!!(NET.on&&NET.world);box.classList.toggle('world',on);$('#townHud').classList.toggle('inworld',on);   /* (his call, 18 Nov) in a world the name box is in the menu, not on screen */
   box.querySelector('small').textContent=on?'WORLD':'LOBBY CODE';if(on&&!box.classList.contains('ok'))$('#townCodeT').textContent=(WORLD.meta&&WORLD.meta.name)||'';
   if($('#worldModal').classList.contains('on'))worldPanel();}
+/* LAST ONLINE (12 Dec, his words): within a day "4h ago", days "4 days ago", over a week the date "4/4/26" */
+function wSeen(ts){ts=+ts||0;if(!ts)return'';const now=(typeof serverNow==='function'?serverNow():Date.now()),d=Math.max(0,now-ts),H=3600000,D=24*H;
+  if(d<H)return Math.max(1,Math.round(d/60000))+'m ago';if(d<D)return Math.floor(d/H)+'h ago';if(d<=7*D){const n=Math.floor(d/D);return n+(n===1?' day ago':' days ago');}
+  const t=new Date(ts);return t.getDate()+'/'+(t.getMonth()+1)+'/'+String(t.getFullYear()).slice(2);}
 function worldPanel(){const M=$('#worldModal'),own=WORLD.meta&&WORLD.meta.owner===NET.uid,pl=NET.players||{};
   $('#wmName').textContent=(WORLD.meta&&WORLD.meta.name)||'World';
   const ms=Object.entries(WORLD.members).sort((a,b)=>(+a[1].s)-(+b[1].s));
-  $('#wmMembers').innerHTML=`<h4>MEMBERS ${ms.length}/10</h4>`+ms.map(([uid,m])=>`<div class="wmem"><img src="${esc(wFace(m))}" alt="" referrerpolicy="no-referrer"><span class="wn">${esc(m.n||'Player')}${uid===NET.uid?' (you)':''}<small>${uid===WORLD.meta.owner?'Owner · ':''}Cabin ${+m.s+1}</small></span>${pl[uid]?'<i class="on" title="Here now"></i>':''}${own&&uid!==NET.uid?`<button class="btn xb" data-kick="${uid}" title="Remove from world">${ic('cross',2,'solo')}</button>`:''}</div>`).join('');
+  $('#wmMembers').innerHTML=`<h4>MEMBERS ${ms.length}/10</h4>`+ms.map(([uid,m])=>`<div class="wmem"><img src="${esc(wFace(m))}" alt="" referrerpolicy="no-referrer"><span class="wn">${esc(m.n||'Player')}${uid===NET.uid?' (you)':''}<small>${uid===WORLD.meta.owner?'Owner · ':''}Cabin ${+m.s+1}</small></span>${pl[uid]&&pl[uid].n?'<i class="on" title="Here now"></i>':(wSeen(m.seen)?`<em class="seen">Last online<br>${wSeen(m.seen)}</em>`:'')}${own&&uid!==NET.uid?`<button class="btn xb" data-kick="${uid}" title="Remove from world">${ic('cross',2,'solo')}</button>`:''}</div>`).join('');
   $('#wmInvite').style.display=own?'':'none';
   const pend=Object.entries(WORLD.invites).filter(([k])=>!WORLD.members[k]&&!ms.some(([,m])=>ekey(m.e)===k));
   if(own)wmFriends(pend);
@@ -238,7 +244,7 @@ $('#townStart').addEventListener('click',()=>$('#mafiaModal').classList.remove('
       if (!u) throw 0;
       const w = (await NET.db.ref('worlds/' + wid).get()).val(); if (!w || !w.members || !w.members[u.uid]) throw 0;
       if (NET.on || B.wid !== wid) { hide(); return; }                               // you went somewhere yourself while it loaded
-      const here = Object.keys((w.live && w.live.players) || {}).length;
+      const here = Object.entries((w.live && w.live.players) || {}).filter(([k, p]) => k !== u.uid && p && p.n && p.m).length;   /* (12 Dec, his catch: "it says 1 player is in the game, but when i go in i cant see anyone") it counted YOU (your own record from a moment ago) and half-records the town itself never shows. Now it counts what the town shows: other people, whole records only. */
       B.ask = true; show((w.meta && w.meta.name) || 'Your world', here ? here + (here === 1 ? ' player' : ' players') + ' here now' : 'Nobody here right now', false, shotOf(wid)); }
     catch (e) { forget(); hide(); } };
   $('#wbNo').onclick = () => { sfx('click'); forget(); hide(); };
