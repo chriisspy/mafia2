@@ -29,10 +29,10 @@
     SK.cb = r.on('value', s => { const v = s.val() || {}, o = +v.o || 0, at = +v.at || 0, was = SK.o;
       if (SK.first || at <= SK.at || o <= was) { SK.first = false; SK.o = o; SK.at = Math.max(SK.at, at); if (!SK.film) DN.skew = o; return; }   /* joined a town that had already slept: just its time */
       SK.o = o; SK.at = at; film(fAt(was), fAt(o), o); }, () => {}); }
-  function sleepers() { let all = 0, bed = 0; for (const e of wlAll()) { if (e !== WL.me && !e.remote) continue; all++; if (e.seat && e.seat.k === 'bed' && !e.seat.out) bed++; } return {all, bed}; }
+  function sleepers() { let all = 0, bed = 0; for (const e of wlAll()) { if (e !== WL.me && !e.remote) continue; all++; if (e.seat && e.seat.k === 'bed' && !e.seat.out && (e === WL.me ? SK.zz : e.zz)) bed++; } return {all, bed}; }
   function check() { listen(); if (SK.film || SK.busy || typeof scene === 'undefined' || scene !== scenes.town || !WL.me) { SK.since = 0; return; }
     const m = WL.me, mine = !!(m.seat && m.seat.k === 'bed' && !m.seat.out);
-    if (!mine) { SK.bed = 0; SK.since = 0; return; } if (!SK.bed) SK.bed = sNow();
+    if (!mine || !SK.zz) { SK.bed = 0; SK.since = 0; if (!mine && SK.zz) { SK.zz = false; try { netMove(); } catch (e) {} } return; } if (!SK.bed) SK.bed = sNow();
     const c = sleepers(); if (!(c.bed * 2 > c.all) || SK.bed <= SK.at) { SK.since = 0; return; }
     if (!SK.since) { SK.since = performance.now(); return; } if (performance.now() - SK.since < HOLD) return;
     SK.since = 0;
@@ -41,6 +41,15 @@
     SK.ref.transaction(cur => { const o = (cur && +cur.o) || 0, at = (cur && +cur.at) || 0; if (at >= bedAt) return; return {o: o + jump(o).d, at: firebase.database.ServerValue.TIMESTAMP}; })
       .catch(() => {}).then(() => { SK.busy = false; }); }
   setInterval(() => { try { check(); } catch (e) {} }, 400);
+  /* THE SLEEP BUTTON (12 Dec, his word: "when going into bed at any time there should be Sleep button"): in a bed, a round button; pressing it is
+     choosing to sleep. Only those who pressed it count towards the town's majority (m.z tells the others). Getting out of bed takes it back. */
+  window.sleepZ = () => (SK.zz ? 1 : 0);
+  try { const btn = rndBtn('sleepZBtn', 'sleep', 'Sleep');
+    btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const m = WL.me; if (!m || !m.seat || m.seat.k !== 'bed' || m.seat.out || SK.zz || SK.film) return; SK.zz = true; SK.bed = sNow(); SK.since = 0; try { sfx('sit'); } catch (e2) {} try { netMove(); } catch (e2) {} });
+    const tick = () => { const m = WL.me, show = !!(m && m.seat && m.seat.k === 'bed' && !m.seat.out && (m.seat.t === undefined || m.seat.t > .35) && !SK.zz && !SK.film) && !document.querySelector('.modal.on');
+      if (btn.classList.contains('on') !== show) btn.classList.toggle('on', show); if (!show) return;
+      const pb = $('#punchBtn'); if (pb) { const v = pb.style.getPropertyValue('--pb'); if (v && !btn.style.getPropertyValue('--pb')) btn.style.setProperty('--pb', v); } };
+    const fr = scenes.town.frame; scenes.town.frame = function (dt, t) { const r = fr.call(this, dt, t); try { tick(); } catch (e) {} return r; }; } catch (e) { console.warn('sleep button', e); }
 
   /* ---------- the film ---------- */
   const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k)), rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
@@ -80,7 +89,8 @@
     const L = land(w, h), lc = mix([44, 62, 84], [8, 10, 30], dk), tmp = SK.tmp || (SK.tmp = cv2(1, 1)); if (tmp.width !== w || tmp.height !== h) { tmp.width = w; tmp.height = h; }
     const tg = tmp.getContext('2d'); tg.globalCompositeOperation = 'source-over'; tg.clearRect(0, 0, w, h); tg.drawImage(L, 0, 0); tg.globalCompositeOperation = 'source-in'; tg.fillStyle = rgb(lc); tg.fillRect(0, 0, w, h); g.drawImage(tmp, 0, 0);
     if (dk > .3) { g.globalAlpha = Math.min(1, (dk - .3) * 2); g.fillStyle = '#ffc878'; for (const [x, y] of SK.roofs || []) g.fillRect(x, y, 2, 2); g.globalAlpha = 1; } }
-  function film(from, to, skew) { if (SK.film) { DN.skew = skew; SK.film.skew = skew; return; }
+  function film(from, to, skew) { if (SK.zz) { SK.zz = false; SK.bed = 0; try { netMove(); } catch (e) {} }   /* the night is slept: the Sleep button is there again */
+    if (SK.film) { DN.skew = skew; SK.film.skew = skew; return; }
     const host = (document.querySelector('#xfade') || document.body).parentNode, el = document.createElement('canvas'), r = host.getBoundingClientRect();
     let u = 3; try { u = Math.max(1, S / DPR); } catch (e) {}
     const w = Math.ceil(r.width / u), h = Math.ceil(r.height / u); el.width = w; el.height = h;
