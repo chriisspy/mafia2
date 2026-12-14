@@ -594,7 +594,16 @@
 
   /* ---------- the Quest button (pirate.js's): on land it speaks for this quest ---------- */
   const SEA_K = ['sea', 'amethyst', 'crabpit', 'deep', 'rotw', 'bldock', 'blpit'];
-  function mine() { const s = stage(), m = WL.me; if (s < 1 || !m || EN.done) return false;   /* (10 Dec) the ending seen: this quest has no more to say */ if (typeof PQ === 'undefined' || PQ.s < 1) return true; const H = m.loc >= 100 ? hallOf(m.loc) : null; return !(H && SEA_K.includes(H.k)); }
+  function mine() { const s = stage(), m = WL.me; if (s < 1 || !m || EN.done) return false;   /* (10 Dec) the ending seen: this quest has no more to say */ if (typeof PQ === 'undefined' || pqReal() < 1) return true;   /* (14 Dec, his friend's catch: he never fished the bottle up, yet at sea the panel read "Find who sent the bottle") the pirate quest's REAL step: this quest borrows its panel with the step held at 1 (as(), below), and that borrowed 1 was read here as "the pirate quest has begun" */
+    /* (14 Dec, his words: "let's allow players to select which quest they want to be active in the quest button") the one they picked in the Quest
+       panel; nothing picked: the pirate quest out at sea, this one everywhere else, but ("ring hunt wins") this one at sea too while the bride's
+       ring is still out there */
+    const pk = qPick(); if (pk) return pk === 'yn';
+    const H = m.loc >= 100 ? hallOf(m.loc) : null; if (!(H && SEA_K.includes(H.k))) return true;
+    try { const K = KEEP.find(k => k.id === 'ynring'); return !!(DG.met && K && kOn(K) && !has('ynring')); } catch (e) { return false; } }
+  const qPick = () => { try { const v = localStorage.getItem('m2_q_pick'); return v === 'yn' || v === 'pq' ? v : ''; } catch (e) { return ''; } };
+  let PQ_REAL = null; const pqReal = () => (PQ_REAL != null ? PQ_REAL : PQ.s | 0);
+  const qBoth = () => { try { return stage() >= 1 && !EN.done && typeof PQ !== 'undefined' && pqReal() >= 1; } catch (e) { return false; } };
   if (typeof PQ_STEPS !== 'undefined') {
     const pile = new Image(); pile.src = av2('assets/creep/pile.png');
     PQ_ITEMS.ynnote = () => ({name: 'Note', cv: pile, view: () => window.DN && DN.note && DN.note()});
@@ -609,13 +618,18 @@
     const wh = pqWhere; pqWhere = function (m) { return mine() ? 'yn' : wh.apply(this, arguments); };
     /* its own "seen" marks, so the two quests' "!" do not fight over one */
     const RD = (() => { let r = '', b = ''; try { r = localStorage.getItem('m2_yn_read') || ''; b = localStorage.getItem('m2_yn_ban') || ''; } catch (e) {} return {read: r, ban: b}; })();
-    const as = fn => function () { if (!mine()) return fn.apply(this, arguments); const s0 = PQ.s, r0 = PQG.read, b0 = PQG.ban; PQ.s = Math.max(1, s0 | 0); PQG.read = RD.read; PQG.ban = RD.ban;
+    const as = fn => function () { if (!mine()) return fn.apply(this, arguments); const s0 = PQ.s, r0 = PQG.read, b0 = PQG.ban, real0 = PQ_REAL; if (PQ_REAL == null) PQ_REAL = s0 | 0; PQ.s = Math.max(1, s0 | 0); PQG.read = RD.read; PQG.ban = RD.ban;
       try { return fn.apply(this, arguments); } finally { RD.read = PQG.read; RD.ban = PQG.ban; try { localStorage.setItem('m2_yn_read', RD.read); localStorage.setItem('m2_yn_ban', RD.ban); } catch (e) {}
-        PQ.s = s0; PQG.read = r0; PQG.ban = b0; pqGSave(); } };
+        PQ.s = s0; PQ_REAL = real0; PQG.read = r0; PQG.ban = b0; pqGSave(); } };
     pqBtnTick = as(pqBtnTick);
     const pq = as(pqQuest); pqQuest = function () { const r = pq.apply(this, arguments), q = $('#pqQuest'), on = mine(), tick = typeof ic === 'function' ? ic('check', 2) : ''; if (!q) return r;
       q.querySelector('.pqqt').style.display = on ? 'none' : '';
       if (on) q.querySelector('.pqqd').innerHTML = DONE.slice(1, stage() + 1).map(l => `<div class="pqqk">${tick}<span>${l}</span></div>`).join('');
+      /* two quests on the go: a button each, the active one lit; a tap makes that one the active quest */
+      let row = q.querySelector('.pqqp'); if (!row) { row = document.createElement('div'); row.className = 'pqqp'; row.style.cssText = 'display:none;gap:8px;margin:0 0 10px'; q.querySelector('.pqqh').after(row);
+        row.addEventListener('click', e => { const b = e.target.closest('button[data-q]'); if (!b) return; try { localStorage.setItem('m2_q_pick', b.dataset.q); } catch (e2) {} try { sfx('tap'); } catch (e2) {} pqQuest(); }); }
+      const both = qBoth(); row.style.display = both ? 'flex' : 'none';
+      if (both) row.innerHTML = [['yn', "You're Next"], ['pq', 'The Bottle']].map(([k, l]) => `<button class="btn ${(on ? 'yn' : 'pq') === k ? 'go' : 'dark'}" data-q="${k}" style="flex:1;font-size:13px;padding:6px 4px">${l}</button>`).join('');
       return r; };
   }
 

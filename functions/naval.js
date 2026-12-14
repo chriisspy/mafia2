@@ -96,7 +96,7 @@ module.exports = ({ tx, bad, spend, flag, dayKey }) => {
       delete dm[k]; N.dm = dm; return Object.assign(out(w, N), { dm, spot: k });
     }),
     navLoot: (uid, d) => tx(uid, w => {
-      if ((w.pq | 0) < 1) bad('Not yet.');   // (4 Dec) the barrels are the sea's: from the message in a bottle on
+      /* (14 Dec, his word: "allow people to break barrels in the deep seas whenever") no quest step needed any more */
       const id = d && d.id; if (typeof id !== 'string' || !LOOT.ids.includes(id)) bad('No such barrel.');
       const N = nav(w), K = kit(w), now = Date.now(), L = N.lb && typeof N.lb === 'object' ? N.lb : (N.lb = {});
       if (now - (+L[id] || 0) < LOOT.gap) bad('Empty.');
