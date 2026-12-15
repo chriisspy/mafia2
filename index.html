@@ -1622,7 +1622,7 @@ const hidden=s=>s.rar==='secret'&&!OWNED.has(s.id);   /* a secret thing is not l
 const OWNED=new Set(SKINS.filter(s=>s.rar==='common').map(s=>s.id).concat('r_classic')); // what this player has unlocked: the common outfits to start, the rest come from the Mafia case
 const ROLE_SPR={mafia:'mafia',doctor:'doctor',jester:'jester',detective:'detective'};
 const IMG={};
-const BUILD='12151212'; // changes every push, so phones never show an old picture from their cache
+const BUILD='12151258'; // changes every push, so phones never show an old picture from their cache
 document.getElementById('buildTag').textContent='v'+BUILD;
 /* (27 Nov 2026, his report: "sometimes when i join a world it goes black") whatever breaks is written, small, after the version number, so a screenshot of the corner says what it was */
 function errTag(where,e){try{const m=String(e&&e.message||e).slice(0,70),ln=((e&&e.stack||'').match(/:(\d+):\d+/)||[])[1]||'';if(errTag.last===where+m)return;errTag.last=where+m;document.getElementById('buildTag').textContent='v'+BUILD+' '+where+(ln?' '+ln:'')+' '+m;}catch(_){}} // which version this is, so an old cached copy is easy to spot
@@ -1655,7 +1655,7 @@ const av=p=>AV[p]||BUILD;
    without its art). Only then is it "missing". */
 const load=(n,src)=>new Promise((res,rej)=>{let k=0;const go=()=>{const i=new Image();i.onload=()=>{IMG[n]=i;res()};i.onerror=()=>{if(++k>2)return rej(new Error('missing '+src));setTimeout(go,k*900);};i.src=src+'?v='+av(src)+(k?'&r='+k:'');};go();});
 /* the game's files kept on the phone (sw.js): not on this computer's test page, unless ?sw asks */
-try{if('serviceWorker' in navigator&&(!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)||/[?&]sw\b/.test(location.search)))addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});}catch(e){}
+try{if('serviceWorker' in navigator&&(!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)||/[?&]sw\b/.test(location.search)))addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});else if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(rs=>{for(const r of rs)r.unregister();if(rs.length&&window.caches)caches.keys().then(ks=>{for(const k of ks)if(/^mafia2-/.test(k))caches.delete(k);});}).catch(()=>{});}/* (this computer's test page without ?sw: any kept copy from an earlier ?sw visit is thrown out, or edits would not show) */}catch(e){}
 
 /* ---------- THE PIXEL GRID ----------
    Everything is drawn into a small canvas at the art's own pixel size,

@@ -228,3 +228,33 @@ if (typeof LAB !== 'undefined' && LAB) { const add = () => { const g = document.
   if (!add()) { const iv = setInterval(() => { if (add()) clearInterval(iv); }, 500); } }
 // (10 Dec) The Dead Letter (deadletter.js) loads right after her, so 'dead' comes after 'tide' in VES_IDS on every phone
 { const sl = shipwLoad; window.shipwLoad = () => sl().then(() => typeof addScript === 'function' ? addScript('deadletter.js') : null).then(() => window.deadLoad && deadLoad()).catch(e => console.warn('deadletter', e)); }
+
+/* ================= THE SHIP PICKER AT THE ENTRANCE (15 Dec 2026, his ask) =================
+   "when your pirate ship goes down, how can i get back to it when i respawn? let's make a panel so if you have the pirate ship unlocked or any pirate
+   ship unlocked. when you go to sail from the entrance boat in the deep seas, you can select which ship to sail from."
+   Beside your little boat where you come out to sea (moor 0): the Boat button opens the yard's own cards (#swPick) with your boat and every ship that is
+   yours (The Reckoning from pq 8, The Black Tide from pq 14, The Dead Letter if you own her). The boat: you hop in as ever. A ship: the screen fades and
+   you are at her wheel in open water off the entrance (TB_RIDE: where the town boat's ride already puts The Black Tide). Nothing is saved or paid:
+   where a ship lies when you are not sailing her is still the yard's business (swPlace / dlPlace / seaEnterHook). */
+const swEntShips = () => { const a = [], s = swS(); try { if (s >= 8 && typeof PQ !== 'undefined' && PQ.ship) a.push(['reck', 'The Reckoning', PQ.ship]); } catch (e) {}
+  try { if (s >= 14 && BTD.ship && BTD.J) a.push(['tide', BT_NAME, BTD.ship]); } catch (e) {}
+  try { if (swDead() && typeof DLS !== 'undefined' && DLS.ship) a.push(['dead', 'The Dead Letter', DLS.ship]); } catch (e) {}
+  return a; };
+function swEntBoatShot() { try { const h = stackFrame('sea_boat', 0, 9); if (!h) return null; const c = mk(h.width, h.height); c.getContext('2d').drawImage(h, 0, 0); return swCrop(c); } catch (e) { return null; } }
+function swEntOpen(board) { const list = swEntShips(), box = $('#swCards'), d = $('#swPick'); document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); box.innerHTML = ''; box.classList.add('ent');
+  const card = (name, pic, fn) => { const b = document.createElement('button'); b.innerHTML = `<span>${name}</span>`; box.appendChild(b); Promise.resolve(pic).then(c => { if (c) b.insertBefore(c, b.firstChild); }).catch(() => {});
+    b.onclick = () => { d.classList.remove('on'); fn(); }; };
+  card('Your boat', swEntBoatShot(), board);
+  for (const [k, name, B] of list) card(name, k === 'dead' ? dlPic(9).then(c => c && swCrop(c)) : k === 'tide' ? swTideShot(9) : swReckShot(9), () => swEntSail(k, B));
+  d.classList.add('on'); sfx('pq_note'); }
+function swEntSail(k, B) { const m = WL.me; if (!m || m.loc !== SEA || OC.sail || seaBusy()) return; const xf = $('#xfade'); xf.classList.add('on'); sfx('pq_creak');
+  setTimeout(() => { try { if (WL.me === m && m.loc === SEA && !OC.sail && !seaBusy()) { const F = OC.fleet, V = ves(B), a0 = -Math.PI / 2, p = seaFree(TB_RIDE[0], TB_RIDE[1], a0, V) || [TB_RIDE[0], TB_RIDE[1], a0];
+        if (!F.includes(B)) F.push(B); if (k === 'reck' && window.pqArt) pqArt();
+        seaLeaveDeck(); B.lock = false; B.at = -1; B.x = p[0]; B.y = p[1]; B.a = p[2]; B.v = 0; B.av = 0; OC.boat = B; OC.sail = true; OC.tgt = null; OC.auto = null; OC.hop = OC.dock = null;
+        m.x = B.x; m.y = B.y; m.path = []; m.todo = null; m.walk = false; WL.sel = null; wlMenu(); OC.camOk = false; netMove(); } } catch (e) { console.error(e); }
+    setTimeout(() => xf.classList.remove('on'), 120); }, 320); }
+(() => { const st = document.createElement('style'); st.textContent = '#swCards.ent{flex-wrap:wrap;justify-content:center}#swCards.ent button{flex:0 0 calc(50% - 5px);box-sizing:border-box}'; document.head.appendChild(st);
+  const po = swPickOpen; swPickOpen = function () { $('#swCards').classList.remove('ent'); return po.apply(this, arguments); };   /* (Pete's yard: its own row) */
+  const sb = seaBoard; seaBoard = function () { try { const m = WL.me;
+      if (m && m.loc === SEA && !OC.sail && !seaBusy() && !m.ko && !(typeof FISH !== 'undefined' && FISH.on)) { const B = seaVesNear(m) || OC.boat; if (B === OC.mine && B.at === 0 && swEntShips().length) { swEntOpen(() => sb()); return; } } } catch (e) { console.error(e); }
+    return sb.apply(this, arguments); }; })();
