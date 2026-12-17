@@ -100,7 +100,7 @@
   const rodIc = s => `<img src="assets/fishing/rod-icon.png?v=${ver('assets/fishing/rod-icon.png')}" width="${16 * s}" height="${16 * s}" alt="" style="image-rendering:pixelated">`;   // Joe's rod, the fishing button's own
   const cryImg = s => (typeof CRY_ICON !== 'undefined' && CRY_ICON ? big(CRY_ICON, s) : icn('mystery', 2));
   const NOTES = [
-    {t: 'DEEP OCEAN FISHING', ic: () => rodIc(3), p: 'Sail out from the big ship and fish the Deep Ocean. Three new rods and 14 deep-sea fish to catch.',
+    {t: 'DEEP SEAS FISHING', ic: () => rodIc(3), p: 'Sail out from the big ship and fish the Deep Seas. Three new rods and 14 deep-sea fish to catch.',
       more: () => `<div class="wnShow wnRods">${ROD_NEW.map(([id, n]) => `<div><span class="pic"><canvas data-rod="${id}" width="58" height="60"></canvas></span>${n}</div>`).join('')}</div>`
         + `<div class="wnShow wnFish">${FISH_SHOW.map(i => `<div><span class="pic"><canvas data-fish="${i}" width="48" height="32"></canvas></span></div>`).join('')}</div>`},
     {t: 'A NEW PIRATE QUEST', ic: () => big(BOTTLE, 3), p: 'Find a message in a bottle and follow it into the Deep Seas. Watch out for a captain who isn\'t what he seems.'},

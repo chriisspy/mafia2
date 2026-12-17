@@ -1,7 +1,7 @@
-/* ================= THE DEEP OCEAN (1 Dec 2026, World Update 3, batch 1) =================
+/* ================= THE DEEP SEAS (1 Dec 2026, World Update 3, batch 1) =================
    A place like the South and the Forgotten Forest (loc 100 + its spot in HALLS), but with no ground picture: 5200 x 4000 game pixels of open
    sea drawn from one painted water tile (assets/sea/water.png: 8 frames that melt into each other), only what is on the screen. On it:
-     THE BIG SHIP   at anchor at the Deep Ocean fishing grounds. v2 (1 Dec, his note): her BASE (hull, gunwale, bare deck) is one painted picture
+     THE BIG SHIP   at anchor at the Deep Seas fishing grounds. v2 (1 Dec, his note): her BASE (hull, gunwale, bare deck) is one painted picture
                     and everything on her is a picture of its own stood on the deck and sorted with the people by its foot row: mast, cabin,
                     wheel, crates, barrel, net, lanterns, rope, winch, ladder (Nano Banana Pro on his own art, cut by tools/make_sea.py).
                     Everyone fishes off her sides and bow (fishing.js: FISH_PLACES[SEA], fishHost). The wheel takes you home ("Sail home").
@@ -21,7 +21,7 @@
 
 /* ---------- the place ---------- */
 const SEA = 100 + HALLS.length;
-HALLS.push({k: 'sea', name: 'The Deep Ocean', door: [-999, -999], spawn: [1050, 1410, 'back'], out: true, spots: [], hint: '\u00a0', back: [JETTY[0] - 22, JETTY[1]]});
+HALLS.push({k: 'sea', name: 'The Deep Seas', door: [-999, -999], spawn: [1050, 1410, 'back'], out: true, spots: [], hint: '\u00a0', back: [JETTY[0] - 22, JETTY[1]]});
 const SEH = HALLS[SEA - 100];
 // (8 Dec) where you come back into the town (index.html wlDoor: a hall's back): out from the lake, its jetty as before; else on the snow at the town ship's gangplank
 Object.defineProperty(SEH, 'back', {get: () => OC.from === 'lake' ? [JETTY[0] - 22, JETTY[1]] : tbHome(), configurable: true});
@@ -565,6 +565,8 @@ function seaBigText(txt, cx, y, sc, col, edge) { const w = (txt.length * 4 - 1) 
   if (edge) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1], [0, 2], [-1, 2], [1, 2]]) put(dx, dy, edge); put(0, 0, col); }
 
 /* ---------- a boat in the scene: the stack's picture for its angle (baked once an angle, kept), whoever is in it, and its near side over their feet ---------- */
+// (17 Dec, his catch: "shadows in the deep seas only appear when im fishing") whoever stands on a big ship's deck has the same soft round shadow the fishing pose has (that pose draws its own)
+function seaDeckSh(out, B, p) { if (!ves(B).big || p.sortY == null || (p.alpha != null && p.alpha < .5) || (p.e === WL.me && typeof FISH !== 'undefined' && FISH.on)) return; out.push({img: SEA_BLANK, x: 0, y: 0, base: p.sortY - 4e-6, deck: 1, after() { shadow(XP(p.x), YP(p.y) - (p.lift || 0), 6, 2, .28); }}); }
 function seaBoatObjs(out, B, t, rider, ph) {   // (2 Dec) it rides the real swell under it (bob) and its bow pitches with it (P.p: a stepped tilt, seaPD)
   seaSeen(B, rider);   // (7 Dec) every vessel drawn is solid to yours (seaShipBump)
   const P = seaHull(B, t); if (!P) return; const {V, N, ai, im, cy, ox, bob, p, dir} = P;
@@ -594,7 +596,7 @@ function seaBoatObjs(out, B, t, rider, ph) {   // (2 Dec) it rides the real swel
              and a long boiling wake runs out astern, off the bottom of the screen
      WEIGHT  she PITCHES: bow up, bow down, every 1.9 s, everyone aboard with her; each time the bow comes down it throws the big spray curls
      CAMERA  starts out ahead on empty sea, she drives up into the picture, then it settles back along her deck to you (one long ease, no cuts)
-     ARRIVAL she slows over the last 2.2 s, the sail comes in, the anchor goes (a splash at the bow, a bell), and THE DEEP OCEAN drops in over
+     ARRIVAL she slows over the last 2.2 s, the sail comes in, the anchor goes (a splash at the bow, a bell), and THE DEEP SEAS drops in over
              the picture as she stops and stays a moment after the bars have gone and you can walk
    7 seconds. A tap skips it after the first second (at once if you have seen it before). */
 const CUT_T = 7, CUT_V = 210;
@@ -626,10 +628,10 @@ function cutBow(t) { const C = OC.cut, F = OC.J.fx.sprayB, im = IMG['sea/fx'], s
   for (let d = 0; d <= P.low; d++) { const r = P.low - d, hw = Math.round(P.hw[Math.min(d, P.hw.length - 1)]), y = top + d;   // depth d behind her stem = row (low - d) of the V, point first
     lx.drawImage(im, f * F.w, F.y + r, half, 1, mid - hw - half, y, half, 1); lx.drawImage(im, f * F.w + half, F.y + r, F.w - half, 1, mid + hw, y, F.w - half, 1); } }
 function cutOver(t, dt) { for (const g of OC.gulls) { g.x -= g.v * dt; lx.drawImage(SEA_GULL[Math.floor(t / 210 + g.ph) % 2], Math.round(g.x), Math.round(cam.lh * .5 + g.y - 80 + Math.sin(t * .002 + g.ph) * 4)); } }
-// THE DEEP OCEAN: drops in as she stops (a little overshoot, then still), holds, and lifts away. It outlives the bars by a moment.
+// THE DEEP SEAS: drops in as she stops (a little overshoot, then still), holds, and lifts away. It outlives the bars by a moment.
 function seaTitle(dt) { const T = OC.title; if (!T) return; T.t += dt; const D = 3.2; if (T.t > D) { OC.title = null; return; }
   const k = T.t < .45 ? 1 - (1 - T.t / .45) ** 3 * (1 + 2.4 * (1 - T.t / .45)) : 1, out = T.t > D - .4 ? (T.t - (D - .4)) / .4 : 0, L = cam.lw, y0 = Math.round(cam.lh * .24), y = Math.round(-60 + (y0 + 60) * Math.min(1.05, k) - out * out * (y0 + 70));
-  seaBigText('THE DEEP', L / 2, y, 3, '#ffffff', SEA_K); seaBigText('OCEAN', L / 2, y + 21, 4, '#ffffff', SEA_K); lx.fillStyle = SEA_K; lx.fillRect(Math.round(L / 2 - 43), y + 46, 86, 4); lx.fillStyle = '#ffd25e'; lx.fillRect(Math.round(L / 2 - 42), y + 47, 84, 2); }
+  seaBigText('THE DEEP', L / 2, y, 3, '#ffffff', SEA_K); seaBigText('SEAS', L / 2, y + 21, 4, '#ffffff', SEA_K); lx.fillStyle = SEA_K; lx.fillRect(Math.round(L / 2 - 43), y + 46, 86, 4); lx.fillStyle = '#ffd25e'; lx.fillRect(Math.round(L / 2 - 42), y + 47, 84, 2); }
 
 /* ---------- NEW ISLAND UNLOCKED: a gold-edged plate drops in from the top, holds, and lifts away; sparks fly off it as it lands ---------- */
 function seaBannerDraw(dt, t) { const B = OC.ban; if (!B) return; B.t += dt; const T = 3.5; if (B.t > T) { OC.ban = null; return; }
@@ -1258,13 +1260,13 @@ SEH.frame = (m, people, dt, t, H) => {
   SEA_NOPET.length = 0; if ((OC.sail || OC.dock || OC.hop || OC.bite || OC.mode === 'swim') && m.pf) SEA_NOPET.push(m.pf);   // (and while you swim)
   for (const p of people) { const e = p.e;
     if (e === m) { if (OC.hop) { const h = OC.hop, k = Math.min(1, h.t / h.d); p.x = lerp(h.from[0], h.to[0], k); p.y = lerp(h.from[1], h.to[1], k); p.lift = (p.lift || 0) + Math.sin(k * Math.PI) * 11 + (h.out ? 3 * (1 - k) : 3 * k); p.walk = false; p.sortY = Math.max(h.from[1], h.to[1]) + 1; p.dir = dirFrom(h.to[0] - h.from[0], h.to[1] - h.from[1]); }
-      else if (OC.sail || OC.dock) { p.dir = m.dir; seaBoatObjs(objs, OC.boat, t, p, 0); OC.rid = [p.x, p.y - (p.lift || 0) + 4]; if (typeof FISH !== 'undefined' && FISH.on && FISH.face) p.dir = FISH.face; }   // (OC.rid: where a rod comes from, fishing in her: SEA_FISH rider)
+      else if (OC.sail || OC.dock) { p.dir = m.dir; seaBoatObjs(objs, OC.boat, t, p, 0); seaDeckSh(objs, OC.boat, p); OC.rid = [p.x, p.y - (p.lift || 0) + 4]; if (typeof FISH !== 'undefined' && FISH.on && FISH.face) p.dir = FISH.face; }   // (OC.rid: where a rod comes from, fishing in her: SEA_FISH rider)
       else if (cut) { p.dir = 'back'; p.walk = false; }
       else if (OC.bite) { p.alpha = 0; p.noShadow = true; }   // (under the thrashing)
       else if (OC.mode === 'swim' || OC.mode === 'wade') { p.seaW = OC.mode; p.noShadow = true; }
       if (!OC.sail && !OC.dock && seaOnShip(m)) p.lift = (p.lift || 0) + sway; }
     else if (e.remote && e.sl && e.sb) { if (!VES[e.sb.k]) e.sb.k = 'boat'; let sb = e.sb; if (!IMG['stack/' + ves(sb).st]) { if (ves(sb).need) ves(sb).need(); sb = e.sbB || (e.sbB = {}); Object.assign(sb, e.sb); sb.k = 'boat'; }   // (her picture not in yet on this phone: ask for it, and show them in a boat until it is)
-      seaBoatObjs(objs, sb, t, p, e.i * 2.1); if (e.pf) SEA_NOPET.push(e.pf); }
+      seaBoatObjs(objs, sb, t, p, e.i * 2.1); seaDeckSh(objs, sb, p); if (e.pf) SEA_NOPET.push(e.pf); }
     else if (e.remote && e.moorB) { e.moorB.pl = 1; seaBoatObjs(objs, e.moorB, t, null, e.i * 2.1); }   // their boat, tied up where they got out of it (only known for boats you saw sailing: a phone that walks in later is not told)
     else if (seaOnShip(e)) p.lift = (p.lift || 0) + sway;
     if (e && e.remote && !(e.sl && e.sb)) seaWetOther(p, e); }   /* (1 Dec, his catch: "blight is half in the water") only other PLAYERS wade or swim: the quest's people (Blight, the survivors) share a stand-in e whose x, y sit out at sea */
@@ -1314,7 +1316,7 @@ function seaOut() { if (OC.in && SEA_TUNES.has(MUS.want)) { const m = WL.me; mus
   OC.in = false; $('#townHud').classList.remove('sea'); OC.title = null; OC.sail = false; OC.hop = OC.dock = OC.dig = null; OC.fin = OC.bite = null; OC.daze = 0; OC.deepT = 0; OC.lp = null; OC.mode = null; if (OC.cut) { OC.cut = null; OC.cutS = null; hallBars(false); } OC.fishOn = false; const b = $('#seaBtn'); b.classList.remove('on'); b.dataset.k = ''; $('#seaJump').classList.remove('on'); }
 setInterval(() => { if (OC.in && scene !== scenes.town) seaOut(); }, 400);
 
-/* ---------- FISHING: the sea puts itself in fishing.js's list of places (deep: true = Deep Ocean casts) ----------
+/* ---------- FISHING: the sea puts itself in fishing.js's list of places (deep: true = Deep Seas casts) ----------
    wet      open water round the ship (380 px either side of her middle, 460 fore and aft): never under her hull or her landing stage, never an island
    spawnBox a box round you (fish shadows come up near whoever is fishing, not all over a 5200 px sea)
    zone     how far the float landed from the ship's side: under 34 px = 0, under 78 = 1, further = 2 (rarer)
@@ -1383,7 +1385,7 @@ function seaGate() { if (OC.going || WL.fading || (typeof FISH !== 'undefined' &
   LH.tap = (e, m, x, y) => { if (!(typeof FISH !== 'undefined' && FISH.on) && Math.abs(x - SEA_LBOAT[0]) < 30 && Math.abs(y - SEA_LBOAT[1]) < 20) { const g = seaGateSpot(); wlGo(m, g[0], g[1], () => { m.dir = 'right'; seaGate(); }); return true; } return tp ? tp(e, m, x, y) : false; };
   LH.joy = (m, J) => { const g = seaGateSpot(); if (J.x > .5 && Math.hypot(m.x - g[0], m.y - g[1]) < 9) { seaGate(); return true; } return jy ? jy(m, J) : false; };
   LH.from = was => was === SEA ? [seaGateSpot()[0], seaGateSpot()[1], 'right'] : fm ? fm(was) : null; }
-if (typeof fishFrame === 'function') { const ff = fishFrame; fishFrame = function (m, people, dt, t, H, img) { const hits = ff.apply(this, arguments); try { if (OC.J && seaRod()) seaTag(SEA_LBOAT[0], SEA_LBOAT[1] - 26, 'DEEP OCEAN', '#2f6fd0', t); } catch (e) {} return hits; }; }
+if (typeof fishFrame === 'function') { const ff = fishFrame; fishFrame = function (m, people, dt, t, H, img) { const hits = ff.apply(this, arguments); try { if (OC.J && seaRod()) seaTag(SEA_LBOAT[0], SEA_LBOAT[1] - 26, 'DEEP SEAS', '#2f6fd0', t); } catch (e) {} return hits; }; }
 
 /* ---------- (7 Dec 2026, his ask) THE TOWN BOAT: "add a big boat next to the small 'FISH' jetty as a Deep Sea initiator instead of having to go into the
    fishing lake then go to the deep seas. it should say 'You need a Titanium Rod or above to go to the Deep Seas' if they dont have it".

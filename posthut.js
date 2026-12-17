@@ -152,7 +152,7 @@
       CABIN_THEMES.postman = {name: ev ? "Evil Postman's Hut" : "Postman's Hut", rarity: 'secret', art, up: J.tall || 40, lights}; ready = true; AIR.vig = {}; AIR.dim = null; try { if (typeof DAYIMG !== 'undefined') for (const k in DAYIMG) delete DAYIMG[k]; } catch (e) {} if (any()) refresh(); }); }).catch(e => console.warn('posthut', e)); };
   /* THE MAILBOX (his pick A, Nano Banana 3 at the cast's pixel size): it stands on the grass by the hut's path, sorted with the people.
      Once a day (Sydney's day, as every daily) its flag is up: walk into it or tap it and it pays 150 coins (his number, 10 Dec; ynMail, functions/yn.js). */
-  const today = () => { try { return new Intl.DateTimeFormat('en-CA', {timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date()); } catch (e) { return ''; } };
+  const today = () => { try { return dayKey(); } catch (e) { return ''; } };
   const mailAt = () => { const c = TOWN.cabins[CABIN_OF[0]]; return [c.cx + 27, c.top + 68]; };
   const mailReady = () => (lab() ? lsG('m2_yn_mail') : ACC.m) !== today();
   /* THE LETTER (10 Dec, his ask: "an actual letter from the postman with coins stuck to the letter"; his art call: clean paper, no blood, new art.

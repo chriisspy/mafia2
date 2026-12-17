@@ -22,9 +22,9 @@ const RODS=[
   {id:'oak',name:'Oak Rod',price:400,ten:1.15,reel:1,win:.9,luck:1,range:.72,blurb:'Casts further. A stronger line and better fish.'},
   {id:'steel',name:'Steel Rod',price:2000,ten:.92,reel:1.25,win:1.05,luck:2,range:.88,pay:1.5,blurb:'Reaches the deep water. Fish sell for 1.5x.'},
   {id:'gold',name:'Golden Rod',price:7500,ten:.72,reel:1.5,win:1.25,luck:3,range:1,pay:1.5,blurb:'The best lake rod. Fish sell for 1.5x.'},   /* (3 Dec, his calls: 'paying too much', the economy) pay 2.5 -> 2 -> 1.5 (below the Titanium Rod, 1.75), luck 3.5 -> 3 */
-  /* WORLD UPDATE 3 (1 Dec 2026): the three rods that can fish the DEEP OCEAN (deep:1; the Golden Rod and below cannot). Only ever add at the end.
+  /* WORLD UPDATE 3 (1 Dec 2026): the three rods that can fish the DEEP SEAS (deep:1; the Golden Rod and below cannot). Only ever add at the end.
      cry = crystals it costs on top of the coins (his prices, 1 Dec), like the diamond pickaxe (mine.js): both are taken together, by the server (frod). */
-  {id:'titanium',name:'Titanium Rod',price:10000,ten:.64,reel:1.65,win:1.35,luck:4,range:1,pay:1,deep:1,blurb:'Strong enough for the Deep Ocean.'},   /* (3 Dec, his call) pay 2.5 -> 1.75; (7 Dec, his call) no multiplier on the deep rods but the Diamond 1.5x and the Iridescent 2x */
+  {id:'titanium',name:'Titanium Rod',price:10000,ten:.64,reel:1.65,win:1.35,luck:4,range:1,pay:1,deep:1,blurb:'Strong enough for the Deep Seas.'},   /* (3 Dec, his call) pay 2.5 -> 1.75; (7 Dec, his call) no multiplier on the deep rods but the Diamond 1.5x and the Iridescent 2x */
   {id:'diamond',name:'Diamond Rod',price:25000,cry:10,ten:.56,reel:1.8,win:1.45,luck:4.5,range:1,pay:1.5,deep:1,blurb:'Cuts through the deep. Fish sell for 1.5x.'},   /* (7 Dec, his call) crystals 5 -> 10, the Iridescent 10 -> 20 */
   {id:'iridescent',name:'Iridescent Rod',price:40000,cry:20,ten:.48,reel:2,win:1.6,luck:5,range:1,pay:2,deep:1,blurb:'Nothing gets away. Fish sell for 2x.'}];
 /* the rod drawn in the hand of an outfit with no rod pictures, and the glint on its tip: [colour(s), one frame in this many] */
@@ -89,7 +89,7 @@ const FISHES=[
   {id:'kraken',name:'The Kraken',rar:'legendary',min:200,max:400,val:450,str:1.65,win:.55,s:2},
   /* THE GLIMMER KOI (26 Nov): rarity Secret. It bites only at night, and only on the Glimmer Bait from Pip (FISH_KOI below). Never rolled as a normal fish. */
   {id:'glimkoi',name:'Glimmer Koi',rar:'secret',min:45,max:90,val:700,str:1.5,win:.5,s:1},
-  /* THE DEEP OCEAN (World Update 3, 1 Dec 2026): deep:1 = it bites only out at sea, on a rod with deep:1, and never at the lake (and no lake fish bites out there;
+  /* THE DEEP SEAS (World Update 3, 1 Dec 2026): deep:1 = it bites only out at sea, on a rod with deep:1, and never at the lake (and no lake fish bites out there;
      the junk is shared). Worth far more and harder to land. Not wanted for the Gold Fish Plaque. Art: Nano Banana Pro from our own fish (tools/make_deep_fish.py). */
   {id:'lantern',name:'Lanternfish',rar:'common',min:5,max:15,val:65,str:.8,win:.9,s:0,deep:1},
   {id:'hatchet',name:'Hatchetfish',rar:'common',min:3,max:12,val:70,str:.85,win:.9,s:0,deep:1},
@@ -107,7 +107,7 @@ const FISHES=[
   {id:'mobydon',name:'Moby Don',rar:'legendary',min:300,max:600,val:3800,str:1.85,win:.48,s:2,deep:1}];
 /* how likely each rarity is, by how far out the shadow lives: near the jetty, the middle, the far side */
 const FISH_ODDS=[{common:82,rare:17,epic:1,legendary:0},{common:64,rare:28,epic:7,legendary:1},{common:50,rare:32,epic:15,legendary:3}];
-/* the same for a cast in the Deep Ocean (over the deep fish only), by how far out the float lands. The rod's luck leans it like the lake's, but only
+/* the same for a cast in the Deep Seas (over the deep fish only), by how far out the float lands. The rod's luck leans it like the lake's, but only
    the luck it has OVER the Golden Rod counts out there (FISH_DEEP_LUCK is taken off first: Titanium .5, Diamond 1, Iridescent 1.5). */
 const FISH_ODDS_DEEP=[{common:80,rare:18,epic:2,legendary:0},{common:74,rare:22,epic:3.6,legendary:.4},{common:68,rare:26,epic:5.2,legendary:.8}];
 const FISH_DEEP_LUCK=3.5;
@@ -292,7 +292,7 @@ function fishMask(){if(FISH.mask)return FISH.mask;const im=IMG['fish/mask'],c=mk
 function lakeWet(x,y){const M=fishMask(),xi=Math.round(x),yi=Math.round(y);return xi>=0&&yi>=0&&xi<FISH.mw&&yi<FISH.mh&&!!M[yi*FISH.mw+xi];}
 /* ================= WHERE YOU CAN FISH (World Update 3, 1 Dec 2026) =================
    Fishing was welded to the lake; now any place can host it. A place puts itself in FISH_PLACES under its loc:
-     deep           true = its casts are Deep Ocean casts (fcast gets deep:1: deep fish only, a rod with deep:1 only, the shark)
+     deep           true = its casts are Deep Seas casts (fcast gets deep:1: deep fish only, a rod with deep:1 only, the shark)
      wet(x, y)      is this world point water (where a cast may land and the fish swim)
      spawnBox(m)    [x, y, w, h]: where fish shadows may appear (the lake: all its water; the sea: a box round you)
      zone(m, bx, by) 0 | 1 | 2: how far out the float landed (further = rarer)
@@ -470,8 +470,8 @@ function fishCard(i,cm,gain){const F=FISH,K=FISHES[i];
   if((K.rar==='legendary'||K.rar==='secret')&&NET.on)wlSay('You caught '+K.name+'!','good');}
 function fishBook(){const has=K=>!!(FISH.log[K.id]&&FISH.log[K.id].n),card=(K,i)=>{if(K.rar==='junk')return'';   /* the book is for fish: the boot and the tin can are not in it (his call, 18 Nov) */const L=FISH.log[K.id],own=L&&L.n;if(K.rar==='secret'&&!own)return'';   /* a Secret fish is not listed anywhere until it is yours (the Collection's rule) */
     return `<div class="ocard fcard${own?'':' lock'}${K.rar==='secret'?' sec':''}" style="--rc:${own?FISH_RC[K.rar]:'#8a7f9c'}"><canvas width="48" height="32" data-i="${i}" data-d="${own?0:1}"></canvas><span>${own?K.name:'? ? ?'}</span><em>${own?(K.rar==='junk'?'x'+L.n:L.best+' cm · x'+L.n):K.rar==='junk'?'JUNK':K.rar.toUpperCase()}</em></div>`;};
-  const deep=FISHES.filter(K=>K.deep&&K.rar!=='junk');   /* the Deep Ocean's fish have their own block, under the lake's */
-  $('#fishBookGrid').innerHTML=FISHES.map((K,i)=>K.deep?'':card(K,i)).join('')+(deep.length?`<div class="fdeep"><b>DEEP OCEAN</b><span class="wal">${deep.filter(has).length} of ${deep.length}</span></div>`+FISHES.map((K,i)=>K.deep?card(K,i):'').join(''):'');
+  const deep=FISHES.filter(K=>K.deep&&K.rar!=='junk');   /* the Deep Seas's fish have their own block, under the lake's */
+  $('#fishBookGrid').innerHTML=FISHES.map((K,i)=>K.deep?'':card(K,i)).join('')+(deep.length?`<div class="fdeep"><b>DEEP SEAS</b><span class="wal">${deep.filter(has).length} of ${deep.length}</span></div>`+FISHES.map((K,i)=>K.deep?card(K,i):'').join(''):'');
   document.querySelectorAll('#fishBookGrid canvas').forEach(c=>fishPic(c,+c.dataset.i,1,c.dataset.d==='1'));
   const real=FISHES.filter(K=>!K.deep&&K.rar!=='junk'&&(K.rar!=='secret'||has(K))),got=real.filter(has).length;$('#fishBookN').textContent=got+' of '+real.length;$('#fishModal').classList.remove('on');$('#fishBookModal').classList.add('on');}
 /* THE GOLD FISH PLAQUE (26 Nov): the server hands it over with the catch that fills the list (every fish, the Koi and the junk too). Its YOU GOT card
@@ -587,7 +587,7 @@ const fishHost=window.fishHost={
 /* (7 Dec, his note: "cant see where casted out when casting far in deep sea because of the camera. its restrictive right now") THE CAMERA ON A CAST.
    What to look at while you fish, for a view lw x lh game pixels: the middle of you and what is out (the aim ring while you hold, where the float will
    land while it flies, the float, the fish while you reel), pulled toward it only as far as it must so it stays on the screen, clear of the top bar
-   and of the stick at the bottom. null = nothing is out: the place's own camera. The lake and the Deep Ocean (sea.js) both use it. */
+   and of the stick at the bottom. null = nothing is out: the place's own camera. The lake and the Deep Seas (sea.js) both use it. */
 function fishCamFocus(m,lw,lh){const F=FISH;if(!F.on||!m||!lw||!lh)return null;const B=F.bob,RD=fishRider(m);if(RD)m={x:RD[0],y:RD[1]};
   const T=F.ph==='fight'&&F.hook?[F.hook.x,F.hook.y]:F.ph==='charge'&&F.tg?F.tg:B&&F.ph==='fly'?[B.x1,B.y1]:B&&F.ph!=='idle'?[B.x,B.y]:null;if(!T)return null;
   const mx=Math.min(20,lw*.12),top=Math.min(60,lh*.16),bot=LAND?Math.min(44,lh*.16):lh*.3;

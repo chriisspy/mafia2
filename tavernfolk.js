@@ -89,7 +89,7 @@
     return o; }
   { const ds = drawScene; drawScene = function (people, occ, img, objs) {
       if (people && !occ && inTav()) { const now = performance.now(), dt = Math.min(.1, (now - (T.last || now)) / 1000); T.last = now;
-        let mine = null; try { step(dt, now); const live = N.filter(p => p.ok && p.st !== 'out'); mine = live.map(p => drawOf(p, now)); people = people.concat(mine);
+        let mine = null; try { step(dt, now); const live = N.filter(p => p.ok && p.st !== 'out'); if (live.some(p => p.walk || p.st === 'hop' || p.st === 'off')) window.FOLK_MOVE = now; mine = live.map(p => drawOf(p, now)); people = people.concat(mine);
           const extra = [], bf = barFront(); if (bf) extra.push({img: bf, x: BAR[0], y: BAR[1], base: BAR[1] + BAR[3]});
           for (const [a, b] of PAIR) { const A = by(a), B = by(b); if (!A || !B || A.st !== 'in' || B.st !== 'in' || !A.ok || !B.ok || T.talk) continue;
             const who = Math.floor(now / 1700) % 2 === 0 ? A : B, s = seatOf(who); extra.push({img: bubble(), x: Math.round(s.sit[0]) - 5, y: Math.round(s.sit[1]) - 47 + (Math.floor(now / 420) % 2), base: 1e9}); }

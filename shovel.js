@@ -10,7 +10,7 @@
   const DIGS = 3, NEAR = 13;
   const lsG = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsS = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
   const lab = () => typeof LABLOCAL !== 'undefined' && !!LABLOCAL;
-  const today = () => { try { return new Intl.DateTimeFormat('en-CA', {timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date()); } catch (e) { return ''; } };
+  const today = () => { try { return dayKey(); } catch (e) { return ''; } };
   const D = {k: '', n: 0, busy: false, dig: null, fx: [], spots: null, spotK: '', want: -1};
   const has = () => { try { return lab() ? lsG('m2_yn_shovel') === '1' || (window.questItemHas && questItemHas('ynshovel')) : !!(window.questItemHas && questItemHas('ynshovel')); } catch (e) { return false; } };
   const done = () => { if (lab()) { const v = (lsG('m2_yn_dig') || '').split('|'); return v[0] === today() ? +v[1] || 0 : 0; } return D.k === today() ? D.n : 0; };

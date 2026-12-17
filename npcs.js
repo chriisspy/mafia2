@@ -216,9 +216,15 @@
     for (let x = X0; x <= X1; x += 4) for (const d of [0, 4, 8]) { const y = side === 'top' ? Y0 + d : Y1 - d; if (townOk(x, y) && Math.abs(x - v) < bd) { bd = Math.abs(x - v); best = [x, y]; } }
     best = best || [v, side === 'top' ? Y0 : Y1]; return p.exit = {at: best, off: [best[0], side === 'top' ? Y0 - 44 : Y1 + 40]}; }
   const along = (p, path, left) => { while (left > 0 && path.length) { const g = path[0], dd = Math.hypot(g[0] - p.x, g[1] - p.y); if (dd <= left) { p.x = g[0]; p.y = g[1]; left -= dd; path.shift(); } else { p.dir = dirFrom(g[0] - p.x, g[1] - p.y); p.x += (g[0] - p.x) / dd * left; p.y += (g[1] - p.y) / dd * left; left = 0; } } };
+  /* (17 Dec, his ask: "have them just run their cycles without spawning in with the first person") their day runs on the world's own clock, whoever is
+     there. If you were not looking (you just joined, you were somewhere else) or the clock jumped (the town slept, the world's time arrived), each one
+     is simply put where the clock says. They only walk in from the edge, or home to it, when it happens in front of you. */
+  function jumped(now) { const pn = performance.now(), was = T.seen, d = was ? Math.abs((now - was.now) - (pn - was.pn)) : 1e9, sk = (typeof DN !== 'undefined' && (DN.skew || 0) + '|' + DN.hold) || 0, r = !was || pn - was.pn > 1500 || d > 3000 || sk !== was.sk; T.seen = {now, pn, sk}; return r; }
+  function snap() { for (const p of N) { if (!p.ok || (T.talk && T.talk.p === p)) continue; const h = homeTime(p); p.init = true; p.away = h; p.hm = null; p.back = null; p.hold = 0; p.walk = false; if (h) { p.stop = null; p.mode = 'idle'; } } }
   function step(dt) {
     if (typeof TOWNG === 'undefined' || !TOWNG) return; if (T.grid !== TOWNG || (T.noTrees && trees().length)) build();
     const now = (typeof serverNow === 'function' ? serverNow() : Date.now()) + (T.skew || 0), me = WL.me;
+    if (jumped(now)) snap(); let routes = 1;   /* one new route a picture at most */
     for (const p of N) { if (!p.ok) continue; const c = clockAt(p, now);
       if (homeTime(p)) { if (!p.init) p.away = true; p.init = true; p.stop = null; p.mode = 'idle'; p.back = null;
         if (!p.away) { if (p.hold) { p.walk = false; if (T.talk && T.talk.p === p) { if (me) p.dir = dirFrom(me.x - p.x, me.y - p.y); } else if (performance.now() > p.hold) { p.hold = 0; p.hm = null; } }
@@ -229,8 +235,8 @@
       p.init = true;
       if (p.hold) { p.walk = false; if (T.talk && T.talk.p === p) { if (me && p.mode !== 'sit') p.dir = dirFrom(me.x - p.x, me.y - p.y); } else if (performance.now() > p.hold) { p.hold = 0; p.back = {path: null, at: 0}; } }
       else if (p.back) { const B = p.back, d = Math.hypot(c.x - p.x, c.y - p.y); p.stop = null; p.mode = 'idle';
-        if (d < 5) { p.back = null; } else { if (!B.path || !B.path.length || performance.now() > B.at) { let q = null; try { q = townPath(p.x, p.y, c.x, c.y); } catch (e) {} B.path = q && q.length ? q : [[c.x, c.y]]; B.at = performance.now() + 1500; }
-          let left = BACK * dt; while (left > 0 && B.path.length) { const g = B.path[0], dd = Math.hypot(g[0] - p.x, g[1] - p.y); if (dd <= left) { p.x = g[0]; p.y = g[1]; left -= dd; B.path.shift(); } else { p.dir = dirFrom(g[0] - p.x, g[1] - p.y); p.x += (g[0] - p.x) / dd * left; p.y += (g[1] - p.y) / dd * left; left = 0; } }
+        if (d < 5) { p.back = null; } else { if ((!B.path || !B.path.length) && routes-- > 0) { let q = null; try { q = townPath(p.x, p.y, c.x, c.y); } catch (e) {} B.path = q && q.length ? q : [[c.x, c.y]]; }   /* (17 Dec) only when the last route is walked: six people planning anew every 1.5 s was a stutter */
+          let left = BACK * dt; while (left > 0 && B.path && B.path.length) { const g = B.path[0], dd = Math.hypot(g[0] - p.x, g[1] - p.y); if (dd <= left) { p.x = g[0]; p.y = g[1]; left -= dd; B.path.shift(); } else { p.dir = dirFrom(g[0] - p.x, g[1] - p.y); p.x += (g[0] - p.x) / dd * left; p.y += (g[1] - p.y) / dd * left; left = 0; } }
           p.walk = true; } }
       if (!p.hold && !p.back) { p.x = c.x; p.y = c.y; p.dir = c.dir; p.walk = c.walk; p.stop = c.stop; p.el = c.el || 0; p.mode = !c.stop ? 'idle' : c.stop.bench ? 'sit' : c.stop.do || 'idle'; }
       p.e.x = p.x; p.e.y = p.y; p.e.dir = p.dir; p.e.walk = p.walk; }
@@ -251,7 +257,7 @@
   const inTown = () => { const m = WL.me; return !!m && scene === scenes.town && m.loc < 0; };
   { const ds = drawScene; drawScene = function (people, occ, img, objs) {
       if (people && occ && typeof TOWN !== 'undefined' && occ === TOWN.occ && inTown()) { const now = performance.now(), dt = Math.min(.1, (now - (T.last || now)) / 1000); T.last = now;
-        let mine = null; try { step(dt); const live = N.filter(p => p.ok && p.plan && !p.away && !(p.mode === 'lake' && !p.hold && !p.back && !p.walk)); mine = live.map(p => drawOf(p, now)); people = people.concat(mine);
+        let mine = null; try { step(dt); const live = N.filter(p => p.ok && p.plan && !p.away && !(p.mode === 'lake' && !p.hold && !p.back && !p.walk)); if (live.some(p => p.walk && p.x > cam.x - 12 && p.x < cam.x + cam.lw + 12 && p.y > cam.y - 4 && p.y < cam.y + cam.lh + 40)) window.FOLK_MOVE = now; mine = live.map(p => drawOf(p, now)); people = people.concat(mine);
           const extra = []; for (const o of mine) for (const q of props(o.p, now, o)) extra.push(q);
           if (T.stump) { if (now > T.stump.until) T.stump = null; else extra.push({img: prop(STUMP), x: T.stump.x, y: T.stump.y, base: T.stump.base}); } if (T.bench) for (const b of BENCH) extra.push({img: T.bench, x: b[0], y: b[1], base: b[1] + 20});
           for (const p of live) if (talking(p)) { const o = BY[p.stop.with], first = p.i < o.i, turn = Math.floor(now / 1700) % 2 === 0; if (first === turn) { const q = p.mode === 'sit' ? seat(p.stop.bench[0], p.stop.bench[1]) : [p.x, p.y]; extra.push({img: bubble(), x: Math.round(q[0]) - 5, y: Math.round(q[1]) - 47 + (Math.floor(now / 420) % 2), base: q[1] + 40}); } }

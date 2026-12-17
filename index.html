@@ -1622,7 +1622,7 @@ const hidden=s=>s.rar==='secret'&&!OWNED.has(s.id);   /* a secret thing is not l
 const OWNED=new Set(SKINS.filter(s=>s.rar==='common').map(s=>s.id).concat('r_classic')); // what this player has unlocked: the common outfits to start, the rest come from the Mafia case
 const ROLE_SPR={mafia:'mafia',doctor:'doctor',jester:'jester',detective:'detective'};
 const IMG={};
-const BUILD='12151258'; // changes every push, so phones never show an old picture from their cache
+const BUILD='12172029'; // changes every push, so phones never show an old picture from their cache
 document.getElementById('buildTag').textContent='v'+BUILD;
 /* (27 Nov 2026, his report: "sometimes when i join a world it goes black") whatever breaks is written, small, after the version number, so a screenshot of the corner says what it was */
 function errTag(where,e){try{const m=String(e&&e.message||e).slice(0,70),ln=((e&&e.stack||'').match(/:(\d+):\d+/)||[])[1]||'';if(errTag.last===where+m)return;errTag.last=where+m;document.getElementById('buildTag').textContent='v'+BUILD+' '+where+(ln?' '+ln:'')+' '+m;}catch(_){}} // which version this is, so an old cached copy is easy to spot
@@ -5004,7 +5004,7 @@ $('#homeFlip').onclick=flipOpen;$('#townFlip').onclick=duelOpen;   /* the lobby:
    phone's own midnight. Kept on the phone ('m2_daily': the day each was last taken). The gold coin button beside Shop and
    Collection opens it and wears a red count while something is waiting; the wheel wears a FREE tag until the spin is used. */
 const DAY_COINS=250,DAILY={c:'',s:'',fd:'',fn:0};try{const d=JSON.parse(localStorage.getItem('m2_daily')||'null');if(d){DAILY.c=String(d.c||'');DAILY.s=String(d.s||'');DAILY.fd=String(d.fd||'');DAILY.fn=d.fn|0;}}catch(e){}   /* fd / fn: the day and how many solo coin flips were made on it */
-function dayKey(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Sydney',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}   /* the server's day */
+function dayKey(){const k=Math.floor(Date.now()/60000);if(dayKey.k!==k){dayKey.v=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Sydney',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());dayKey.k=k;}return dayKey.v;}   /* (17 Dec) worked out once a minute, not six times a picture: it was the slowest thing in the town's code */   /* the server's day */
 function dayCoins(){return WALLET.day.c!==dayKey();}
 function daySpin(){return WALLET.day.s!==dayKey();}
 function daySave(){try{localStorage.setItem('m2_daily',JSON.stringify({c:DAILY.c,s:DAILY.s,fd:DAILY.fd,fn:DAILY.fn}));}catch(e){}}
@@ -6014,9 +6014,11 @@ let last=performance.now();
 let lastInput=performance.now();for(const ev of['pointerdown','pointermove','keydown','touchstart','wheel'])addEventListener(ev,()=>{lastInput=performance.now();},{capture:true,passive:true});
 function quiet(now){if(scene!==scenes.town||now-lastInput<4000||JOY.on||WL.fading||(WL.wheel&&WL.wheel.busy)||(typeof GAME!=='undefined'&&GAME.on))return false;
   const m=WL.me;if(!m||m.loc===106||(typeof FISH!=='undefined'&&FISH.on)||(typeof PICK!=='undefined'&&PICK.held)||(typeof DIG!=='undefined'&&DIG.on))return false;
+  if(now-(window.FOLK_MOVE||-1e9)<600)return false;   /* (17 Dec) a town person walking on your screen counts too: they used to go by at 30 pictures a second while you stood still */
   for(const e of wlAll())if(e.loc===m.loc&&(e.walk||(e.path&&e.path.length)))return false;return true;}
-function loop(now){if(now-last<(quiet(now)?30:15)){requestAnimationFrame(loop);return;}const dt=Math.min(.05,(now-last)/1000);last=now;if(scene&&IMG.town){try{scene.frame(dt,now);}catch(e){if(loop.err!==String(e)){loop.err=String(e);console.warn('frame',e);errTag('frame',e);}}   /* one bad frame must never stop the picture for good */
-  joyPlace();}requestAnimationFrame(loop);}
+/* (17 Dec) 10.5, was 15: a 90 Hz phone was held to 45 pictures a second and a 144 Hz screen to 48. 60 and 120 Hz screens still get 60. */
+function loop(now){if(now-last<(quiet(now)?30:10.5)){requestAnimationFrame(loop);return;}const dt=Math.min(.05,(now-last)/1000);last=now;if(scene&&IMG.town){try{scene.frame(dt,now);}catch(e){if(loop.err!==String(e)){loop.err=String(e);console.warn('frame',e);errTag('frame',e);}}   /* one bad frame must never stop the picture for good */
+  if(!(loop.n=((loop.n|0)+1)%4)||loop.sc!==scene){loop.sc=scene;joyPlace();}}requestAnimationFrame(loop);}   /* (17 Dec) the stick's place is measured every 4th picture: measuring makes the browser lay the whole page out */
 
 let OBJ_META={};
 (async()=>{

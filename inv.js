@@ -425,7 +425,7 @@
 })();
 
 /* ================= (7 Dec 2026, his note: "cant check inventory when in mines, deep fishing, regular fishing, etc. fix that to show the inventory button to the side")
-   THE SIDE BUTTON: wherever the town's bottom row is not on the screen (the mine, the lake, the Deep Ocean, the islands, the forest, the halls), the
+   THE SIDE BUTTON: wherever the town's bottom row is not on the screen (the mine, the lake, the Deep Seas, the islands, the forest, the halls), the
    Inventory's own button art (the bottom row's) sits in the left column, under the last button there (chat, trophy, quest scroll, map). On a short
    landscape screen, where that would sit on the stick, it goes beside the trophy instead. It hides in fights, cutscenes and while a window is open.
    Fishing: shown while the rod is idle or the float is out, never while you charge, hook or reel. The window is the same one (openColl). */

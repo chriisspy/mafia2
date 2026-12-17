@@ -29,12 +29,15 @@
 
   /* ---- a thing's shadow: its own outline in purple, laid flat and leaned away from the sun. Kept per picture until the sun moves a step ---- */
   const SHC=new WeakMap(),COL='#2c2080';
-  function shadowOf(im,gr,sx,sy,flip){const key=gr+'|'+sx+'|'+sy+'|'+(flip?1:0);let e=SHC.get(im);if(e&&e.key===key)return e;
+  /* (17 Dec, his note: "extremely low FPS in the main town during the day") when the sun moves a step every shadow on the screen used to be made again in the
+     same picture. BUD = how many may be remade in one picture; the rest keep the one they had (a 1/16 step old) until their turn. A new thing's is always made at once. */
+  const BUD={n:0};
+  function shadowOf(im,gr,sx,sy,flip){const kk=gr*2+(flip?1:0);let M=SHC.get(im);if(!M)SHC.set(im,M=new Map());let e=M.get(kk);if(e&&e.sx===sx&&e.sy===sy)return e;if(e&&BUD.n<=0)return e;if(e)BUD.n--;else if(M.size>6)M.clear();
     const w=im.width,run=Math.ceil(Math.abs(sx)*gr),cw=w+run+2,ch=Math.ceil(sy*gr)+2,ox=sx<0?run+1:1;
     const c=mk(cw,ch),x=c.getContext('2d');x.imageSmoothingEnabled=false;
     x.setTransform(flip?-1:1,0,-sx,-sy,ox+sx*gr+(flip?w:0),sy*gr+1);x.drawImage(im,0,0,w,gr+1,0,0,w,gr+1);
     x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='source-in';x.fillStyle=COL;x.fillRect(0,0,cw,ch);
-    e={key,c,ox};SHC.set(im,e);return e;}
+    e={sx,sy,c,ox};M.set(kk,e);return e;}
   /* the shadow of a thing lying down: its bottom edge, swept along the ground the way the sun throws it for as far as the thing is tall (T) */
   function closeUp(c,x){
     try{const W=c.width,H=c.height,g=x.getImageData(0,0,W,H),d=g.data,A=(X,Y)=>X>=0&&Y>=0&&X<W&&Y<H&&d[(Y*W+X)*4+3]>0;let ref=-1;for(let i=3;i<d.length;i+=4)if(d[i]){ref=i-3;break;}
@@ -46,22 +49,24 @@
      plan lifted up slice by slice, so its true shadow is known: the floor plan itself (every slice laid flat on the ground, turned the way it faces)
      swept along the ground the way the sun throws it, as far as the thing is tall. Nothing is guessed from the outline any more. */
   const SLIE={};
-  function stackLie(name,D,row,ai,sx,sy,T){const key=name+'|'+row+'|'+ai+'|'+sx+'|'+sy+'|'+T;if(SLIE[key])return SLIE[key];const im=IMG['stack/'+name];if(!im)return null;
+  /* (17 Dec) a canvas made for reading lives in the slow memory; what is drawn every picture is a plain copy of it */
+  function plain(c){const k=mk(c.width,c.height);k.getContext('2d').drawImage(c,0,0);return k;}
+  function stackLie(name,D,row,ai,sx,sy,T){const key=name+'|'+row+'|'+ai+'|'+T;{const e=SLIE[key];if(e&&((e.sx===sx&&e.sy===sy)||BUD.n<=0))return e;if(e)BUD.n--;}const im=IMG['stack/'+name];if(!im)return null;
     const S0=D.s,h=Math.round(S0*D.squash),W=S0+4,H=h+D.n+4,f=mk(W,H),g=f.getContext('2d');g.imageSmoothingEnabled=false;const sl=stackSlices(im,D,row),a=ai/48*Math.PI*2;
     for(let z=0;z<D.n;z++){g.setTransform(1,0,0,D.squash,W/2,H-2-h/2);g.rotate(a);g.drawImage(sl[z],-S0/2-1,-S0/2-1);}
     g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-in';g.fillStyle=COL;g.fillRect(0,0,W,H);
     const sc=D.px===1?1:2,run=Math.ceil(Math.abs(sx)*T),ox=sx<0?run+1:1,c=mk(W*sc+run+2,H*sc+Math.ceil(sy*T)+2),x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingEnabled=false;
     for(let t=0;t<=T;t+=.5)x.drawImage(f,ox+Math.round(sx*t),Math.round(sy*t),W*sc,H*sc);closeUp(c,x);
-    return SLIE[key]={c,ox};}
+    return SLIE[key]={c:plain(c),ox,sx,sy};}
   const LIE=new WeakMap();
-  function lieOf(im,sx,sy,T){const key=sx+'|'+sy+'|'+T;let e=LIE.get(im);if(e&&e.key===key)return e;const B=baseOf(im),w=im.width,h=im.height,run=Math.ceil(Math.abs(sx)*T),ox=sx<0?run+1:1;
+  function lieOf(im,sx,sy,T){let M=LIE.get(im);if(!M)LIE.set(im,M=new Map());let e=M.get(T);if(e&&((e.sx===sx&&e.sy===sy)||BUD.n<=0))return e;if(e)BUD.n--;const B=baseOf(im),w=im.width,h=im.height,run=Math.ceil(Math.abs(sx)*T),ox=sx<0?run+1:1;
     const ln=mk(w,h),lg=ln.getContext('2d');lg.fillStyle=COL;/* (his note: "it breaks up in some parts, make it all solid with no gap lines") not a thin line along the bottom edge (it tore wherever the edge
        stepped more than a pixel or two): each column is filled from its bottom up, at least far enough to reach its neighbours' bottoms, so the sweep is one solid shape */
     if(B.bc){const up=Math.max(3,Math.round(B.th*.45));for(let i=0;i<w;i++){const b0=B.bc[i];if(b0<0)continue;let hi=b0-up;for(const j of[i-1,i+1])if(j>=0&&j<w&&B.bc[j]>=0)hi=Math.min(hi,B.bc[j]-1);lg.fillRect(i,hi,1,b0-hi+1);}}
-    const c=mk(w+run+2,h+Math.ceil(sy*T)+2),x=c.getContext('2d');x.imageSmoothingEnabled=false;for(let t=0;t<=T;t+=.25)x.drawImage(ln,ox+Math.round(sx*t),Math.round(sy*t));
+    const c=mk(w+run+2,h+Math.ceil(sy*T)+2),x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingEnabled=false;for(let t=0;t<=T;t+=.25)x.drawImage(ln,ox+Math.round(sx*t),Math.round(sy*t));
     /* then every little hole and slit left inside is filled (a clear pixel with shadow within 2 pixels on both sides of it, across or up and down) */
     closeUp(c,x);
-    e={key,c,ox};LIE.set(im,e);return e;}
+    e={sx,sy,c:plain(c),ox};M.set(T,e);return e;}
   /* which picture a person is showing right now (the same choice drawChar makes) */
   /* returns the picture, ax = how far its left edge is from their spot, and for the 3D and flying outfits: top = where its top row is above their spot,
      hov = how high off the ground it floats (the shadow lands that much further along) */
@@ -93,6 +98,16 @@
         b.lie=sw>=14&&shh<=60&&(Math.abs(av(x0,x0+m)-av(x1-m,x1))>=shh*.33&&sw>=shh||sw>=shh*1.8);
         b.bot=bot;b.wide=bot;for(let y=bot;y>h*.45;y--)if(W[y]>=mx*.72){b.wide=y;break;}}}catch(e){}
     BASE.set(im,b);return b;}
+  /* (17 Dec) a person's foot row: all of an outfit's pictures are read in ONE go the first time it is seen. One at a time, every new step and pose was its own
+     read from the screen's memory, a small stutter each */
+  const BOT=new WeakMap();
+  function botOf(im,set){let b=BOT.get(im);if(b!=null)return b;const L=[],add=q=>{if(q&&q.width&&q.height<200&&q.width<200&&!BOT.has(q)&&!L.includes(q))L.push(q);};add(im);
+    for(const k of['front','back','left','right']){const d=set&&set[k];if(d&&d.frames&&d.frames[0])add(d.frames[0][0]);}if(set&&set.poses)for(const k in set.poses){if(L.length>=160)break;add(set.poses[k]&&set.poses[k].img);}
+    if(!L.includes(im)){b=baseOf(im).bot;BOT.set(im,b);return b;}
+    const CW=Math.max(...L.map(q=>q.width)),CH=Math.max(...L.map(q=>q.height)),N=Math.max(1,Math.floor(2000/CW)),c=mk(CW*Math.min(N,L.length),CH*Math.ceil(L.length/N)),x=c.getContext('2d',{willReadFrequently:true});
+    L.forEach((q,i)=>x.drawImage(q,i%N*CW,Math.floor(i/N)*CH));const W=c.width,d=x.getImageData(0,0,W,c.height).data;
+    L.forEach((q,i)=>{const X0=i%N*CW,Y0=Math.floor(i/N)*CH;let y=q.height-1;out:for(;y>0;y--)for(let k=0;k<q.width;k++)if(d[((Y0+y)*W+X0+k)*4+3]>128)break out;BOT.set(q,y>0?y:q.height-1);});
+    return BOT.get(im);}
   /* THE OLD PAINTED SHADOW (9 Dec, his note: "remove the old base direct down shadow from the trees and plants"): the trees' and plants' pictures have a
      see-through navy patch painted under them, straight down. With real shadows it reads as a second, wrong one. Taken out of each picture once
      (a see-through, dark pixel is only ever that patch: the art itself is solid), a copy is used so the real art file is never touched. */
@@ -100,7 +115,7 @@
   function bare(im){if(!im||!im.width)return im;let c=BARE.get(im);if(c)return c;c=im;
     try{const w=im.width,h=im.height,k=mk(w,h),x=k.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);const g=x.getImageData(0,0,w,h),d=g.data;let n=0;
       for(let i=0;i<d.length;i+=4){const a=d[i+3];if(a>30&&a<200&&d[i]+d[i+1]+d[i+2]<200){d[i+3]=0;n++;}}
-      if(n){x.putImageData(g,0,0);c=k;}}catch(e){}
+      if(n){x.putImageData(g,0,0);c=plain(k);}}catch(e){}
     BARE.set(im,c);BARE.set(c,c);return c;}
   const sl=mk(1,1),slx=sl.getContext('2d');const sb=mk(1,1),sbx=sb.getContext('2d');
   /* CONTACT SHADOWS (9 Dec, his ask: "the contact shadow looks like a soft shadow at the base and contact to the ground", like the South's stalls, on
@@ -114,10 +129,11 @@
   /* AT NIGHT (9 Dec, his call: "the night shadows should just be a very soft shadow under the characters, objects, assets", and no shadow for the UFO):
      night=true lays the same faded bands under everything with no sun shadow to sit in, softer still and fainter. It fades in as the sun goes down.
      The game's own round black shadow is never drawn in these places, and nothing that flies has a night shadow. */
+  const BANDS={};
   function contacts(people,occ,objs,keep,s,night){
-    const k0=cam.hi?S:1,tw=cam.lw*k0,th=cam.lh*k0;if(cl.width!==tw||cl.height!==th){cl.width=tw;cl.height=th;}clx.setTransform(1,0,0,1,0,0);clx.globalCompositeOperation='source-over';clx.globalAlpha=1;clx.clearRect(0,0,tw,th);clx.setTransform(k0,0,0,k0,0,0);clx.fillStyle=CCOL;
+    const k0=cam.hi?Math.min(S,2):1,tw=cam.lw*k0,th=cam.lh*k0;if(cl.width!==tw||cl.height!==th){cl.width=tw;cl.height=th;}clx.setTransform(1,0,0,1,0,0);clx.globalCompositeOperation='source-over';clx.globalAlpha=1;clx.clearRect(0,0,tw,th);clx.setTransform(k0,0,0,k0,0,0);clx.imageSmoothingEnabled=false;
     const F=[1,1,1,.8,.6,.42,.28,.16,.08];   /* row by row, from 2 rows above the foot (under the thing) down to 6 below it */
-    const band=(x,y,w)=>{for(let i=0;i<F.length;i++){clx.globalAlpha=F[i];const g=i>3?i-3:0;clx.fillRect(x-1-g,y-2+i,w+2+g*2,1);}clx.globalAlpha=1;};
+    const band=(x,y,w)=>{w=Math.round(w);let c=BANDS[w];if(!c){c=BANDS[w]=mk(w+12,F.length);const q=c.getContext('2d');q.fillStyle=CCOL;for(let i=0;i<F.length;i++){q.globalAlpha=F[i];const g=i>3?i-3:0;q.fillRect(5-g,i,w+2+g*2,1);}}clx.drawImage(c,x-6,y-2);};
     const put=(im,wx,wy,gl,wall)=>{if(!im||!im.width)return;const B=baseOf(im),gr=wall?B.wide:Math.min(B.bot,Math.round(gl-wy));if(!wall&&B.lie){if(night){const e=lieOf(im,0,.3125,3),qx=X(wx),qy=Y(wy);if(qx<cam.lw+20&&qx+im.width>-20&&qy<cam.lh+8&&qy+im.height>-8)clx.drawImage(e.c,qx-e.ox,qy+1);}return;}if(gr<3||!B.L||B.L[gr]<0)return;
       const px=X(wx),py=Y(wy)+gr;if(px>cam.lw+20||px+im.width<-20||py<-8||py>cam.lh+8)return;
       let l=B.L[gr],r=B.R[gr];for(let y=gr-1;y>=gr-3&&y>=0;y--)if(B.L[y]>=0){l=Math.min(l,B.L[y]);r=Math.max(r,B.R[y]);}band(px+l,py,r-l+1);};
@@ -130,9 +146,10 @@
     cbx.globalCompositeOperation='lighter';cbx.imageSmoothingEnabled=true;for(const[dx,dy,w]of night?[[0,0,.2],[1,0,.12],[-1,0,.12],[0,1,.12],[0,-1,.12],[2,0,.06],[-2,0,.06],[0,2,.06],[1,1,.05],[-1,1,.05],[1,-1,.05],[-1,-1,.05]]:[[0,0,.4],[1,0,.15],[-1,0,.15],[0,1,.15],[0,-1,.15]]){cbx.globalAlpha=w;cbx.drawImage(cl,dx,dy,cam.lw,cam.lh);}cbx.globalAlpha=1;
     lx.save();lx.globalAlpha=night?.34*(1-(s?Math.min(1,s.a/.44):0)):.3*Math.min(1,s.a/.44);lx.drawImage(cb,0,0,cam.lw,cam.lh);lx.restore();}
   /* (10 Dec: ships and boats had a sun shadow on the Deep Ocean for a few hours; his call the same day: "remove the ships shadows". Gone.) */
+  const RIM=new WeakMap();
   function shadows(people,occ,objs,s){
     /* ONE layer for every shadow (his note, 9 Dec: two shadows that meet become one, never a darker patch). In smooth-follow mode the layer is at the screen's sharpness, so a person's shadow sits on the same screen pixel as their feet */
-    const k0=cam.hi?S:1,tw=cam.lw*k0,th=cam.lh*k0;if(sl.width!==tw||sl.height!==th){sl.width=tw;sl.height=th;}slx.setTransform(1,0,0,1,0,0);slx.clearRect(0,0,tw,th);slx.setTransform(k0,0,0,k0,0,0);slx.imageSmoothingEnabled=false;
+    BUD.n=3;const k0=cam.hi?Math.min(S,2):1,tw=cam.lw*k0,th=cam.lh*k0;   /* (17 Dec) was S: four times the painting on a phone, for a layer that is shrunk to art size straight after */if(sl.width!==tw||sl.height!==th){sl.width=tw;sl.height=th;}slx.setTransform(1,0,0,1,0,0);slx.clearRect(0,0,tw,th);slx.setTransform(k0,0,0,k0,0,0);slx.imageSmoothingEnabled=false;
     const put=(im,wx,wy,gl,wall)=>{if(!im||!im.width)return;const B=baseOf(im),gr=wall?B.wide:Math.min(B.bot,Math.round(gl-wy));if(gr<3)return;
       if(!wall&&B.lie){const e=lieOf(im,s.sx,s.sy,Math.max(4,Math.min(14,Math.round(B.th*.7)))),px=X(wx),py=Y(wy);if(px>cam.lw+60||px+im.width<-60||py>cam.lh+20||py+im.height<-20)return;slx.drawImage(e.c,px-e.ox,py);return;}
       const k=gr>70?.5:gr>40?.75:1,sx=Math.round(s.sx*k*16)/16,sy=Math.round(s.sy*k*16)/16;   /* tall things throw a shorter shadow, or a hut's would cross the whole square */
@@ -147,8 +164,11 @@
       put(o.img,o.x,o.y,o.base,o.prof||o.ci!=null||(o.img.width>=60&&o.fw==null));}   /* buildings and huts: from the foot of the wall */
     for(const o of occ||[]){if(o.base>1e8)continue;put(dayImg('prop/'+o.k),o.x,o.y,o.base);}
     for(const p of people){let g=null;try{g=personImg(p);}catch(e){}if(!g)continue;const hov=g.hov||0,q=v=>Math.round(v*S)/S;if(g.lie){const e=stackLie(g.sk[0],g.sk[1],g.sk[2],g.sk[3],s.sx,s.sy,g.lie)||lieOf(g.im,s.sx,s.sy,g.lie);slx.drawImage(e.c,XP(p.x)-g.ax-e.ox,YP(p.y)-g.top);p.sunSh=true;continue;}
-      const gr=baseOf(g.im).bot,e=shadowOf(g.im,gr,s.sx,s.sy,g.flip);if(gr<3)continue;
+      const gr=botOf(g.im,STACK[p.name]?null:SP[p.name]),e=shadowOf(g.im,gr,s.sx,s.sy,g.flip);if(gr<3)continue;
       slx.drawImage(e.c,XP(p.x)-g.ax-e.ox+q(s.sx*hov),YP(p.y)-(g.top!=null?g.top:g.im.height)+gr-(g.top!=null?1:0)+q(s.sy*hov));   /* from the lowest solid row: the feet, not the picture's edge */p.sunSh=true;}   /* their sun shadow replaces the round one under the feet (two would overlap) */
+    /* (17 Dec) on the ship a shadow stays on her deck: what would fall past her hull onto the water is cut away */
+    for(const o of DN.deck||[]){let R=RIM.get(o.img);const G=48;if(!R){R=mk(o.img.width+G*2,o.img.height+G*2);const q=R.getContext('2d');q.fillRect(0,0,R.width,R.height);q.globalCompositeOperation='destination-out';q.drawImage(o.img,G,G);RIM.set(o.img,R);}
+      slx.globalCompositeOperation='destination-out';slx.drawImage(R,X(o.x)-G,Y(o.y)-G);slx.globalCompositeOperation='source-over';}
     /* SOFT EDGES (his note, 9 Dec: "a little less harsh edged"): the layer is laid down five times, one art pixel apart, a fifth each, so every edge
        fades over a couple of art pixels. Done at art size, so the soft steps are still whole pixels of the one grid. */
     if(sb.width!==cam.lw||sb.height!==cam.lh){sb.width=cam.lw;sb.height=cam.lh;}sbx.globalCompositeOperation='source-over';sbx.clearRect(0,0,sb.width,sb.height);
@@ -160,12 +180,14 @@
   /* ---- the wash, with the lights cut out of it ---- */
   const ll=mk(1,1),llx=ll.getContext('2d');
   const TAV_LIT=[[25,91,30,.9],[46,91,30,.9],[129,91,30,.9],[149,91,30,.9],[66,93,22,.95],[108,93,22,.95],[87,104,34,.5]];   /* on the Tavern's own picture: x, y, how wide, how strong (the last: the light spilling out at the door) */
+  const SPOTS={};
   function wash(t){const f=DN.f,c=tintAt(f),nk=DN.nk;if(nk<=0&&c[0]>=254&&c[1]>=254&&c[2]>=254)return;
     if(ll.width!==cam.lw||ll.height!==cam.lh){ll.width=cam.lw;ll.height=cam.lh;}
     llx.globalCompositeOperation='source-over';llx.fillStyle=`rgb(${c})`;llx.fillRect(0,0,ll.width,ll.height);
     if(nk>0){llx.globalCompositeOperation='lighter';
       const spot=(wx,wy,r,col,a,seed)=>{const x=X(wx),y=Y(wy);if(x<-r||y<-r||x>cam.lw+r||y>cam.lh+r)return;const fl=1+.06*Math.sin(t*.004+seed*1.7)+.04*Math.sin(t*.011+seed);
-        const g=llx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${col},${a*nk*fl})`);g.addColorStop(.45,`rgba(${col},${a*nk*fl*.45})`);g.addColorStop(1,`rgba(${col},0)`);llx.fillStyle=g;llx.fillRect(x-r,y-r,2*r,2*r);};
+        const k=col+'|'+r;let c=SPOTS[k];if(!c){const R=Math.ceil(r);c=SPOTS[k]=mk(R*2,R*2);const q=c.getContext('2d'),g=q.createRadialGradient(R,R,0,R,R,r);g.addColorStop(0,`rgba(${col},1)`);g.addColorStop(.45,`rgba(${col},.45)`);g.addColorStop(1,`rgba(${col},0)`);q.fillStyle=g;q.fillRect(0,0,R*2,R*2);}
+        llx.globalAlpha=Math.max(0,Math.min(1,a*nk*fl));llx.drawImage(c,Math.round(x-c.width/2),Math.round(y-c.height/2));llx.globalAlpha=1;};
       if(DN.place!=='town'){const B=GLOWS.base&&GLOWS.base[DN.place];(B||[]).forEach((g,i)=>spot(g.x,g.y,g.r*1.6,g.col,Math.min(.95,g.a*3),i+7));(GLOWS[DN.place]||[]).forEach((g,i)=>spot(g.x,g.y,g.r*1.6,g.col,Math.min(.95,g.a*3),i+60));}   /* another place: whatever lights he has put there in the map builder */
       else{const GS=glSrc();spot(GS.sq.x,GS.sq.y,GS.sq.r*.8,'255,170,90',.3,1);
       GS.lamps.forEach((g,i)=>spot(g.x,g.y+10,g.r*1.9,'255,196,130',.95,i));
@@ -264,7 +286,7 @@
     if(m.run){m.x+=(m.left?-1:1)*235*dt;   /* (his note: run quicker; was 150) */if(m.x<cam.x-24||m.x>cam.x+cam.lw+24){CN.drop={x:m.sx+(m.left?12:-12),y:m.sy,pl:m.pl,t};CM.m=null;CM.next=0;return people;}}
     const own=!!SP.creep;return people.concat([{name:own?'creep':'mafia',dir:m.run?(m.left?'left':'right'):(me.x<m.x?'left':'right'),x:m.x,y:m.y,t,phase:3.3,walk:m.run,tint:own?undefined:SHADOW_TINT,noName:true}]);}
   const ds0=drawScene;drawScene=function(people,occ,img,objs){
-    const pl=live(img,people);if(pl){const first=!DN.pending;if(first)Promise.resolve().then(()=>{DN.pending=false;});   /* (12 Dec, his catch again: "the shadows still flicker on and off sometimes when walking") a town picture drawn off to the side (the world card's photo, worlds.js worldShot) left `pending` set with nothing to clear it, so the NEXT real frame thought its shadows were already down and drew none. Now `pending` only lasts for the frame that set it: it is cleared the moment that frame's own code has run. */if(objs)for(const o of objs)if(o&&o.img&&!o.alphaArt)o.img=bare(o.img);DN.f=now();DN.nk=1-sm(.2,.27,DN.f)+sm(.775,.86,DN.f);DN.pending=true;DN.place=pl;const s=sun(DN.f);if(first){   /* (a place that draws its people in two goes, the lake, gets its shadows with the first) */if(pl==='south'||(pl!=='south'&&CM.m)){   /* (his call, 9 Dec: "lets just make it in the south only"; anywhere else he just goes) */try{people=creep(people,pl);}catch(e){console.warn('daynight creep',e);}}const keep=new Set(people.filter(p=>p.noShadow));for(const p of people)p.sunSh=false;
+    const pl=live(img,people);if(pl){const first=!DN.pending;if(first)Promise.resolve().then(()=>{DN.pending=false;});   /* (12 Dec, his catch again: "the shadows still flicker on and off sometimes when walking") a town picture drawn off to the side (the world card's photo, worlds.js worldShot) left `pending` set with nothing to clear it, so the NEXT real frame thought its shadows were already down and drew none. Now `pending` only lasts for the frame that set it: it is cleared the moment that frame's own code has run. */if(objs)for(const o of objs)if(o&&o.img&&!o.alphaArt)o.img=bare(o.img);DN.f=now();DN.nk=1-sm(.2,.27,DN.f)+sm(.775,.86,DN.f);DN.pending=true;DN.place=pl;const s=sun(DN.f);if(first){   /* (a place that draws its people in two goes, the lake, gets its shadows with the first) */if(pl==='south'||(pl!=='south'&&CM.m)){   /* (his call, 9 Dec: "lets just make it in the south only"; anywhere else he just goes) */try{people=creep(people,pl);}catch(e){console.warn('daynight creep',e);}}DN.deck=null;if(pl==='sea'&&objs){const deck=objs.filter(o=>o&&o.img&&o.base<=-1e8);if(deck.length){DN.deck=deck;for(const o of deck)drawObj(o);objs=objs.filter(o=>!deck.includes(o));}}   /* (17 Dec, his catch: "shadows in the deep seas only appear when im fishing") the ship's deck was painted after the shadows, over them */const keep=new Set(people.filter(p=>p.noShadow));for(const p of people)p.sunSh=false;
       if(s){try{shadows(people,occ,objs,s);}catch(e){console.warn('daynight shadows',e);}}
       if(s){try{contacts(people,occ,objs,keep,s,false);}catch(e){console.warn('daynight contacts',e);}}
       if(!s||s.a<.43){try{contacts(people,occ,objs,keep,s,true);}catch(e){console.warn('daynight night',e);}}

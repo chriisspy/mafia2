@@ -1,6 +1,6 @@
 /* ================= THE PIRATE QUEST (1 Dec 2026, World Update 3, batch 2) =================
    From the message in a bottle to the survivors on Amethyst Cay. Solo: every player has their own (wallet.pq, functions/pirate.js).
-     0  nothing yet. Fishing the Deep Ocean off the big ship, one cast in 12 brings up a MESSAGE IN A BOTTLE (the server rolls it in fcast; it plays as a
+     0  nothing yet. Fishing the Deep Seas off the big ship, one cast in 12 brings up a MESSAGE IN A BOTTLE (the server rolls it in fcast; it plays as a
         catch, fishing.js; it is not a fish: no bag, no book). YOU GOT, then the note opens.
      1  you hold the bottle: a small bottle button at the left of the screen while you are at sea opens the note again. Its riddle points at
         DEAD CALM COVE (a third island, north of the ship) by its shape and what stands on it.
