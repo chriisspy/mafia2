@@ -75,7 +75,7 @@
       setTimeout(() => { if (window.keepSets) keepSets({sets: [{id: 'rods', n: 7, of: 7, got: true}, {id: 'blight', n: 1, of: 1, got: true}], title: 'blight'}); }, 1200); return; }
     if (k === 'skin') { ownHere(); if (typeof wear === 'function') wear(LT.skin.id); toast('Wearing the Brinekin Tide Lord'); return; }   // walk about in him
     if (k === 'ghost') { ownHere(); if (typeof wear === 'function') wear(LT.ghost.id); toast('Wearing the Ghost Pirate'); return; }
-    if (k === 'cabin') { ownHere(); if (typeof setRoom === 'function') setRoom(LT.cabin.id); toast("The Captain's Cabin is your room and hut"); return; } };
+    if (k === 'cabin') { ownHere(); if (typeof setRoom === 'function') { setHut('captain'); setRoom(LT.cabin.id); } toast("The Captain's Cabin is your room and hut"); return; } };
   if (typeof LAB !== 'undefined' && LAB) { const add = () => { const g = document.querySelector('#seaLabModal .slg'); if (!g) return false;
       for (const [n, k] of [['Rewards: YOU GOT cards', 'show'], ['Rewards: title in Collection', 'title'], ['Rewards: wear Brinekin', 'skin'], ['Rewards: wear Ghost Pirate', 'ghost'], ["Rewards: Captain's Cabin", 'cabin']]) { const b = document.createElement('button'); b.className = 'btn dark'; b.textContent = n; b.onclick = () => { try { lootLab(k); } catch (e) { console.error(e); toast(e.message); } }; g.appendChild(b); } return true; };
     if (!add()) { const iv = setInterval(() => { if (add()) clearInterval(iv); }, 500); } }

@@ -18,7 +18,7 @@
   const fAt = o => (((sNow() / 1000 + o) % LEN) + LEN) % LEN / LEN;
   const isNight = f => f >= .8 || f < .25;
   const jump = o => { const f = fAt(o), to = isNight(f) ? MORN : LATE; return {from: f, to, d: Math.round((((to - f) % 1) + 1) % 1 * LEN)}; };
-  window.sleepCp = () => { try { if (SK.ref && SK.o > 0 && typeof NET !== 'undefined' && NET.on) return {cp: SK.ref.toString().replace(/^https?:\/\/[^/]+\//, '')}; } catch (e) {} return {}; };
+  window.sleepCp = () => { try { if (SK.ref && SK.o > 0 && typeof NET !== 'undefined' && NET.on) return {cp: SK.ref.toString().replace(/^https?:\/\/[^/]+\//, '').replace(/\/clk$/, '')}; } catch (e) {} return {}; };   /* (18 Dec 2026, his catch: "the glimmer bait isnt working at night some times") the TOWN's address: this sent the clock's own (.../clk), which the server does not know (functions/index.js skewOf), so in a town that had slept it still went by the unslept clock and refused the bait */
 
   /* ---------- the town's own number ---------- */
   function listen() { let r = null; try { r = typeof NET !== 'undefined' && NET.on && NET.ref ? NET.ref.child('clk') : null; } catch (e) {}

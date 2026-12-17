@@ -594,16 +594,23 @@
 
   /* ---------- the Quest button (pirate.js's): on land it speaks for this quest ---------- */
   const SEA_K = ['sea', 'amethyst', 'crabpit', 'deep', 'rotw', 'bldock', 'blpit'];
-  function mine() { const s = stage(), m = WL.me; if (s < 1 || !m || EN.done) return false;   /* (10 Dec) the ending seen: this quest has no more to say */ if (typeof PQ === 'undefined' || pqReal() < 1) return true;   /* (14 Dec, his friend's catch: he never fished the bottle up, yet at sea the panel read "Find who sent the bottle") the pirate quest's REAL step: this quest borrows its panel with the step held at 1 (as(), below), and that borrowed 1 was read here as "the pirate quest has begun" */
-    /* (14 Dec, his words: "let's allow players to select which quest they want to be active in the quest button") the one they picked in the Quest
-       panel; nothing picked: the pirate quest out at sea, this one everywhere else, but ("ring hunt wins") this one at sea too while the bride's
-       ring is still out there */
-    const pk = qPick(); if (pk) return pk === 'yn';
-    const H = m.loc >= 100 ? hallOf(m.loc) : null; if (!(H && SEA_K.includes(H.k))) return true;
-    try { const K = KEEP.find(k => k.id === 'ynring'); return !!(DG.met && K && kOn(K) && !has('ynring')); } catch (e) { return false; } }
-  const qPick = () => { try { const v = localStorage.getItem('m2_q_pick'); return v === 'yn' || v === 'pq' ? v : ''; } catch (e) { return ''; } };
+  /* WHICH QUEST THE BUTTON SPEAKS FOR: 'yn' (this one), 'pip' (the Glimmerkin hunt) or 'pq' (the pirate quest: pirate.js, untouched).
+     (10 Dec) the ending seen: this quest has no more to say. (14 Dec, his friend's catch: he never fished the bottle up, yet at sea the panel read "Find who
+     sent the bottle") pqReal is the pirate quest's REAL step: the other two borrow its panel with the step held at 1 (as(), below).
+     (14 Dec, his words: "let's allow players to select which quest they want to be active in the quest button") the one picked in the Quest panel wins. Nothing
+     picked: the pirate quest out at sea, but ("ring hunt wins") this one at sea too while the bride's ring is still out there; Pip's in Pip's own places; then this one; then Pip's.
+     (18 Dec, his catch: "when doing the pip quest the quest button doesn't update") Pip's hunt was never on the button at all (his first rule for it was no tracker); now it is. */
+  const pipS = () => (typeof QUEST !== 'undefined' ? QUEST.s | 0 : 0);
+  const qLive = () => ({yn: stage() >= 1 && !EN.done, pq: typeof PQ !== 'undefined' && pqReal() >= 1, pip: pipS() >= 1 && pipS() < 7});
+  let pipSoft = false;
+  function which() { const m = WL.me; if (!m) return ''; const A = qLive(), pk = qPick(), H0 = m.loc >= 100 ? hallOf(m.loc) : null; if (pipSoft && A.pip && !(A.pq && H0 && SEA_K.includes(H0.k))) return 'pip'; if (pk && A[pk]) return pk;
+    const L = m.loc, H = L >= 100 ? hallOf(L) : null;
+    if (A.pq && H && SEA_K.includes(H.k)) { if (A.yn) try { const K = KEEP.find(k => k.id === 'ynring'); if (DG.met && K && kOn(K) && !has('ynring')) return 'yn'; } catch (e) {} return 'pq'; }
+    if (A.pip && (L === MINE || L === FOREST || L === HOLLOW || L === THRONE)) return 'pip';
+    return A.yn ? 'yn' : A.pip ? 'pip' : A.pq ? 'pq' : ''; }
+  const mine = () => { const w = which(); return w === 'yn' || w === 'pip' ? w : ''; };
+  const qPick = () => { try { const v = localStorage.getItem('m2_q_pick'); return v === 'yn' || v === 'pq' || v === 'pip' ? v : ''; } catch (e) { return ''; } };
   let PQ_REAL = null; const pqReal = () => (PQ_REAL != null ? PQ_REAL : PQ.s | 0);
-  const qBoth = () => { try { return stage() >= 1 && !EN.done && typeof PQ !== 'undefined' && pqReal() >= 1; } catch (e) { return false; } };
   if (typeof PQ_STEPS !== 'undefined') {
     const pile = new Image(); pile.src = av2('assets/creep/pile.png');
     PQ_ITEMS.ynnote = () => ({name: 'Note', cv: pile, view: () => window.DN && DN.note && DN.note()});
@@ -613,23 +620,41 @@
     KEEP.forEach(K => { PQ_ITEMS[K.id] = () => ({name: K.name[0] + K.name.slice(1).toLowerCase(), cv: keepIcon(K.id)}); });
     PQ_STEPS.yn2 = {goal: () => !DG.met ? 'The diary speaks of a midnight bus' : keepN() < 3 ? 'The dead are missing something' : !DG.done ? 'The Gravedigger is waiting' : CR.won ? 'The air is clearer above' : CR.pick ? 'He will not let you leave' : 'Somebody is down here', items: () => [['ynnote'], ['yndiary'], ...KEEP.filter(K => has(K.id)).map(K => [K.id])],
       at: {yn: () => WL.me.loc === STOP ? (BUS.on && BUS.door ? 'The doors are open' : 'It only comes at midnight') : WL.me.loc === BUSIN ? (RIDE.t >= 0 ? null : 'One seat is yours') : WL.me.loc === CRYPT ? (CR.won ? null : CR.pick ? 'He will not let you leave' : CR.s === 2 ? null : 'Somebody is down here') : WL.me.loc === GRAVE ? (CR.won ? null : !GV.found ? 'One of these stones is new' : !DG.met ? 'A light is on in the hut' : keepN() < 3 ? (KEEP.some(K => !kOn(K)) ? 'Some of the graves are glowing' : KEEP.some(K => has(K.id) && !kTold(K)) ? 'A ghost would know this' : 'What they lost is still out there') : !DG.done ? 'The Gravedigger is waiting' : 'The crypt stands open') : DG.met && keepN() < 3 && window.YNE && YNE.hint ? YNE.hint() : null}};
-    const DONE = ['', 'Found a note in a pool of blood', 'Found the shack and the diary page'];
-    const st = pqStage; pqStage = function () { return mine() ? 'yn' + stage() : st.apply(this, arguments); };
-    const wh = pqWhere; pqWhere = function (m) { return mine() ? 'yn' : wh.apply(this, arguments); };
+    /* PIP'S HUNT (18 Dec): the steps of functions/quest.js. Hints, never directions (his rule) */
+    const Q = QUEST, stones = () => ['moon', 'fang', 'hearth', 'ember'], left = () => stones().filter(k => !Q[k]).length;
+    PQ_ITEMS.pipsnips = () => ({name: 'Moon Snips', cv: SNIPS_ICON}); PQ_ITEMS.pipmoss = () => ({name: 'Moonmoss', cv: MOSS_ICON}); PQ_ITEMS.pipmap = () => ({name: 'Torn map', cv: MAP_ICON, view: () => mapOpen()});
+    PQ_ITEMS.pipbait = () => ({name: 'Glow Bait', cv: BAIT_ICON}); PQ_ITEMS.pipcrack = () => ({name: 'Cracked stone', cv: ksImg('hearth-cracked')});
+    const at = (o, d) => ({pip: () => { const L = WL.me.loc; for (const [k, v] of o) if (L === k) { const x = v(); return x || null; } return d || null; }});
+    PQ_STEPS.pip1 = {goal: 'Something is alive behind the broken rock', at: at([[MINE, () => (MN.lv === MR.levels && !MN.den ? 'Something moved behind the rock' : null)]])};
+    PQ_STEPS.pip2 = {goal: 'Moonmoss grows where the trees forget to grow', items: () => [['pipsnips']], at: at([[FOREST, () => 'Something in here is glowing']])};
+    PQ_STEPS.pip3 = {goal: 'Pip is still waiting in the dark', items: () => [['pipmoss']]};
+    PQ_STEPS.pip4 = {goal: () => (Q.hc && !Q.hearth ? 'A cracked Keystone needs a strong hand' : left() === 4 ? 'Four Keystones fell where the torn map shows' : left() === 1 ? 'One Keystone is still lost' : `${left()} Keystones are still lost`),
+      ticks: () => [['moon', 'Moon'], ['fang', 'Fang'], ['hearth', 'Hearth'], ['ember', 'Ember']].map(([k, n]) => [n + ' Keystone', !!Q[k]]),
+      items: () => [['pipmap'], ...(Q.moon ? [] : [['pipbait']]), ...(Q.hc && !Q.hearth ? [['pipcrack']] : [])],
+      at: at([[FOREST, () => (!Q.fang ? 'The fireflies are trying to show you something' : !Q.hc && !Q.hearth ? 'Something else fell in here' : null)], [LAKE, () => (!Q.moon ? 'Something sank out past the jetty' : null)],
+        [SMITHY, () => (Q.hc && !Q.hearth ? 'He has mended worse than this' : null)], [MINE, () => (!Q.ember && MN.ember ? 'Something waits across the lava' : null)]])};
+    PQ_STEPS.pip5 = {goal: 'The Keystones hum louder in the South', at: at([[SOUTH, () => 'The old boulders are humming back'], [HOLLOW, () => 'Four stones, one order']])};
+    PQ_STEPS.pip6 = {goal: 'An old King is waiting behind his doors'};
+    const DONE = {yn: ['Found a note in a pool of blood', 'Found the shack and the diary page'], pip: ['Broke through the rock', 'Met Pip', 'Cut the Moonmoss', 'Mended Pip', 'Found all four Keystones', 'Opened the temple']}, nOf = {yn: stage, pip: pipS};
+    /* a step of Pip's hunt done now, in front of you: it takes the button, so the update is seen, until another quest is tapped in the panel (never out at sea while the pirate quest is on; not on loading: only a change from a step already known) */
+    let pipWas = null; const pipTick = () => { if (!(WALLET.ok || (typeof LABLOCAL !== 'undefined' && LABLOCAL))) return; const s = pipS(), g = [s, Q.moon, Q.fang, Q.hc, Q.hearth, Q.ember].map(v => v | 0).join(); if (g === pipWas) return; const first = pipWas === null; pipWas = g;
+      if (!first && s >= 1 && s < 7) pipSoft = true; };
+    const st = pqStage; pqStage = function () { const w = mine(); return w ? w + nOf[w]() : st.apply(this, arguments); };
+    const wh = pqWhere; pqWhere = function (m) { return mine() || wh.apply(this, arguments); };
     /* its own "seen" marks, so the two quests' "!" do not fight over one */
-    const RD = (() => { let r = '', b = ''; try { r = localStorage.getItem('m2_yn_read') || ''; b = localStorage.getItem('m2_yn_ban') || ''; } catch (e) {} return {read: r, ban: b}; })();
-    const as = fn => function () { if (!mine()) return fn.apply(this, arguments); const s0 = PQ.s, r0 = PQG.read, b0 = PQG.ban, real0 = PQ_REAL; if (PQ_REAL == null) PQ_REAL = s0 | 0; PQ.s = Math.max(1, s0 | 0); PQG.read = RD.read; PQG.ban = RD.ban;
-      try { return fn.apply(this, arguments); } finally { RD.read = PQG.read; RD.ban = PQG.ban; try { localStorage.setItem('m2_yn_read', RD.read); localStorage.setItem('m2_yn_ban', RD.ban); } catch (e) {}
+    const rd = k => { let r = '', b = ''; try { r = localStorage.getItem(`m2_${k}_read`) || ''; b = localStorage.getItem(`m2_${k}_ban`) || ''; } catch (e) {} return {read: r, ban: b}; }, RDS = {yn: rd('yn'), pip: rd('pip')};
+    const as = fn => function () { const w = mine(); if (!w) return fn.apply(this, arguments); const RD = RDS[w], s0 = PQ.s, r0 = PQG.read, b0 = PQG.ban, real0 = PQ_REAL; if (PQ_REAL == null) PQ_REAL = s0 | 0; PQ.s = Math.max(1, s0 | 0); PQG.read = RD.read; PQG.ban = RD.ban;
+      try { return fn.apply(this, arguments); } finally { RD.read = PQG.read; RD.ban = PQG.ban; try { localStorage.setItem(`m2_${w}_read`, RD.read); localStorage.setItem(`m2_${w}_ban`, RD.ban); } catch (e) {}
         PQ.s = s0; PQ_REAL = real0; PQG.read = r0; PQG.ban = b0; pqGSave(); } };
-    pqBtnTick = as(pqBtnTick);
+    { const bt = as(pqBtnTick); pqBtnTick = function () { pipTick(); return bt.apply(this, arguments); }; }
     const pq = as(pqQuest); pqQuest = function () { const r = pq.apply(this, arguments), q = $('#pqQuest'), on = mine(), tick = typeof ic === 'function' ? ic('check', 2) : ''; if (!q) return r;
       q.querySelector('.pqqt').style.display = on ? 'none' : '';
-      if (on) q.querySelector('.pqqd').innerHTML = DONE.slice(1, stage() + 1).map(l => `<div class="pqqk">${tick}<span>${l}</span></div>`).join('');
-      /* two quests on the go: a button each, the active one lit; a tap makes that one the active quest */
+      if (on) q.querySelector('.pqqd').innerHTML = DONE[on].slice(0, nOf[on]()).map(l => `<div class="pqqk">${tick}<span>${l}</span></div>`).join('');
+      /* two or three quests on the go: a button each, the active one lit; a tap makes that one the active quest */
       let row = q.querySelector('.pqqp'); if (!row) { row = document.createElement('div'); row.className = 'pqqp'; row.style.cssText = 'display:none;gap:8px;margin:0 0 10px'; q.querySelector('.pqqh').after(row);
-        row.addEventListener('click', e => { const b = e.target.closest('button[data-q]'); if (!b) return; try { localStorage.setItem('m2_q_pick', b.dataset.q); } catch (e2) {} try { sfx('tap'); } catch (e2) {} pqQuest(); }); }
-      const both = qBoth(); row.style.display = both ? 'flex' : 'none';
-      if (both) row.innerHTML = [['yn', "You're Next"], ['pq', 'The Bottle']].map(([k, l]) => `<button class="btn ${(on ? 'yn' : 'pq') === k ? 'go' : 'dark'}" data-q="${k}" style="flex:1;font-size:13px;padding:6px 4px">${l}</button>`).join('');
+        row.addEventListener('click', e => { const b = e.target.closest('button[data-q]'); if (!b) return; pipSoft = false; try { localStorage.setItem('m2_q_pick', b.dataset.q); } catch (e2) {} try { sfx('tap'); } catch (e2) {} pqQuest(); }); }
+      const A = qLive(), L = [['yn', "You're Next"], ['pip', 'Pip'], ['pq', 'The Bottle']].filter(([k]) => A[k]); row.style.display = L.length > 1 ? 'flex' : 'none';
+      row.innerHTML = L.length > 1 ? L.map(([k, l]) => `<button class="btn ${(on || 'pq') === k ? 'go' : 'dark'}" data-q="${k}" style="flex:1;font-size:13px;padding:6px 4px">${l}</button>`).join('') : '';
       return r; };
   }
 

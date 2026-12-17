@@ -216,7 +216,7 @@
   /* ---------- CRYSTAL CABIN: one more CABIN_THEMES entry, worn by whoever has it on ---------- */
   function cabRefresh() { if (!window.pwCabin) return; clearTimeout(PW.cabT); PW.cabT = setTimeout(() => { try { loadCabins().then(() => { if (scene === scenes.town) buildTown(); }); } catch (er) {} }, 50); }
   { const ct = cabinTheme; cabinTheme = function (ci) { if (window.pwCabin && CABIN_THEMES.crystal && IMG['cab/crystal']) { const p = CABIN_OF.indexOf(ci);
-        if (p === 0 && window.cxSel && cxSel('cab') === 'crystal') return 'crystal';
+        if (p === 0 && hutNow() === 'crystal') return 'crystal';
         if (p > 0) { const e = (WL.bots || []).find(b => b && b.i === p); if (e && e.cab === 'crystal') return 'crystal'; } }
       return ct(ci); }; }
   /* (30 Nov, his bug: a friend pressed Join and got a frozen screen until he put the Crystal Cabin on himself.) The cabin was switched on the moment a small

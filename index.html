@@ -197,7 +197,9 @@ h2 img.ic,h3 img.ic{vertical-align:-6px;margin-right:8px}
 .ocard.lock{background:#cfc5ae}.ocard.lock>img{filter:brightness(0);opacity:.5}
 .ocard.sel{background:#fff;box-shadow:0 0 0 3px var(--ink),0 2px 0 #0004}
 .ocard.sel:after{content:"WEARING";position:absolute;top:-9px;left:50%;transform:translateX(-50%);font-size:9px;letter-spacing:1px;background:var(--ink);color:#fff;padding:1px 5px;border-radius:2px}
-.ocard.rm.sel:after{content:"YOURS"}
+.ocard.rm.sel:after{content:"USING"}
+.ocard.cab{display:flex;flex-direction:column;justify-content:flex-end;align-items:center}.ocard.cab canvas{display:block;max-width:100%;image-rendering:pixelated;margin:auto auto 4px}.ocard.cab em{align-self:stretch}
+.ocard.fix canvas,.ocard.fix>span{opacity:.35}.ocard.fix{cursor:default}
 .ocard.no{animation:ocNo .3s steps(4)}@keyframes ocNo{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
 .casecard{display:flex;gap:12px;align-items:center;background:#2a2346;color:#f6dfae;border:3px solid #0f0b1e;border-radius:5px;padding:10px;box-shadow:inset 0 -4px 0 #1b1532}
 .odds{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px}.odds .rar{font-size:10px;padding:1px 4px}
@@ -1184,7 +1186,9 @@ h2 img.ic,h3 img.ic{vertical-align:-6px;margin-right:8px}
       <div class="mhead"><b>COLLECTION</b><span class="small" id="collCount"></span><button class="btn" id="collX"><i data-ic="cross" data-c="solo"></i></button></div>
       <div class="small" style="margin-bottom:8px"><b>OUTFITS</b> · tap one to wear it.</div>
       <div class="ogrid" id="collGrid"></div>
-      <div class="small" style="margin:14px 0 8px"><b>CABIN ROOMS</b> · tap one to move in.</div>
+      <div class="small" style="margin:14px 0 8px"><b>CABIN OUTSIDE</b></div>
+      <div class="ogrid" id="hutGrid"></div>
+      <div class="small" style="margin:14px 0 8px"><b>CABIN INSIDE</b></div>
       <div class="ogrid" id="roomGrid"></div>
       <div class="small" style="margin:14px 0 8px"><b>CLICKER THEMES</b> · tap one to use it in Chrispy Clicker.</div>
       <div class="ogrid" id="ckGrid"></div>
@@ -1622,7 +1626,7 @@ const hidden=s=>s.rar==='secret'&&!OWNED.has(s.id);   /* a secret thing is not l
 const OWNED=new Set(SKINS.filter(s=>s.rar==='common').map(s=>s.id).concat('r_classic')); // what this player has unlocked: the common outfits to start, the rest come from the Mafia case
 const ROLE_SPR={mafia:'mafia',doctor:'doctor',jester:'jester',detective:'detective'};
 const IMG={};
-const BUILD='12172029'; // changes every push, so phones never show an old picture from their cache
+const BUILD='12180927'; // changes every push, so phones never show an old picture from their cache
 document.getElementById('buildTag').textContent='v'+BUILD;
 /* (27 Nov 2026, his report: "sometimes when i join a world it goes black") whatever breaks is written, small, after the version number, so a screenshot of the corner says what it was */
 function errTag(where,e){try{const m=String(e&&e.message||e).slice(0,70),ln=((e&&e.stack||'').match(/:(\d+):\d+/)||[])[1]||'';if(errTag.last===where+m)return;errTag.last=where+m;document.getElementById('buildTag').textContent='v'+BUILD+' '+where+(ln?' '+ln:'')+' '+m;}catch(_){}} // which version this is, so an old cached copy is easy to spot
@@ -2429,7 +2433,20 @@ const CABIN_THEMES={
   // christmas:{name:'Christmas Cabin',rarity:'epic',art:()=>'assets/cabins/christmas.png'},
 };
 // the theme of the cabin at a spot: its owner's pick, or classic for an empty cabin
-function cabinTheme(ci){const p=CABIN_OF.indexOf(ci),R=p>=0&&PEOPLE[p]?ROOM_BY[roomOf(p)]:null,id=p>=0&&PEOPLE[p]?PEOPLE[p].cabinTheme||(R&&R.hut):null;return CABIN_THEMES[id]?id:'classic';}   /* the room they sleep in can bring its own hut (the Temple) */
+function cabinTheme(ci){const p=CABIN_OF.indexOf(ci);if(p<0||!PEOPLE[p])return'classic';const P=PEOPLE[p],R=ROOM_BY[roomOf(p)],id=P.cabinTheme||(p===0?hutNow():HUT_NET[P.hut]?P.hut:R&&R.hut);return CABIN_THEMES[id]?id:'classic';}
+/* THE OUTSIDE AND THE INSIDE ARE TWO PICKS (18 Dec 2026, his ask: "make the Owned cabin section a lot easier to understand. it should show the exteriors
+   and interiors. if an exterior has a set interior (only the postman huts) you shouldnt be able to change the interior").
+   myHut = the outside you picked (m2_hut on the phone, 'hut' in users/{uid} and in your player node): classic, temple, captain, crystal, postman.
+   Never picked ('') = as it was before: the Postman's Hut if you have it, the Crystal Cabin if it is on, else the hut your room brings.
+   The others see classic, temple and captain from your player node; the Crystal Cabin from what you have switched on (powers.js); the Postman's Hut is still only yours to see. */
+let myHut='';try{myHut=localStorage.getItem('m2_hut')||'';}catch(e){}
+const HUT_NET={classic:1,temple:1,captain:1},HUT_IDS=['classic','temple','captain','crystal','postman'];
+const hutOwned=id=>id==='classic'||(id==='crystal'?!!(window.cxOwn&&cxOwn('c_crystal')):id==='postman'?!!(window.PH&&PH.any()):OWNED.has('r_'+id));
+function hutNow(){if(myHut)return hutOwned(myHut)&&(myHut!=='crystal'||cxSel('cab')==='crystal')?myHut:'classic';
+  if(hutOwned('postman'))return'postman';if(window.cxSel&&cxSel('cab')==='crystal')return'crystal';const R=ROOM_BY[myRoom];return R&&R.hut||'classic';}
+function hutDraw(){if(IMG.townBase)loadCabins().then(buildTown);}
+function setHut(id){if(!HUT_IDS.includes(id)||!hutOwned(id))return;myHut=id;if(window.cxWear)cxWear('c',id==='crystal'?'crystal':null);sfx('door');saveInv();hutDraw();}
+window.hutFromShop=on=>{if(on)myHut='crystal';else if(hutNow()==='crystal'||myHut==='crystal')myHut='classic';saveInv();};
 /* a hut that stands taller than the frame (10 Dec 2026, the Postman's Hut, his call): CABIN_THEMES[..].up = the extra rows on top */
 const cabUp=ci=>CABIN_THEMES[cabinTheme(ci)].up||0;const cabLights=ci=>CABIN_THEMES[cabinTheme(ci)].lights||null;   /* (10 Dec) a cabin whose lights are not the three orange panes: {glow:[{x,y,r,col,a}] in its own picture, fill: the lit pixels, spot: the light it throws} */
 const cabinKey=ci=>{const th=cabinTheme(ci);return th==='classic'?`cab/classic/${ci}`:'cab/'+th;};
@@ -2542,7 +2559,7 @@ try{const o=JSON.parse(localStorage.getItem('m2_owned')||'null');if(Array.isArra
   const rm=localStorage.getItem('m2_room');if(rm&&ROOM_BY[rm]&&OWNED.has(rm))myRoom=rm;
   const c=localStorage.getItem('m2_coins');if(c!=null&&!isNaN(+c))coins=+c;
   const k=localStorage.getItem('m2_skin');if(k&&OWNED.has(k)){PEOPLE[0].skin=k;skinIdx=SKINS.findIndex(s=>s.id===k);}}catch(e){}
-function saveInv(){try{localStorage.setItem('m2_skin',PEOPLE[0].skin);localStorage.setItem('m2_room',myRoom);}catch(e){}if(typeof homePaint==='function'){try{localStorage.setItem('m2_wts',String(Date.now()+NET.off));}catch(e){}homePaint();netProfile();}}
+function saveInv(){try{localStorage.setItem('m2_skin',PEOPLE[0].skin);localStorage.setItem('m2_room',myRoom);localStorage.setItem('m2_hut',myHut);}catch(e){}if(typeof homePaint==='function'){try{localStorage.setItem('m2_wts',String(Date.now()+NET.off));}catch(e){}homePaint();netProfile();}}
 /* THE COIN COUNT WAITS FOR THE RESULT (27 Nov 2026, his catch: "coin flip and slots show if you won or not before the animation ends by showing your coin
    balance go down or up the second you press"). The server settles a bet the moment it is placed, and the wallet watcher showed that straight away.
    Now a game HOLDS the shown number (your coins less the stake) from the press until its result is on the screen, then lets the real one through.
@@ -2552,14 +2569,31 @@ function coinHold(v){COINHOLD.v=Math.max(0,Math.floor(v)||0);clearTimeout(COINHO
 function coinFree(){clearTimeout(COINHOLD.t);if(COINHOLD.v==null)return;COINHOLD.v=null;paintCoins();}
 function paintCoins(){const n=COINHOLD.v!=null?COINHOLD.v:coins;document.querySelectorAll('.coinN').forEach(e=>e.textContent=n);}
 function wear(id){if(!OWNED.has(id))return;PEOPLE[0].skin=id;skinIdx=SKINS.findIndex(s=>s.id===id);paintSkin();puffAt(280,104);saveInv();}
-function setRoom(id){if(!OWNED.has(id)||!ROOM_BY[id])return;const was=ROOM_BY[myRoom]&&ROOM_BY[myRoom].hut;myRoom=id;sfx('door');saveInv();if((ROOM_BY[id].hut||was)&&IMG.townBase)loadCabins().then(buildTown);}   /* a room with its own hut: the town is redrawn with it */
+function setRoom(id){if(!OWNED.has(id)||!ROOM_BY[id])return;if(!myHut)myHut=hutNow();myRoom=id;sfx('door');saveInv();hutDraw();}   /* the inside only: the outside stays as it is (setHut) */
+/* YOUR CABIN in the Owned tab: OUTSIDE (every hut you own, its real picture) and INSIDE (every room you own). The Postman's Hut has an inside of its own: while it is
+   on, that is the only one lit and the rest are locked. */
+const CAB_PIC={};
+function cabPic(cv,src,crop){const go=im=>{const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
+    if(crop){cv.width=cv.height=96;x.drawImage(im,crop[0],crop[1],96,96,0,0,96,96);return;}
+    const c=mk(im.width,im.height),g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);const d=g.getImageData(0,0,c.width,c.height).data;let a=c.width,b=0,t=c.height,e=0;   /* a hut: just its own pixels, no empty frame */
+    for(let y=0;y<c.height;y++)for(let q=0;q<c.width;q++)if(d[(y*c.width+q)*4+3]>8){if(q<a)a=q;if(q>b)b=q;if(y<t)t=y;if(y>e)e=y;}
+    if(b<a)return;cv.width=b-a+1;cv.height=e-t+1;x.drawImage(im,a,t,cv.width,cv.height,0,0,cv.width,cv.height);};
+  const im=CAB_PIC[src]||(CAB_PIC[src]=Object.assign(new Image(),{src:src+(src.includes('?')?'':'?v='+av(src))}));if(im.complete&&im.naturalWidth)go(im);else im.addEventListener('load',()=>go(im),{once:true});}
+function cabinGrids(){const now=hutNow(),set=now==='postman',rarH={classic:'common'},ci=CABIN_OF[0]??1;
+  const card=(id,name,rar,sel,fix)=>`<div class="ocard rm cab${sel?' sel':''}${fix?' fix':''}" data-id="${id}" style="--rc:${RAR_COL[rar]}"><canvas width="96" height="96"></canvas><span>${name}</span><em>${fix?ic('lock',2):rarName(rar)}</em></div>`;
+  const huts=HUT_IDS.filter(id=>hutOwned(id)&&CABIN_THEMES[id]);
+  $('#hutGrid').innerHTML=huts.map(id=>card(id,CABIN_THEMES[id].name.replace(/ Cabin$/,''),rarH[id]||'secret',id===now)).join('');
+  $('#roomGrid').innerHTML=(set&&CABIN_THEMES.postman?card('postman',CABIN_THEMES.postman.name,'secret',true):'')+ROOMS.filter(s=>OWNED.has(s.id)).map(s=>card(s.id,s.name,s.rar,!set&&myRoom===s.id,set)).join('');
+  document.querySelectorAll('#hutGrid .ocard').forEach(c=>{cabPic(c.querySelector('canvas'),CABIN_THEMES[c.dataset.id].art(ci));c.onclick=()=>{setHut(c.dataset.id);openColl();};});
+  document.querySelectorAll('#roomGrid .ocard').forEach(c=>{const pm=c.dataset.id==='postman';cabPic(c.querySelector('canvas'),pm?(PH.evil()?'assets/posthut/evil/down.png':'assets/posthut/down.png'):ROOM_BY[c.dataset.id].art,pm?[14,14]:[32,10]);
+    c.onclick=()=>{if(pm)return;if(c.classList.contains('fix')){c.classList.remove('no');void c.offsetWidth;c.classList.add('no');sfx('nope');return;}setRoom(c.dataset.id);openColl();};});}
 function openColl(){const g=$('#collGrid');   /* (4 Dec 2026, his rule) ONLY what you own is listed: a locked outfit, room or theme is never shown (inv.js: this window is the Inventory's Owned tab) */
   g.innerHTML=SKINS.filter(s=>OWNED.has(s.id)).map(s=>{const own=OWNED.has(s.id);return`<div class="ocard${own?'':' lock'}${own&&PEOPLE[0].skin===s.id?' sel':''}" data-id="${s.id}" style="--rc:${RAR_COL[s.rar]}"><img src="${face(s.id)}" alt=""><span>${own?s.name:'? ? ?'}</span><em>${own?rarName(s.rar):ic('lock',2)}</em></div>`;}).join('');
-  $('#roomGrid').innerHTML=ROOMS.filter(s=>OWNED.has(s.id)).map(s=>{const own=OWNED.has(s.id);return`<div class="ocard rm${own?'':' lock'}${own&&myRoom===s.id?' sel':''}" data-id="${s.id}" style="--rc:${RAR_COL[s.rar]}"><img src="${thumb(s)}" alt=""><span>${own?s.name:'? ? ?'}</span><em>${own?rarName(s.rar):ic('lock',2)}</em></div>`;}).join('');
+  cabinGrids();
   $('#ckGrid').innerHTML=CK_ALL.filter(s=>s.base||OWNED.has(s.id)).map(s=>{const own=s.base||OWNED.has(s.id);return`<div class="ocard rm ck${own?'':' lock'}${own&&CK.theme===s.ck?' sel':''}" data-ck="${s.ck}" style="--rc:${RAR_COL[s.rar]}"><img src="${thumb(s)}" alt=""><span>${own?s.name:'? ? ?'}</span><em>${own?(s.base?'FREE':rarName(s.rar)):ic('lock',2)}</em></div>`;}).join('');
   document.querySelectorAll('#ckGrid .ocard').forEach(c=>c.onclick=()=>{if(!ckOwned(c.dataset.ck)){c.classList.remove('no');void c.offsetWidth;c.classList.add('no');return;}ckUse(c.dataset.ck);openColl();});
   $('#collCount').textContent=`${SKINS.filter(s=>OWNED.has(s.id)).length} / ${SKINS.filter(s=>!hidden(s)).length}`;$('#collAll').textContent=[...SKINS,...ROOMS,...CK_ITEMS].every(s=>OWNED.has(s.id))?'Lock again (test)':'Unlock all (test)';
-  document.querySelectorAll('#collGrid .ocard,#roomGrid .ocard').forEach(c=>c.onclick=()=>{if(!OWNED.has(c.dataset.id)){c.classList.remove('no');void c.offsetWidth;c.classList.add('no');return;}(c.classList.contains('rm')?setRoom:wear)(c.dataset.id);openColl();});
+  document.querySelectorAll('#collGrid .ocard').forEach(c=>c.onclick=()=>{if(!OWNED.has(c.dataset.id)){c.classList.remove('no');void c.offsetWidth;c.classList.add('no');return;}wear(c.dataset.id);openColl();});
   $('#shopModal').classList.remove('on');$('#collModal').classList.add('on');}
 function paintShop(){paintCoins();
   /* what each case holds, a row for each rarity with its odds; the ones you own are lit */
@@ -5270,8 +5304,8 @@ function walletApply(w){WALLET.ok=true;coins=w.c|0;
   try{localStorage.setItem('m2_owned',JSON.stringify([...OWNED]));localStorage.setItem('m2_coins',String(coins));}catch(e){}
   paintCoins();try{paintSkin();}catch(e){}try{if($('#shopModal').classList.contains('on'))paintShop();if($('#joeModal')&&$('#joeModal').classList.contains('on')&&typeof joeUI==='function')joeUI();dayPaint.sig=null;dayPaint();}catch(e){}}
 // the phone's own profile (name, outfit, room). Coins are no longer written here: the wallet is the server's.
-function netProfile(){if(!NET.db||!NET.uid)return;clearTimeout(NET.pt);NET.pt=setTimeout(()=>{NET.db.ref('users/'+NET.uid).update({n:myName,skin:PEOPLE[0].skin,room:myRoom,ts:TS()}).catch(()=>{});
-  if(NET.on)NET.me.update({n:myName,skin:PEOPLE[0].skin,room:myRoom}).catch(()=>{});},800);}
+function netProfile(){if(!NET.db||!NET.uid)return;clearTimeout(NET.pt);NET.pt=setTimeout(()=>{NET.db.ref('users/'+NET.uid).update({n:myName,skin:PEOPLE[0].skin,room:myRoom,hut:myHut||null,ts:TS()}).catch(()=>{});
+  if(NET.on)NET.me.update({n:myName,skin:PEOPLE[0].skin,room:myRoom,hut:myHut||null}).catch(()=>{});},800);}
 const CODE_CH='ABCDEFGHJKLMNPQRSTUVWXYZ';
 async function netCreate(){await netLoad();
   for(let k=0;k<8;k++){const code=Array.from({length:4},()=>CODE_CH[Math.floor(Math.random()*CODE_CH.length)]).join(''),r=NET.db.ref('lobbies/'+code);
@@ -5292,7 +5326,7 @@ async function netEnter(code,pl,fresh,opt){NET.myAt=null;NET.code=code;NET.path=
   try{localStorage.setItem('m2_lobby',NET.world?'w:'+NET.world:code);}catch(e){}
   const c=TOWN.cabins[NET.slot];
   await NET.me.onDisconnect().remove();
-  await NET.me.set({n:myName,skin:PEOPLE[0].skin,room:myRoom,slot:NET.slot,v:BUILD,at:TS(),lr:NET.lr||null,m:{x:c.cx,y:c.top+40,tx:c.cx,ty:c.top+40,loc:-1,dir:'front',s:0}});
+  await NET.me.set({n:myName,skin:PEOPLE[0].skin,room:myRoom,hut:myHut||null,slot:NET.slot,v:BUILD,at:TS(),lr:NET.lr||null,m:{x:c.cx,y:c.top+40,tx:c.cx,ty:c.top+40,loc:-1,dir:'front',s:0}});
   if(fresh)await NET.ref.child('game').remove().catch(()=>{});   /* a brand new lobby on a code somebody used before: their old game goes */
   introLoad();NET.on=true;NET.t0=Date.now()+NET.off-1500;NET.players=null;NET.sig=null;NET.ents.clear();
   NET.ref.child('players').on('value',s=>{NET.players=s.val()||{};netApply();});
@@ -5310,7 +5344,7 @@ function netLeave(){$('#phone').classList.remove('ingame');try{localStorage.remo
 function netApply(){if(!NET.on)return;const pl=NET.players||{},mine=pl[NET.uid],c0=TOWN.cabins[NET.slot];
   if(Object.values(pl).some(p=>p&&p.v&&p.v!==BUILD&&+p.v>+BUILD))freshCheck();   // a friend has a newer version than me
   if(!mine||!mine.n){NET.me.onDisconnect().remove().catch(()=>{});       // we dropped off for a moment: go back in. (12 Dec) Also when only HALF of us is there: a step sent after the drop left a record with no name, which nobody else could see and which was never cleaned up (the "1 player here" with nobody in the town)
-    NET.me.set({n:myName,skin:PEOPLE[0].skin,room:myRoom,slot:NET.slot,v:BUILD,at:NET.myAt||TS(),lr:NET.lr||null,m:WL.me&&!GAME.on?netM():{x:c0.cx,y:c0.top+40,tx:c0.cx,ty:c0.top+40,loc:-1,dir:'front',s:++NET.seq}}).catch(()=>{});return;}
+    NET.me.set({n:myName,skin:PEOPLE[0].skin,room:myRoom,hut:myHut||null,slot:NET.slot,v:BUILD,at:NET.myAt||TS(),lr:NET.lr||null,m:WL.me&&!GAME.on?netM():{x:c0.cx,y:c0.top+40,tx:c0.cx,ty:c0.top+40,loc:-1,dir:'front',s:++NET.seq}}).catch(()=>{});return;}
   if(mine.at)NET.myAt=mine.at;   /* (16 Nov) a phone that drops for a moment comes back with the time it first joined, so the host stays the host. It used to come back as the newest player: the host's "Vote now" then did nothing and nobody else had the button. */
   /* THE HOST (his call, 18 Nov): whoever got here first, in a world too (the owner no longer jumps the queue); when they leave, the next to arrive takes over */
   const older=(a,ua,b,ub)=>(a.at||0)<(b.at||0)||((a.at||0)===(b.at||0)&&ua<ub);
@@ -5320,9 +5354,9 @@ function netApply(){if(!NET.on)return;const pl=NET.players||{},mine=pl[NET.uid],
   NET.slot=mine.slot;
   const all=Object.entries(pl).filter(([u,p])=>p&&p.n&&p.m).sort((a,b)=>older(a[1],a[0],b[1],b[0])?-1:1);NET.host=all.length?all[0][0]:NET.uid;
   const others=all.filter(([u])=>u!==NET.uid).slice(0,9);
-  const sig=JSON.stringify([NET.slot,myName,NET.host,others.map(([u,p])=>[u,p.n,p.skin,p.slot,p.room])]);
+  const sig=JSON.stringify([NET.slot,myName,NET.host,others.map(([u,p])=>[u,p.n,p.skin,p.slot,p.room,p.hut])]);
   if(sig!==NET.sig){NET.sig=sig;const me=PEOPLE[0];PEOPLE.length=0;PEOPLE.push({...me,n:myName});CABIN_OF.length=0;CABIN_OF.push(NET.slot);
-    others.forEach(([u,p])=>{PEOPLE.push({n:String(p.n).slice(0,10),skin:SP[p.skin]?p.skin:'beanie',room:p.room,uid:u});CABIN_OF.push(p.slot);});
+    others.forEach(([u,p])=>{PEOPLE.push({n:String(p.n).slice(0,10),skin:SP[p.skin]?p.skin:'beanie',room:p.room,hut:p.hut,uid:u});CABIN_OF.push(p.slot);});
     buildTown();$('#townCount').textContent=others.length?`${others.length+1} of 10 players here`:'Just you so far';if(WL.me.loc<0)wlHead();}
   const keep=new Set();
   others.forEach(([u,p],k)=>{keep.add(u);const m=p.m;let e=NET.ents.get(u);
@@ -5407,7 +5441,7 @@ function gameStart(dev){if(!NET.on||NET.host!==NET.uid||GAME.g)return;
     [['Ava','raincoat'],['Leo','curly'],['Sam','farmer'],['Mia','ponytail'],['Ben','redcap']].slice(0,Math.min(5,10-all.length)).forEach(([n,skin],k)=>all.push(['bot'+(k+1),{n,skin,slot:free[k],v:BUILD,m:1}]));}
   if(all.length<MINP){wlSay(`You need ${MINP} players to start.`);return;}
   const old=all.filter(([u,p])=>p.v!==BUILD);if(old.length){wlSay(`${old.map(([,p])=>p.n).join(', ')} must reload the page first.`,'bad');return;}
-  const rs=window.FORCE_ROLES&&window.FORCE_ROLES.length===all.length?window.FORCE_ROLES:rolesDeal(all,rolesFor(all.length,roleOpt())),pl={},roles={};/* FORCE_ROLES: for tests only */all.forEach(([u,p],k)=>{pl[u]={n:String(p.n).slice(0,10),skin:p.skin||'beanie',room:ROOM_BY[p.room]?p.room:'r_classic',slot:p.slot,o:k};roles[u]=rs[k];});
+  const rs=window.FORCE_ROLES&&window.FORCE_ROLES.length===all.length?window.FORCE_ROLES:rolesDeal(all,rolesFor(all.length,roleOpt())),pl={},roles={};/* FORCE_ROLES: for tests only */all.forEach(([u,p],k)=>{pl[u]={n:String(p.n).slice(0,10),skin:p.skin||'beanie',room:ROOM_BY[p.room]?p.room:'r_classic',hut:HUT_NET[p.hut]?p.hut:null,slot:p.slot,o:k};roles[u]=rs[k];});
   let seen=false;try{seen=!!localStorage.getItem('m2_intro_'+NET.code);localStorage.setItem('m2_intro_'+NET.code,'1');}catch(e){}const intro=seen?'short':'full';   /* the whole film for a lobby's first game, the short one after */
   const now=serverNow();gRef().set({id:now.toString(36),phase:'night',round:1,t0:now,ends:now+NIGHT_MS+INTRO_MS[intro],intro,nkind:newKind(),pl,roles}).catch(e=>{console.warn('start',e);wlSay('Could not start. The server rules need the new update.','bad');});}
 // the lobby's own buttons: the host gets Start; a late joiner is told a game is on
@@ -5442,7 +5476,7 @@ function gRoute(g){const f={night:gNight,film:gFilm,day:gDay,vote:gVote,over:gOv
 function gameCast(g){const others=Object.entries(g.pl).filter(([u])=>u!==NET.uid).sort((a,b)=>a[1].o-b[1].o),me=g.pl[NET.uid]||{slot:NET.slot},my=PEOPLE[0];
   GAME.ids=[NET.uid,...others.map(([u])=>u)];GAME.idx={};GAME.ids.forEach((u,i)=>GAME.idx[u]=i);
   PEOPLE.length=0;PEOPLE.push({n:'You',skin:my.skin,role:g.roles[NET.uid]||null});CABIN_OF.length=0;CABIN_OF.push(me.slot);
-  others.forEach(([u,p])=>{PEOPLE.push({n:p.n,skin:SP[p.skin]?p.skin:'beanie',room:p.room,role:g.roles[u],uid:u});CABIN_OF.push(p.slot);});
+  others.forEach(([u,p])=>{PEOPLE.push({n:p.n,skin:SP[p.skin]?p.skin:'beanie',room:p.room,hut:p.hut,role:g.roles[u],uid:u});CABIN_OF.push(p.slot);});
   viewRole=g.roles[NET.uid]||'civilian';NOTE.mine='';NOTE.of={};T.notes={};T.muted.clear();V.ring=[];NIGHT.mateN=null;buildTown();}
 function nightRestore(){const g=GAME.g,a=GAME.racts&&GAME.racts[NET.uid];if(!GAME.on||!g||g.phase!=='night'||GAME.meDead||NIGHT.locked||NIGHT.picks.length||!a||a.g!==g.id||a.r!==g.round||!a.pick)return;
   const pk=a.pick.map(u=>GAME.idx[u]).filter(i=>i!=null&&!V.dead.has(i));if(!pk.length)return;NIGHT.picks=pk;NIGHT.locked=true;if(a.note)NOTE.mine=String(a.note);paintNight();}
@@ -5641,7 +5675,7 @@ function acctYay(){sfx('rare');const b=$('#homeAcct');b.classList.remove('yay');
     i.style.setProperty('--dx',Math.round(Math.cos(a)*r*1.6)+'px');i.style.setProperty('--dy',Math.round(Math.sin(a)*r*.7)+'px');b.appendChild(i);setTimeout(()=>i.remove(),800);}}
 async function acctSync(){const u=acctUser();if(!u)return;const [snap]=await Promise.all([NET.db.ref('users/'+u.uid).get(),nameLoad(u)]);const s=snap.val();let lt=0,acct='';try{lt=+localStorage.getItem('m2_wts')||0;acct=localStorage.getItem('m2_acct')||'';}catch(e){}
   if(s){(s.owned||[]).forEach(id=>{if(SKINS.some(k=>k.id===id)||ROOM_BY[id])OWNED.add(id);});
-    if(acct===u.uid&&(+s.ts||0)>lt+3000){if(s.room&&ROOM_BY[s.room]&&OWNED.has(s.room))myRoom=s.room;if(s.skin&&OWNED.has(s.skin)){PEOPLE[0].skin=s.skin;skinIdx=SKINS.findIndex(k=>k.id===s.skin);}}}   // played somewhere else since: that wallet is newer
+    if(acct===u.uid&&(+s.ts||0)>lt+3000){if(s.room&&ROOM_BY[s.room]&&OWNED.has(s.room))myRoom=s.room;if(HUT_IDS.includes(s.hut))myHut=s.hut;if(s.skin&&OWNED.has(s.skin)){PEOPLE[0].skin=s.skin;skinIdx=SKINS.findIndex(k=>k.id===s.skin);}}}   // played somewhere else since: that wallet is newer
   try{localStorage.setItem('m2_acct',u.uid);}catch(e){}saveInv();paintCoins();paintSkin();}
 function acctWhy(e){const c=String(e&&e.code||e);return/operation-not-allowed|configuration-not-found/.test(c)?'Google sign-in is not switched on yet.':/unauthorized-domain/.test(c)?'This website is not allowed in Firebase yet.':/popup-blocked/.test(c)?'Your browser blocked the sign-in window. Allow pop-ups and try again.':/popup-closed|cancelled-popup/.test(c)?'':'Could not sign in. Try again.';}
 $('#homeAcct').onclick=async()=>{const b=$('#homeAcct'),a=NET.auth;if(NET.on||NET.busy)return;

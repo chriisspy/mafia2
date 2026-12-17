@@ -394,7 +394,16 @@ function kingSet() { if (SP.king || !IMG['king/front']) return SP.king; const D 
 const KING_LINES = ['So. The old doors remember how to open.', 'Come closer, tall one. Let an old king look at you.', 'I am Olloran, King of the Glimmerkin. I have sat in the dark a very long time.',
   'Little Pip told me everything. The moss. The leg. All four of my stones.', 'You owed us nothing. You helped him anyway.', 'The lights are lit. The old paths are safe again.',
   'You have brought peace to The Forgotten Forest.', 'Thank you, friend of the Glimmerkin.'];
-function kingTalk() { const m = WL.me, now = performance.now(); if (KING.talk || HALL.cut || now < KING.coolT || !m || m.loc !== THRONE || QUEST.s < 6) return; m.path = []; m.todo = null; m.walk = false; m.dir = 'back'; KING.talk = {L: KING_LINES, i: 0}; sfx('king'); sayLine(KING_LINES[0]); }
+/* (18 Dec 2026, his ask: "make the King say something else after you've received your rewards") once the reward is yours: one of these each visit, never the same twice running */
+const KING_AFTER = [
+  ['Ah. The tall one returns.', 'Sit a while. These halls have been quiet for too long.'],
+  ['Pip tells the story of you every night.', 'You grow taller each time he tells it.'],
+  ['The stones are home. They sleep easier now.', 'So do I, friend.'],
+  ['Do you hear it? The forest is humming again.', 'It had forgotten the tune.'],
+  ['I have ruled for nine hundred winters.', 'You are the first guest who wiped their feet.'],
+  ['I gave you all I had to give.', 'Except my chair. The chair stays.']];
+function kingLines() { if (QUEST.s < 7) return KING_LINES; let i = Math.floor(Math.random() * KING_AFTER.length); if (i === KING.last) i = (i + 1) % KING_AFTER.length; KING.last = i; return KING_AFTER[i]; }
+function kingTalk() { const m = WL.me, now = performance.now(); if (KING.talk || HALL.cut || now < KING.coolT || !m || m.loc !== THRONE || QUEST.s < 6) return; m.path = []; m.todo = null; m.walk = false; m.dir = 'back'; const L = kingLines(); KING.talk = {L, i: 0}; sfx('king'); sayLine(L[0]); }
 function kingNext() { const T = KING.talk; if (!T) return; if (sayTyping()) { sayFinish(); return; } if (++T.i < T.L.length) { sfx('king'); sayLine(T.L[T.i]); return; } kingHush(); kingDone(); }   // a tap while it types finishes the line; the next tap turns it
 function kingHush() { KING.talk = null; KING.coolT = performance.now() + 700; sayOff(); }
 /* BATCH 5 STARTS HERE: called once his last line is put away, every time you hear him out. The reward (the spirit stag skin, the temple

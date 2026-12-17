@@ -97,7 +97,7 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
       ['Glimmer Bait', card('GLIMMER BAIT', GBAIT_ICON, '120,200,255')], ['Glimmer Koi', koiCard], ['Gold Fish Plaque', () => card('GOLD FISH PLAQUE', IMG['decor/goldfishplaque'], '255,214,96')()]]],
     ['UNLOCKS', [
       ['Wear Forest Warden', () => { own('stag'); wear('stag'); to(-1); }],
-      ['Temple Cabin room', () => { own('r_temple'); setRoom('r_temple'); to(CABIN_OF[0], null, null, true); }],
+      ['Temple Cabin room', () => { own('r_temple'); setHut('temple'); setRoom('r_temple'); to(CABIN_OF[0], null, null, true); }],
       ['20 Glimmer Bait', () => { hush(); labBait(MR.bait.max); LABF.night = 1; saveM(); saveF(); glimPaint(); toast(MR.bait.max + ' Glimmer Bait'); }],   // and night at the lake, so it glows whenever he looks
       ['Glimmer Koi caught', () => caught(['glimkoi'])],
       ['All fish caught', () => { LABF.fp = 1; WALLET.dec = WALLET.dec || {}; if (!WALLET.dec.goldfishplaque) WALLET.dec.goldfishplaque = 1; caught(FISHES.map(f => f.id)); }]]],

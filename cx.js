@@ -19,6 +19,7 @@
   const DEF = {t: TRAILS, n: NAMES, p: POWERS, e: ENTS, c: CABS}, FLD = {t: 'trail', n: 'nc', e: 'ent', c: 'cab'};   // FLD: the kinds you switch on, and where the wallet keeps the one that is on
   const CX = {own: {}, trail: null, nc: null, ent: null, cab: null};
   window.cxOwn = key => !!CX.own[key]; window.cxSel = f => CX[f] || null;   // powers.js asks these
+  window.cxWear = (kind, id) => { const f = FLD[kind]; if (!f || (CX[f] || null) === (id || null) || (id && !CX.own[kind + '_' + id])) return; CX[f] = id || null; if (!CX.lab) sendQ = sendQ.then(() => srv('cxSet', {k: kind, id: id || ''}).catch(er => wlSay(er.message, 'bad'))); $('#cxShop').dataset.h = ''; redo(); };   // (18 Dec) the Collection's cabin picker switches the Crystal Cabin on and off
   const cryIc = () => typeof CRY_ICON !== 'undefined' ? `<img src="${CRY_ICON.toDataURL()}" alt="" style="width:${CRY_ICON.width * 2}px;height:${CRY_ICON.height * 2}px;image-rendering:pixelated">` : 'crystals';
   const cryHave = () => typeof GOLD !== 'undefined' ? GOLD.cry | 0 : 0;
   window.cxOut = () => ({t: CX.trail, n: CX.nc});   // what netM() tells the others
@@ -188,8 +189,8 @@
     try {
       if (kind === 'egg') await PETSHOP.hatch();
       else if (kind === 'pet') { if (a === 'buy') await PETSHOP.buy(id); else await PETSHOP.set(a === 'on' ? id : null); }
-      else if (a === 'buy') { const r = await srv('cxBuy', {k: kind, id}); CX.own[key] = 1; if (FLD[kind]) CX[FLD[kind]] = id; if (r && typeof r.cry === 'number' && typeof GOLD !== 'undefined' && !GOLD.local) GOLD.cry = r.cry; sfx('rare'); }
-      else { const f = FLD[kind], nv = a === 'on' ? id : null; CX[f] = nv; sfx('click');   // shown at once, the server told after
+      else if (a === 'buy') { const r = await srv('cxBuy', {k: kind, id}); CX.own[key] = 1; if (FLD[kind]) CX[FLD[kind]] = id; if (kind === 'c' && window.hutFromShop) hutFromShop(id); if (r && typeof r.cry === 'number' && typeof GOLD !== 'undefined' && !GOLD.local) GOLD.cry = r.cry; sfx('rare'); }
+      else { const f = FLD[kind], nv = a === 'on' ? id : null; CX[f] = nv; if (kind === 'c' && window.hutFromShop) hutFromShop(nv); sfx('click');   // shown at once, the server told after
         if (!CX.lab) sendQ = sendQ.then(() => srv('cxSet', {k: kind, id: nv || ''}).catch(er => wlSay(er.message, 'bad'))); }
     } catch (er) { delete t.dataset.busy; say(key, /crystal/i.test(er.message) ? 'Not enough' : 'Try again'); wlSay(er.message, 'bad'); return; }
     $('#cxShop').dataset.h = ''; redo(); });

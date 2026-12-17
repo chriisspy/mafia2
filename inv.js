@@ -213,7 +213,7 @@
       tab(t === 'own' ? 'own' : I.tab === 'own' && t === undefined && openColl.keep ? 'own' : 'bag'); openColl.keep = false; loop(); return r; };
     document.querySelectorAll('button').forEach(b => { if (b.onclick === oc) b.onclick = () => openColl(); }); }
   // (tapping an outfit or a room in the Owned tab opens the Collection again to repaint it: it stays on Owned)
-  MD.addEventListener('click', e => { if (I.tab === 'own' && e.target.closest('#collGrid .ocard,#roomGrid .ocard,#ckGrid .ocard')) openColl.keep = true; }, true);
+  MD.addEventListener('click', e => { if (I.tab === 'own' && e.target.closest('#collGrid .ocard,#hutGrid .ocard,#roomGrid .ocard,#ckGrid .ocard')) openColl.keep = true; }, true);
   for (const b of [$('#homeColl'), $('#collBtn'), $('#townColl')]) if (b) { const n = [...b.childNodes].find(x => x.nodeType === 3 && /Collection/.test(x.textContent)); if (n) n.textContent = 'Inventory'; }
 
   /* ---------- the slots ---------- */

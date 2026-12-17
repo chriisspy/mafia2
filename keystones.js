@@ -59,9 +59,12 @@ function fangRing() { if (fangRing.c) return fangRing.c; const c = mk(17, 17), x
   for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + .2, px = Math.round(8 + Math.cos(a) * 7), py = Math.round(8 + Math.sin(a) * 7); x.fillStyle = '#16245a'; x.fillRect(px - 1, py, 3, 2); x.fillStyle = i % 2 ? '#a9c9f6' : '#7fa6e6'; x.fillRect(px - 1, py - 1, 2, 2); x.fillStyle = '#e6f2ff'; x.fillRect(px - 1, py - 1, 1, 1); }
   return fangRing.c = c; }
 function fangShown(G) { const step = FANG.lit + FANG.gap, cyc = FANG.n * step + FANG.rest; if (G.t < 0) return -1; const u = G.t % cyc, i = Math.floor(u / step); return i < FANG.n && u - i * step < FANG.lit ? G.seq[i] : -1; }   // the ring flaring right now (-1: none)
+/* (18 Dec 2026, his friend's catch: "the forest keystone showed up in the forest without doing the memory game") the cracked Hearth stone used to stand there from the
+   start, free to pick up. Now nothing is found in the forest before the fireflies: the Fang stone first, then the cracked one is there too. */
+const hearthOut = () => !!QUEST.fang && !QUEST.hc && !QUEST.hearth;
 function keyForestObjs(out, m, t) {
   if (QUEST.s < 4) return;
-  const hc = ksImg('hearth-cracked'); if (hc && !QUEST.hc && !QUEST.hearth) out.push({img: hc, x: F_HEARTH.x - (hc.width >> 1), y: F_HEARTH.y - hc.height, base: F_HEARTH.y - 1, after: () => ksTwinkle(F_HEARTH.x, F_HEARTH.y, t, 3)});
+  const hc = ksImg('hearth-cracked'); if (hc && hearthOut()) out.push({img: hc, x: F_HEARTH.x - (hc.width >> 1), y: F_HEARTH.y - hc.height, base: F_HEARTH.y - 1, after: () => ksTwinkle(F_HEARTH.x, F_HEARTH.y, t, 3)});
   const G = KEYS.fang; if (!G || !fangOn()) return;
   for (let i = 0; i < FANG.n; i++) { const [x, y] = fangSpot(i); out.push({img: fangRing(), x: x - 8, y: y - 8, base: 0}); }
   const im = ksImg('fang'); if (G.rise == null || !im) return; const k = clamp(G.rise / FANG.rise, 0, 1), h = Math.max(1, Math.round(k * im.height)), cx = F_GLADE.x, fy = F_GLADE.y;
@@ -73,7 +76,7 @@ function keyForestObjs(out, m, t) {
 }
 function keyForest(dt, t, m, L) {   // called by the forest's frame once the scene is drawn: the rules, the fireflies, the light
   if (QUEST.s < 4) return;
-  if (!QUEST.hc && !QUEST.hearth) { L.push([F_HEARTH.x, F_HEARTH.y - 14, 18, KS_GLOW, .2, 51]); if (Math.hypot(m.x - F_HEARTH.x, m.y - F_HEARTH.y) < 16 && !document.querySelector('.modal.on')) ksAsk('qhcrack', {at: FOREST}, 'CRACKED STONE', 'hearth-cracked'); }
+  if (hearthOut()) { L.push([F_HEARTH.x, F_HEARTH.y - 14, 18, KS_GLOW, .2, 51]); if (Math.hypot(m.x - F_HEARTH.x, m.y - F_HEARTH.y) < 16 && !document.querySelector('.modal.on')) ksAsk('qhcrack', {at: FOREST}, 'CRACKED STONE', 'hearth-cracked'); }
   for (let i = KEYS.fx.length - 1; i >= 0; i--) { const p = KEYS.fx[i]; p.t += dt; if (p.t > p.l) { KEYS.fx.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g || 0) * dt; if (p.t >= 0) { lx.fillStyle = p.t / p.l < .5 ? p.c : p.d; lx.fillRect(X(p.x), Y(p.y), 1, 1); } }
   if (!fangOn()) { KEYS.fang = null; return; }
   const G = KEYS.fang || (KEYS.fang = fangNew()); G.t += dt;

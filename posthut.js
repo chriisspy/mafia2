@@ -17,6 +17,8 @@
      assets/cabins/postman-evil.png, assets/posthut/evil/). No mailbox: that is the Help ending's. An account has one ending for ever, so a phone only
      ever holds one of the two: EV says which set hutLoad fetches, and a change of it (the wallet arriving, the lab's switch) fetches again. */
   const evil = () => lab() ? lsG('m2_yn_hut') === '2' : ACC.evil, any = () => on() || evil(); let EV = false;
+  /* (18 Dec 2026, his friend could not put the Temple cabin on: whoever had this hut wore it whatever they picked) owning it is any(); having it ON is the pick in the Collection (index.html hutNow) */
+  const worn = () => any() && hutNow() === 'postman';
   const PD = 100 + HALLS.length;
   HALLS.push({k: 'pdown', name: "The Postman's Hut", step: 'wood', door: [100, 203], spawn: [100, 196, 'back'], spots: [], hint: ' '});
   const PU = 100 + HALLS.length;
@@ -109,13 +111,13 @@
       return o; }; }
 
   /* your own cabin's door leads here while the hut is on */
-  { const wd = wlDoor; wlDoor = function (ci) { if (ci >= 0 && ci < 100 && any() && ready && typeof CABIN_OF !== 'undefined' && ci === CABIN_OF[0]) ci = PD; return wd.call(this, ci); }; }
+  { const wd = wlDoor; wlDoor = function (ci) { if (ci >= 0 && ci < 100 && worn() && ready && typeof CABIN_OF !== 'undefined' && ci === CABIN_OF[0]) ci = PD; return wd.call(this, ci); }; }
 
   /* the hut in the town: one more CABIN_THEMES entry (the Crystal Cabin's way, powers.js): the game's own copy of the picture is in before the theme exists */
   let ready = false; const SKY = {};
   const art = () => 'assets/cabins/postman' + (EV ? '-evil' : '') + (typeof XMAS !== 'undefined' && XMAS ? '-x' : '') + '.png', DIR = () => 'assets/posthut/' + (EV ? 'evil/' : '');
   const refresh = () => { try { if (typeof CABMASK !== 'undefined') delete CABMASK['cab/postman']; loadCabins().then(() => { if (scene === scenes.town) buildTown(); }); } catch (e) {} };
-  { const ct = cabinTheme; cabinTheme = function (ci) { if (ready && CABIN_THEMES.postman && IMG['cab/postman'] && CABIN_OF.indexOf(ci) === 0 && any()) return 'postman'; return ct(ci); }; }
+  { const ct = cabinTheme; cabinTheme = function (ci) { if (ready && CABIN_THEMES.postman && IMG['cab/postman'] && CABIN_OF.indexOf(ci) === 0 && worn()) return 'postman'; return ct(ci); }; }
 
   const mask = (fl, k) => { const g = IMG['hall/' + k]; if (!g) return; IMG['hallw/' + k] = maskCanvas(g.width, g.height, WALK[fl][0], WALK[fl][1]); (fl === 'down' ? HD : HU).g = null; };
   const part = (im, y0, y1) => { const c = mk(im.width, y1 - y0); c.getContext('2d').drawImage(im, 0, -y0); return c; };
@@ -177,7 +179,7 @@
     const R = ['KKKKKKKKKK', 'KLLLLLLLLK', 'KRRRWWRRRK', 'KRRRWWRRRK', 'KRRRWWRRRK', 'KRRRWWRRRK', 'KRRRWWRRRK', 'KRRRWWRRRK', 'KRRRRRRRRK', 'KRRRWWRRRK', 'KRRRWWRRRK', 'KRRRRRRRRK', 'KDDDDDDDDK', 'KKKKKKKKKK'], C = {K: '#0f0b1e', L: '#f08a86', R: '#d6383c', D: '#96272f', W: '#ffffff'}, c = mk(10, 14), g = c.getContext('2d');
     R.forEach((row, y) => [...row].forEach((ch, x) => { g.fillStyle = C[ch]; g.fillRect(x, y, 1, 1); })); return BANG = c; };
   if (typeof decorObjs === 'function') { const dob = decorObjs; decorObjs = function (where, loc) { const r = dob.apply(this, arguments) || [];
-      try { if (where === 'out' && ready && EV && evil()) fogOut(r); } catch (e) {}
+      try { if (where === 'out' && ready && EV && evil() && worn()) fogOut(r); } catch (e) {}
       try { if (where === 'out' && ready && on()) { const rdy = mailReady(), im = IMG[rdy ? 'ph/mailbox' : 'ph/mailbox0'] || IMG['ph/mailbox']; if (im) { const [mx, fy] = mailAt(), m = WL.me; r.push({img: im, x: mx - 9, y: fy - im.height, base: fy, k: 'ynmailbox'}); if (rdy && !LTR.el) r.push({img: bang(), x: mx - 5, y: fy - im.height - 17 + Math.round(Math.sin(performance.now() / 260) * 1.5), base: 99998, k: 'ynbang'});
             if (rdy && m && m.loc < 0 && !WL.fading && Math.abs(m.x - mx) < 10 && Math.abs(m.y - fy) < 7) mailTake(); } } } catch (e) {}
       return r; }; }
@@ -186,7 +188,7 @@
   /* the Gravedigger's shovel (the Kill ending: functions/yn.js puts 'ynshovel' in kit.qi): what it is in the Quest items tab. assets/posthut/shovel.png is the whole shovel (10 x 38). */
   try { if (window.questItemDef) questItemDef('ynshovel', {name: "Gravedigger's shovel", img: 'assets/posthut/shovel-icon.png'}); } catch (e) {}
   hutLoad();
-  window.PH = {DOWN: PD, UP: PU, on, evil, set: v => { lsS('m2_yn_hut', v ? String(v) : null); if (evil() !== EV) hutLoad(); else refresh(); }, WALK, remask: () => { mask('down', 'pdown'); mask('up', 'pup'); }};
+  window.PH = {DOWN: PD, UP: PU, on, evil, any, worn, set: v => { lsS('m2_yn_hut', v ? String(v) : null); if (evil() !== EV) hutLoad(); else refresh(); }, WALK, remask: () => { mask('down', 'pdown'); mask('up', 'pup'); }};
   /* the lab: hutLab('on') / ('evil') / ('off') puts the hut on your cabin, ('in') walks you in, ('up') upstairs */
   window.hutLab = k => { if (k === 'off') return PH.set(0); if (k === 'evil') return PH.set(2); if (k === 'on' || !any()) PH.set(1); if (k === 'in') wlDoor(PD); else if (k === 'up') wlDoor(PU); };
 })();
