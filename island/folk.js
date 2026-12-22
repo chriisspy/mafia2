@@ -97,6 +97,6 @@ function laneStep(v,dt){if(!v.lane)return;const t=v.lane;if(v.inn){if(upNow(v.hr
   if(!h){v.x=nx;v.z=nz;}else if(!h.o){v.sp=0;const n=nameAt(h.i>=0?h.i:0);if(h.i>=0&&(LIGHT_[n]||FENCE_[n]||SOFT_.has(n))){if(SOFT_.has(n))take(h.i);else smashCell(h.i,n,[Math.sin(v.a)*50,Math.cos(v.a)*50],50);}else if(!rev)v.back=1.1;else v.back=0;}else{v.sp*=.3;if(lost&&!rev&&(v.stuck+=dt)>2)v.back=.9;}
   v.ph+=v.sp*dt/5;sway(v,dt,(v.sp-osp)/Math.max(dt,.004)*1.2,v.yr*v.sp*2.6);v.y=16;}
 /* the nearest one you can hear */
-let HUM=null;function hum(){if(!AC)return;try{let b=null,bd=300;for(const v of TRAF)if(v.lane){const d=Math.hypot(v.x-me.x,v.z-me.z);if(d<bd){bd=d;b=v;}}if(!HUM){if(!b)return;HUM=motor();}const lo=b?1-bd/300:0,k=b?Math.abs(b.sp)/92:0;setMotor(HUM,46+k*42,lo*lo*(.018+k*.03),220+k*420);}catch(e){}}
+let HUM=null;function hum(){if(!AC)return;try{let b=null,bd=300;for(const v of TRAF)if(v.lane&&!v.inn){const d=Math.hypot(v.x-me.x,v.z-me.z);if(d<bd){bd=d;b=v;}}if(!HUM){if(!b)return;HUM=motor();}const lo=b?1-bd/300:0,k=b?Math.abs(b.sp)/92:0;setMotor(HUM,46+k*42,lo*lo*(.018+k*.03),220+k*420);}catch(e){}}
 {const g=go;go=()=>{g();if(PARK)folkInit();};}
 Object.defineProperties(window.TEST,Object.getOwnPropertyDescriptors({FOLK,TRAF,folkStep,laneStep}));

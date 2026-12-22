@@ -8,7 +8,7 @@ const SND={raw:{},map:null,buf:null,off:0,last:{},at:{},n:0,loop:{},wait:{}},SFX
 const LOUD={place_wood:-31,place_stone:-31,place_leaf:-34,place_earth:-31,place_glass:-34,place_metal:-34,break_wood:-29,break_stone:-29,break_leaf:-32,break_earth:-30,break_glass:-32,break_metal:-32,
   fence:-24,fence_more:-30,wood_hit:-26,wood_big:-24,metal_hit:-28,metal_big:-25,stone_hit:-25,crash:-21,glass:-30,pot:-28,bush:-30,plant:-37,tree_crack:-26,tree_fall:-24,body:-27,tap_wood:-38,tap_metal:-39,tap_stone:-38,tap_leaf:-40,tap_earth:-39,tap_glass:-40,
   car_open:-33,car_shut:-29,car_start:-32,horn:-28,horn_bus:-27,bus_open:-32,bus_shut:-31,bus_air:-35,door_open:-31,door_shut:-30,locked:-32,tab:-37,pick:-36,turn:-36,undo:-35,redo:-35,bad:-35,coins:-30,bought:-31,switch:-35,splash:-26,boost:-34,
-  /* going all the time */engine:-31,day:-48,night:-48,water:-46,can:-41},lin=d=>Math.pow(10,d/20),loopVol=n=>lin(LOUD[n]-((SND.map&&SND.map.loops||{})[n]??-20));
+  /* going all the time */engine:-31,day:-49,night:-50,water:-46,can:-41},lin=d=>Math.pow(10,d/20),loopVol=n=>lin(LOUD[n]-((SND.map&&SND.map.loops||{})[n]??-20));
 (()=>{const g=f=>fetch(SFXD+f,{cache:'no-cache'}).then(r=>{if(!r.ok)throw f;return r;});g('all.json').then(r=>r.json()).then(j=>{SND.map=j;}).catch(()=>{});for(const n of['all','engine','day','night','water','can'])g(n+'.mp3').then(r=>r.arrayBuffer()).then(b=>{SND.raw[n]=b;if(AC)unpack();}).catch(()=>{});})();
 /* a file can only be unpacked once there has been a tap, which is when a page may make sound at all */
 function unpack(){for(const n in SND.raw){const b=SND.raw[n];delete SND.raw[n];new Promise((a,e)=>AC.decodeAudioData(b,a,e)).then(d=>{if(n!=='all'){SND.loop[n]=d;return;}

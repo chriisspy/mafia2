@@ -128,26 +128,29 @@ function yawStep(dt){if(!G3)return;tiltStep(dt);if(gest&&gest.rot)return;if(yaw.
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 /* let go: it carries on a touch, and settles square if it is nearly square */
 function yawLet(v){let n=yaw.p+clamp(v||0,-3,3)*.12;const H=Math.PI/2,q=Math.round(n/H)*H,d=D_YAW+Math.round((n-D_YAW)/H)*H;if(FREE);else if(Math.abs(n-d)<.13)n=d;else if(Math.abs(n-q)<.13)n=q;yaw.v=v||0;yaw.t=n;}
-function camStep(dt){yawStep(dt);const E=camEdge(),mx=E[1],my=E[3];let tx,ty,om;
+function camStep(dt){zoomStep(dt);yawStep(dt);const E=camEdge(),mx=E[1],my=E[3];let tx,ty,om;
   const k=1-Math.exp(-dt*3);const drv=DRV||CUT&&CUT.look;cam.lx+=((drv?clamp(me.vx*.42,-vw*.2,vw*.2):me.walk?me.dx*20:0)-cam.lx)*k;cam.ly+=((drv?clamp(me.vz*.3,-vh*.12,vh*.12):me.walk?me.dz*14:0)-cam.ly)*k;
   if(cam.mode==='follow'){const h=camHome();tx=h[0];ty=h[1];om=7.5;}else{tx=cam.ax=clamp(cam.ax,E[0],mx);ty=cam.ay=clamp(cam.ay,E[2],my);om=cam.mode==='free'?26:5;}
   spring(cam.x,clamp(tx,E[0],mx),om,dt);spring(cam.y,clamp(ty,E[2],my),om,dt);
   const K=cam.kick;K.v+=(-480*K.p-24*K.v)*dt;K.p+=K.v*dt;
   const sh_=cam.sh>0?cam.sh*cam.sh*5:0;const rx=turned()?cam.x.p+(Math.random()-.5)*sh_:clamp(cam.x.p,0,Math.max(0,mx)),ry=turned()?cam.y.p+K.p+(Math.random()-.5)*sh_:clamp(cam.y.p+K.p,0,my);camX=Math.floor(rx);camY=Math.floor(ry);cam.rx=rx;cam.ry=ry;
-  cv.style.transform=`translate3d(${offX-Math.round((rx-camX)*SC)/dpr}px,${offY-Math.round((ry-camY)*SC)/dpr}px,0)`;gcv.style.transform=cv.style.transform;
-  if(cam.zs!==1){cam.zs+=(1-cam.zs)*(1-Math.exp(-dt*13));if(Math.abs(cam.zs-1)<.004)cam.zs=1;view.style.transform=cam.zs===1?'':`scale(${cam.zs})`;}}
+  cv.style.transform=`translate3d(${offX-Math.round((rx-camX)*SC)/dpr}px,${offY-Math.round((ry-camY)*SC)/dpr}px,0)`;gcv.style.transform=cv.style.transform;}
 /* the spot you just built on is brought inside the calm middle of the screen, and no further */
 function camBuild(x,y,z){const v=proj(x*16+8,y*16+8,z*16+8),wx=v[0],wy=v[1];if(cam.mode!=='build'){cam.ax=cam.x.p;cam.ay=cam.y.p;cam.mode='build';}
   const rx=wx-cam.ax,ry=wy-cam.ay,ax0=vw*.34,ax1=vw*.66,ay0=vh*.27,ay1=vh*.53;if(rx<ax0)cam.ax-=ax0-rx;else if(rx>ax1)cam.ax+=rx-ax1;if(ry<ay0)cam.ay-=ay0-ry;else if(ry>ay1)cam.ay+=ry-ay1;}
 function camFree(dx,dy){if(cam.mode!=='free'){cam.ax=cam.x.p;cam.ay=cam.y.p;cam.mode='free';}cam.ax-=dx;cam.ay-=dy;}
-function setZoom(d){const old=SC,cxw=cam.x.p+vw/2,cyw=cam.y.p+vh/2,axw=cam.ax+vw/2,ayw=cam.ay+vh/2;zoom+=d;size();if(SC===old)return;cam.x.p=cxw-vw/2;cam.y.p=cyw-vh/2;cam.ax=axw-vw/2;cam.ay=ayw-vh/2;cam.zs*=old/SC;sfx('turn');}
+/* The picture may only ever be blown UP while it glides, never shrunk: shrunk, the bare background showed as bars down the edges (his catch, 22 Dec 2026).
+   So going in, the old picture grows first and the new size takes over at the end; going out, the new size comes at once and settles back from too big. zt = the size it is on its way to */
+function zoomTo(sc){const old=SC,cxw=cam.x.p+vw/2,cyw=cam.y.p+vh/2,axw=cam.ax+vw/2,ayw=cam.ay+vh/2;zoom=sc-SC0;size();if(SC===old)return;cam.x.p=cxw-vw/2;cam.y.p=cyw-vh/2;cam.ax=axw-vw/2;cam.ay=ayw-vh/2;cam.zs*=old/SC;}
+const zoomAt=()=>(cam.zt||SC)-SC0;   /* where the zoom is, or is going */
+function setZoom(d){const was=cam.zt||SC,to=Math.max(FREE?1:2,Math.min(SC0+(FREE?5:2),was+d));if(to===was)return;sfx('turn');if(to<SC)zoomTo(to);cam.zt=to===SC?0:to;}
+function zoomStep(dt){const go_=cam.zt?cam.zt/SC:1;if(cam.zs===1&&go_===1)return;cam.zs+=(go_-cam.zs)*(1-Math.exp(-dt*13));if(Math.abs(cam.zs-go_)<.006*go_){if(cam.zt){zoomTo(cam.zt);cam.zt=0;}cam.zs=1;}view.style.transform=cam.zs===1?'':`scale(${cam.zs})`;}
 
 /* ---------- sound: all made on the spot, no files ----------
    Each stuff has its own knock. Blocks placed quickly one after another climb a little tune and come back down. The sea is always there, quietly. */
 let AC=null,master=null,noiseBuf=null,combo=0,comboT=0;
 function audio(){if(AC){if(AC.state==='suspended')AC.resume();return AC;}try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.55;master.connect(AC.destination);
   noiseBuf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-  for(const[type,f,vol,rate]of[['lowpass',420,.05,.11],['bandpass',1500,.012,.07]]){const n=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain(),l=AC.createOscillator(),lg=AC.createGain();n.buffer=noiseBuf;n.loop=true;fl.type=type;fl.frequency.value=f;g.gain.value=vol;l.frequency.value=rate;lg.gain.value=vol*.7;l.connect(lg);lg.connect(g.gain);n.connect(fl);fl.connect(g);g.connect(master);n.start();l.start();}
   }catch(e){AC=null;}return AC;}
 function tone(type,f0,f1,dur,vol,delay){const t=AC.currentTime+(delay||0),o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);if(f1!==f0)o.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.02);}
 function hiss(dur,vol,type,freq,q,delay){const t=AC.currentTime+(delay||0),n=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();n.buffer=noiseBuf;f.type=type;f.frequency.value=freq;f.Q.value=q||.8;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);n.connect(f);f.connect(g);g.connect(master);n.start(t,Math.random()*1.5);n.stop(t+dur+.02);}

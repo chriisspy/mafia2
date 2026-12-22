@@ -15,10 +15,10 @@ if(FREE){(()=>{
   const at=()=>unproj(cam.x.p+vw/2,cam.y.p+vh/2,16);
   /* where the camera is: turn and height in degrees (0 = straight on, 90 = straight down), art pixel size, the ground spot in the middle */
   window.CAM=()=>{const c=at();return{turn:+(wrap(yaw.t)*180/Math.PI).toFixed(2),height:+(tilt.t*180/Math.PI).toFixed(2),yaw:+wrap(yaw.t).toFixed(5),tilt:+tilt.t.toFixed(5),SC,SC0,zoom,dpr,vw:Math.round(vw),vh:Math.round(vh),x:Math.round(c[0]),z:Math.round(c[1]),mode:cam.mode,clock:+T.toFixed(3)};};
-  const put=s=>{zoom=s.SC-SC0;size();setView(s.yaw,s.tilt);yaw.t=yaw.p;yaw.v=0;tilt.t=tilt.p;tilt.v=0;const v=proj(s.x,16,s.z);cam.mode='free';cam.x.p=cam.ax=v[0]-vw/2;cam.y.p=cam.ay=v[1]-vh/2;cam.x.v=cam.y.v=0;};
+  const put=s=>{cam.zt=0;zoom=s.SC-SC0;size();setView(s.yaw,s.tilt);yaw.t=yaw.p;yaw.v=0;tilt.t=tilt.p;tilt.v=0;const v=proj(s.x,16,s.z);cam.mode='free';cam.x.p=cam.ax=v[0]-vw/2;cam.y.p=cam.ay=v[1]-vh/2;cam.x.v=cam.y.v=0;};
   const g0=go;go=()=>{g0();try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&isFinite(s.yaw+s.tilt+s.x+s.z+s.SC))put(s);else if(LAND)put({SC,yaw:D_YAW,tilt:D_TILT,x:(HX+13)*16,z:172});}catch(e){}if(TOWN){cam.mode='follow';camSnap();}
     setInterval(()=>{if(ROOM||TRIP)return;const s=JSON.stringify(CAM());if(s!==last&&mode==='play')try{localStorage.setItem(KEY,last=s);}catch(e){}},400);
     const b=document.createElement('button');b.id='tHome';b.title='Back to the everyday view';document.querySelector('.tilt').appendChild(b);artBtn(b,'turn');
     const st=document.createElement('style');st.textContent='.building #tHome{display:none}#c{cursor:grab}#c:active{cursor:grabbing}';document.head.appendChild(st);
-    b.onclick=()=>{audio();sfx('turn');yaw.t=yaw.p+wrap(D_YAW-yaw.p);tilt.t=D_TILT;if(ROOM)fitRoom();else if(zoom)setZoom(-zoom);cam.mode='follow';};};
+    b.onclick=()=>{audio();sfx('turn');yaw.t=yaw.p+wrap(D_YAW-yaw.p);tilt.t=D_TILT;if(ROOM)fitRoom();else if(zoomAt())setZoom(-zoomAt());cam.mode='follow';};};
 })();}

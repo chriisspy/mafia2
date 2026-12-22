@@ -83,13 +83,13 @@ function stepTrip(dt){const T_=TRIP;if(!T_)return;T_.t+=dt;const d=T_.d,cx_=d.x*
 function goIn(r){OUT={yaw:yaw.t,tilt:tilt.t,zoom,mode:cam.mode,cx:cam.x.p-proj(me.x,me.y,me.z)[0],cy:cam.y.p-proj(me.x,me.y,me.z)[1]};ROOM=r;WS=WR;document.body.classList.add('inroom');roomShow();trims();viewRoom();parts.length=0;setCat(8);}
 const bestZoom=()=>{const b=roomBounds(),pw=view.clientWidth*dpr,ph=view.clientHeight*dpr;return clamp(Math.floor(Math.min(pw*1.3/(b[1]-b[0]),ph*.9/(b[3]-b[2]))),Math.max(FREE?1:2,SC0-2),SC0+2)-SC0;};
 /* as close as it can be with the whole room still on the screen */
-function viewRoom(){yaw.t=yaw.p=wrap(yaw.p);yaw.v=0;cam.mode='follow';zoom=bestZoom();size();camSnap();}
-function fitRoom(){const d=bestZoom()-zoom;if(d)setZoom(d);const h=camHome();cam.ax=h[0];cam.ay=h[1];if(mode==='build')cam.mode='build';}
+function viewRoom(){yaw.t=yaw.p=wrap(yaw.p);yaw.v=0;cam.mode='follow';cam.zt=0;zoom=bestZoom();size();camSnap();}
+function fitRoom(){const d=bestZoom()-zoomAt();if(d)setZoom(d);const h=camHome();cam.ax=h[0];cam.ay=h[1];if(mode==='build')cam.mode='build';}
 /* somewhere to stand that is not inside the sofa */
 const roomy=(x,z,y)=>{for(let h=2;h<26;h+=4)for(const a of[-4,0,4])if(solidW((x+a)|0,y+h,z|0))return false;return true;};
 function freeSpot(x,z){const y=(ROOM.f+1)*16;if(ROOM.plan.has(cc(x>>4,z>>4))&&roomy(x,z,y))return[x,z];let b=null,bd=1e9;for(const k of ROOM.plan){const X=k%GX*16+8,Z=(k/GX|0)*16+8,d=Math.hypot(X-x,Z-z);if(d<bd&&roomy(X,Z,y)){bd=d;b=[X,Z];}}return b||[x,z];}
 function unstick(){const p=freeSpot(me.x,me.z);if(p[0]!==me.x||p[1]!==me.z){me.x=p[0];me.z=p[1];me.y=groundAt(me.x,me.z,(ROOM.f+1)*16);}}
-function goOut(){ROOM=null;WS=W;sig='';document.body.classList.remove('inroom');trims();zoom=OUT.zoom;setView(OUT.yaw,OUT.tilt);yaw.t=yaw.p;yaw.v=0;tilt.t=tilt.p;size();cam.mode=OUT.mode==='free'?'free':'follow';const p=proj(me.x,me.y,me.z);cam.x.p=cam.ax=p[0]+OUT.cx;cam.y.p=cam.ay=p[1]+OUT.cy;cam.x.v=cam.y.v=0;parts.length=0;setCat(0);if(saveT)saveNow();}
+function goOut(){ROOM=null;WS=W;sig='';document.body.classList.remove('inroom');trims();cam.zt=0;zoom=OUT.zoom;setView(OUT.yaw,OUT.tilt);yaw.t=yaw.p;yaw.v=0;tilt.t=tilt.p;size();cam.mode=OUT.mode==='free'?'free':'follow';const p=proj(me.x,me.y,me.z);cam.x.p=cam.ax=p[0]+OUT.cx;cam.y.p=cam.ay=p[1]+OUT.cy;cam.x.v=cam.y.v=0;parts.length=0;setCat(0);if(saveT)saveNow();}
 /* the white boards along the floor and the ceiling only show in a room: every painted side looks again */
 function trims(){for(const i of COV.keys())reshape(i%GX,(i/COLS)|0,((i/GX)|0)%GZ);if(ROOM)roomShow();findLights();V3.touch(false);}
 function setCat(c){cat=c;if(typeof drawTabs==='function'){drawTabs();if(ITEMS[cur].cat!==c&&ITEMS[cur].also!==c){const i=ITEMS.findIndex(it=>it.cat===c);if(i>=0){cur=i;rot=0;manual=false;}}shown=-1;}}
