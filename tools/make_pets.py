@@ -225,8 +225,51 @@ def dragon(frame=0):
     return m
 
 
-PETS = {'alien': alien, 'chicken': chicken, 'golem': golem, 'dragon': dragon}
-FRAMES = {'alien': 2, 'chicken': 3, 'golem': 3, 'dragon': 3}   # how many rows each strip has: the pictures the game flicks between (pets.js MOVE says when)
+def kraken(frame=0):
+    """THE BABY KRAKEN (18 Dec 2026, the pirate quest's pet: functions/pqrewards.js). The Kraken's own colours (tools/make_kraken.py: purple skin, acid-green
+    blotches, pink under the arms), as a baby: one big round head, two huge eyes, six stubby arms. It SWIMS (pets.js holds it off the ground):
+    frame 0 = arms spread wide, 1 = half way, 2 = arms drawn in under it (the stroke)."""
+    import math
+    m = Model(); P = hexc('#3a1f70', '#6a40b4', '#9a74e0'); G = hexc('#3d6a1c', '#78b82e', '#b8e650'); PINK = hexc('#9a5a80', '#d896b8', '#f6d2e4')
+    reach = (8.6, 6.8, 4.8)[frame]; Z = (0, 1, 2)[frame]                        # arms in = the head rides a little higher
+    for i in range(6):                                                           # SIX ARMS round the foot of the head, none straight at the front (the face stays clear)
+        a = math.radians(30 + i * 60); ux, uy = math.cos(a), math.sin(a)
+        for k in range(0, 13):
+            t = k / 12; r = 2.5 + (reach - 2.5) * t
+            z = Z + round(4 * (1 - t) ** 1.6) + (1 if t > .8 and frame == 0 else 0)  # down from under the head to the tips; spread wide, the tips curl up
+            col = PINK if t > .8 else P
+            for dx in (0, 1):
+                for dy in (0, 1):
+                    m.put(round(C + ux * r - .5) + dx, round(C + uy * r - .5) + dy, z, col)
+                    if t < .7: m.put(round(C + ux * r - .5) + dx, round(C + uy * r - .5) + dy, z + 1, P)
+    hz = Z + 10.2
+    m.ball(C, C, hz, 6.4, 6.2, 6.0, P)                                           # the head: one big dome
+    m.ball(C, C - 2.5, hz + 3.6, 4.4, 4.2, 3.6, P)                               # and the bulge of it, up and back (a squid's mantle)
+    e = int(Z + 10)                                                             # on the upper half of the dome: below its middle the bulge hides them
+    for x0 in (6, 12):                                                           # TWO HUGE EYES: white, a tall dark pupil on the inner side, a glint at its top
+        for z in range(e, e + 4):
+            for x in range(x0, x0 + 3): m.face(x, z, WHITE)
+        px = x0 + (1 if x0 < C else 0)
+        for z in (e, e + 1, e + 2):
+            for x in (px, px + 1): m.face(x, z, EYE)
+        m.face(px + (0 if x0 < C else 1), e + 2, WHITE)
+    m.face(10, e - 1, EYE); m.face(10, e - 2, PINK[1])                           # a tiny mouth, a pink tongue under it
+    for x in (4, 16): m.face(x, e, PINK[1])                                      # cheeks
+    for sx in (-1, 1):                                                           # a squid's two fins, high on the back of its head (2 thick: nothing blinks as it turns)
+        for k in range(4):
+            x = C + sx * (5 + k)
+            for z in range(int(hz) + 2 + k // 2, int(hz) + 6 - k // 2):
+                for y in (6, 7): m.put(x, y, z, PINK if k == 3 else P)
+    for x, y in ((8, 8), (12, 6), (6, 12), (13, 11), (10, 4)):                   # acid-green blotches over the top of its head, each 2 x 2
+        for a in (0, 1):
+            for b in (0, 1):
+                z = m.top_of(x + a, y + b)
+                if z: m.v[(x + a, y + b, z - 1)] = G
+    return m
+
+
+PETS = {'alien': alien, 'chicken': chicken, 'golem': golem, 'dragon': dragon, 'kraken': kraken}
+FRAMES = {'alien': 2, 'chicken': 3, 'golem': 3, 'dragon': 3, 'kraken': 3}   # how many rows each strip has: the pictures the game flicks between (pets.js MOVE says when)
 
 
 def render(slices, turn_deg, squash=SQUASH):

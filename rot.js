@@ -16,7 +16,7 @@
                  then window.blightBoss() (blight.js). Gone from here once the quest is at 14.
    WINDOW API  rotSpot('dock' | 'blight' | 'crater' | 'land' | 'door') -> [x, y] on the sea ('dock' also gives the ship's angle); rotCrater() -> {x, y, rx, ry} of
                the crater's floor; rotBlight(false) hides him (true shows him again; he also hides while blight.js runs: BL.on).
-   BLIGHT'S HOARD (3 Dec) his treasure chest in the workshop: sealed before 14, opened once at 14 (30,000 coins + 25 crystals): see its own part below.
+   BLIGHT'S HOARD (3 Dec) his treasure chest in the workshop: sealed before 14, opened once at 14 (60,000 coins + 50 crystals; 30,000 + 25 before 18 Dec): see its own part below.
    THE SERVER  functions/rot.js rotArrive, hoardOpen. In the lab on this computer rtLocal stands in (localStorage m2lab_rot).
    THE LAB     the Sea menu: "Rot: arrive", "Rot: workshop", "Rot: at Blight", "Hoard: sealed / open it / emptied"; window.rotLab(k). Frame cost: window.rotCost(). */
 
@@ -196,7 +196,7 @@ ROTH.lights = (fl, t) => { if (!ROT.J) return []; const tt = t / 1000; return RO
      AFTER      open and empty for good, the chains in a heap in front, a little gold dust glinting in it.
    THE QUEST BUTTON  PQ_GOAL[14] is a getter: "Claim Blight's hoard" at 14 until it is opened, then whatever blight.js set ('Quest complete').
    THE LAB  "Hoard: sealed" / "Hoard: open it" / "Hoard: emptied" (rotLab('hsealed' | 'hopen' | 'hempty')); the lab's stand-in keeps hoard in m2lab_rot. */
-const HO_C = 30000, HO_CRY = 25, HO_COINS = 90, HO_N = HO_COINS + HO_CRY;
+const HO_C = 60000, HO_CRY = 50, HO_COINS = 90, HO_N = HO_COINS + HO_CRY;
 const HO = {open: false, run: null, parts: [], said: 0, push: 0, rattle: 0, chipT: 0, cc: null, icon: null, cryH: ''};
 const hoLabW = () => { try { return JSON.parse(localStorage.getItem('m2lab_rot') || 'null') || {}; } catch (e) { return {}; } };
 const hoOpened = () => (rtLab() ? !!hoLabW().hoard : HO.open);

@@ -67,10 +67,10 @@
   const drift = (t, i, span) => Math.round(Math.sin(t / (9000 + i * 2300) + i * 1.9) * span + Math.sin(t / (3700 + i * 900) + i) * 3);
   /* (his word, 12 Dec: "make the fog more obvious outside and make it look like it surround the cabin") a ring of thicker wisps all the way round
      the hut's foot: a row behind it, one hugging each side, a row across the front of the deck and steps. Each drifts a little on its own. */
-  function fogOut(r) { const c = TOWN.cabins[CABIN_OF[0]]; if (!c) return; const t = performance.now(), foot = c.top + 40;
+  function fogOut(r, ci) { const c = TOWN.cabins[ci ?? CABIN_OF[0]]; if (!c) return; const t = performance.now(), foot = c.top + 40, tag = ci == null ? '' : ci + '_';   /* ci: somebody else's evil hut (22 Dec) */
     [[-66, -62, 1, 0], [66, -62, 0, 0], [-58, -34, 0, 0], [0, -40, 2, 0], [58, -34, 1, 0], [-74, -14, 1, 0], [74, -14, 0, 0],
      [-70, 4, 2, 1], [70, 4, 2, 1], [-40, 14, 0, 1], [40, 14, 1, 1], [0, 20, 2, 1], [-84, 18, 1, 1], [84, 18, 0, 1]].forEach(([dx, dy, k, front], i) => { const im = wisp(k, 1);
-      r.push({img: im, x: c.cx + dx - (im.width >> 1) + drift(t, i, 9), y: foot + dy - im.height + Math.round(Math.sin(t / 5200 + i * 2.1) * 1.5), base: front ? foot + dy + 34 : c.top - 30, flat: true, alphaArt: true, k: 'ynfog' + i}); }); }
+      r.push({img: im, x: c.cx + dx - (im.width >> 1) + drift(t, i, 9), y: foot + dy - im.height + Math.round(Math.sin(t / 5200 + i * 2.1) * 1.5), base: front ? foot + dy + 34 : c.top - 30, flat: true, alphaArt: true, k: 'ynfog' + tag + i}); }); }
   function vig(fl) { const g0 = IMG['hall/' + (fl === 'down' ? 'pdown' : 'pup')]; if (!g0) return null; if (AIR.vig[fl]) return AIR.vig[fl]; const W = g0.width, H = g0.height, c = mk(W, H), g = c.getContext('2d'), d = g.createImageData(W, H), BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const q = Math.hypot((x - W / 2) / (W * .5), (y - H * .46) / (H * .5)), v = Math.max(0, Math.min(1, (q - .5) / .55)), f = v * 4, lv = Math.min(4, Math.floor(f) + ((f - Math.floor(f)) * 16 > BAY[(y & 3) * 4 + (x & 3)] + .5 ? 1 : 0)), j = (y * W + x) * 4; d.data[j] = 8; d.data[j + 1] = 0; d.data[j + 2] = 4; d.data[j + 3] = lv * 34; }
     g.putImageData(d, 0, 0); return AIR.vig[fl] = c; }
@@ -121,6 +121,24 @@
 
   const mask = (fl, k) => { const g = IMG['hall/' + k]; if (!g) return; IMG['hallw/' + k] = maskCanvas(g.width, g.height, WALK[fl][0], WALK[fl][1]); (fl === 'down' ? HD : HU).g = null; };
   const part = (im, y0, y1) => { const c = mk(im.width, y1 - y0); c.getContext('2d').drawImage(im, 0, -y0); return c; };
+  /* a Postman's Hut's lights, read off its picture (im): the help hut's cold blue glass, the evil hut's red (ev). Yours and anybody else's (22 Dec) */
+  function lightsOf(im, ev) {
+    try { const c = mk(im.width, im.height), x = c.getContext('2d'); x.drawImage(im, 0, 0); const D = x.getImageData(0, 0, c.width, c.height), d = D.data;
+      for (let i = 0; i < d.length; i += 4) { const lit = d[i + 3] > 0 && (ev ? d[i] >= 150 && d[i + 1] < 60 && d[i + 2] < 60 : d[i + 1] > 150 && d[i + 2] > 180 && d[i + 2] >= d[i] + 10); if (lit) { d[i] = ev ? 255 : 120; d[i + 1] = ev ? 120 : 205; d[i + 2] = ev ? 90 : 255; d[i + 3] = 255; } else d[i + 3] = 0; }
+      x.putImageData(D, 0, 0); const o = im.width > 116 ? 10 : 0, col = ev ? '255,90,60' : '120,200,255', G = (gx, gy, r, a) => ({x: gx + o, y: gy, r, col, a});
+      /* the evil hut is its own drawing: its lights are found on it (each patch of lit red = one soft light at its middle) */
+      let EG = null; if (ev) { EG = []; const w = c.width, h = c.height, seen = new Uint8Array(w * h); for (let p0 = 0; p0 < w * h; p0++) { if (seen[p0] || !d[p0 * 4 + 3]) continue; const st = [p0]; seen[p0] = 1; let n = 0, sx = 0, sy = 0;
+            while (st.length) { const p = st.pop(), px = p % w, py = p / w | 0; n++; sx += px; sy += py; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const qx = px + dx, qy = py + dy; if (qx < 0 || qy < 0 || qx >= w || qy >= h) continue; const q = qy * w + qx; if (!seen[q] && d[q * 4 + 3]) { seen[q] = 1; st.push(q); } } }
+            if (n >= 5) EG.push({x: Math.round(sx / n), y: Math.round(sy / n), r: Math.min(14, 8 + Math.round(Math.sqrt(n))), col, a: .4}); } }
+      return {fill: c, spot: ev ? '255,110,90' : '170,215,255', glow: EG || [G(58, 79, 12, .42), G(36, 109, 11, .36), G(80, 109, 11, .36), G(36, 131, 13, .5), G(80, 131, 13, .5), G(58, 134, 9, .34), G(36, 146, 11, .36), G(80, 146, 11, .36)]}; } catch (e) {} return null; }
+  /* SOMEBODY ELSE'S POSTMAN'S HUT (22 Dec 2026, his bug: "some people cant see the new hut that i have (postman hut). they see the original cabin there").
+     CABIN_THEMES.postman is YOUR hut, in your own ending's colours, and exists only once you own one. These two are always there, one per ending, for
+     the huts of the others (index.html cabinTheme: a player node's hut 'postman' -> pmhelp, 'postevil' -> pmevil). loadCabins fetches every theme's
+     picture up front, and cabImg draws the plain cabin until one is in, so a town never waits on them. */
+  ['pmhelp', 'pmevil'].forEach((id, k) => { const ev = !!k, key = 'cab/' + id; let L = null, LW = 0;
+    CABIN_THEMES[id] = {name: ev ? "Evil Postman's Hut" : "Postman's Hut", rarity: 'secret', up: 40,
+      art: () => 'assets/cabins/postman' + (ev ? '-evil' : '') + (typeof XMAS !== 'undefined' && XMAS ? '-x' : '') + '.png',
+      get lights() { const im = IMG[key]; if (!im || !im.width) return null; if (!L || LW !== im.width) { L = lightsOf(im, ev); LW = im.width; } return L; }}; });
   window.hutLoad = () => { EV = evil(); const ev = EV; return fetch('assets/posthut/hut.json?v=' + (typeof BUILD !== 'undefined' ? BUILD : 1)).then(r => r.json()).then(J => {
     const jobs = [load('hall/pdown', DIR() + 'down.png'), load('hall/pup', DIR() + 'up.png'), load('cab/postman', art())];
     jobs.push(load('ph/mailbox', 'assets/posthut/mailbox.png').catch(() => {})); jobs.push(load('ph/mailbox0', 'assets/posthut/mailbox-0.png').catch(() => {})); jobs.push(load('ph/letter', 'assets/posthut/letter.png').catch(() => {}));
@@ -143,14 +161,7 @@
       mask('down', 'pdown'); mask('up', 'pup');
       /* its lights in the town at night (his note: "accurate to the colour, positioning and shape of this cabin"): the cold blue of its own glass.
          fill = exactly the lit pixels of the picture; glow = one soft light on the attic seal, each window, each lantern and the pane over the door */
-      let lights = null; try { const im = IMG['cab/postman'], c = mk(im.width, im.height), x = c.getContext('2d'); x.drawImage(im, 0, 0); const D = x.getImageData(0, 0, c.width, c.height), d = D.data;
-        for (let i = 0; i < d.length; i += 4) { const lit = d[i + 3] > 0 && (ev ? d[i] >= 150 && d[i + 1] < 60 && d[i + 2] < 60 : d[i + 1] > 150 && d[i + 2] > 180 && d[i + 2] >= d[i] + 10); if (lit) { d[i] = ev ? 255 : 120; d[i + 1] = ev ? 120 : 205; d[i + 2] = ev ? 90 : 255; d[i + 3] = 255; } else d[i + 3] = 0; }
-        x.putImageData(D, 0, 0); const o = im.width > 116 ? 10 : 0, col = ev ? '255,90,60' : '120,200,255', G = (gx, gy, r, a) => ({x: gx + o, y: gy, r, col, a});
-        /* the evil hut is its own drawing: its lights are found on it (each patch of lit red = one soft light at its middle) */
-        let EG = null; if (ev) { EG = []; const w = c.width, h = c.height, seen = new Uint8Array(w * h); for (let p0 = 0; p0 < w * h; p0++) { if (seen[p0] || !d[p0 * 4 + 3]) continue; const st = [p0]; seen[p0] = 1; let n = 0, sx = 0, sy = 0;
-              while (st.length) { const p = st.pop(), px = p % w, py = p / w | 0; n++; sx += px; sy += py; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const qx = px + dx, qy = py + dy; if (qx < 0 || qy < 0 || qx >= w || qy >= h) continue; const q = qy * w + qx; if (!seen[q] && d[q * 4 + 3]) { seen[q] = 1; st.push(q); } } }
-              if (n >= 5) EG.push({x: Math.round(sx / n), y: Math.round(sy / n), r: Math.min(14, 8 + Math.round(Math.sqrt(n))), col, a: .4}); } }
-        lights = {fill: c, spot: ev ? '255,110,90' : '170,215,255', glow: EG || [G(58, 79, 12, .42), G(36, 109, 11, .36), G(80, 109, 11, .36), G(36, 131, 13, .5), G(80, 131, 13, .5), G(58, 134, 9, .34), G(36, 146, 11, .36), G(80, 146, 11, .36)]}; } catch (e) {}
+      const lights = lightsOf(IMG['cab/postman'], ev);
       CABIN_THEMES.postman = {name: ev ? "Evil Postman's Hut" : "Postman's Hut", rarity: 'secret', art, up: J.tall || 40, lights}; ready = true; AIR.vig = {}; AIR.dim = null; try { if (typeof DAYIMG !== 'undefined') for (const k in DAYIMG) delete DAYIMG[k]; } catch (e) {} if (any()) refresh(); }); }).catch(e => console.warn('posthut', e)); };
   /* THE MAILBOX (his pick A, Nano Banana 3 at the cast's pixel size): it stands on the grass by the hut's path, sorted with the people.
      Once a day (Sydney's day, as every daily) its flag is up: walk into it or tap it and it pays 150 coins (his number, 10 Dec; ynMail, functions/yn.js). */
@@ -180,15 +191,16 @@
     R.forEach((row, y) => [...row].forEach((ch, x) => { g.fillStyle = C[ch]; g.fillRect(x, y, 1, 1); })); return BANG = c; };
   if (typeof decorObjs === 'function') { const dob = decorObjs; decorObjs = function (where, loc) { const r = dob.apply(this, arguments) || [];
       try { if (where === 'out' && ready && EV && evil() && worn()) fogOut(r); } catch (e) {}
+      try { if (where === 'out' && typeof CABIN_OF !== 'undefined') for (let p = 1; p < CABIN_OF.length; p++) if (PEOPLE[p] && PEOPLE[p].hut === 'postevil' && cabinTheme(CABIN_OF[p]) === 'pmevil') fogOut(r, CABIN_OF[p]); } catch (e) {}
       try { if (where === 'out' && ready && on()) { const rdy = mailReady(), im = IMG[rdy ? 'ph/mailbox' : 'ph/mailbox0'] || IMG['ph/mailbox']; if (im) { const [mx, fy] = mailAt(), m = WL.me; r.push({img: im, x: mx - 9, y: fy - im.height, base: fy, k: 'ynmailbox'}); if (rdy && !LTR.el) r.push({img: bang(), x: mx - 5, y: fy - im.height - 17 + Math.round(Math.sin(performance.now() / 260) * 1.5), base: 99998, k: 'ynbang'});
             if (rdy && m && m.loc < 0 && !WL.fading && Math.abs(m.x - mx) < 10 && Math.abs(m.y - fy) < 7) mailTake(); } } } catch (e) {}
       return r; }; }
   { const st = window.southTownTap; window.southTownTap = function (m, x, y) { try { if (ready && on()) { const [mx, fy] = mailAt(); if (Math.abs(x - mx) < 11 && y > fy - 32 && y < fy + 3) { wlGo(m, mx, fy + 4, mailTake); return true; } } } catch (e) {} return st ? st.apply(this, arguments) : false; }; }
-  if (typeof walletApply === 'function') { const wa = walletApply; walletApply = function (w) { wa.apply(this, arguments); try { const Y = w && w.yn, live = !!(Y && Y.p === 'help' && Y.w), ev = !!(Y && Y.p === 'kill' && Y.w); ACC.m = (Y && Y.m) || ''; if (live !== ACC.live || ev !== ACC.evil) { ACC.live = live; ACC.evil = ev; if (!lab()) { if (evil() !== EV) hutLoad(); else refresh(); } } } catch (e) {} }; }
+  if (typeof walletApply === 'function') { const wa = walletApply; walletApply = function (w) { wa.apply(this, arguments); try { const Y = w && w.yn, live = !!(Y && Y.p === 'help' && Y.w), ev = !!(Y && Y.p === 'kill' && Y.w); ACC.m = (Y && Y.m) || ''; if (live !== ACC.live || ev !== ACC.evil) { ACC.live = live; ACC.evil = ev; if (!lab()) { if (evil() !== EV) hutLoad(); else refresh(); } try { netProfile(); } catch (e) {} } } catch (e) {} }; }
   /* the Gravedigger's shovel (the Kill ending: functions/yn.js puts 'ynshovel' in kit.qi): what it is in the Quest items tab. assets/posthut/shovel.png is the whole shovel (10 x 38). */
   try { if (window.questItemDef) questItemDef('ynshovel', {name: "Gravedigger's shovel", img: 'assets/posthut/shovel-icon.png'}); } catch (e) {}
   hutLoad();
-  window.PH = {DOWN: PD, UP: PU, on, evil, any, worn, set: v => { lsS('m2_yn_hut', v ? String(v) : null); if (evil() !== EV) hutLoad(); else refresh(); }, WALK, remask: () => { mask('down', 'pdown'); mask('up', 'pup'); }};
+  window.PH = {DOWN: PD, UP: PU, on, evil, any, worn, set: v => { lsS('m2_yn_hut', v ? String(v) : null); if (evil() !== EV) hutLoad(); else refresh(); try { netProfile(); } catch (e) {} }, WALK, remask: () => { mask('down', 'pdown'); mask('up', 'pup'); }};
   /* the lab: hutLab('on') / ('evil') / ('off') puts the hut on your cabin, ('in') walks you in, ('up') upstairs */
   window.hutLab = k => { if (k === 'off') return PH.set(0); if (k === 'evil') return PH.set(2); if (k === 'on' || !any()) PH.set(1); if (k === 'in') wlDoor(PD); else if (k === 'up') wlDoor(PU); };
 })();
