@@ -40,13 +40,15 @@ function buildPark(){const K=kit(0,0),{S,put,V}=K,nb=(x,z,f)=>{for(let b=-1;b<=1
 /* ---------- your land ---------- */
 function savePark(){if(!LOT||QS.get('test'))return;mend(0,1);const l=LOT,cells=[],cov=[];for(let y=0;y<GY;y++)for(let z=0;z<=17;z++)for(let x=2;x<=25;x++){const i=ci(l.ox+x,y,l.oz+z);if(W[i])cells.push([x,y,z,KEY[W[i]],OBJ[i]]);const c=COV.get(i);if(c)cov.push([x,y,z,...c.map(s=>s?SK[s].n:0)]);}
   /* the car in the drive is part of the place */
-  const car=VEH.find(v=>v.mine);try{localStorage.setItem(PKEY,JSON.stringify({v:1,lot:LOTS.indexOf(l),coins:COINS,objN,car:car?1:0,cells,cov}));}catch(e){}}
+  const cars=VEH.filter(v=>v.mine&&v.home).map(v=>[v.home[0]-l.ox*16,v.home[1]-l.oz*16,v.pal]);try{localStorage.setItem(PKEY,JSON.stringify({v:1,lot:LOTS.indexOf(l),coins:COINS,objN,car:cars.length?1:0,cars,cells,cov}));}catch(e){unsaved();}}
 function loadPark(){if(QS.get('test'))return;try{if(QS.get('fresh')){localStorage.removeItem(PKEY);history.replaceState(null,'','island-test.html?parkville=1');return;}const s=JSON.parse(localStorage.getItem(PKEY)||'null');if(!s||!LOTS[s.lot])return;LOT=LOTS[s.lot];COINS=s.coins;wipeLot(LOT);const l=LOT,up=objN;let hi=0;
     for(const[x,y,z,k,o]of s.cells){const id=BYKEY.get(k);if(!id)continue;const i=ci(l.ox+x,y,l.oz+z);W[i]=need(id);OBJ[i]=o?o+up:0;hi=Math.max(hi,o|0);}objN=up+hi+1;for(const[x,y,z,...c]of s.cov||[]){const v=c.map(n=>n?SKN.get(n)|0:0);if(v.some(Boolean))COV.set(ci(l.ox+x,y,l.oz+z),v);}
-    reshapeAll();if(s.car){const v=newCar((l.ox+19)*16+8,(l.oz+14)*16+8,0,0);v.mine=1;v.home=[v.x,v.z,0];}}catch(e){console.warn('parkville save',e);}}
+    reshapeAll();for(const[x,z,p]of s.cars||(s.car?[[19*16+8,14*16+8,0]]:[])){const v=newCar(l.ox*16+x,l.oz*16+z,0,p);v.mine=1;v.home=[v.x,v.z,0];}}catch(e){console.warn('parkville save',e);}}
 /* everything on a block goes, down to the ground. Anything that starts there but hangs over goes too */
 function wipeLot(l){const out=new Set(),obs=new Set();for(let y=0;y<GY;y++)for(let z=1;z<=17;z++)for(let x=3;x<=24;x++){const i=ci(l.ox+x,y,l.oz+z);if(y&&W[i]){out.add(i);if(OBJ[i])obs.add(OBJ[i]);}}for(let i=0;i<W.length;i++)if(OBJ[i]&&obs.has(OBJ[i]))out.add(i);for(const i of out){W[i]=0;OBJ[i]=0;COV.delete(i);}return[...out];}
 const mine=(x,z)=>!!LOT&&inLot(LOT,x,z);
+/* the edge of your land lights up for a moment when you try to build past it */
+function lotGlow(){const l=LOT;for(let k=0;k<=88;k++)for(const[x,z]of[[3+k/4,1],[3+k/4,18],[3,1+k*17/88],[25,1+k*17/88]])parts.push({x:(l.ox+x)*16,y:18,z:(l.oz+z)*16,vx:0,vy:3,vz:0,g:0,l:.9,f:.5,c:[255,226,120],s:2,bias:20,em:1});}
 if(PARK){saveNow=()=>{clearTimeout(saveT);saveT=0;savePark();};
   const cp=canPlace;canPlace=(it,x,y,z,r)=>{if(!cp(it,x,y,z,r))return false;if(!PK.on)return true;const B=it.bigs?it.bigs[(r|0)&3]:it.big,C=B?B.cells.map(c=>[x+c[0],y+c[1],z+c[2]]):[[x,y,z]];return C.every(([a,b,c])=>(b>2||mine(a,c))&&!(b<3&&VEH.some(v=>!v.ghost&&carOn(v,a,c))));};
   const db=doBreak;doBreak=(x,y,z,op)=>{if(!mine(x,z)&&!(LOT&&y>2&&inLot(LOT,x,z,2))){if(!stroke||!stroke.paint)sfx('bad');return false;}return db(x,y,z,op);};
@@ -71,7 +73,10 @@ function riseStep(dt){const R=RISE;if(!R)return;R.t+=dt;const want=Math.min(R.D.
 /* ---------- the card with the price ---------- */
 const deal=document.createElement('div');deal.id='deal';deal.className='panel';
 const coinCv=()=>{const c=document.createElement('canvas');c.width=c.height=10;rows(c.getContext('2d'),['..KKKKKK..','.KYYYGGGK.','KYYGGGGGgK','KYGGKKGGgK','KYGGKGGGgK','KGGGKGGGgK','KGGGKKGGgK','KGGGGGGggK','.KGgggggK.','..KKKKKK..'],UP_,0,0);return c;};
-function dealShow(l){deal.innerHTML='<div class="pic"></div><b>YOUR OWN BLOCK</b><div class="pr"></div><div class="bt"><button id="dNo" title="No thanks"></button><button id="dYes">BUY</button></div><div class="pu"></div>';const ic=itemIcon(IT('For sale sign'),0),c=document.createElement('canvas');c.width=ic.width;c.height=ic.height;c.getContext('2d').drawImage(ic,0,0);c.style.width=ic.width*3+'px';c.style.height=ic.height*3+'px';deal.querySelector('.pic').appendChild(c);
+/* the sign from the front, drawn for the card so the words can be read */
+function signCv(){const c=document.createElement('canvas');c.width=28;c.height=26;const x=c.getContext('2d'),R=(k,a,b,w,h)=>{x.fillStyle=k;x.fillRect(a,b,w,h);};for(const X of[3,22]){R(UP_.K,X,0,3,26);R(UP_.W,X+1,1,1,24);R(UP_.S,X+1,20,1,5);}R(UP_.K,0,2,28,19);R(UP_.W,1,3,26,17);R(UP_.R,2,4,24,7);R(UP_.B,2,12,24,7);
+  const T=(t,a,b)=>{for(let v=0;v<5;v++)for(let u=0;u<t.length*4;u++)if(word(t,u,v))R(UP_.W,a+u,b+v,1,1);};T('FOR',8,5);T('SALE',6,13);return c;}
+function dealShow(l){deal.innerHTML='<div class="pic"></div><b>YOUR OWN BLOCK</b><div class="pr"></div><div class="bt"><button id="dNo" title="No thanks"></button><button id="dYes">BUY</button></div><div class="pu"></div>';const c=signCv();c.style.width=c.width*3+'px';c.style.height=c.height*3+'px';deal.querySelector('.pic').appendChild(c);
   const n=v=>v.toLocaleString('en-AU');deal.querySelector('.pr').append(coinCv(),n(PRICE));deal.querySelector('.pu').append('You have ',coinCv(),n(COINS));artBtn(deal.querySelector('#dNo'),'cross');deal.classList.add('on');CUT={deal:1};sfx('tab');
   const shut=()=>{deal.classList.remove('on');CUT=null;};deal.querySelector('#dNo').onclick=()=>{audio();sfx('undo');shut();say(AG,['No worries. Have a think about it.']);};
   const y=deal.querySelector('#dYes');y.disabled=COINS<PRICE;y.onclick=()=>{audio();if(COINS<PRICE)return sfx('bad');shut();buyLot(l);};}
@@ -94,33 +99,37 @@ function agentTalk(){const[L,end]=agentLines();AG.way=[];AG.walk=0;lookAt(AG,me)
 function agentStep(dt){const p=AG;if(!p||p.off||p.fly)return;const d=Math.hypot(p.x-me.x,p.z-me.z);if(CUT&&CUT.step)return;
   if(TALK||CUT){p.walk=0;return;}
   p.th=(p.th||0)-dt;const near_=!me.off&&!ROOM&&!TRIP;let go2=null,auto_=false;
-  if(TOWN)go2=!p.talks?(auto_=true,[me.x,me.z]):p.post;
+  if(TOWN)go2=!p.talks&&!p.hush?(auto_=true,[me.x,me.z]):p.post;
   else{const l=!LOT&&LOTS.find(q=>q.sale&&inLot(q,me.x>>4,me.z>>4,0));if(!l)p.offer=null;if(!p.met){go2=[me.x,me.z];auto_=true;}else if(l&&p.offer!==l){go2=[me.x,me.z];auto_=true;}else if(!l)go2=p.post;}
   if(!near_&&auto_){go2=null;auto_=false;}
   if(auto_&&d<27){if(!me.walk){const l=LOTS.find(q=>q.sale&&inLot(q,me.x>>4,me.z>>4,0));p.offer=l;agentTalk();}p.walk=0;lookAt(p,me);return;}
   if(go2){if(p.th<=0){p.th=.45;const e=Math.hypot(p.x-go2[0],p.z-go2[1]);p.way=e>(auto_?24:6)&&!(d<44&&near_&&!auto_)?wayTo(p.x,p.z,go2[0],go2[1]):[];if(auto_&&p.way.length>1)p.way.pop();}}else p.way=[];
-  walkBody(p,dt,auto_&&d>140?88:54);if(!p.walk){if(d<70&&near_)lookAt(p,me);else{p.hx=yaw.s*-1;p.hz=yaw.c;}}}
+  walkBody(p,dt,auto_&&(d>140||PARK&&d>40)?92:54);if(!p.walk){if(d<70&&near_)lookAt(p,me);else{p.hx=yaw.s*-1;p.hz=yaw.c;}}}
 
 /* ---------- getting on, getting off ---------- */
 function board(){const D=busDoor(),ag=TOWN&&AG&&!AG.off&&AG.talks;BUS.ride=1;me.way=[[D[0],D[1]+2]];CUT={t:0,look:0,step(dt){this.t+=dt;if(ag&&!this.agIn)AG.way=AG.way&&AG.way.length?AG.way:[[D[0]+16,D[1]+8]];
     if(!this.in){walkBody(me,dt,62);if(!me.way.length||this.t>1.4){this.in=this.t;me.off=true;me.walk=0;thunk();}return;}
-    if(ag&&!this.agIn){walkBody(AG,dt,80);if(this.t-this.in>.8){this.agIn=1;AG.off=true;AG.walk=0;thunk();}return;}
+    if(ag&&!this.agIn){walkBody(AG,dt,80);if(this.t-this.in>.6){this.agIn=1;AG.off=true;AG.walk=0;thunk();}return;}
     if(!this.go){this.go=this.t;BUS.shut=1;BUS.s=B_WAIT-.7;BUS.k=1;this.look=1;}
-    me.x=BUS.x-20;me.z=BUS.z+20;me.vx=-BUS.sp;me.vz=0;const t=this.t-this.go;if(t>2.3)iris(1-clamp((t-2.3)/.7,0,1));if(t>3.2&&!this.gone){this.gone=1;const was=QS.get('at');location.href='island-test.html?'+(TOWN?'parkville=1':'town=1')+(QS.get('test')?'&test=1':'')+'&by=bus&at='+((T+.0005)%1).toFixed(4);}}};}
-function arrive(){me.off=true;const b=BUS;b.ride=1;b.ghost=false;b.s=-6.2;b.k=1;b.x=b.stop+busAt(b.s);VEH.push(b);iris(0);me.x=b.x-20;me.z=b.z+20;cam.mode='follow';camSnap();
-  CUT={t:0,look:1,step(dt){this.t+=dt;iris(clamp((this.t-.25)/.8,0,1));if(!this.out){me.x=b.x-20;me.z=b.z+20;me.vx=-b.sp;me.vz=0;if(b.s>1.1){this.out=this.t;this.look=0;const D=busDoor();me.off=false;me.x=D[0];me.z=D[1]+2;me.y=groundAt(me.x,me.z,18);me.way=[[D[0]-26,D[1]+4]];thunk();}return;}
-    walkBody(me,dt,58);if(this.t-this.out>.8&&!this.ag){this.ag=1;if(PARK&&AG){const D=busDoor();AG.x=D[0];AG.z=D[1]+2;AG.y=16;AG.off=!AG.spr;AG.way=[];}}
-    if(!me.way.length&&this.t-this.out>1){me.walk=0;me.hx=1;me.hz=0;me.x=Math.round(me.x);me.z=Math.round(me.z);b.ride=0;CUT=null;}}};}
+    me.x=BUS.x-20;me.z=BUS.z+20;me.vx=-BUS.sp;me.vz=0;const t=this.t-this.go;if(t>1.4)iris(1-clamp((t-1.4)/.5,0,1));if(t>2&&!this.gone){this.gone=1;setTimeout(()=>loading(true),200);const was=QS.get('at');location.href='island-test.html?'+(TOWN?'parkville=1':'town=1')+(QS.get('test')?'&test=1':'')+'&by=bus&at='+((T+.0005)%1).toFixed(4);}}};}
+function arrive(){me.off=true;const b=BUS;b.ride=1;b.ghost=false;b.s=-2.4;b.k=1;b.x=b.stop+busAt(b.s);VEH.push(b);iris(0);me.x=b.x-20;me.z=b.z+20;cam.mode='follow';camSnap();
+  CUT={t:0,look:1,step(dt){this.t+=dt;iris(clamp(this.t/.5,0,1));if(!this.out){me.x=b.x-20;me.z=b.z+20;me.vx=-b.sp;me.vz=0;if(b.s>.75){this.out=this.t;this.look=0;const D=busDoor();me.off=false;me.x=D[0];me.z=D[1]+2;me.y=groundAt(me.x,me.z,18);me.way=[[D[0]-34,D[1]+20]];thunk();}return;}
+    walkBody(me,dt,78);if(this.t-this.out>.4&&!this.ag){this.ag=1;if(PARK&&AG){const D=busDoor();AG.x=D[0];AG.z=D[1]+2;AG.y=16;AG.off=!AG.spr;AG.way=[];}}
+    if(!me.way.length&&this.t-this.out>.45||this.t-this.out>2){me.way=[];me.walk=0;me.hx=1;me.hz=0;me.x=Math.round(me.x);me.z=Math.round(me.z);b.ride=0;CUT=null;}}};}
 ACTS.push(()=>{if(!BUS||!BUS.open||BUS.ride||BUS.s>B_WAIT-2)return null;const D=busDoor();return Math.hypot(me.x-D[0],me.z-D[1])<30&&me.z>BUS.z?{ic:'bus',go:board}:null;},
   ()=>AG&&!AG.off&&!AG.fly&&!AG.walk&&Math.hypot(AG.x-me.x,AG.z-me.z)<27?{ic:'talk',go:agentTalk}:null);
 
 /* ---------- each frame, and the start ---------- */
 const PK={on:false};
-function parkStep(dt){if(CUT&&CUT.step)CUT.step(dt);riseStep(dt);agentStep(dt);if(PARK&&(PK.t=(PK.t||0)-dt)<0){PK.t=.2;document.body.classList.toggle('nobuild',!(mode==='build'||(LOT&&!CUT&&!DRV&&(ROOM?mine([...ROOM.plan][0]%GX,[...ROOM.plan][0]/GX|0):inLot(LOT,me.x>>4,me.z>>4,1)))));}}
-{const g1=go;go=()=>{if(RUN){const t=parseFloat(QS.get('at'));T=isFinite(t)?t%1:PARK?.40:.4085;timeEl.value=Math.round(T*1000);Ucur=uni(T);}g1();document.getElementById('act').style.setProperty('--pb',document.getElementById('goBuild').style.getPropertyValue('--pb'));PK.on=true;
+function parkStep(dt){if(CUT&&CUT.step){const c=CUT;c.step(dt);
+    /* a scene that never ends gives you back all the same */
+    if(CUT===c&&c.step&&(c.held=(c.held||0)+dt)>10&&!PK.gone&&!c.gone){CUT=null;me.way=[];me.off=false;me.walk=false;if(BUS)BUS.ride=0;iris(1);me.y=groundAt(me.x,me.z,18);if(wedged())freeMe();}}
+  riseStep(dt);agentStep(dt);if(PARK&&(PK.t=(PK.t||0)-dt)<0){PK.t=.2;document.body.classList.toggle('nobuild',!(mode==='build'||(LOT&&!CUT&&!DRV&&(ROOM?mine([...ROOM.plan][0]%GX,[...ROOM.plan][0]/GX|0):inLot(LOT,me.x>>4,me.z>>4,1)))));}}
+{const g1=go;go=()=>{if(RUN){const t=parseFloat(QS.get('at'));T=isFinite(t)?t%1:PARK?.40:.4085;if(DARK){REAL.t=T;T=.95;}timeEl.value=Math.round(T*1000);Ucur=uni(T);}g1();document.getElementById('act').style.setProperty('--pb',document.getElementById('goBuild').style.getPropertyValue('--pb'));PK.on=true;
   if(PARK){document.body.classList.add('nobuild');AG=person('agent',44*16,57*16+8);AG.met=LOT?1:0;AG.post=[46*16+8,49*16+8];if(LOT){me.x=(LOT.ox+13)*16+8;me.z=(LOT.oz===4?22:49)*16+8;camSnap();}}
-  if(TOWN){busInit(14*16+8+38,496);AG=person('agent',19*16,21*16);AG.post=[16*16,33*16+6];}
+  if(TOWN&&!FAR){busInit(30*16+8+38,71*16);AG=person('agent',29*16,46*16);AG.post=[32*16,73*16+6];}
   if(LAND&&!PARK){const c=wakeCars();VEH.forEach(v=>v.pal=0);if(c.length)refresh(c,1);}
+  if(QS.get('by')==='foot'&&AG)AG.hush=1;if(QS.get('by')==='bus'&&TOWN&&AG){AG.hush=1;AG.talks=1;}
   if(QS.get('by')==='bus'&&BUS)setTimeout(()=>{arrive();if(AG&&PARK){const w=setInterval(()=>{if(AG.spr){clearInterval(w);if(CUT&&!CUT.ag)AG.off=true;}},16);}},0);};}
 document.body.append(actB,talkEl,deal);
 Object.defineProperties(window.TEST,Object.getOwnPropertyDescriptors({VEH,BODY,PK,LOTS,say,getIn,getOut,board,get DRV(){return DRV;},get CUT(){return CUT;},get BUS(){return BUS;},get AG(){return AG;},get LOT(){return LOT;},get TALK(){return TALK;},get ACT(){return ACT_;},sayNext,dealShow,buyLot,carHits,wayTo,walkMap,get T(){return T;},get RISE(){return RISE;}}));

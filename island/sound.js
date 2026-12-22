@@ -8,7 +8,7 @@ const SND={raw:{},map:null,buf:null,off:0,last:{},at:{},n:0,loop:{},wait:{}},SFX
 const LOUD={place_wood:-31,place_stone:-31,place_leaf:-34,place_earth:-31,place_glass:-34,place_metal:-34,break_wood:-29,break_stone:-29,break_leaf:-32,break_earth:-30,break_glass:-32,break_metal:-32,
   fence:-24,fence_more:-30,wood_hit:-26,wood_big:-24,metal_hit:-28,metal_big:-25,stone_hit:-25,crash:-21,glass:-30,pot:-28,bush:-30,plant:-37,tree_crack:-26,tree_fall:-24,body:-27,tap_wood:-38,tap_metal:-39,tap_stone:-38,tap_leaf:-40,tap_earth:-39,tap_glass:-40,
   car_open:-33,car_shut:-29,car_start:-32,horn:-28,horn_bus:-27,bus_open:-32,bus_shut:-31,bus_air:-35,door_open:-31,door_shut:-30,locked:-32,tab:-37,pick:-36,turn:-36,undo:-35,redo:-35,bad:-35,coins:-30,bought:-31,switch:-35,splash:-26,boost:-34,
-  /* going all the time */engine:-31,day:-49,night:-50,water:-46,can:-41},lin=d=>Math.pow(10,d/20),loopVol=n=>lin(LOUD[n]-((SND.map&&SND.map.loops||{})[n]??-20));
+  /* going all the time */engine:-31,day:-49,night:-56,water:-46,can:-41},lin=d=>Math.pow(10,d/20),loopVol=n=>lin(LOUD[n]-((SND.map&&SND.map.loops||{})[n]??-20));
 (()=>{const g=f=>fetch(SFXD+f,{cache:'no-cache'}).then(r=>{if(!r.ok)throw f;return r;});g('all.json').then(r=>r.json()).then(j=>{SND.map=j;}).catch(()=>{});for(const n of['all','engine','day','night','water','can'])g(n+'.mp3').then(r=>r.arrayBuffer()).then(b=>{SND.raw[n]=b;if(AC)unpack();}).catch(()=>{});})();
 /* a file can only be unpacked once there has been a tap, which is when a page may make sound at all */
 function unpack(){for(const n in SND.raw){const b=SND.raw[n];delete SND.raw[n];new Promise((a,e)=>AC.decodeAudioData(b,a,e)).then(d=>{if(n!=='all'){SND.loop[n]=d;return;}
@@ -56,8 +56,11 @@ const ENG_HZ=70;
 /* ---------- the air ---------- birds by day, crickets by night, the watering can, and all of it muffled indoors */
 const AIR={};
 function airLoop(n,sec){const b=SND.loop[n];if(!b)return null;if(AIR[n])return AIR[n];const s=AC.createBufferSource(),q=AC.createBiquadFilter(),g=AC.createGain();s.buffer=b;s.loop=true;s.loopStart=.12;s.loopEnd=.12+sec;q.type='lowpass';q.frequency.value=16000;g.gain.value=0;s.connect(q);q.connect(g);g.connect(SND.out);s.start(0,.12+Math.random()*(sec-1));return AIR[n]={s,q,g};}
+/* the crickets sing in bursts, never all night long (his words: "randomise the times you can hear the crickets, its too constant"). A burst is 3 to 9 seconds, some louder than others, then 9 to 40 seconds of nothing */
+const CHIRP={on:0,till:0,v:0};
+function chirp(n){const c=CHIRP;if(n>=c.till){c.on=c.on?0:1;c.v=c.on?.45+Math.random()*.55:0;c.till=n+(c.on?3+Math.random()*6:9+Math.random()*Math.random()*31);}return c.v;}
 let airT=0;function airStep(dt){if(!AC||(airT-=dt)>0)return;airT=.2;try{const n=AC.currentTime,day=clamp(((Ucur&&Ucur.kd)-.5)/.4,0,1),inn=ROOM?1:0,set=(l,v)=>{if(l){l.g.gain.setTargetAtTime(v*(inn?.4:1),n,.7);l.q.frequency.setTargetAtTime(inn?700:16000,n,.3);}};
-  set(airLoop('day',44),day*loopVol('day'));set(airLoop('night',22),(1-day)*loopVol('night'));
+  set(airLoop('day',44),day*loopVol('day'));set(airLoop('night',22),(PLC.in?0:1-day)*chirp(n)*loopVol('night'));
   /* a watering can near you; on an island, the sea */
   let w=0,p_=null;if(typeof FOLK!=='undefined')for(const p of FOLK)if(p.pour&&!p.off&&!ROOM){const d=Math.hypot(p.x-ears().x,p.z-ears().z);w=Math.max(w,(1-d/200)**1.5||0);}const C_=airLoop('can',6);if(C_)C_.g.gain.setTargetAtTime(w*loopVol('can'),n,w?.09:.16);
-  if(!LAND){const W_=airLoop('water',7);if(W_){W_.g.gain.setTargetAtTime(loopVol('water')*(1+.5*Math.sin(n*.55))*(inn?.4:1),n,.6);W_.q.frequency.setTargetAtTime(inn?500:1500,n,.3);}}}catch(e){}}
+  if(!LAND&&!TOWN){const W_=airLoop('water',7);if(W_){W_.g.gain.setTargetAtTime(loopVol('water')*(1+.5*Math.sin(n*.55))*(inn?.4:1),n,.6);W_.q.frequency.setTargetAtTime(inn?500:1500,n,.3);}}}catch(e){}}

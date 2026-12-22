@@ -5,7 +5,7 @@
 
 /* a second box of 255 colours (the first is nearly full) */
 if(!PAL2)PAL2=[[0,0,0,0]];
-const P2=(h,f=0)=>{PAL2.push([h>>16,h>>8&255,h&255,f]);return[PAL2.length-1,15];},set2=(...h)=>h.map(c=>P2(c));
+const P2=(h,f=0)=>{PAL2.push([h>>16,h>>8&255,h&255,f]);return[PAL2.length-1,FB];},set2=(...h)=>h.map(c=>P2(c));
 TXN.push('parquet','paleoak','marble','terrazzo','bluetile','terracotta','carpet','hextile','roses','damask','fern','subway','stars','deco','cherries','walnut');
 const T2=(h,n)=>{const v=P2(h);TX2[v[0]]=TXN.indexOf(n)+1;return v;};
 

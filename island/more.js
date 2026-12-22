@@ -136,7 +136,7 @@ one('Buoy',7,'sea',(x,y,z)=>{const d=Math.hypot(x-7.5,z-7.5);if(y<3)return d<6.4
 one('Coral stone',7,'sea',face((u,v)=>{const h=hs(u>>1,v>>1,77);return h>.9?COP[2]:h>.72?COP[1]:h<.1?SANDS2:h<.4?SHELL:COP[0];}),FULLW({mat:'stone'}));
 /* the things built in the first box, and where they come from */
 for(const[n,f]of Object.entries({Log:'forest',Stone:'mine',Cobble:'mine',Palm:'beach',Tree:'forest',Boulder:'mine',Rock:'mine',Sand:'beach',Bush:'forest','Tall grass':'forest',Flowers:'forest'}))IT(n).from=f;
-for(const it of ITEMS)it.from=it.from||'shop';
+IT('Snow').cat=90;for(const it of ITEMS)it.from=it.from||'shop';
 ITEMS.sort((a,b)=>a.cat-b.cat);
 indexItems();
 

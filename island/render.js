@@ -31,7 +31,7 @@ const lit=new Uint8ClampedArray(BW*BH*4),back=new Uint8ClampedArray(BW*BH*4);
 const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>v/16-.47);
 let LIGHTS=[],SMOKERS=[],FIRES=[];
 /* every lamp, and every chimney top and flame (they give off smoke and sparks) */
-function findLights(){LIGHTS=[];SMOKERS=[];FIRES=[];for(let y=0;y<GY;y++)for(let z=0;z<GZ;z++)for(let x=0;x<GX;x++){const id=WS[ci(x,y,z)];if(!id)continue;const m=M[id];for(const l of m.lights||[m.light,m.light2])if(l)LIGHTS.push([x*16+l[0],y*16+l[1],z*16+l[2],l[3]]);
+function findLights(){LIGHTS=[];SMOKERS=[];FIRES=[];for(let y=0;y<GY;y++)for(let z=0;z<GZ;z++)for(let x=0;x<GX;x++){const id=WS[ci(x,y,z)];if(!id)continue;const m=M[id];for(const l of m.lights||[m.light,m.light2])if(l)LIGHTS.push([x*16+l[0],y*16+l[1],z*16+l[2],l[3],l[4]]);
   if(m.smoke&&!(at(x,y+1,z)&&M[at(x,y+1,z)].smoke))SMOKERS.push(m.smk?[x*16+m.smk[0],y*16+m.smk[1],z*16+m.smk[2]]:[x*16+8,y*16+16,z*16+8]);if(m.fire)FIRES.push([x*16+m.fire[0],y*16+m.fire[1],z*16+m.fire[2],m.fire[3]]);}}
 const sm=(a,b,v)=>{v=Math.max(0,Math.min(1,(v-a)/(b-a)));return v*v*(3-2*v);};
 function uni(T){const a=(T-.25)*Math.PI*2,e=Math.sin(a),kd=sm(-.1,.16,e),wm=1-sm(0,.6,e);let L=[-Math.cos(a)*.8,Math.max(.16,e)*1.1+.12,.44];const l=Math.hypot(L[0],L[1],L[2]);L=L.map(v=>v/l);
@@ -156,7 +156,7 @@ function drawParts(dt,hide){for(let i=parts.length-1;i>=0;i--){const q=parts[i];
   for(let dy=0;dy<(q.flap?1:s);dy++)for(let dx=0;dx<s;dx++){const fx=fx0+dx,fy=fy0+dy;if(fx<0||fy<0||fx>=VW||fy>=VH)continue;if(a<.55&&((fx+fy)&1))continue;if(q.soft&&((fx+fy+(q.L*40|0))&1))continue;
     const p=(fy+camY)*BW+fx+camX;if(key<gY[p]+gZ[p])continue;const o=(fy*VW+fx)<<2,k=q.mix||1;FD[o]+=(r-FD[o])*k;FD[o+1]+=(g-FD[o+1])*k;FD[o+2]+=(b-FD[o+2])*k;}}}
 /* a block breaks into its own cubes */
-function debris(x,y,z,id,n){const m=M[id];let tries=0;while(n>0&&tries++<300){const i=(Math.random()*4096)|0,c=m.c[i];if(!c)continue;const vx=i&15,vz=i>>4&15,vy=i>>8,to=texAt(c,m.n[i]===15?15:m.n[i]&8,0,Math.random()*64|0,0,Math.random()*64|0),q=to<0?(m.n[i]===15?PAL2:PAL)[c]:[TD[to],TD[to+1],TD[to+2],0];
+function debris(x,y,z,id,n){const m=M[id];let tries=0;while(n>0&&tries++<300){const i=(Math.random()*4096)|0,c=m.c[i];if(!c)continue;const vx=i&15,vz=i>>4&15,vy=i>>8,to=texAt(c,inBox(m.n[i])?m.n[i]:m.n[i]&8,0,Math.random()*64|0,0,Math.random()*64|0),q=to<0?(inBox(m.n[i])?pal2At(m.n[i],c):PAL[c]):[TD[to],TD[to+1],TD[to+2],0];
   parts.push({x:x*16+vx+.5,y:y*16+vy+.5,z:z*16+vz+.5,vx:(vx-7.5)*6+(Math.random()-.5)*46,vy:36+Math.random()*96,vz:(vz-7.5)*4+(Math.random()-.5)*30+12,g:340,b:1,l:.6+Math.random()*.5,f:.22,c:q,s:Math.random()<.4?2:1,em:q[3]&F_EM,bias:20});n--;}}
 /* a ring of dust kicked out along the ground where a block lands */
 function dust(x,y,z,n,col){for(let i=0;i<n;i++){const a=i/n*Math.PI*2+Math.random()*.5,c=Math.cos(a),s=Math.sin(a),sp=24+Math.random()*26;
@@ -167,7 +167,7 @@ function emitters(dt,t){
   for(const s of FIRES){if(Math.random()<dt*9*s[3])parts.push({x:s[0]+(Math.random()-.5)*3*s[3],y:s[1]-2-Math.random()*4*s[3],z:s[2]+1.5,vx:(Math.random()-.5)*12,vy:16+Math.random()*26,vz:0,l:.3+Math.random()*.45,f:.25,c:Math.random()<.5?[255,226,120]:[255,150,60],s:1,em:1,bias:40});
     if(s[3]>1&&Math.random()<dt*3)parts.push({x:s[0],y:s[1]+2,z:s[2],vx:WIND[0]*.6,vy:11,vz:1,l:1.5,L:1.5,f:.8,c:[150,146,160],s:2,grow:1.6,soft:1,mix:.6,bias:30});}
   /* fireflies at night, butterflies by day: a handful, near where you are looking */
-  if(ROOM)return;const night=DKD<.25,day=DKD>.7;let nf=0;for(const q of parts)if(q.life)nf++;
+  if(ROOM||PLC.in)return;const night=DKD<.25,day=DKD>.7;let nf=0;for(const q of parts)if(q.life)nf++;
   if((night||day)&&nf<(night?14:6)&&Math.random()<dt*2.5){const[x,z]=unproj(camX+Math.random()*VW,camY+VH*(.15+Math.random()*.8),24);const gy=landY(x,z);
     if(gy>SEA)parts.push(night?{life:1,x,y:gy+6+Math.random()*16,z,vx:0,vy:0,vz:0,wob:1.7+Math.random(),ph:Math.random()*9,wa:26,drag:1.5,l:5+Math.random()*4,f:.8,c:[214,255,128],s:1,em:1,blink:1,bias:60}
       :{life:1,x,y:gy+8+Math.random()*12,z,vx:0,vy:0,vz:0,wob:3+Math.random()*2,ph:Math.random()*9,wa:70,drag:2.2,l:6+Math.random()*5,f:.5,c:[[255,236,150],[255,170,205],[176,214,255],[255,255,255]][(Math.random()*4)|0],s:1,flap:14,em:1,bias:60});}}

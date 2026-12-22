@@ -53,18 +53,18 @@ const kerbCol=(u,x,y,z)=>{if(y<12)return dirt(x,y,z);if(u===9||u===10)return y>1
 /* where you cross: white bars the way the cars go */
 slab('Crossing','Parkville',(x,z)=>(z&7)<5&&z<15?(hs(x,z,75)>.92?CON[1]:WHT2):X_ROAD,'stone',ASP[1]);
 /* little letters, five high */
-const LT={P:'111,1.1,111,1..,1..',A:'.1.,1.1,111,1.1,1.1',R:'11.,1.1,11.,1.1,1.1',K:'1.1,1.1,11.,1.1,1.1',V:'1.1,1.1,1.1,.1.,.1.',I:'111,.1.,.1.,.1.,111',L:'1..,1..,1..,1..,111',E:'111,1..,11.,1..,111',B:'11.,1.1,11.,1.1,11.',U:'1.1,1.1,1.1,1.1,111',S:'111,1..,111,..1,111'};
+const LT={P:'111,1.1,111,1..,1..',A:'.1.,1.1,111,1.1,1.1',R:'11.,1.1,11.,1.1,1.1',K:'1.1,1.1,11.,1.1,1.1',V:'1.1,1.1,1.1,.1.,.1.',I:'111,.1.,.1.,.1.,111',L:'1..,1..,1..,1..,111',E:'111,1..,11.,1..,111',B:'11.,1.1,11.,1.1,11.',U:'1.1,1.1,1.1,1.1,111',S:'111,1..,111,..1,111',F:'111,1..,11.,1..,1..',O:'111,1.1,1.1,1.1,111'};
 /* is this spot (u across from the left, v down from the top) part of the word? k: how big */
 const word=(w,u,v,k=1)=>{u=Math.floor(u/k);v=Math.floor(v/k);if(u<0||v<0||v>4)return false;const c=w[u>>2],i=u&3;return!!c&&i<3&&LT[c].split(',')[v][i]==='1';};
 /* the same letters eight high with thick bars across, for writing on small upright things: seen from above, a thin bar can fall between two rows */
 const tall8=(w,u,v)=>v>=0&&v<8&&word(w,u,[0,0,1,2,2,3,4,4][v]);
-const busPic=(u,v)=>{const c=['.WWWWWWWW.','WWWWWWWWWW','WBBBWWBBBW','WBBBWWBBBW','WWWWWWWWWW','WYYWWWWYYW','WWWWWWWWWW','WWWWWWWWWW','.KK....KK.','.KK....KK.'][v];return{W:WHT2,B:BLU3[1],Y:FLY,K:IRON2}[c&&c[u]]||0;};
+const busPic=(u,v)=>{const c=['..........','WWWWWWWWWW','WBBWBBWBBW','WBBWBBWBBW','WWWWWWWWWW','WWWWWWWWWY','WWWWWWWWWW','.KK....KK.','.KK....KK.','..........'][v];return{W:WHT2,B:BLU3[1],Y:FLY,K:IRON2}[c&&c[u]]||0;};
 const BSTOP=bigModel(16,48,16,put=>{for(let y=0;y<44;y++)for(let x=7;x<9;x++)for(let z=6;z<8;z++)put(x,y,z,y<2?IRON2:x===7?IRN[1]:IRN[2]);
   for(let y=31;y<45;y++)for(let x=1;x<15;x++){const e=x===1||x===14||y===31||y===44;if((x===1||x===14)&&(y===31||y===44))continue;for(const z of[8,9])put(x,y,z,e?WHT2:z===9?(busPic(x-3,42-y)||BLU3[0]):BLU3[1]);}
   for(let y=16;y<24;y++)for(let x=4;x<12;x++)put(x,y,8,x===4||x===11||y===16||y===23?IRON2:(y&1)&&x>5&&x<10?GRV[0]:WHT2);},'metal');
 item('Bus stop',3,{big:BSTOP,step:3,mat:'metal',from:'Parkville'});
-const PSIGN=bigModel(80,32,16,put=>{for(let x=1;x<79;x++)for(let y=0;y<27;y++)for(let z=3;z<13;z++){const post=x<9||x>70;if(post){if(z<4||z>11)continue;const cap=y>23;if(y>25&&(x<3||(x>6&&x<72)||x>76))continue;put(x,y,z,cap?CON[y===25?2:0]:X_RBR);continue;}if(z<5||z>10||y>21)continue;
-    if(y<5){put(x,y,z,X_RBR);continue;}const f=z===10,w=f&&word('PARKVILLE',x-5,18-y,2);put(x,y,z,y===21||y===5?WBL:f?(w?WHT2:SHUD):SHU);}},'stone');
+const PSIGN=bigModel(80,32,16,put=>{for(let x=1;x<79;x++)for(let y=0;y<27;y++)for(let z=3;z<13;z++){const post=(x<9||x>70)&&(y<5||y>21);if(post){if(z<4||z>11)continue;const cap=y>23;if(y>25&&(x<3||(x>6&&x<72)||x>76))continue;put(x,y,z,cap?CON[y===25?2:0]:X_RBR);continue;}if(z<5||y>21||y<5&&z>10)continue;
+    if(y<5){put(x,y,z,X_RBR);continue;}const f=z===12,w=f&&word('PARKVILLE',x-5,18-y,2);put(x,y,z,y===21||y===5?WBL:f?(w?WHT2:SHUD):SHU);}},'stone');
 item('Parkville sign',3,{big:PSIGN,step:5,mat:'stone',from:'Parkville'});
 /* the playground */
 const SWING=bigModel(64,48,32,put=>{for(const X of[4,58])for(let y=0;y<40;y++){const o=Math.round((39-y)*.33);for(let a=0;a<2;a++)for(let b=0;b<2;b++){put(X+a,y,15-o+b,y%12===11?WHT2:RED);put(X+a,y,15+o+b,y%12===11?WHT2:REDD);}}

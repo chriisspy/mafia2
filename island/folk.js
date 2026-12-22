@@ -18,7 +18,7 @@ const OUCH=[["You ran me over!"],["Oi! There's a whole road just there!"],["My b
 /* where people like to be */
 const cel=(x,z)=>[x*16+8,z*16+8],PLACES=[cel(20,43),cel(23,41),cel(28,43),cel(22,38),cel(20,57),cel(37,57),cel(60,57),cel(24,22),cel(45,22),cel(70,22),cel(33,49),cel(57,49),cel(10,57),cel(74,57)];
 const RUNS=[cel(9,49),cel(9,30),cel(9,23),cel(24,22),cel(45,22),cel(66,22),cel(80,23),cel(80,36),cel(80,49),cel(62,49),cel(45,49),cel(25,49)];
-const HOMES={gardener:[21,13],dad:[21,13],grandpa:[67,13],jogger:[67,13]},step0=h=>cel(h[0],h[1]+1);   /* the front door each of them goes in at */
+const HOMES={gardener:[21,13],dad:[21,13],grandpa:[67,13],jogger:[67,13]},step0=h=>h.st||cel(h[0],h[1]+1),in0=h=>h.d||cel(...h);   /* the front door each of them goes in at */
 let STOP_=null;
 function addFolk(n,x,z,job){const p=person(n,x,z);p.name=n;p.job=job;p.way=[];p.idle=Math.random()*2;p.said=0;FOLK.push(p);return p;}
 function folkInit(){for(let z=50;z<60&&!STOP_;z++)for(let x=0;x<GX;x++)if(nameAt(ci(x,1,z))==='Bus stop'){STOP_=cel(x,57);break;}const s=STOP_||cel(44,57);
@@ -52,12 +52,12 @@ const JOBS={
     /* off the bus: about the place until it is time to wait for one again */
     p.t=(p.t||0)+dt;if(p.t>62||!isUp(p)){p.wants=1;p.way=[];return;}if(p.way.length){walkBody(p,dt,50);return;}if((p.idle-=dt)<0&&!thought){const q=PLACES[Math.random()*6+3|0];goTo(p,...q);p.idle=4+Math.random()*4;}}};
 /* in at the front door, and it shuts behind them */
-const HDOOR=new Map();function hdoor(h,st){const k=h.join();if(st)HDOOR.set(k,.5);else HDOOR.delete(k);doorSet({x:h[0],y:1,z:h[1]},st);const x=h[0]*16+8,z=h[1]*16+8;if(seen(x,z))snd(st?'door_open':'door_shut',{x,z,vol:.8});}
+const HDOOR=new Map();function hdoor(h,st){if(h.d)return;const k=h.join();if(st)HDOOR.set(k,.5);else HDOOR.delete(k);doorSet({x:h[0],y:1,z:h[1]},st);const x=h[0]*16+8,z=h[1]*16+8;if(seen(x,z))snd(st?'door_open':'door_shut',{x,z,vol:.8});}
 function doorsStep(dt){for(const[k,t]of HDOOR){if(t-dt>0)HDOOR.set(k,t-dt);else hdoor(k.split(',').map(Number),0);}}
-function goHome(p,dt){const h=HOMES[p.name];if(p.out)return;p.pour=p.puff=0;const s=step0(h),D=cel(...h),far=!seen(p.x,p.z,60)&&!seen(D[0],D[1],20);if(p.inn){if(p.way.length&&dist(p,D)>5){walkBody(p,dt,40);return;}p.inn=0;p.way=[];p.out=1;p.off=true;return;}
+function goHome(p,dt){const h=HOMES[p.name];if(p.out)return;p.pour=p.puff=0;const s=step0(h),D=in0(h),far=!seen(p.x,p.z,60)&&!seen(D[0],D[1],20);if(p.inn){if(p.way.length&&dist(p,D)>5){walkBody(p,dt,40);return;}p.inn=0;p.way=[];p.out=1;p.off=true;return;}
   if(far&&Math.random()<dt*.8){p.out=1;p.off=true;p.way=[];return;}if(dist(p,s)<5){p.inn=1;p.way=[D];hdoor(h,1);return;}
   if(!p.hm){p.hm=1;p.way=[];}if(!p.way.length&&!goTo(p,...s))return;walkBody(p,dt,Math.min(p.sp||44,60));}
-function comeOut(p){const h=HOMES[p.name],D=cel(...h);if(HDOOR.has(h.join())||VEH.some(v=>inVeh(v,...step0(h),6)))return;p.out=0;p.hm=0;p.off=false;p.x=D[0];p.z=D[1];p.y=16;p.hx=0;p.hz=1;p.way=[step0(h)];p.idle=1+Math.random()*2;hdoor(h,1);}
+function comeOut(p){const h=HOMES[p.name],D=in0(h);if(HDOOR.has(h.join())||VEH.some(v=>inVeh(v,...step0(h),6)))return;p.out=0;p.hm=0;p.off=false;p.x=D[0];p.z=D[1];p.y=16;p.hx=0;p.hz=1;p.way=[step0(h)];p.idle=1+Math.random()*2;hdoor(h,1);}
 /* about to step off the kerb: anything coming? */
 function kerbWait(p){if(!p.way.length)return false;const x=p.x+p.hx*15,z=p.z+p.hz*15;if(!roadCell(x>>4,z>>4)||roadCell(p.x>>4,p.z>>4))return false;for(const v of VEH){const s=Math.abs(v.sp||0);if(s<14||v.ghost)continue;const bx=v===BUS?-1:Math.sin(v.tv??v.a),bz=v===BUS?0:Math.cos(v.tv??v.a),dx=x-v.x,dz=z-v.z,f=dx*bx+dz*bz,l=Math.abs(dx*bz-dz*bx);if(f>-30&&f<s*1.5+50&&l<30)return true;}return false;}
 /* a car bearing down on you: jump out of its way */
@@ -67,7 +67,7 @@ function folkStep(dt){thought=false;FT+=dt;if(!FOLK.length)return;for(const p of
     JOBS[p.job](p,dt);if(p.wait>1.6){p.wait=0;p.way=[];p.idle=.5;}
     if(p.walk&&seen(p.x,p.z)&&(p.ft=(p.ft||0)-dt)<0){p.ft=(p.sp>70)?.28:.42;foot(p,.5);}}
   doorsStep(dt);for(const v of TRAF)laneStep(v,dt);hum();}
-ACTS.push(()=>{let b=null,bd=26;for(const p of FOLK){if(p.off||p.fly||p.sore>0||p.leap>0)continue;const d=Math.hypot(p.x-me.x,p.z-me.z);if(d<bd){bd=d;b=p;}}return b?{ic:'talk',go:()=>{const L=!isUp(b)&&NIGHT[b.name]||LINES[b.name];lookAt(me,b);const l=b.hurt?OUCH[Math.random()*OUCH.length|0]:L[b.said++%L.length];b.hurt=0;b.way=[];b.pour=0;b.idle=1.5;say(b,l);}}:null;});
+ACTS.push(()=>{let b=null,bd=26;for(const p of FOLK){if(p.off||p.fly||p.sore>0||p.leap>0)continue;const d=Math.hypot(p.x-me.x,p.z-me.z);if(d-(p.post||p.desk?10:0)<bd){bd=d-(p.post||p.desk?10:0);b=p;}}return b?{ic:'talk',go:()=>{const L=!isUp(b)&&NIGHT[b.name]||LINES[b.name];lookAt(me,b);const l=b.hurt?OUCH[Math.random()*OUCH.length|0]:L[b.said++%L.length];b.hurt=0;b.way=[];b.pour=0;b.idle=1.5;say(b,l);}}:null;});
 
 /* ---------- traffic ----------
    Two cars go round and round the block, one each way, on the left. They slow for corners, wait for whatever is in front of them, go round a car
@@ -98,5 +98,5 @@ function laneStep(v,dt){if(!v.lane)return;const t=v.lane;if(v.inn){if(upNow(v.hr
   v.ph+=v.sp*dt/5;sway(v,dt,(v.sp-osp)/Math.max(dt,.004)*1.2,v.yr*v.sp*2.6);v.y=16;}
 /* the nearest one you can hear */
 let HUM=null;function hum(){if(!AC)return;try{let b=null,bd=300;for(const v of TRAF)if(v.lane&&!v.inn){const d=Math.hypot(v.x-me.x,v.z-me.z);if(d<bd){bd=d;b=v;}}if(!HUM){if(!b)return;HUM=motor();}const lo=b?1-bd/300:0,k=b?Math.abs(b.sp)/92:0;setMotor(HUM,46+k*42,lo*lo*(.018+k*.03),220+k*420);}catch(e){}}
-{const g=go;go=()=>{g();if(PARK)folkInit();};}
+{const g=go;go=()=>{g();if(PARK)folkInit();else if(TOWN&&TWN)townFolk();};}
 Object.defineProperties(window.TEST,Object.getOwnPropertyDescriptors({FOLK,TRAF,folkStep,laneStep}));

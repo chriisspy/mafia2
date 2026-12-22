@@ -88,7 +88,7 @@ let carPaint=0;
 /* a sheet of somebody: front, back, left, right and eight steps each way */
 function sheet(url,then){fetch('island/'+url+'.json?t='+Date.now()).then(r=>r.json()).then(m=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);const S={};let w=0,h=0;for(const k in m){const[a,b,q,r]=m[k];S[k]={w:q,h:r,d:x.getImageData(a,b,q,r).data};w=Math.max(w,q);h=Math.max(h,r);}then(S,w,h);};im.src='island/'+url+'.png?t='+Date.now();}).catch(()=>{});}
 function person(url,x,z){const p={x,y:16,z,hx:0,hz:1,dir:'front',walk:0,off:true,spr:null,cv:document.createElement('canvas')};p.cv.style.cssText='position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;pointer-events:none';view.insertBefore(p.cv,pc);p.cx=p.cv.getContext('2d');
-  sheet(url,(S,w,h)=>{p.cv.width=w+(w&1);p.cv.height=h+1;p.im=p.cx.createImageData(p.cv.width,p.cv.height);p.spr=S;p.off=false;p.k='';});BODY.push(p);return p;}
+  sheet(url,(S,w,h)=>{p.cv.width=w+(w&1);p.cv.height=h+1;p.im=p.cx.createImageData(p.cv.width,p.cv.height);p.spr=S;p.off=!!(p.out||p.away);p.k='';});BODY.push(p);return p;}
 /* the way from one spot to another, round whatever is in the way: along the paths rather than the road */
 let WK=null,WKV=-1;function walkMap(){if(WK&&WKV===V3.ver)return WK;WKV=V3.ver;WK=new Uint8Array(GX*GZ);for(let z=1;z<GZ-1;z++)for(let x=1;x<GX-1;x++){const X=x*16+8,Z=z*16+8,g=groundAt(X,Z,18);let ok=g>SEA&&Math.abs(g-16)<6&&!isDoor(at(x,1,z));if(ok)for(const h of[3,9,16,24])for(const a of[-5,0,5])if(solidW(X+a,g+h,Z)||solidW(X,g+h,Z+a)){ok=false;break;}if(ok){const id=at(x,0,z),r=id&&(baseOf(id)===ID.Road||IT('Road line').ids.includes(baseOf(id)));WK[x+GX*z]=r?6:roadAt(X,Z)?2:3;}}return WK;}
 const WD=new Float32Array(GX*GZ),WP=new Int32Array(GX*GZ);
@@ -97,7 +97,7 @@ function wayTo(ax,az,bx,bz){const M_=walkMap(),s=(ax>>4)+GX*(az>>4),e=(bx>>4)+GX
   while(V.length){const c=pop();if(H[c])continue;H[c]=1;const x=c%GX,z=c/GX|0,d=D[c],far=Math.hypot(x-ex,z-ez);if(far<bd){bd=far;best=c;}if(c===e)break;
     for(const[a,b]of E8){const X=x+a,Z=z+b;if(X<1||Z<1||X>=GX-1||Z>=GZ-1)continue;const n=X+GX*Z;if(H[n]||!M_[n]||(a&&b&&(!M_[x+a+GX*z]||!M_[x+GX*(z+b)])))continue;const v=d+M_[n]*(a&&b?1.42:1);if(v<D[n]){D[n]=v;P[n]=c;push(v+2*Math.hypot(X-ex,Z-ez),n);}}}
   const out=[];for(let c=best;c>=0&&c!==s;c=P[c])out.push([c%GX*16+8,(c/GX|0)*16+8]);out.reverse();if(best===e&&out.length)out[out.length-1]=[bx,bz];return out;}
-function walkBody(p,dt,sp){p.walk=0;while(p.way&&p.way.length){const[a,b]=p.way[0],dx=a-p.x,dz=b-p.z,l=Math.hypot(dx,dz);if(l<2){p.way.shift();continue;}const nx=p.x+dx/l*sp*dt,nz=p.z+dz/l*sp*dt;for(const v of VEH)if(!v.ghost&&(inVeh(v,nx,nz,6)&&!inVeh(v,p.x,p.z,6)||inVeh(v,nx,nz,2)&&!inVeh(v,p.x,p.z,2))){p.wait=(p.wait||0)+dt;return;}p.wait=0;p.x=nx;p.z=nz;p.hx=dx/l;p.hz=dz/l;p.walk=1;p.y=groundAt(p.x,p.z,18);return;}}
+function walkBody(p,dt,sp){p.walk=0;while(p.way&&p.way.length){const[a,b]=p.way[0],dx=a-p.x,dz=b-p.z,l=Math.hypot(dx,dz);if(l<2){p.way.shift();continue;}const nx=p.x+dx/l*sp*dt,nz=p.z+dz/l*sp*dt;for(const v of VEH)if(!v.ghost&&(inVeh(v,nx,nz,6)&&!inVeh(v,p.x,p.z,6)||inVeh(v,nx,nz,2)&&!inVeh(v,p.x,p.z,2))){p.wait=(p.wait||0)+dt;return;}p.wait=0;p.x=nx;p.z=nz;p.hx=dx/l;p.hz=dz/l;p.walk=1;p.y=TOWN&&!inG(p.x>>4,0,p.z>>4)?16:groundAt(p.x,p.z,18);return;}}
 const lookAt=(p,q)=>{const l=Math.hypot(q.x-p.x,q.z-p.z)||1;p.hx=(q.x-p.x)/l;p.hz=(q.z-p.z)/l;};
 
 /* ---------- the bus ----------
@@ -143,8 +143,8 @@ const ACT_ICO={car:['..........','..KKKKKK..','.KLWLLLBK.','.KLLLLBBK.','KKKKKKK
   talk:['.KKKKKKKK.','KWWWWWWWWK','KWWWWWWWWK','KWBBWWBBWK','KWBBWWBBWK','KWWWWWWWWK','KSSSSSSSSK','.KKSSKKKK.','..KSK.....','..KK......'],
   out:['KKKKKK....','KOOOOK.K..','KOOOOK.KK.','KOOOKKKKEK','KOOOKEEEEE','KOOYKEEEEE','KOOOKKKKEK','KOOOOK.KK.','KoooooK.K.','KKKKKK....']};
 ACT_ICO.out=['KKKKKK.....'.slice(0,10),'KOOOOKKK..','KOOOOKFEK.','KOOKKKKEEK','KOOKFFFEEK','KOYKEEEEEK','KOOKKKKEEK','KOOOOKEEK.','KooooKKK..','KKKKKK....'];
-function actTick(){let a=null;if(!TALK&&!CUT&&!TRIP&&mode==='play'&&!ROOM){if(DRV)a={ic:'out',go:getOut};else{for(const f of ACTS){a=f();if(a)break;}
-      if(!a){let bd=15,b=null;for(const v of VEH)if(v.car&&!v.lane){const l=locOf(v,me.x,me.z),m=VMOD[v.m],d=Math.hypot(Math.max(0,Math.abs(l[0])-m.hw),Math.max(0,Math.abs(l[1])-m.hd));if(d<bd){bd=d;b=v;}}if(b)a={ic:'car',go:()=>getIn(b)};}}}
+function actTick(){let a=null;if(!TALK&&!CUT&&!TRIP&&mode==='play'){if(DRV)a={ic:'out',go:getOut};else{for(const f of ACTS){if(ROOM&&!f.room)continue;a=f();if(a)break;}
+      if(!a&&!ROOM){let bd=15,b=null;for(const v of VEH)if(v.car&&!v.lane){const l=locOf(v,me.x,me.z),m=VMOD[v.m],d=Math.hypot(Math.max(0,Math.abs(l[0])-m.hw),Math.max(0,Math.abs(l[1])-m.hd));if(d<bd){bd=d;b=v;}}if(b)a={ic:'car',go:()=>getIn(b)};}}}
   const k=a?a.ic:'';if(k!==actTick.k){actTick.k=k;actB.classList.toggle('on',!!a);if(a){const x=actC.getContext('2d');x.clearRect(0,0,10,10);rows(x,ACT_ICO[k],UP_,0,0);}}ACT_=a;}
 const ACTS=[];actB.onclick=()=>{audio();if(ACT_)ACT_.go();};
 

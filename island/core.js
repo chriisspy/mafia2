@@ -3,8 +3,13 @@
    Not part of the game. Chris, 22 Dec: "make it more detailed, look better, function better, feel better ... i want the building to be detailed". */
 const PARK=/[?&]parkville=/.test(location.search);   /* the whole suburb (park.js) */
 const LAND=PARK||/[?&]house=/.test(location.search);   /* a street, not an island: the ground at the edges carries on for ever, there is no sea (house.js) */
-const TOWN=/[?&]town=/.test(location.search),RUN=PARK||TOWN;   /* RUN: the clock goes round by itself there, at the game's own speed, so the bus can come on the hour */
-const B=16,GX=PARK?91:LAND?40:28,GY=12,GZ=PARK?62:LAND||TOWN?34:26,MX=GX*B,MY=GY*B,MZ=GZ*B,BW=MX,BH=MZ+MY,SEA=10;
+/* EVERY PLACE THAT IS NOT THE TOWN (?town=<name>). in: a room, nothing but black round it. dark: always night in there, so only the lamps light it. road: a road runs on to the right.
+   lamp: what the lamps do to a colour (times r,g,b, then plus r,g,b). A place's own things to do are in island/place-<name>.js and hang on HERE_: HERE_.build(free), HERE_.folk(), HERE_.step(dt), WAYS[HERE], ARRIVE[HERE] */
+const PLACE_={south:{road:1},forest:{road:1,dark:1,lamp:[.5,.92,1.4,0,8,40]},cave:{in:1,dark:1},tavern:{in:1,dark:1},casino:{in:1,dark:1},smithy:{in:1,dark:1},shack:{in:1,dark:1},hutdown:{in:1,dark:1},hutup:{in:1,dark:1},evildown:{in:1,dark:1,lamp:[1.2,.95,.71,0,0,0]},evilup:{in:1,dark:1,lamp:[1.2,.95,.71,0,0,0]},stop:{road:2,dark:1},bus:{in:1,dark:1},
+  grave:{road:2,dark:1,lamp:[1,1.06,.68,0,4,2]},crypt:{in:1,dark:1},ossuary:{in:1,dark:1,lamp:[.8,1.16,.8,0,11,4]},temple:{dark:1,lamp:[.6,.98,1.36,0,8,30]},throne:{in:1,dark:1,lamp:[.86,1.02,1.2,0,4,14]},lake:{}},HERE_={};
+const TOWN=/[?&]town=/.test(location.search),FAR=(n=>PLACE_[n]?n:'')((location.search.match(/[?&]town=([a-z]+)/)||[])[1]),PLC=PLACE_[FAR]||{},SOUTH=FAR==='south',FORE=FAR==='forest',INCAVE=FAR==='cave',DARK=!!PLC.dark,LAMP3=PLC.lamp||[1.16,.95,.66,0,0,0],RUN=PARK||TOWN;   /* RUN: the clock goes round by itself there, at the game's own speed, so the bus can come on the hour */
+const B=16,GX=PARK?91:LAND?40:TOWN?50:28,GY=TOWN?10:12,GZ=PARK?62:LAND?34:TOWN?78:26,MX=GX*B,MY=GY*B,MZ=GZ*B,BW=MX,BH=MZ+MY,SEA=10;
+const PZ=TOWN?66:0;let OUTW=null,OUTF=null;   /* what lies round the town, for ever: blocks, and how far its water is from land (town.js) */
 const W=new Uint16Array(GX*GY*GZ),OBJ=new Int32Array(GX*GY*GZ);
 const ci=(x,y,z)=>x+GX*(z+GZ*y),inG=(x,y,z)=>x>=0&&y>=0&&z>=0&&x<GX&&y<GY&&z<GZ;
 const hs=(x,y,z)=>{let n=Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Math.imul(z|0,1274126177)|0;n=Math.imul(n^(n>>>13),1274126177);return((n^(n>>>16))>>>0)/4294967296;};
@@ -44,10 +49,11 @@ const TC=P(0xc8683f),TCD=P(0xa24e2c),BAM=P(0xd9c36a),BAMD=P(0xb09a48);
    tex.png holds them, 64 x 64 art pixels each, eight to a row (made by mafia2-art/textures/make_tex.py). A tiny cube that says [colour, 8] wears the texture that
    belongs to its colour, read off by where the cube is in the world, so boards and stones run on from one block to the next. */
 const TXN=['grass','sand','path','dirt','plank','log','white','dark','stone','cobble','mossy','floor','thatch','tiles','slate','drift','redbrick','bamboo','rock','minerock','gravel','road','paving','brickpath','sandstone','minebrick','snow','moss','plaster','hedge','shell','soil','blue','sage','pink','tar','nightbrick','charcoal','green','plum'];
-const TX=new Uint8Array(256),TX2=new Uint8Array(256);let TD=null,PAL2=null;   /* PAL2: the colours of a painted building (town.js). A cube says [colour, 15] to use them */
+const TX=new Uint8Array(256),TX2=new Uint8Array(256);let TD=null,PAL2=null;const FB=TOWN?14:15;   /* FB: the mark of the furniture's box of colours. The town has its own box 15 */
+   /* PAL2: the colours of a painted building (town.js). A cube says [colour, 15] to use them */
 const tx=(c,n)=>{TX[c]=TXN.indexOf(n)+1;return[c,8];};
 /* where in TD the colour of this cube's face is (-1 = plain colour). f: 0 top, 1 and 2 front and back, 3 and 4 the sides. n 1 to 4: a roof, the texture runs down the slope */
-function texAt(c,n,f,x,y,z){const own=n===15,l=own?TX2[c]:TX[c];if(!l||!TD||!(n&8))return -1;const s=own?0:n&7;let u,v;if(s>=1&&s<=4){u=s===1||s===4?x:z;v=2*(s===1?z:s===4?-1-z:s===3?x:-1-x)+(f?1:0);}else if(!f){u=x;v=z;}else{u=f<3?x:z;v=191-y;}return((l-1)<<12|(v&63)<<6|(u&63))<<2;}
+function texAt(c,n,f,x,y,z){const own=n===FB;if(TOWN&&!own&&(n===15||n===13||n===5||n===7))return -1;const l=own?TX2[c]:TX[c];if(!l||!TD||!(n&8))return -1;const s=own?0:n&7;let u,v;if(s>=1&&s<=4){u=s===1||s===4?x:z;v=2*(s===1?z:s===4?-1-z:s===3?x:-1-x)+(f?1:0);}else if(!f){u=x;v=z;}else{u=f<3?x:z;v=191-y;}return((l-1)<<12|(v&63)<<6|(u&63))<<2;}
 const X_GRASS=tx(GRASS,'grass'),X_SAND=tx(SAND,'sand'),X_PATH=tx(PATH,'path'),X_DIRT=tx(DIRT,'dirt'),X_RK=tx(RK,'rock'),X_ST=tx(ST,'stone'),X_CB=tx(CB,'cobble'),X_LG=tx(LG,'log'),X_DARK=tx(TIM,'dark'),X_FLOOR=tx(PLL,'floor'),X_PLA=tx(PLA,'plaster');
 tx(PL,'plank');tx(WB,'white');tx(BB,'blue');tx(TH[0],'thatch');tx(TL[0],'tiles');tx(SL[0],'slate');
 

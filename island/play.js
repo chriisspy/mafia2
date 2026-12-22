@@ -53,7 +53,7 @@ function build(){const S=(x,y,z,id)=>{if(inG(x,y,z))W[ci(x,y,z)]=need(id);},put=
 /* what you build is kept on this phone: by name, so it still opens after new blocks are added */
 const SAVE='m2_island_v2',QS=new URLSearchParams(location.search);   /* ?fresh=1 = the first island again, ?test=1 = the first island and nothing is saved */
 let saveT=0,mode='play';
-function saveNow(){clearTimeout(saveT);saveT=0;if(QS.get('test')||LAND||QS.get('town'))return;const cells=[];for(let i=0;i<W.length;i++)if(W[i])cells.push([i,KEY[W[i]],OBJ[i]]);try{localStorage.setItem(SAVE,JSON.stringify({v:2,objN,cells,cov:[...COV].map(([i,c])=>[i,...c.map(s=>s?SK[s].n:0)])}));}catch(e){}}
+function saveNow(){clearTimeout(saveT);saveT=0;if(QS.get('test')||LAND||QS.get('town'))return;const cells=[];for(let i=0;i<W.length;i++)if(W[i])cells.push([i,KEY[W[i]],OBJ[i]]);try{localStorage.setItem(SAVE,JSON.stringify({v:2,objN,cells,cov:[...COV].map(([i,c])=>[i,...c.map(s=>s?SK[s].n:0)])}));}catch(e){unsaved();}}
 function saveSoon(){if(!saveT)saveT=setTimeout(saveNow,900);}
 addEventListener('pagehide',()=>{if(saveT)saveNow();});
 function load(){try{if(QS.get('fresh')||QS.get('test')||LAND||QS.get('town'))return false;const s=JSON.parse(localStorage.getItem(SAVE)||'null');if(!s||!s.cells||!s.cells.length)return false;for(const[i,k,o]of s.cells){const id=BYKEY.get(k);if(id&&i<W.length){W[i]=need(id);OBJ[i]=o||0;}}objN=Math.max(1,s.objN|0,...s.cells.map(c=>c[2]|0))+1;
@@ -61,10 +61,14 @@ function load(){try{if(QS.get('fresh')||QS.get('test')||LAND||QS.get('town'))ret
 
 /* ---------- the screen ---------- */
 const view=document.getElementById('view'),cv=document.getElementById('c'),cx=cv.getContext('2d'),pc=document.getElementById('pc'),pcx=pc.getContext('2d');
-let dpr=1,vw=200,vh=300,SC=3,SC0=3,zoom=0,offX=0,offY=0,pim=null;
+/* the everyday zoom: one step closer in the town and every place you can walk to (Chris, 22 Dec 2026: "zoom in the default camera in these scenes to one more zoom level") */
+const ZB=TOWN||PARK?1:0;let ZOOM0=ZB+HOME.z;
+/* how far out and in it may go: one step out from the everyday size, three in. Building may go one step further out */
+const zLo=()=>ROOM?Math.max(1,SC0-2):Math.max(2,SC0-1+(mode==='build'?0:ZB)),zHi=()=>SC0+ZB+3;
+let dpr=1,vw=200,vh=300,SC=3,SC0=3,zoom=ZOOM0,offX=0,offY=0,pim=null;
 const dock=document.querySelector('.dock');
 const gcv=document.getElementById('g');
-function size(){dpr=window.devicePixelRatio||1;view.style.bottom=(mode==='build'?dock.offsetHeight:0)+'px';const pw=view.clientWidth*dpr,ph=innerHeight*dpr;let s=Math.max(2,Math.round(Math.min(pw/257,ph/280)));if(pw>ph)s=Math.max(2,Math.round(ph/300));SC0=s;SC=Math.max(FREE?1:2,Math.min(SC0+(FREE?5:2),SC0+zoom));zoom=SC-SC0;
+function size(){dpr=window.devicePixelRatio||1;view.style.bottom=(mode==='build'?dock.offsetHeight:0)+'px';const pw=view.clientWidth*dpr,ph=innerHeight*dpr;let s=Math.max(2,Math.round(Math.min(pw/257,ph/280)));if(pw>ph)s=Math.max(2,Math.round(ph/300));SC0=s;SC=Math.max(zLo(),Math.min(zHi(),SC0+zoom));zoom=SC-SC0;
   vw=pw/SC;vh=view.clientHeight*dpr/SC;VW=Math.ceil(vw)+1;VH=Math.ceil(vh)+1;if(!G3){VW=Math.min(BW,VW);VH=Math.min(BH,VH);}cv.width=VW;cv.height=VH;cv.style.width=VW*SC/dpr+'px';cv.style.height=VH*SC/dpr+'px';gcv.style.width=cv.style.width;gcv.style.height=cv.style.height;cx.imageSmoothingEnabled=false;
   offX=!G3&&BW<vw?Math.round((pw-BW*SC)/2)/dpr:0;offY=!G3&&BH<vh?Math.round((vh-BH)*SC/2)/dpr:0;fb=cx.createImageData(VW,VH);FD=fb.data;pc.style.width=pc.width*SC/dpr+'px';pc.style.height=pc.height*SC/dpr+'px';}
 addEventListener('resize',size);
@@ -72,21 +76,26 @@ addEventListener('resize',size);
 /* ---------- you (one of the game's own people) ---------- */
 const SPR_ME={};let sprReady=false;
 /* me.png: the four pictures and eight steps of each, made by mafia2-art/parkville/make_me.py */
+/* lamplight on a person: a little less strong than on the ground */
+const LM_=PLC.lamp?PLC.lamp.slice(0,3).map(v=>v+(1-v)*.4):[1.12,.95,.7];
 const me={x:15*16+8,y:16,z:15*16+8,dir:'front',hx:0,hz:1,walk:0,dx:0,dz:0,step:0,off:false,cv:pc,cx:pcx,im:null,spr:null,k:''};BODY.push(me);
 function meLoad(){sheet('me',(S,w,h)=>{Object.assign(SPR_ME,S);pc.width=w+(w&1);pc.height=h+1;me.im=pim=pcx.createImageData(pc.width,pc.height);me.spr=SPR_ME;sprReady=true;size();});}
 /* which of your four pictures shows, from where the camera is */
 function facing(p){p=p||me;const v=yaw.c*p.hx+yaw.s*p.hz,w=-yaw.s*p.hx+yaw.c*p.hz;return Math.abs(v)>Math.abs(w)+.02?(v<0?'left':'right'):(w<0?'back':'front');}
 function groundAt(x,z,py){x|=0;z|=0;let y=Math.min(MY-1,py+8);if(solidW(x,y,z)){while(y<MY-1&&solidW(x,y+1,z))y++;return y+1;}while(y>=0&&!solidW(x,y,z))y--;return y+1;}
-function tryMove(nx,nz){let g=0;for(const[a,b]of[[0,0],[-4,0],[4,0],[0,-2]]){g=Math.max(g,groundAt(nx+a,nz+b,me.y));}
+/* a bush or a tree is not a staircase: you never walk up onto leaves */
+const CLIMBNO=/bush|tree|pine|palm|hedge|fern|flower/i,leafAt=(x,y,z)=>{const m=M[W[ci((x|0)>>4,(y-1)>>4,(z|0)>>4)]];return m&&m.mat==='leaf'&&(TOWN||CLIMBNO.test(m.n));};
+function tryMove(nx,nz){let g=0,gx=0,gz=0;for(const[a,b]of[[0,0],[-4,0],[4,0],[0,-2]]){const q=groundAt(nx+a,nz+b,me.y);if(q>g){g=q;gx=nx+a;gz=nz+b;}}
+  if(g>me.y&&((g&15)>3||g-me.y>3)&&inG(gx>>4,0,gz>>4)&&leafAt(gx,g,gz))return false;
   if(g<=SEA||g-me.y>8||me.y-g>16||(!TRIP&&doorAt(nx|0,nz|0)&&!doorAt(me.x|0,me.z|0)))return false;for(const h of[10,18,26])for(const a of[-3,3])if(solidW((nx+a)|0,g+h,nz|0))return false;if(VEH.length&&vehSolid(nx,nz,g))return false;me.x=nx;me.z=nz;me.y=g;return true;}
 /* drawn on a little layer of its own, so it can glide between pixels while the camera does; still hidden pixel by pixel behind whatever is nearer */
 function drawPeople(t,rx,ry){const L=BODY.filter(p=>{let s=p.spr&&!p.off&&!(ROOM&&p!==me);if(s&&p!==me&&G3){const q=proj(p.x,p.y,p.z);s=q[0]>rx-30&&q[0]<rx+VW+30&&q[1]>ry-10&&q[1]<ry+VH+50;}p.cv.style.visibility=s?'':'hidden';return s;}).sort((a,b)=>toView(a.x,a.z)[1]-toView(b.x,b.z)[1]);L.forEach((p,i)=>{if(L.length>1&&p.zi!==i)p.cv.style.zIndex=p.zi=i;drawBody(p,t,rx,ry);});}
-function drawBody(p,t,rx,ry){const fc=facing(p),fr=p.fr&&p.spr[p.fr]?p.fr:p.walk?'walk_'+fc+'_'+(Math.floor(t/85)%8):fc,s=p.spr[fr]||p.spr[fc],PW=p.cv.width,PH=p.cv.height,P=proj(p.x,p.y,p.z),bob=0,VN=ROOM?[]:VEH.filter(v=>Math.hypot(v.x-p.x,v.z-p.z)<(v.car?70:110)),vk=VN.map(v=>v.x.toFixed(1)+v.z.toFixed(1)+v.a.toFixed(3)+v.m).join(),me=p,key=[fr,p.x.toFixed(1),p.y,p.z.toFixed(1),yaw.p,tilt.p,V3.ver,Ucur.T.toFixed(3),vk].join();
-  if(key!==p.k){p.k=key;const D=p.im.data,U=Ucur,ix=(PW-s.w)>>1,iy=PH-s.h-bob,so=(a,b)=>occl(me.x+a,me.y+b,me.z,U.L[0],U.L[1],U.L[2],200)||VN.length&&vehHides(VN,me.x+a,me.y+b,me.z,U.L[0],U.L[1],U.L[2])?1:0,sh=U.kd>.12&&so(-4,8)+so(4,8)+so(0,22)>1,tn=U.tone[sh?0:2],wl=U.kd<.9?lightAt(me.x,me.y+10,me.z+1,1,1,0):0,tx_=-yaw.s*tilt.k,tz=yaw.c*tilt.k,bx=Math.round(P[0]),by=Math.round(P[1]);D.fill(0);
+function drawBody(p,t,rx,ry){const fc=facing(p),fr=p.fr&&p.spr[p.fr]?p.fr:p.walk?'walk_'+fc+'_'+(Math.floor(t/(p===BODY[0]?68:85))%8):fc,s=p.spr[fr]||p.spr[fc],PW=p.cv.width,PH=p.cv.height,P=proj(p.x,p.y,p.z),bob=0,VN=ROOM?[]:VEH.filter(v=>Math.hypot(v.x-p.x,v.z-p.z)<(v.car?70:110)),vk=VN.map(v=>v.x.toFixed(1)+v.z.toFixed(1)+v.a.toFixed(3)+v.m).join(),me=p,key=[fr,p.x.toFixed(1),p.y,p.z.toFixed(1),yaw.p,tilt.p,tilt.s,V3.ver,Ucur.T.toFixed(3),vk].join();
+  if(key!==p.k){p.k=key;const D=p.im.data,U=Ucur,ix=(PW-s.w)>>1,iy=PH-s.h-bob,so=(a,b)=>occl(me.x+a,me.y+b,me.z,U.L[0],U.L[1],U.L[2],200)||VN.length&&vehHides(VN,me.x+a,me.y+b,me.z,U.L[0],U.L[1],U.L[2])?1:0,sh=U.kd>.12&&so(-4,8)+so(4,8)+so(0,22)>1,tn=sh?U.tone[0].map((v,i)=>v+(U.tone[2][i]-v)*(me.desk||me.soft?.8:.32)):U.tone[2],wl=U.kd<.9?lightAt(me.x,me.y+10,me.z+1,1,1,0):0,tx_=-yaw.s*tilt.k,tz=yaw.c*tilt.k,bx=Math.round(P[0]),by=Math.round(P[1]);D.fill(0);
     /* a pixel of you is hidden if any cube stands between it and the camera: then only a faint checker of it shows */
     for(let j=0;j<s.h;j++)for(let i=0;i<s.w;i++){const q=(j*s.w+i)<<2;if(s.d[q+3]<128)continue;const px=ix+i,py=iy+j;if(py<0)continue;const o=(py*PW+px)<<2,h=(s.h-1-j)/tilt.b+.6,r_=(px-(PW>>1))/tilt.s;
-      const X_=me.x+yaw.c*r_+tx_*2.5,Y_=me.y+h+2.5,Z_=me.z+yaw.s*r_+tz*2.5;if(occl(X_,Y_,Z_,tx_,1,tz,400)||VN.length&&vehHides(VN,X_,Y_,Z_,tx_,1,tz)){if((bx+px+by+py)&1){D[o]=26;D[o+1]=30;D[o+2]=74;D[o+3]=140;}continue;}
-      const r=s.d[q],g=s.d[q+1],b=s.d[q+2];let nr=r*U.night[0],ng=g*U.night[1],nb=b*U.night[2];if(wl>0){nr+=(r*1.12-nr)*wl;ng+=(g*.95-ng)*wl;nb+=(b*.7-nb)*wl;}
+      const X_=me.x+yaw.c*r_+tx_*2.5,Y_=me.y+h+2.5,Z_=me.z+yaw.s*r_+tz*2.5;if(occl(X_,Y_,Z_,tx_,1,tz,400)||VN.length&&vehHides(VN,X_,Y_,Z_,tx_,1,tz)){if(!me.desk&&(bx+px+by+py)&1){D[o]=24;D[o+1]=28;D[o+2]=72;D[o+3]=214;}continue;}
+      const r=s.d[q],g=s.d[q+1],b=s.d[q+2];let nr=r*U.night[0],ng=g*U.night[1],nb=b*U.night[2];if(wl>0){nr+=(r*LM_[0]-nr)*wl;ng+=(g*LM_[1]-ng)*wl;nb+=(b*LM_[2]-nb)*wl;}
       D[o]=nr+(r*tn[0]-nr)*U.kd;D[o+1]=ng+(g*tn[1]-ng)*U.kd;D[o+2]=nb+(b*tn[2]-nb)*U.kd;D[o+3]=255;}
     p.cx.putImageData(p.im,0,0);}
   /* standing in front of where the block goes: you turn see-through so the yellow square shows */
@@ -97,8 +106,8 @@ function drawPlayer(t,rx,ry){if(!sprReady)return;const s=SPR_ME[me.dir],PW=pc.wi
   const U=Ucur,sh=U.kd>.12&&occl(me.x,me.y+2,me.z,U.L[0],U.L[1],U.L[2],200),tn=U.tone[sh?0:2],wl=U.kd<.9?lightAt(me.x,me.y+10,me.z+1,1,1,0):0,ky=Math.round(me.z)+Math.round(me.y);
   for(let j=0;j<3;j++)for(let i=-6;i<=5;i++){if((j===0||j===2)&&(i<-4||i>3))continue;const bx=mx+i,by=yb-1+j;if(bx<0||by<0||bx>=BW||by>=BH)continue;const p=by*BW+bx;if(gF[p]!==0||Math.abs(gY[p]+1-Math.round(me.y))>1)continue;const fx=bx-camX,fy=by-camY;if(fx<0||fy<0||fx>=VW||fy>=VH)continue;const o=(fy*VW+fx)<<2;FD[o]*=.72;FD[o+1]*=.7;FD[o+2]*=.84;}
   for(let j=0;j<s.h;j++)for(let i=0;i<s.w;i++){const q=(j*s.w+i)<<2;if(s.d[q+3]<128)continue;const px=ix+i,py=iy+j;if(py<0)continue;const bx=x0+px,by=y0+py,o=(py*PW+px)<<2,hgt=s.h-1-j;
-    if(bx>=0&&by>=0&&bx<BW&&by<BH){const p=by*BW+bx;if(ky+hgt+3<gY[p]+gZ[p]){if((bx+by)&1){D[o]=26;D[o+1]=30;D[o+2]=74;D[o+3]=140;}continue;}}
-    const r=s.d[q],g=s.d[q+1],b=s.d[q+2];let nr=r*U.night[0],ng=g*U.night[1],nb=b*U.night[2];if(wl>0){nr+=(r*1.12-nr)*wl;ng+=(g*.95-ng)*wl;nb+=(b*.7-nb)*wl;}
+    if(bx>=0&&by>=0&&bx<BW&&by<BH){const p=by*BW+bx;if(ky+hgt+3<gY[p]+gZ[p]){if((bx+by)&1){D[o]=24;D[o+1]=28;D[o+2]=72;D[o+3]=214;}continue;}}
+    const r=s.d[q],g=s.d[q+1],b=s.d[q+2];let nr=r*U.night[0],ng=g*U.night[1],nb=b*U.night[2];if(wl>0){nr+=(r*LM_[0]-nr)*wl;ng+=(g*LM_[1]-ng)*wl;nb+=(b*LM_[2]-nb)*wl;}
     D[o]=nr+(r*tn[0]-nr)*U.kd;D[o+1]=ng+(g*tn[1]-ng)*U.kd;D[o+2]=nb+(b*tn[2]-nb)*U.kd;D[o+3]=255;}
   pcx.putImageData(pim,0,0);
   pc.style.transform=`translate3d(${offX+Math.round((me.x-(PW>>1)-rx)*SC)/dpr}px,${offY+Math.round((me.z-me.y+MY-PH-ry)*SC)/dpr}px,0)`;}
@@ -110,7 +119,7 @@ function drawPlayer(t,rx,ry){if(!sprReady)return;const s=SPR_ME[me.dir],PW=pc.wi
 const cam={x:{p:0,v:0},y:{p:0,v:0},mode:'follow',ax:0,ay:0,lx:0,ly:0,kick:{p:0,v:0},zs:1,rx:0,ry:0};
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 function spring(s,target,om,dt){const d=s.p-target,a=(s.v+om*d)*dt,e=Math.exp(-om*dt);s.p=target+(d+a)*e;s.v=(s.v-om*a)*e;}
-function camHome(){const v=proj(me.x,me.y,me.z);if(ROOM){const b=roomBounds(),fit=(a,c,n,p)=>c-a<=n?(a+c-n)/2:clamp(p,a-8,c+8-n);return[fit(b[0],b[1],vw,v[0]-vw/2),fit(b[2],b[3],vh*.96,v[1]-vh*.5)];}return[v[0]+cam.lx-vw/2,v[1]-12+cam.ly-vh*.45];}
+function camHome(){const v=proj(me.x,me.y,me.z);if(ROOM){const b=roomBounds(),fit=(a,c,n,p)=>c-a<=n*1.12?(a+c-n)/2:clamp(p,a-8,c+8-n);return[fit(b[0],b[1],vw,v[0]-vw/2),fit(b[2],b[3],vh*.96,v[1]-vh*.5)];}return[v[0]+cam.lx-vw/2,v[1]-12+cam.ly-vh*.45];}
 function camSnap(){const E=G3?camEdge():[0,Math.max(0,BW-VW),0,Math.max(0,BH-VH)],h=camHome();cam.x.p=clamp(h[0],E[0],E[1]);cam.y.p=clamp(h[1],E[2],E[3]);cam.x.v=cam.y.v=0;}
 const turned=()=>G3;
 /* how far the camera may go: the edges of the island's square of sea, as it lies from here (turned, the corners stick out further) */
@@ -120,17 +129,21 @@ function camEdge0(){const a=Math.abs(yaw.c),b=Math.abs(yaw.s),hx=tilt.s*(a*MX+b*
 /* turn the world about a spot on the screen: whatever is under your fingers stays under your fingers */
 function camYaw(n,ax,ay,e){const rx=cam.x.p+ax,ry=cam.y.p+ay,w=unproj(rx,ry,16);setView(n,e===undefined?tilt.p:e);const v=proj(w[0],16,w[1]),dx=v[0]-rx,dy=v[1]-ry;cam.x.p+=dx;cam.y.p+=dy;cam.ax+=dx;cam.ay+=dy;}
 let tiltDir=0;
+/* a finger is moving the camera right now */
+const LOOK={on:0};
+/* home again: his ask, "when moving the camera, it should go back to the default camera position when the person lets go or walks". Look round as long as you stand still; walk, and it glides back */
+function camBack(){if(!G3)return;if(yaw.t!==HOME.yaw){yaw.p=HOME.yaw-wrap(HOME.yaw-yaw.p);yaw.t=HOME.yaw;}tilt.t=HOME.tilt;}
 function tiltStep(dt){if(tiltDir)tilt.t=clamp(tilt.t+tiltDir*dt*.55,TILT_LO,TILT_HI);if(tilt.p===tilt.t)return;const s={p:tilt.p,v:tilt.v};spring(s,tilt.t,14,dt);tilt.v=s.v;let n=s.p;if(!tiltDir&&Math.abs(n-tilt.t)<.0015){n=tilt.t;tilt.v=0;tiltSave();}camYaw(yaw.p,vw/2,vh*.5,n);}
-/* let go near the everyday tilt and it settles on it. Your tilt is remembered on this phone */
-function tiltLet(){tiltDir=0;if(!FREE&&Math.abs(tilt.t-D_TILT)<.035)tilt.t=D_TILT;tiltSave();}
-function tiltSave(){if(!FREE&&!QS.get('test')&&!LAND&&!QS.get('town'))try{localStorage.setItem('m2_island_tilt4',tilt.t.toFixed(4));}catch(e){}}
+/* let go near the everyday tilt and it settles on it. */
+function tiltLet(){tiltDir=0;if(Math.abs(tilt.t-HOME.tilt)<.035)tilt.t=HOME.tilt;tiltSave();}
+function tiltSave(){}
 function yawStep(dt){if(!G3)return;tiltStep(dt);if(gest&&gest.rot)return;if(yaw.p===yaw.t)return;const s={p:yaw.p,v:yaw.v};spring(s,yaw.t,FREE?16:mode==='build'?11:8,dt);yaw.v=s.v;let n=s.p;if(Math.abs(n-yaw.t)<.0015&&Math.abs(yaw.v)<.02){n=yaw.t;yaw.v=0;}camYaw(n,vw/2,vh*.46);}
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 /* let go: it carries on a touch, and settles square if it is nearly square */
-function yawLet(v){let n=yaw.p+clamp(v||0,-3,3)*.12;const H=Math.PI/2,q=Math.round(n/H)*H,d=D_YAW+Math.round((n-D_YAW)/H)*H;if(FREE);else if(Math.abs(n-d)<.13)n=d;else if(Math.abs(n-q)<.13)n=q;yaw.v=v||0;yaw.t=n;}
+function yawLet(v){let n=yaw.p+clamp(v||0,-3,3)*.12;const H=Math.PI/2,q=Math.round(n/H)*H,d=HOME.yaw+Math.round((n-HOME.yaw)/H)*H;if(Math.abs(n-d)<.13)n=d;else if(Math.abs(n-q)<.13)n=q;yaw.v=v||0;yaw.t=n;}
 function camStep(dt){zoomStep(dt);yawStep(dt);const E=camEdge(),mx=E[1],my=E[3];let tx,ty,om;
   const k=1-Math.exp(-dt*3);const drv=DRV||CUT&&CUT.look;cam.lx+=((drv?clamp(me.vx*.42,-vw*.2,vw*.2):me.walk?me.dx*20:0)-cam.lx)*k;cam.ly+=((drv?clamp(me.vz*.3,-vh*.12,vh*.12):me.walk?me.dz*14:0)-cam.ly)*k;
-  if(cam.mode==='follow'){const h=camHome();tx=h[0];ty=h[1];om=7.5;}else{tx=cam.ax=clamp(cam.ax,E[0],mx);ty=cam.ay=clamp(cam.ay,E[2],my);om=cam.mode==='free'?26:5;}
+  if(cam.mode==='follow'){const h=camHome();tx=h[0];ty=h[1];om=7.5;}else{if(mode==='play'&&!ROOM&&!TRIP&&!DRV){/* never further than you can still find yourself */const h=camHome();cam.ax=clamp(cam.ax,h[0]-vw*.8,h[0]+vw*.8);cam.ay=clamp(cam.ay,h[1]-vh*.7,h[1]+vh*.7);}tx=cam.ax=clamp(cam.ax,E[0],mx);ty=cam.ay=clamp(cam.ay,E[2],my);om=cam.mode==='free'?26:5;}
   spring(cam.x,clamp(tx,E[0],mx),om,dt);spring(cam.y,clamp(ty,E[2],my),om,dt);
   const K=cam.kick;K.v+=(-480*K.p-24*K.v)*dt;K.p+=K.v*dt;
   const sh_=cam.sh>0?cam.sh*cam.sh*5:0;const rx=turned()?cam.x.p+(Math.random()-.5)*sh_:clamp(cam.x.p,0,Math.max(0,mx)),ry=turned()?cam.y.p+K.p+(Math.random()-.5)*sh_:clamp(cam.y.p+K.p,0,my);camX=Math.floor(rx);camY=Math.floor(ry);cam.rx=rx;cam.ry=ry;
@@ -143,7 +156,7 @@ function camFree(dx,dy){if(cam.mode!=='free'){cam.ax=cam.x.p;cam.ay=cam.y.p;cam.
    So going in, the old picture grows first and the new size takes over at the end; going out, the new size comes at once and settles back from too big. zt = the size it is on its way to */
 function zoomTo(sc){const old=SC,cxw=cam.x.p+vw/2,cyw=cam.y.p+vh/2,axw=cam.ax+vw/2,ayw=cam.ay+vh/2;zoom=sc-SC0;size();if(SC===old)return;cam.x.p=cxw-vw/2;cam.y.p=cyw-vh/2;cam.ax=axw-vw/2;cam.ay=ayw-vh/2;cam.zs*=old/SC;}
 const zoomAt=()=>(cam.zt||SC)-SC0;   /* where the zoom is, or is going */
-function setZoom(d){const was=cam.zt||SC,to=Math.max(FREE?1:2,Math.min(SC0+(FREE?5:2),was+d));if(to===was)return;sfx('turn');if(to<SC)zoomTo(to);cam.zt=to===SC?0:to;}
+function setZoom(d){const was=cam.zt||SC,to=Math.max(zLo(),Math.min(zHi(),was+d));if(to===was)return;sfx('turn');if(to<SC)zoomTo(to);cam.zt=to===SC?0:to;}
 function zoomStep(dt){const go_=cam.zt?cam.zt/SC:1;if(cam.zs===1&&go_===1)return;cam.zs+=(go_-cam.zs)*(1-Math.exp(-dt*13));if(Math.abs(cam.zs-go_)<.006*go_){if(cam.zt){zoomTo(cam.zt);cam.zt=0;}cam.zs=1;}view.style.transform=cam.zs===1?'':`scale(${cam.zs})`;}
 
 /* ---------- sound: all made on the spot, no files ----------
@@ -220,7 +233,9 @@ function applyOp(o,to,snd){landAll();const inv=[],cells=[];for(let k=o.length-1;
 function doUndo(){const o=undo.pop();if(!o)return sfx('bad');applyOp(o,redo,'undo');}
 function doRedo(){const o=redo.pop();if(!o)return sfx('bad');applyOp(o,undo,'redo');}
 function turn(){const it=ITEMS[cur];if(it.ids.length<2&&!it.bigs)return sfx('bad');if(!manual&&ghost&&ghost.r!==undefined)rot=ghost.r;manual=true;rot=(rot+1)%(it.bigs?4:it.ids.length);sfx('turn');if(ghost)ghost.r=rot;drawBar();}
-function setTool(k){tool=k;document.getElementById('tBuild').classList.toggle('on',k==='build');document.getElementById('tBreak').classList.toggle('on',k==='break');ghost=null;}
+function setTool(k){tool=k;document.getElementById('tBuild').classList.toggle('on',k==='build');document.getElementById('tBreak').classList.toggle('on',k==='break');ghost=null;turnable();}
+/* the turn button is only there for things that turn */
+const turnable=()=>{const it=ITEMS[cur];document.getElementById('tTurn').style.visibility=tool==='build'&&(it.bigs||it.ids.length>1&&!it.vars)?'':'hidden';};
 function select(i,quiet){cur=i;rot=0;manual=false;if(ITEMS[i].also!==cat)cat=ITEMS[i].cat;if(ROOM){roomShow();V3.touch(false);}setTool('build');drawTabs();drawBar(true);if(!quiet)sfx('tab');}
 /* press and hold on a block: that block becomes your brush */
 function eyedrop(ev){const k=pick(ev);if(!k||!k.hit)return false;const wn=covAt(k.hit.x,k.hit.y,k.hit.z,sideOf(k.a,k.s));if(wn){const j=ITEMS.findIndex(q=>q.skin===wn);if(j>=0){select(j,true);sfx('pick');buzz(12);return true;}}const id=W[ci(k.hit.x,k.hit.y,k.hit.z)],i=id?ITEM_OF[baseOf(id)]:-1;if(i<0)return false;select(i,true);
@@ -240,8 +255,10 @@ function startPaint(){const s=stroke,k=s.k0;if(!k||(s.tool==='break'&&!k.hit)){s
   if(s.tool!=='break'){const it=ITEMS[cur],w=it.skin||(it.floor&&ROOM)?coat(it,k):null,u=!w&&(it.win||it.door)?cutIn(it,k):null;if(it.skin&&!w||it.floor&&ROOM&&!w){s.done=true;return;}
     if(w||u){const q=w||u,a=w&&w.s===4?1:k.a,S=w&&w.s===4?1:k.s;if(w)s.coat=w.s;else s.cut=1;s.plane={a,c:q['xyz'[a]],v:(q['xyz'[a]]+(S>0?1:0))*16};s.paint=true;s.last=q;strokeCell(q);ghost=null;if(it.door)s.done=true;return;}}
   const c=s.tool==='break'?k.hit:k.tg;s.plane={a:k.a,c:c['xyz'[k.a]],v:(c['xyz'[k.a]]+((k.s>0)===(s.tool==='break')?1:0))*16};s.paint=true;s.last=c;strokeCell(c);ghost=null;}
+/* it cannot go there: it shows red for a moment */
+function nope(g){sfx('bad');buzz([6,40,6]);const it=ITEMS[cur];if(!g||g.coat||g.cut)return;for(const l of sprFor(it,g.x,g.y,g.z,g.r||0).L)flashes.push({S:null,L:[l.slice(0,4)],ox:0,oy:0,oz:0,a:.8,no:1});if(typeof LOT!=='undefined'&&LOT&&!mine(g.x,g.z))lotGlow();}
 function endStroke(commit){const s=stroke;if(!s)return;clearTimeout(s.hold);stroke=null;edge=null;
-  if(commit&&!s.paint&&!s.done&&ghost){const g=ghost;if(s.tool==='break'){if(doBreak(g.x,g.y,g.z,s.op))s.end=g;}else if(g.coat){const it=ITEMS[cur];if(doCoat(it,coatFill(it,{x:g.x,y:g.y,z:g.z,s:sideOf(g.a,g.s)}),s.op))s.end=g;else sfx('bad');}else if(g.cut?doCut(ITEMS[cur],g.x,g.y,g.z,s.op):doPlace(g.x,g.y,g.z,s.op,g.r))s.end=g;else sfx('bad');}
+  if(commit&&!s.paint&&!s.done&&ghost){const g=ghost;if(s.tool==='break'){if(doBreak(g.x,g.y,g.z,s.op))s.end=g;}else if(g.coat){const it=ITEMS[cur];if(doCoat(it,coatFill(it,{x:g.x,y:g.y,z:g.z,s:sideOf(g.a,g.s)}),s.op))s.end=g;else nope(g);}else if(g.cut?doCut(ITEMS[cur],g.x,g.y,g.z,s.op):doPlace(g.x,g.y,g.z,s.op,g.r))s.end=g;else nope(g);}
   ghost=null;if(s.op.length){undo.push(s.op);if(undo.length>80)undo.shift();redo.length=0;}
   if(s.end)camBuild(s.end.x,s.end.y,s.end.z);}
 function dropStroke(){const s=stroke;if(!s)return;clearTimeout(s.hold);stroke=null;edge=null;ghost=null;if(s.op.length){landAll();const cells=[];for(let k=s.op.length-1;k>=0;k--){const[i,id,ob,cv]=s.op[k];W[i]=id;OBJ[i]=ob;cv?COV.set(i,cv):COV.delete(i);cells.push(i);}refresh(cells);}}
@@ -270,11 +287,12 @@ function pointerEnd(e,commit){ptr.delete(e.pointerId);if(gest){const g=gest;if(g
 cv.addEventListener('pointerup',e=>pointerEnd(e,true));cv.addEventListener('pointercancel',e=>pointerEnd(e,false));
 cv.addEventListener('pointerleave',()=>{if(!stroke)ghost=null;});cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('wheel',e=>{e.preventDefault();audio();if(!cv._wz||performance.now()-cv._wz>180){cv._wz=performance.now();setZoom(e.deltaY<0?1:-1);}},{passive:false});
-const keys={};addEventListener('keydown',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=1;if(e.repeat)return;if(k==='b'){mode==='build'?exitBuild():enterBuild();}if(mode!=='build')return;if(k==='Escape')exitBuild();if((k===','||k==='.')&&G3)yaw.t=D_YAW+Math.round((yaw.t-D_YAW)/(Math.PI/4)+(k===','?1:-1))*Math.PI/4;if(k==='r')turn();if(k==='z')doUndo();if(k==='y')doRedo();if(k==='q'&&lastEv)eyedrop(lastEv);if(k==='1')setTool('build');if(k==='2')setTool('break');});
+const keys={};addEventListener('keydown',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=1;if(e.repeat)return;if(k==='b'){mode==='build'?exitBuild():enterBuild();}if(mode!=='build')return;if(k==='Escape')exitBuild();if((k===','||k==='.')&&G3)yaw.t=HOME.yaw+Math.round((yaw.t-HOME.yaw)/(Math.PI/4)+(k===','?1:-1))*Math.PI/4;if(k==='r')turn();if(k==='z')doUndo();if(k==='y')doRedo();if(k==='q'&&lastEv)eyedrop(lastEv);if(k==='1')setTool('build');if(k==='2')setTool('break');});
+{const off=()=>{for(const k in keys)keys[k]=0;if(joy.on){joy.on=0;joy.x=joy.y=0;nub.style.transform='';}};addEventListener('blur',off);document.addEventListener('visibilitychange',()=>{if(document.hidden)off();});}
 addEventListener('keyup',e=>{keys[e.key.length===1?e.key.toLowerCase():e.key]=0;});
 const joy={x:0,y:0},joyEl=document.getElementById('joy'),nub=document.getElementById('nub');
 function joyMove(e){const r=joyEl.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/34,y=(e.clientY-r.top-r.height/2)/34;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l;}joy.x=x;joy.y=y;nub.style.transform=`translate(${x*28}px,${y*28}px)`;}
-joyEl.addEventListener('pointerdown',e=>{audio();joyEl.setPointerCapture(e.pointerId);joy.on=1;joyMove(e);});joyEl.addEventListener('pointermove',e=>{if(joy.on)joyMove(e);});
+joyEl.addEventListener('pointerdown',e=>{audio();joyEl.setPointerCapture(e.pointerId);joy.on=1;joyMove(e);});joyEl.addEventListener('pointermove',e=>{/* still held from the place you came from */if(!joy.on&&e.buttons&1&&!TALK&&mode==='play'){try{joyEl.setPointerCapture(e.pointerId);}catch(x){}joy.on=1;}if(joy.on)joyMove(e);});
 for(const k of['pointerup','pointercancel'])joyEl.addEventListener(k,()=>{joy.on=0;joy.x=joy.y=0;nub.style.transform='';});
 
 /* ---------- in and out of build mode ----------
@@ -282,20 +300,28 @@ for(const k of['pointerup','pointercancel'])joyEl.addEventListener(k,()=>{joy.on
 function enterBuild(){if(mode==='build'||TRIP||DRV||CUT||TALK)return;mode='build';document.body.classList.add('building');ghost=null;cam.ax=cam.x.p;cam.ay=cam.y.p;cam.mode='build';me.walk=false;joy.on=0;joy.x=joy.y=0;nub.style.transform='';size();drawTabs();drawBar(true);sfx('redo');buzz(8);
   if(ROOM){roomShow();V3.touch(false);fitRoom();}else cam.ay=Math.max(cam.ay,proj(me.x,me.y,me.z)[1]-vh*.62);}
 function exitBuild(){if(mode!=='build')return;endStroke(false);landAll();mode='play';document.body.classList.remove('building');ghost=null;gest=null;ptr.clear();
-  tiltDir=0;if(G3&&!FREE){yaw.v=0;const n=wrap(yaw.p-D_YAW)+D_YAW;if(n!==yaw.p)camYaw(n,vw/2,vh/2);yaw.t=D_YAW;}
+  tiltDir=0;camBack();
   /* if you were built into a wall, you pop up on top of it */
-  if(ROOM){unstick();roomShow();V3.touch(false);}let y=Math.round(me.y);while(!ROOM&&y<MY-1&&(solidW(me.x|0,y,me.z|0)||solidW(me.x|0,y+10,me.z|0)))y++;me.y=y;
-  size();cam.mode=FREE&&!ROOM?'free':'follow';if(ROOM)fitRoom();if(saveT)saveNow();sfx('undo');buzz(8);}
+  if(ROOM){unstick();roomShow();V3.touch(false);}let y=Math.round(me.y);while(!ROOM&&y<MY-1&&(solidW(me.x|0,y,me.z|0)||solidW(me.x|0,y+10,me.z|0)))y++;
+  if(!ROOM&&y-me.y>16){let b=null,bd=1e9;for(let z=-6;z<7;z++)for(let x=-6;x<7;x++){const X=((me.x>>4)+x)*16+8,Z=((me.z>>4)+z)*16+8;if(!inG(X>>4,0,Z>>4))continue;const g=groundAt(X,Z,16),d=x*x+z*z;if(d<bd&&g>SEA&&Math.abs(g-me.y)<9&&!solidW(X,g+10,Z)&&!solidW(X,g+24,Z)){bd=d;b=[X,Z,g];}}if(b){me.x=b[0];me.z=b[1];y=b[2];}}me.y=y;
+  size();cam.mode='follow';if(ROOM)fitRoom();if(saveT)saveNow();sfx('undo');buzz(8);}
+
+/* never stuck: pushing and going nowhere for half a second, with no way out on any side, puts you on the nearest spot you can walk from.
+   A gap you can get into but not out of counts too: from there you can only reach a handful of spots (never on your own land: a small room you built is yours) */
+function bigHere(x,z,y){const o=[me.x,me.y,me.z],K=new Set([x+','+y+','+z]),Q=[[x,y,z]];for(let i=0;i<Q.length&&Q.length<90;i++){const q=Q[i];for(const[a,b]of[[4,0],[-4,0],[0,4],[0,-4]]){me.x=q[0];me.y=q[1];me.z=q[2];if(!tryMove(q[0]+a/2,q[2]+b/2)||!tryMove(q[0]+a,q[2]+b))continue;const k=me.x+','+me.y+','+me.z;if(!K.has(k)){K.add(k);Q.push([me.x,me.y,me.z]);}}}[me.x,me.y,me.z]=o;return Q.length>=90;}
+function waysOut(x,z,y){const o=[me.x,me.y,me.z];let n=0;for(let k=0;k<8;k++){me.x=x;me.y=y;me.z=z;if(tryMove(x+Math.cos(k*Math.PI/4)*2.5,z+Math.sin(k*Math.PI/4)*2.5))n++;}[me.x,me.y,me.z]=o;return n;}
+const wedged=()=>!waysOut(me.x,me.z,me.y)||TOWN&&!bigHere(me.x,me.z,me.y);
+function freeMe(){for(let r=3;r<120;r+=3)for(let k=0;k<24;k++){const x=Math.round(me.x+Math.cos(k*Math.PI/12)*r),z=Math.round(me.z+Math.sin(k*Math.PI/12)*r);if(x<2||z<2||x>MX-3||z>MZ-3)continue;const y=groundAt(x,z,me.y);if(y<=SEA||y-me.y>14||solidW(x,y+10,z)||solidW(x,y+22,z)||waysOut(x,z,y)<5||TOWN&&!bigHere(x,z,y))continue;me.x=x;me.z=z;me.y=y;return true;}return false;}
 
 /* ---------- every frame ---------- */
 function frame(t){const dt=Math.max(0,Math.min(.05,(t-(frame.t||t))/1000));frame.t=t;
   if(auto){T=(T+dt/90)%1;timeEl.value=Math.round(T*1000);clock();if(!job)relight();}
   if(mode==='build'){const kx=(keys.d||keys.ArrowRight?1:0)-(keys.a||keys.ArrowLeft?1:0),ky=(keys.s||keys.ArrowDown?1:0)-(keys.w||keys.ArrowUp?1:0);if(kx||ky)camFree(-kx*150*dt,-ky*150*dt);}
-  let jx=joy.x+(keys.d||keys.ArrowRight?1:0)-(keys.a||keys.ArrowLeft?1:0),jz=joy.y+(keys.s||keys.ArrowDown?1:0)-(keys.w||keys.ArrowUp?1:0);if(mode==='build'||TRIP)jx=jz=0;{const l=Math.hypot(jx,jz),q=l>1?1/l:1,a=(yaw.c*jx-yaw.s*jz)*q,b=(yaw.s*jx+yaw.c*jz)*q;if(actorsStep(dt,a,b))jx=jz=0;}const jl=Math.hypot(jx,jz),was=me.walk&&!TRIP;if(!TRIP)me.walk=jl>.15;
-  if(me.walk&&!TRIP){if(jl>1){jx/=jl;jz/=jl;}me.dx=jx;me.dz=jz;me.dir=Math.abs(jx)>Math.abs(jz)?(jx<0?'left':'right'):(jz<0?'back':'front');
+  let jx=joy.x+(keys.d||keys.ArrowRight?1:0)-(keys.a||keys.ArrowLeft?1:0),jz=joy.y+(keys.s||keys.ArrowDown?1:0)-(keys.w||keys.ArrowUp?1:0);if(mode==='build'||TRIP)jx=jz=0;{const l=Math.hypot(jx,jz),q=l>1?1/l:1,a=(yaw.c*jx-yaw.s*jz)*q,b=(yaw.s*jx+yaw.c*jz)*q;if(actorsStep(dt,a,b))jx=jz=0;}const jl=Math.hypot(jx,jz),was=me.walk&&!TRIP&&!CUT;/* a scene that walks you itself (the bus, coming into a place) is left alone: on a fast screen its steps are under half a pixel, and rounding them here put you back where you were, for ever */if(!TRIP&&!CUT)me.walk=jl>.15;
+  if(me.walk&&!TRIP&&!CUT){if(jl>1){jx/=jl;jz/=jl;}me.dx=jx;me.dz=jz;me.dir=Math.abs(jx)>Math.abs(jz)?(jx<0?'left':'right'):(jz<0?'back':'front');
     /* up on the stick is up on the screen, whichever way the island is turned */
-    {const a=yaw.c*jx-yaw.s*jz,b=yaw.s*jx+yaw.c*jz;jx=me.hx=a;jz=me.hz=b;}const sp=62*dt;if(!tryDoor(jx,jz)&&!tryMove(me.x+jx*sp,me.z+jz*sp)){if(!tryMove(me.x+jx*sp,me.z))tryMove(me.x,me.z+jz*sp);}
-    cam.mode='follow';/* a step is heard as often as in the game */if((me.fs=(me.fs||0)+dt)>=.42){me.fs=0;sfx('step');}me.step-=dt;if(me.step<=0){me.step=.27;parts.push({x:me.x-jx*3,y:me.y+1,z:me.z-jz*2+1,vx:-jx*10+(Math.random()-.5)*10,vy:10,vz:-jz*8,drag:4,l:.24,f:.14,c:[230,222,200],s:1,bias:8});}}
+    {const a=yaw.c*jx-yaw.s*jz,b=yaw.s*jx+yaw.c*jz;jx=me.hx=a;jz=me.hz=b;}const sp=78*dt;if(!tryDoor(jx,jz)&&!tryMove(me.x+jx*sp,me.z+jz*sp)&&!tryMove(me.x+jx*sp,me.z)&&!tryMove(me.x,me.z+jz*sp)){if((me.wd=(me.wd||0)+dt)>.5){me.wd=0;if(wedged())freeMe();}}else me.wd=0;
+    if(!LOOK.on){cam.mode='follow';camBack();}/* a step is heard as often as in the game */if((me.fs=(me.fs||0)+dt)>=.34){me.fs=0;sfx('step');}me.step-=dt;if(me.step<=0){me.step=.27;parts.push({x:me.x-jx*3,y:me.y+1,z:me.z-jz*2+1,vx:-jx*10+(Math.random()-.5)*10,vy:10,vz:-jz*8,drag:4,l:.24,f:.14,c:[230,222,200],s:1,bias:8});}}
   else if(was){me.x=Math.round(me.x);me.z=Math.round(me.z);}
   stepFalls(dt);runJob(5);roomStep(dt);
   /* painting with your finger near the edge of the screen: the camera slides that way and the row carries on */
@@ -303,7 +329,7 @@ function frame(t){const dt=Math.max(0,Math.min(.05,(t-(frame.t||t))/1000));frame
   camStep(dt);const tn=turned();if(tn!==frame.tn){frame.tn=tn;document.body.classList.toggle('turned',tn);}
   if(tn){tones();emitters(dt,t);drawParts(dt,1);const O=[];let mark=null;
     for(const f of falls){const h=Math.round(13*(1-f.t*f.t));for(const l of f.L)O.push([l[0],l[1]+h,l[2],l[3],0,1]);}
-    for(let i=flashes.length-1;i>=0;i--){const f=flashes[i];for(const l of f.L)O.push([...l,1,f.a]);f.a-=dt*6;if(f.a<=0)flashes.splice(i,1);}
+    for(let i=flashes.length-1;i>=0;i--){const f=flashes[i];for(const l of f.L)O.push([...l,f.no?3:1,f.a]);f.a-=dt*(f.no?2.2:6);if(f.a<=0)flashes.splice(i,1);}
     if(ghost){const g=ghost;if(g.brk){const id=at(g.x,g.y,g.z);if(id)O.push([g.x*16,g.y*16,g.z*16,id,3,.42+.16*Math.sin(t*.009)]);}
       else if(g.coat||g.cut){const a=g.a,c=[g.x,g.y,g.z][a]*16;mark=[g.x,g.y,g.z,a,g.s<0?c:c+16,1];if(g.coat)for(const l of coatSee(ITEMS[cur],g))O.push([...l,2,.5+.12*Math.sin(t*.006)]);else for(const l of sprFor(ITEMS[cur],g.x,g.y,g.z,0).L)O.push([...l,2,.62+.12*Math.sin(t*.006)]);}
       else{const it=ITEMS[cur],sp=sprFor(it,g.x,g.y,g.z,g.r),h=2+Math.round(1.5+1.5*Math.sin(t*.006));{const a=g.a===undefined?1:g.a,c=[g.x,g.y,g.z][a]*16;mark=[g.x,g.y,g.z,a,g.s<0?c+16:a===1?Math.max(c,SEA):c,g.ok];}for(const l of sp.L)O.push([l[0],l[1]+h,l[2],l[3],g.ok?2:3,g.ok?.66:.6]);}}
@@ -323,5 +349,5 @@ function frame(t){const dt=Math.max(0,Math.min(.05,(t-(frame.t||t))/1000));frame
 
 /* ---------- go ---------- (ui.js calls this once the buttons are there) */
 function start(){const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);TD=new Uint8Array(TXN.length<<14);for(let i=0;i<TXN.length;i++)TD.set(x.getImageData(i%8*64,(i>>3)*64,64,64).data,i<<14);go();};im.onerror=()=>go();if(QS.get('town')){const g=go;go=()=>loadTown(g);}im.src='island/tex.png?t='+Date.now();}
-function go(){meLoad();if(QS.get('town'))buildTown();else if(PARK){document.body.classList.add('land');buildPark();}else if(LAND){document.body.classList.add('land');buildHouse();}else if(!load())build();findLights();landField();G3=!QS.get('flat')&&V3.init();if(G3){let e=0;try{e=+localStorage.getItem('m2_island_tilt4');}catch(x){}setView(D_YAW,QS.get('test')||LAND||!e?D_TILT:clamp(e,TILT_LO,TILT_HI));yaw.t=yaw.p;tilt.t=tilt.p;}else{gRect(0,0,BW,BH);shadeRect(0,0,BW,BH,Ucur,lit);}size();camSnap();clock();drawTabs();requestAnimationFrame(frame);}
+function go(){meLoad();if(QS.get('town'))buildTown();else if(PARK){document.body.classList.add('land');buildPark();}else if(LAND){document.body.classList.add('land');buildHouse();}else if(!load())build();findLights();landField();G3=!QS.get('flat')&&V3.init();if(G3){setView(HOME.yaw,HOME.tilt);yaw.t=yaw.p;tilt.t=tilt.p;}else{gRect(0,0,BW,BH);shadeRect(0,0,BW,BH,Ucur,lit);}size();camSnap();clock();drawTabs();requestAnimationFrame(frame);}
 window.TEST={get ROOM(){return ROOM;},get TRIP(){return TRIP;},COV,yaw,tilt,proj,unproj,enterBuild,exitBuild,saveNow,V3,W,M,ID,ITEMS,me,cam,place,refresh,ci,uni,parts,falls,doPlace,doBreak,select,setTool,landAll,undo,redo,doUndo,doRedo,setZoom,setT:v=>{T=v;timeEl.value=v*1000;clock();relight();},get mode(){return mode;},get job(){return job;},get ghost(){return ghost;},get SC(){return SC;}};

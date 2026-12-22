@@ -22,7 +22,7 @@ const NEW_=(h,f=0)=>{const i=K_(h,f);VPAL.forEach((r,j)=>{if(j<JROW)r[i]=ACOL[i]
 const BARE=NEW_(0x9aa0ac),BARD=NEW_(0x5c6070),CRK=NEW_(0xdfeef6),DEADL=NEW_(0x3a3640);
 {const g=go;go=()=>{const avg=l=>{let r=0,q=0,b=0;for(let i=0;i<4096;i++){const o=(l<<12|i)<<2;r+=TD[o];q+=TD[o+1];b+=TD[o+2];}return[r/4096|0,q/4096|0,b/4096|0];};
   PAL.forEach((c,i)=>{if(!i)return;const l=TX[i],k=l&&TD?avg(l-1):c,f=c[3]&F_EM?7:c[3]&F_CO?7:c[3]&F_GL?2:0;VPAL[JROW][i]=[k[0],k[1],k[2],f];VPAL[JOFF][i]=c[3]&F_EM?[86,78,96,0]:[k[0],k[1],k[2],f===7?0:f];});g();};}
-const colNow=(id,i)=>{const m=M[id],c=m.c[i];if(m.n[i]!==15)return c;const q=PAL2[c];let b=1,bd=1e9;for(let k=1;k<PAL.length;k++){const p=PAL[k],d=Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1])+Math.abs(p[2]-q[2]);if(d<bd){bd=d;b=k;}}return b;};
+const colNow=(id,i)=>{const m=M[id],c=m.c[i];if(!inBox(m.n[i]))return c;const q=pal2At(m.n[i],c);let b=1,bd=1e9;for(let k=1;k<PAL.length;k++){const p=PAL[k],d=Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1])+Math.abs(p[2]-q[2]);if(d<bd){bd=d;b=k;}}return b;};
 /* cells of the world -> one shape that can fly about. cut: [which, of how many] slices along its long side */
 const JV=new Map();
 function shapeFrom(key,cells,cut){if(JV.has(key))return JV.get(key);const P_=[];let a=[1e9,1e9,1e9],b=[-1e9,-1e9,-1e9];const all=[];

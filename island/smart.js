@@ -27,20 +27,25 @@ const roofCol=(S,n,x,z)=>{if(TX[S.m[0]])return[S.m[0],8|n];const q=S.t(n===1?z:n
 /* the end of a roof: the wall under it carries on up, with a painted edge board right under the shingles */
 const gmCol=(gm,x,y,z)=>gm<0?X_DARK:WALLS[gm].tex(x,y,z),edgeBoard=(gm,k)=>gm<0?TIMD:WALLS[gm].fr[k];
 function gmFind(x,y,z,r){const of=(X,Y,Z)=>{const id=at(X,Y,Z);if(!id)return-1;const m=M[id];return m.wall!==undefined?m.wall:m.wm!==undefined?m.wm:m.gm!==undefined?m.gm:-1;};let g=of(x,y-1,z);if(g<0&&r<4)g=of(x+HD[r][0],y,z+HD[r][1]);return g;}
+/* and it wears the paint of that wall too, on every side. Chris: "if a block gets painted or changed thats supposed to be the material connecting to the roof, it should change that
+   connection material to the roof also" */
+const NO4=[0,0,0,0];
+function gmSkin(x,y,z,r){const of=(X,Y,Z)=>{const id=at(X,Y,Z);if(!id)return null;const m=M[id];if(m.wall!==undefined||m.wm!==undefined){const c=COV.get(ci(X,Y,Z));return c?c.slice(0,4):NO4;}return m.gm!==undefined?m.gs||NO4:null;};return of(x,y-1,z)||(r<4&&of(x+HD[r][0],y,z+HD[r][1]))||NO4;}
+const gmPaint=(gm,g,X,Y,Z)=>{const s=X===0&&g[0]||X===15&&g[1]||Z===0&&g[2]||Z===15&&g[3];return s?skinAt(s,X===0&&g[0]||X===15&&g[1]?Z:X,Y,0):gmCol(gm,X,Y,Z);};
 KIND[0]=0;
 SHAPER[30]=(x,y,z,b)=>{const m=M[b],S=m.rs,r=m.rr;if(r===6)return b;
   if(m.fam==='p')return porchShape(x,y,z,b,r);
-  const gm=gmFind(x,y,z,r);let h,k,cap=null;
+  const gm=gmFind(x,y,z,r),gs=gmSkin(x,y,z,r);let h,k,cap=null;
   if(r>=4){const a=ridgeArms(x,y,z,r);h=armH(a);k='a'+a;cap=(X,Z,H)=>H>=6;}
   else{const j=joint(x,y,z,'r',r),A=HF[r];if(!j){h=A;k='s'+r;}else if(j.m==='k'){h=(X,Z)=>Math.max(A(X,Z),7.5-Math.abs((r&1?Z:X)-7.5));k='k'+r;}
     else{const B2=HF[j.r],o=j.m==='o';h=o?(X,Z)=>Math.min(A(X,Z),B2(X,Z)):(X,Z)=>Math.max(A(X,Z),B2(X,Z));k=j.m+r+j.r;if(o)cap=(X,Z)=>Math.abs(A(X,Z)-B2(X,Z))<1.1;}}
-  return derive('R'+b+k+'g'+gm,b,(X,Y,Z)=>{const H=Math.floor(h(X,Z)+.01);if(Y>H)return 0;if(Y<H-3)return Y===H-4?edgeBoard(gm,0):Y===H-5?edgeBoard(gm,1):gmCol(gm,X,Y,Z);const n=slopeN(h,X,Z);return cap&&Y>=H-1&&cap(X,Z,H)?[S.m[3],n]:roofCol(S,n,X,Z);},{hf:h,sk:k,gm,strt:k[0]==='s'||k==='a12'||k==='a3'});};
+  return derive('R'+b+k+'g'+gm+(gs===NO4?'':'|'+gs),b,(X,Y,Z)=>{const H=Math.floor(h(X,Z)+.01);if(Y>H)return 0;if(Y<H-3)return Y===H-4?edgeBoard(gm,0):Y===H-5?edgeBoard(gm,1):gmPaint(gm,gs,X,Y,Z);const n=slopeN(h,X,Z);return cap&&Y>=H-1&&cap(X,Z,H)?[S.m[3],n]:roofCol(S,n,X,Z);},{hf:h,sk:k,gm,gs,strt:k[0]==='s'||k==='a12'||k==='a3'});};
 /* porch roofs lie flatter, are open underneath and have a gutter. In a corner with a proper roof the two run into each other */
 const pH=u=>15-(u*7/15|0);
 function porchShape(x,y,z,b,r){const S=M[b].rs,j=joint(x,y,z,'p',r),A=HF[r];let U=(X,Z)=>15-A(X,Z),k='s'+r,big=null;
   if(j&&j.m!=='k'){const B2=HF[j.r];k=j.m+r+j.r+j.f;if(j.f==='r'&&j.m==='i')big=B2;else U=j.m==='o'?(X,Z)=>15-Math.min(A(X,Z),B2(X,Z)):(X,Z)=>15-Math.max(A(X,Z),B2(X,Z));}
-  const h=(X,Z)=>pH(U(X,Z)),gm=big?gmFind(x,y,z,j.r):-1;
-  return derive('P'+b+k+'g'+gm,b,(X,Y,Z)=>{const u=U(X,Z),H=h(X,Z);if(big){const G=big(X,Z);if(Y<=G)return Y<G-3?gmCol(gm,X,Y,Z):roofCol(S,slopeN(big,X,Z),X,Z);if(G>H)return 0;}
+  const h=(X,Z)=>pH(U(X,Z)),gm=big?gmFind(x,y,z,j.r):-1,gs=big?gmSkin(x,y,z,j.r):NO4;
+  return derive('P'+b+k+'g'+gm+(gs===NO4?'':'|'+gs),b,(X,Y,Z)=>{const u=U(X,Z),H=h(X,Z);if(big){const G=big(X,Z);if(Y<=G)return Y<G-3?gmPaint(gm,gs,X,Y,Z):roofCol(S,slopeN(big,X,Z),X,Z);if(G>H)return 0;}
     if(u>=14)return Y>=4&&Y<=8?(Y===8?WBL:Y===4?WBD:WB):0;return Y>H||Y<H-3?0:Y===H-3?WB2:roofCol(S,slopeN((a,c)=>-U(a,c),X,Z),X,Z);},{});}
 /* stairs */
 SHAPER[31]=(x,y,z,b)=>{const r=M[b].rr,j=joint(x,y,z,'s',r);if(!j||j.m==='k')return b;const A=HF[r],B2=HF[j.r],f=j.m==='o'?Math.min:Math.max;
