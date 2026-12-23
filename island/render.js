@@ -5,7 +5,17 @@
 
 /* ---------- looking up one tiny cube ---------- */
 function vox(x,y,z){if(x<0||y<0||z<0||x>=MX||y>=MY||z>=MZ)return 0;const id=WS[(x>>4)+GX*((z>>4)+GZ*(y>>4))];return id?M[id].c[(y&15)<<8|(z&15)<<4|(x&15)]:0;}
-function solidW(x,y,z){if(x<0||y<0||z<0||x>=MX||y>=MY||z>=MZ)return 0;const id=W[(x>>4)+GX*((z>>4)+GZ*(y>>4))];if(!id||M[id].pass)return 0;return M[id].c[(y&15)<<8|(z&15)<<4|(x&15)];}
+function solidW(x,y,z){if(x<0||y<0||z<0||x>=MX||y>=MY||z>=MZ)return 0;const id=W[(x>>4)+GX*((z>>4)+GZ*(y>>4))];if(!id||M[id].pass)return 0;const c=M[id].c[(y&15)<<8|(z&15)<<4|(x&15)];return c&&y>15&&y<28&&SOFTG&&grassy(x,y,z)?0:c;}
+/* SHORT GRASS IS SOFT (Chris, 23 Dec 2026: "walk through the short grass on the island instead of walking on top of it. the player keeps bobbing up and down"). In the places made from pictures the blades are
+   cubes like the rest, so each one was a step. A blade: green, up to 8 above the lawn round it, and nothing taller and green beside it (that is a bush, a tree). Each spot is worked out once and remembered */
+let SFTV=-1;const SOFTG=TOWN&&!PLC.in,SFT=SOFTG?new Uint8Array(MX*MZ):null;
+function grassy(x,y,z){if(SFTV!==V3.ver){SFTV=V3.ver;SFT.fill(0);}const k=z*MX+x;let b=SFT[k];if(!b){b=1;
+    const raw=(X,Y,Z)=>{if(X<0||Z<0||X>=MX||Z>=MZ)return null;const id=W[(X>>4)+GX*((Z>>4)+GZ*(Y>>4))];if(!id||M[id].pass)return null;const v=(Y&15)<<8|(Z&15)<<4|(X&15),c=M[id].c[v];return c?inBox(M[id].n[v])?pal2At(M[id].n[v],c):PAL[c]:null;},
+      top=(X,Z)=>{for(let Y=31;Y>10;Y--)if(raw(X,Y,Z))return Y+1;return 0;},green=c=>c&&c[1]>c[0]+8&&c[1]>=c[2]*.85,t=top(x,z);
+    if(t>16&&t<28&&green(raw(x,t-1,z))|green(raw(x,Math.max(16,t-2),z))){const N={};let g=0,n=0,tall=false;for(let j=-4;j<=4;j++)for(let i=-4;i<=4;i++){const h=top(x+i,z+j);if(h>t+8||h>g+9&&g&&h>t+4)tall=tall||Math.abs(i)<3&&Math.abs(j)<3&&!!green(raw(x+i,h-1,z+j));if(h<14||h>t)continue;N[h]=(N[h]||0)+1;if(N[h]>n||N[h]===n&&h<g){n=N[h];g=h;}}
+      if(!tall&&g&&t>g&&t-g<=8&&green(raw(x,g,z)))b=g;}
+    SFT[k]=b;}
+  return b>1&&y>=b;}
 /* does anything stand between a point and a light? walks along the line a cube at a time, jumping across empty blocks */
 function occl(x,y,z,dx,dy,dz,steps){const m=Math.max(Math.abs(dx),Math.abs(dy),Math.abs(dz));dx/=m;dy/=m;dz/=m;
   for(let i=0;i<steps;i++){x+=dx;y+=dy;z+=dz;if(y>=MY||y<0||x<0||x>=MX||z<0||z>=MZ)return false;const xi=x|0,yi=y|0,zi=z|0,id=WS[(xi>>4)+GX*((zi>>4)+GZ*(yi>>4))];

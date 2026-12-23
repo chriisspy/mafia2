@@ -9,6 +9,8 @@ const seaH=(x,z)=>{const t=now();let h=0;for(let i=0;i<4;i++)h+=WA[i]*Math.sin(x
 
 HERE_.build=()=>{me.x=402;me.z=640;me.y=groundAt(402,640,24);me.hx=0;me.hz=1;reshapeAll();cabinsInit();};
 HERE_.folk=()=>{};
+/* nobody climbs the logs, the crates or a palm's foot (numbers from make_sea3d.py) */
+for(const[x0,z0,x1,z1]of[[441,561,484,587],[434,532,449,560],[379,756,392,767],...[[100,112],[348,106],[76,214],[372,212],[150,206],[300,72],[330,226]].map(([x,z])=>[x+175,z+415,x+185,z+425])])FLO.box.push([x0-3,z0-1,x1+3,z1+2]);
 
 /* ---------- his boat, in cubes ---------- */
 let B=null;const JX=458,JZ=742,W3=30,H3=26,D3=62;
