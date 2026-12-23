@@ -32,7 +32,9 @@ const wildBush=(w,d,BL,C,sd,fr,k)=>bigModel(w,32,d,put=>{for(let y=0;y<31;y++)fo
   const n=hs((x>>1)+sd,y>>1,(z>>1)+3);if(best+n*.3>1.1||x<1||z<1||x>w-2||z>d-2)continue;const b=BL[bi],t=(y-b[1])/b[3]+(n-.5)*.8-(x-b[0])/b[3]*.25,f=fr&&best>.72&&y>5&&hs((x+sd)>>1,y>>1,z>>1)>1-(k||.03);put(x,y,z,f?fr:t>.45?C[3]:t>.1?C[1]:t>-.3?C[0]:C[2]);}},'leaf');
 const TK1=[TRK,TRK2],TK2=[TIM2,TIM],TF4=TF;
 /* [model, how many blocks wide, deep, how often] big ones first */
-const WILD=!TOWN?[]:[
+/* (made the first time somebody asks: at sea, down the mine and in every room nobody does, and it takes a quarter of a second) */
+const lazy_=(n,f)=>{let v=null;Object.defineProperty(window,n,{get:()=>v||(v=f())});};
+lazy_('WILD',()=>!TOWN?[]:[
   [wildTree(64,96,64,31,32,44,4.2,[[31,62,32,20],[18,55,29,14],[45,56,34,14],[31,78,30,13],[27,54,46,12],[40,56,18,12]],TF4,TK2,3,0),4,4,.3],
   [wildTree(64,80,64,33,31,36,3.8,[[33,52,31,18],[20,47,36,13],[46,48,28,13],[35,66,30,12],[38,47,46,11]],DEEPG,TK1,11,0),4,4,.3],
   [wildTree(48,80,48,22,25,38,3,[[23,56,24,15],[13,49,27,10],[34,51,21,11],[24,68,23,10],[27,50,36,10]],LIME,TK1,23,0),3,3,.5],
@@ -42,14 +44,14 @@ const WILD=!TOWN?[]:[
   [wildTree(32,64,32,15,16,34,1.8,[[15,44,16,12],[17,55,14,8.5],[11,36,19,7.5]],LIME,BARK,41,0),2,2,.5],
   [wildTree(32,48,32,16,15,20,2,[[16,30,15,12.5],[11,26,20,8],[20,38,14,8]],TF4,TK1,53,BERRY),2,2,.6],
   [wildTree(32,64,32,17,16,26,2.1,[[16,38,16,13],[20,50,15,9]],DEEPG,TK2,61,0),2,2,.5],
-  [wildPine(32,64,8,14,4,PIN),2,2,.7],[wildPine(32,80,10,14.5,9,DEEPG),2,2,.5]];
-const WILDB=!TOWN?[]:[
+  [wildPine(32,64,8,14,4,PIN),2,2,.7],[wildPine(32,80,10,14.5,9,DEEPG),2,2,.5]]);
+lazy_('WILDB',()=>!TOWN?[]:[
   [wildBush(48,32,[[15,9,16,13],[32,8,15,12.5],[24,15,14,11]],TF4,5,0),3,2],
   [wildBush(32,48,[[15,9,15,12.5],[16,8,32,13],[17,15,23,10.5]],DEEPG,15,PETL[1],.05),2,3],
   [wildBush(32,32,[[15,9,16,13],[17,16,14,10]],LIME,25,0),2,2],
   [wildBush(32,32,[[16,10,15,13],[11,12,19,9]],TF4,35,BERRY,.035),2,2],
   [wildBush(32,32,[[15,8,15,12.5],[20,11,19,9.5]],DEEPG,45,PETL[0],.05),2,2],
-  [wildBush(48,48,[[16,9,17,13.5],[32,9,30,13.5],[25,17,23,13],[31,7,15,9.5]],DEEPG,55,0),3,3]];
+  [wildBush(48,48,[[16,9,17,13.5],[32,9,30,13.5],[25,17,23,13],[31,7,15,9.5]],DEEPG,55,0),3,3]]);
 /* fills a piece of land with it. w x d blocks; ok(x,z): may anything stand here; get, set: the blocks; q(x,z): how thick it is there, 0 to 1 */
 function wildWood(x0,z0,w,d,sd,ok,get,set_,q){const rnd=(()=>{let k=0;return()=>hs(sd,++k,sd*7+3);})(),IN=(x,z)=>x>=x0&&z>=z0&&x<x0+w&&z<z0+d;
   const fits=(m,cx_,cz)=>m.cells.every(([a,b,c])=>{const x=cx_+a,z=cz+c;return IN(x,z)&&1+b<GY&&ok(x,z)&&!get(x,1+b,z);}),stand=(m,cx_,cz)=>{const o=objN++;for(const[a,b,c,id]of m.cells)set_(cx_+a,1+b,cz+c,id,o);};
@@ -69,7 +71,7 @@ function buildTown(){document.body.classList.add('land');
     /* which part of a cabin each cube is (cabins.js) */
     {const b=new Map(),q=TWN.Q;if(q){const g=i=>q[(i/3|0)*4+i%3];for(let k=0;k<J.np;k++){const p=new Uint8Array(4096);for(let i=0,o=J.np*2+k*4096;i<4096;i++)p[i]=g(o+i);b.set(g(k*2)|g(k*2+1)<<8,p);}hutInit(m,b);}}
     /* the lamps and the smoke belong to the town, not to one block: the same block may stand in ten places */
-    const f=findLights;findLights=()=>{f();if(ROOM)return;LIGHTS.push(...J.lights);SMOKERS.push(...J.smoke);};}
+    const f=findLights;findLights=()=>{f();if(ROOM)return;const j=TWN&&TWN.J||J;LIGHTS.push(...j.lights);SMOKERS.push(...j.smoke);};}
   if(FAR)return(HERE_.build||(SOUTH?buildSouth:FORE?buildForest:INCAVE?buildCave:()=>{reshapeAll();cabinsInit();}))(TWN&&TWN.J.free);
   /* the road along the bottom: where the bus to Parkville stops */
   for(let x=0;x<GX;x++)for(let z=66;z<74;z++)S(x,0,z,z===66||z===72?ID.Kerb[z===66?0:2]:z===73?pickId(IT('Paving'),x,0,z,0):z===69?pickId(IT('Road line'),x,0,z,0):ID.Road);

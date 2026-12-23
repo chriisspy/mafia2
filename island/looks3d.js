@@ -20,7 +20,7 @@ const repOf=(h,w)=>{let v=null,d=1e9;for(const q of REPS[w]){const e=hd(q[0],h);
 const T_=(h,w=0)=>{const k=h+'|'+w;if(!TMEMO.has(k))TMEMO.set(k,repOf(h,w)[0]||near(h));return TMEMO.get(k);};
 const mkTile=(h,w)=>REPS[w].push([rgb_(h),paintT(0,w?(u,v)=>{const q=hs((u+v*5)>>3,v,h&255);return q>.82?mul(h,.91):q<.1?mul(h,1.06):h;}:()=>h,h)]);
 /* the colour that is furthest from all we have gets its own tile, then the next, till n are used or every one is close */
-function mixHues(L,w,n){L=[...new Set(L)];for(let i=0;i<n;i++){let b=0,bd=7;for(const h of L){const d=repOf(h,w)[1];if(d>bd){bd=d;b=h;}}if(!b||!FREE_[0].length||TXN.length>251)return;mkTile(b,w);}}
+function mixHues(L,w,n){L=[...new Set(L)];const D=L.map(h=>repOf(h,w)[1]);for(let i=0;i<n;i++){let b=0,bd=7;for(let k=0;k<L.length;k++)if(D[k]>bd){bd=D[k];b=L[k];}if(!b||!FREE_[0].length||TXN.length>251)return;mkTile(b,w);const q=REPS[w][REPS[w].length-1][0];/* only the new one can have come closer */for(let k=0;k<L.length;k++){const e=hd(q,L[k]);if(e<D[k])D[k]=e;}}}
 const GMEMO=new Map(),Tg=(h,off,k=1)=>{if(!GMEMO.has(h)){const t=paintT(k,()=>h,h);if(typeof t!=='number')OFFC.set(t[0]|t[1]<<8,off||0);GMEMO.set(h,t);}return GMEMO.get(h);};
 const Ts=(...h)=>h.map(c=>T_(c)),Tw=(...h)=>h.map(c=>T_(c,1));
 

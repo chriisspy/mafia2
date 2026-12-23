@@ -279,7 +279,7 @@
   function noteDraw(pl){const n=CN.drop;if(!n)return;const me=WL.me,t=performance.now();if(n.pl!==pl||t-n.t>120000){CN.drop=null;return;}
     W3at(n.x,n.y);if(CN.pile.width)lx.drawImage(CN.pile,XP(n.x)-Math.floor(CN.pile.width/2),YP(n.y)-CN.pile.height+4);
     if(me&&t-n.t>500&&Math.hypot(me.x-n.x,me.y-(n.y-4))<11){CN.drop=null;try{if(window.questItemGive)questItemGive('creepnote');}catch(e){}noteOpen();}}   /* (it goes into your quest items: inv.js) */
-  DN.note=noteOpen;const noteDef=()=>{if(CN.def||!window.questItemDef)return;CN.def=1;try{questItemDef('creepnote',{name:'Note',img:CN.pile.src,view:noteOpen});}catch(e){}};noteDef();
+  DN.note=noteOpen;DN.noteOff=()=>{if(CN.el){CN.el.remove();CN.el=null;}CN.drop=null;};const noteDef=()=>{if(CN.def||!window.questItemDef)return;CN.def=1;try{questItemDef('creepnote',{name:'Note',img:CN.pile.src,view:noteOpen});}catch(e){}};noteDef();
   const CM={next:0,m:null};DN.creep=()=>{CM.next=1;};
   const D3=()=>!!(window.W3D&&W3D.on&&window.W3Q);   /* the 3D world: its camera is turned, so the sides of the screen are other spots of the map */
   function creep(people,pl){noteDef();const t=performance.now(),me=WL.me;if(!me||!(SP.creep||SP.mafia))return people;

@@ -436,7 +436,7 @@
   st.textContent = '#invSideBtn{position:absolute;left:10px;top:calc(216px + env(safe-area-inset-top));z-index:23;display:none;pointer-events:auto;cursor:pointer;touch-action:none}#invSideBtn.on{display:flex}'
     + '#phone #invSideBtn#invSideBtn{width:48px;height:48px;flex:0 0 48px;padding:0!important;border:0!important;background:var(--art-collection) 0 0/48px 96px no-repeat!important;background-origin:border-box!important;background-clip:border-box!important;clip-path:none!important;image-rendering:pixelated;font-size:0!important;transform:none!important;box-shadow:none!important}'
     + '#phone #invSideBtn#invSideBtn:active{background-position:0 -48px!important}'
-    + '#phone:not(.land):has(#chatBox.on) #invSideBtn,#phone:is(.bossCut,.krCut,.pqCut,.smCut,.jwCut,.jwRing,.seaFight) #invSideBtn{display:none!important}';
+    + '#phone:not(.land):is(.hasChat,#_x._x) #invSideBtn,#phone:is(.bossCut,.krCut,.pqCut,.smCut,.jwCut,.jwRing,.seaFight) #invSideBtn{display:none!important}';
   document.head.appendChild(st);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); });
   b.addEventListener('click', e => { e.stopPropagation(); if (!b.classList.contains('on') || document.querySelector('.modal.on')) return; sfx('click'); openColl(); });

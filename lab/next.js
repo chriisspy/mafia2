@@ -611,6 +611,7 @@
     if (A.pq && H && SEA_K.includes(H.k)) { if (A.yn) try { const K = KEEP.find(k => k.id === 'ynring'); if (DG.met && K && kOn(K) && !has('ynring')) return 'yn'; } catch (e) {} return 'pq'; }
     if (A.pip && (L === MINE || L === FOREST || L === HOLLOW || L === THRONE)) return 'pip';
     return A.yn ? 'yn' : A.pip ? 'pip' : A.pq ? 'pq' : ''; }
+  if (typeof LABLOCAL !== 'undefined' && LABLOCAL) window.qPickLab = k => { pipSoft = false; try { LABSTORE.setItem('m2_q_pick', k); } catch (e) {} };   // (labgo.js: a jump into a quest puts that quest on the button)
   const mine = () => { const w = which(); return w === 'yn' || w === 'pip' ? w : ''; };
   const qPick = () => { try { const v = LABSTORE.getItem('m2_q_pick'); return v === 'yn' || v === 'pq' || v === 'pip' ? v : ''; } catch (e) { return ''; } };
   let PQ_REAL = null; const pqReal = () => (PQ_REAL != null ? PQ_REAL : PQ.s | 0);
@@ -628,7 +629,7 @@
     PQ_ITEMS.pipsnips = () => ({name: 'Moon Snips', cv: SNIPS_ICON}); PQ_ITEMS.pipmoss = () => ({name: 'Moonmoss', cv: MOSS_ICON}); PQ_ITEMS.pipmap = () => ({name: 'Torn map', cv: MAP_ICON, view: () => mapOpen()});
     PQ_ITEMS.pipbait = () => ({name: 'Glow Bait', cv: BAIT_ICON}); PQ_ITEMS.pipcrack = () => ({name: 'Cracked stone', cv: ksImg('hearth-cracked')});
     const at = (o, d) => ({pip: () => { const L = WL.me.loc; for (const [k, v] of o) if (L === k) { const x = v(); return x || null; } return d || null; }});
-    PQ_STEPS.pip1 = {goal: 'Something is alive behind the broken rock', at: at([[MINE, () => (MN.lv === MR.levels && !MN.den ? 'Something moved behind the rock' : null)]])};
+    PQ_STEPS.pip1 = {goal: 'Something is alive behind the broken rock', at: at([[MINE, () => (MN.lv === MR.pipLv && !MN.den ? 'Something moved behind the rock' : null)]])};
     PQ_STEPS.pip2 = {goal: 'Moonmoss grows where the trees forget to grow', items: () => [['pipsnips']], at: at([[FOREST, () => 'Something in here is glowing']])};
     PQ_STEPS.pip3 = {goal: 'Pip is still waiting in the dark', items: () => [['pipmoss']]};
     PQ_STEPS.pip4 = {goal: () => (Q.hc && !Q.hearth ? 'A cracked Keystone needs a strong hand' : left() === 4 ? 'Four Keystones fell where the torn map shows' : left() === 1 ? 'One Keystone is still lost' : `${left()} Keystones are still lost`),
@@ -730,6 +731,7 @@
     ['Start over (wipe the quest)', {n: 0}, null]];
   function labRun(S) { labMenu(false); const run = () => { labState(S[1]); if (S[2]) S[2](); }, inT = () => typeof scene !== 'undefined' && scene === scenes.town && WL.me && WL.me.loc != null;
     if (inT()) run(); else { try { go('town'); } catch (e) {} labWait(inT, () => setTimeout(run, 1200), 15000); } }
+  window.YNLAB = {steps: LAB_STEPS, run: S => labRun(S instanceof RegExp ? LAB_STEPS.find(q => S.test(q[0])) : S)};   // for labgo.js, the lab's GO TO menu
   function labMenu(on) { if (!LABQ.el) { const el = LABQ.el = document.createElement('div'); el.id = 'ynLabMenu';
       el.style.cssText = 'position:fixed;left:50%;top:32px;transform:translateX(-50%);z-index:99999;display:none;flex-direction:column;gap:3px;width:250px;max-height:82vh;overflow:auto;background:#0b0f2af2;border:2px solid #2a3470;border-radius:6px;padding:6px;font:600 12px "Pixelify Sans",monospace;color:#fff';
       for (const S of LAB_STEPS) { if (S.length === 1) { const h = document.createElement('div'); h.textContent = S[0]; h.style.cssText = 'color:#8fa0e8;font-size:10px;letter-spacing:1px;margin:5px 2px 1px;min-height:4px'; el.appendChild(h); continue; }

@@ -36,6 +36,7 @@ function amethystLoad() { return fetch('assets/amethyst/amethyst.json?v=' + (typ
 window.amethystLoad = amethystLoad;
 // the sea's Amethyst Cay (pirate.js put the old small island in the sea's lists): the same object, its masks, its landing, now the new island from above
 function amSeaIsle(S) { if (typeof OC === 'undefined' || !OC.J || !OC.J.isles.amethyst || !S) return; const I = OC.J.isles.amethyst;
+  if (SEA3D) { I.name = S.name; return; }   // (23 Dec 2026: the 3D sea has its own Amethyst Cay, with the landing pirate.js gives it)
   Object.assign(I, {name: S.name, x: S.x, y: S.y, w: S.w, h: S.h, props: S.props, land: S.land, spots: S.spots, dir: 'assets/amethyst/', sheet: 'amethyst/seaprops', rects: S.rects}); I.cx = I.x + I.w / 2; I.cy = I.y + I.h / 2;
   const r = OC.reg.find(q => q.id === 'amethyst'); if (r) { r.x = I.x; r.y = I.y; r.w = I.w; r.h = I.h; r.walk = seaUnrle(S.walk, I.w * I.h); r.solid = seaUnrle(S.solid, I.w * I.h); seaGrid(r); }
   const L = S.land[0], q = OC.moors.find(q => q.id === 'amethyst' && q.big);
@@ -180,13 +181,14 @@ function amPrints(people, dt) { if (!AM.mat) return; const now = performance.now
     L.d += dd; if (L.d < 12) continue; L.d = 0; L.n++; const xi = Math.round(x), yi = Math.round(y); if (xi < 0 || yi < 0 || xi >= AM_W || yi >= AM_H) continue;
     const mt = AM.mat[yi * AM_W + xi]; if (!mt) continue; const up = p.dir === 'front' || p.dir === 'back', side = L.n % 2 ? 1 : -1;
     P.push({x: xi + (up ? side * 2 : 0), y: yi + (up ? 0 : side * 2), dir: p.dir, side, mt, t: now}); if (P.length > 160) P.shift(); }
-  while (P.length && now - P[0].t > 2600) P.shift();
-  for (const f of P) { const k = (now - f.t) / AM_FPL[f.mt]; if (k >= 1) continue; const xx = X(f.x), yy = Y(f.y); if (xx < -8 || yy < -8 || xx > cam.lw + 8 || yy > cam.lh + 8) continue;
+  while (P.length && now - P[0].t > 2600) P.shift(); const d3 = window.W3D && W3D.on;
+  for (const f of P) { const k = (now - f.t) / AM_FPL[f.mt]; if (k >= 1) continue; if (d3) { if (f.h3 === undefined) f.h3 = amHid3(f.x, f.y); if (f.h3) continue; W3D.at(f.x, f.y); } const xx = X(f.x), yy = Y(f.y); if (xx < -8 || yy < -8 || xx > cam.lw + 8 || yy > cam.lh + 8) continue;
     const im = amFoot(f.dir, f.side, f.mt); lx.globalAlpha = 1 - k * k; lx.drawImage(im, xx - (im.width >> 1), yy - (im.height >> 1)); }
   lx.globalAlpha = 1; }
 
 /* ---------- what stands on the island: the trees and rocks, the camp, the cave, the volcano; the fallen rocks of the trap ---------- */
 function amObjs(m, dt, t) {
+  if (window.W3D && W3D.on) return amObjs3(m, dt, t);   // (w3cay.js: the trees, the cave, the camp and the volcano are blocks there)
   const out = [], x0 = cam.x - 70, x1 = cam.x + cam.lw + 70, y0 = cam.y - 8, y1 = cam.y + cam.lh + 190, V = AML.vis, now = performance.now(); V.length = 0;
   for (const o of AM.items) { if (o.base < y0 || o.y > y1 || o.x > x1 || o.x + o.img.width < x0) continue;
     if (!o.nofade) { const hid = m.y < o.base - 1 && m.y > o.y + 6 && m.x > o.x + 3 && m.x < o.x + o.img.width - 3; o.a = clamp(o.a + (hid ? -1 : 1) * dt * 4, o.vol ? .6 : .45, 1); }   // the one you are behind fades
@@ -206,10 +208,13 @@ function amGlows(t) { const L = [], C = AM.crater; if (C) { L.push([C[0], C[1], 
   return L; }
 
 /* ---------- the survivors (pq 5 and on): out from behind the tent the first time, then at their camp ---------- */
-function amSurvAt(i, t) { const S = AM.surv, h = amSpot('hide')[i], c = amSpot('camp')[i]; let k = 1; if (S && S.cut) k = ease(ramp(S.t, .7 + i * .25, 2 + i * .25)); return [lerp(h[0], c[0], k), lerp(h[1], c[1], k), k > 0 && k < 1]; }
+/* (23 Dec 2026) round the tent's open end, past the fire, one after the other: they used to come straight through the canvas. Who hides where, the way to each one's place, and when they set off and get there */
+const SURV_WAY = [[1, [[386, 934], [390, 949], [362, 955], [351, 970]], .3, 2.1], [0, [[386, 934], [392, 949], [404, 966], [396, 988]], .55, 2.4], [2, [[386, 934], [392, 949], [405, 966]], .85, 2.6]];
+function amSurvAt(i, t) { const S = AM.surv, c = amSpot('camp')[i], W = SURV_WAY[i]; if (!S || !S.cut || S.t >= W[3]) return [c[0], c[1], false, 'front']; const L = [amSpot('hide')[W[0]], ...W[1], c]; let n = 0; for (let j = 1; j < L.length; j++) n += Math.hypot(L[j][0] - L[j - 1][0], L[j][1] - L[j - 1][1]);
+  const u = ramp(S.t, W[2], W[3]); let d = n * (1 - (1 - u) * (1 - u * .35)); for (let j = 1; j < L.length; j++) { const a = L[j - 1], b = L[j], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d <= l || j === L.length - 1) { const k = Math.min(1, d / l); return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), u > 0, u > 0 ? dirFrom(b[0] - a[0], b[1] - a[1]) : 'front']; } d -= l; } }
 function amPeople(m, t) { const out = []; if (typeof PQ === 'undefined' || !PQ.artOk || PQ.s < 5 || !(PQ.s >= 6 || AM.surv || AM.done)) return out;
   const T = AM.talk, who = T && T.who === 'surv' ? T.L[T.i][0] : -1;
-  for (let i = 0; i < 3; i++) { const p = amSurvAt(i, t), hop = who === i ? Math.round(Math.abs(Math.sin(t / 170)) * 2) : 0; out.push({e: AM.npc, name: 'pqs' + (i + 1), dir: 'front', x: p[0], y: p[1] - hop, sortY: p[1], t, phase: 300 + i * 900, walk: p[2]}); }
+  for (let i = 0; i < 3; i++) { const p = amSurvAt(i, t), hop = who === i ? Math.round(Math.abs(Math.sin(t / 170)) * 2) : 0; out.push({e: AM.npc, name: 'pqs' + (i + 1), dir: p[3], x: p[0], y: p[1] - hop, sortY: p[1], t, phase: 300 + i * 900, walk: p[2]}); }
   return out; }
 function amSurvStart(cut) { if (!PQ.artOk) { pqArt(); if (PQ.art) PQ.art.then(() => { if (PQ.artOk) amSurvStart(cut); }); return; } const m = WL.me; if (AM.talk) amHush(); AM.surv = {t: 0, cut: !!cut, said: false};
   if (cut) { m.path = []; m.todo = null; m.walk = false; m.dir = 'left'; hallBars(true); } }
@@ -291,13 +296,14 @@ function amTick(dt, t, m) {
   amTrapTick(dt, m); amSurvTick(dt); amAfterTick(dt, m);
   if (typeof PQ === 'undefined') return; const free = !amBusy() && !m.ko && !WL.fading && !document.querySelector('.modal.on');
   if (free && PQ.s >= 3 && PQ.s <= 4 && !AM.fight) { const T = amSpot('trap'); if (!AM.armed && m.y > T[1] + 80) AM.armed = true; if (AM.armed && Math.hypot(m.x - T[0], (m.y - T[1]) * 1.4) < 20) amTrapStart(); }
-  if (PQ.s >= 5 && PQ.artOk && !AM.pend && AM.stoneT < 0 && !AM.after && !(AM.surv && AM.surv.cut)) AM.done = 1;
+  if (PQ.s >= 5 && PQ.artOk && !AM.pend && AM.stoneT < 0 && !AM.after && !(AM.surv && AM.surv.cut) && !(PQ.s === 5 && document.querySelector('#itemModal.on'))) AM.done = 1;   // (not while the Seeing Stone's card is up: they have not come out yet)
   // (1 Dec, his note: "remove the Next button in dialogue") no button at all here: the survivors are talked to by walking up to them or tapping them, and a tap anywhere is the next line (AMH.joy, AMH.tap)
 }
 AMH.frame = (m, people, dt, t, H) => {
   const f0 = performance.now();
   if (!AM.ok) { amView(m.x, m.y); lx.fillStyle = '#123a6e'; lx.fillRect(0, 0, cam.lw, cam.lh); if (!AM.art) amArt().catch(() => {}); return new Map(); }
   amTick(dt, t, m);
+  if (window.amFrame3) { const h3 = amFrame3(m, people, dt, t); if (h3) return h3; }   // (23 Dec 2026: the 3D world, w3cay.js)
   let fx = m.x, fy = m.y + (LAND ? 2 : 24); const T = AM.trap, S = AM.surv;
   if (T) { const P = amSpot('trap'), a = ease(ramp(T.t, 0, 1.8)); fx = lerp(fx, P[0], a); fy = lerp(fy, P[1] - 6, a); }   // (on you and the cave mouth in front of you: a slow lean in, never away)
   else if (S && S.cut) { const C = amSpot('camp')[1], a = ease(ramp(S.t, 0, .8)); fx = lerp(fx, C[0], a); fy = lerp(fy, C[1] - 6, a); }
@@ -330,7 +336,9 @@ AMH.tap = (e, m, x, y) => {
   if (m.seat) { wlUp(m); return true; }
   if (typeof PQ !== 'undefined' && PQ.s >= 5 && PQ.artOk && AM.done) for (let i = 0; i < 3; i++) { const p = amSurvAt(i, 0); if (Math.abs(x - p[0]) < 10 && y > p[1] - 32 && y < p[1] + 5) { const C = amSpot('camp')[1]; wlGo(m, C[0], C[1] + 16, amSurvTalk); return true; } }
   const E = amSpot('jettyEnd'); if (Math.abs(x - E[0]) < 16 && y > E[1] - 16) { wlGo(m, E[0], E[1], amToSea); return true; }
-  wlGo(m, x, y + 6); holdWalk(e, scenes.town, (x, y) => { const m = WL.me; if (m.loc === AMETHYST && !m.ko && !amBusy()) wlGo(m, x, y + 6); });
+  if (window.amShipAt && amShipAt(e)) { wlGo(m, E[0], E[1], amToSea); return true; }   // your ship beside the jetty (w3cay.js): a finger on her takes you aboard
+  const up = window.W3D && W3D.places[AMETHYST] && W3D.F.bigcay && W3D.F.bigcay.ok ? 0 : 6;   // (in the 3D world a finger on the ground is that very spot)
+  wlGo(m, x, y + up); holdWalk(e, scenes.town, (x, y) => { const m = WL.me; if (m.loc === AMETHYST && !m.ko && !amBusy()) wlGo(m, x, y + up); });
   return true;
 };
 
@@ -348,7 +356,7 @@ function amWalkUp(m, J) { if (typeof PQ === 'undefined' || PQ.s < 5 || !PQ.artOk
 // at sea: the island's pictures come in when you sail near it; stepping onto its jetty takes you onto the island
 if (typeof SEH !== 'undefined') { const fr = SEH.frame; SEH.frame = (m, people, dt, t, H) => { try { const I = OC.J && OC.J.isles.amethyst;
       if (I && AM.J) { if (!AM.art && Math.hypot(m.x - I.cx, m.y - I.cy) < 900) amArt().catch(() => {});
-        if (!OC.sail && !seaBusy() && !WL.fading && !m.ko && performance.now() > AM.noAuto) { const r = seaRegAt(m.x, m.y); if (r && r.id === 'amethyst') amFromSea(); } } } catch (e) { console.error(e); }
+        if (!OC.sail && !seaBusy() && !WL.fading && !m.ko && performance.now() > AM.noAuto) { const r = seaRegAt(m.x, m.y); if (r && r.id === 'amethyst' && (!r.hi || seaMode(m.x, m.y) !== 'swim')) amFromSea(); } } } catch (e) { console.error(e); }
     return fr(m, people, dt, t, H); }; }
 setInterval(() => { if (scene !== scenes.town || !WL.me || WL.me.loc !== AMETHYST) {
     if (AM.talk) amHush(); if (AM.trap && !AM.trap.ask) amTrapEnd(); if (AM.surv && AM.surv.cut) { AM.surv = null; hallBars(false); } AM.rings.length = 0; } }, 400);

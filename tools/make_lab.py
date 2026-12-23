@@ -5,7 +5,7 @@ Makes lab.html + lab/*.js out of the working files: the whole game as it is on t
   what it shares:         assets/, island/, island-test.html, sw.js   (island/ is only used by lab pages until the 3D world goes live)
 It always runs as the lab does on this computer (LAB and LABLOCAL on): pretend coins, "Unlock all", the test tabs.
 RUN:  python -I tools/asset_versions.py  then  python -I tools/make_lab.py   (from the game folder), then push lab.html lab/ island/ island-test.html island-lab.html and any new assets."""
-import os, re, io
+import os, re, io, hashlib
 rd = lambda p: io.open(p, encoding='utf-8', newline='').read()
 def wr(p, s): io.open(p, 'w', encoding='utf-8', newline='').write(s)
 os.makedirs('lab', exist_ok=True)
@@ -42,6 +42,8 @@ h, n = re.subn(r"const LABLOCAL=LAB&&/\^\(localhost[^\n]*?\.test\(location\.host
 one("getItem('m2lab_scene')||'cabin'", "getItem('m2lab_scene')||'town'")
 one("name=nm?'p'+nm:'[DEFAULT]'", "name='lab'+(nm||'')")
 one("(nm?firebase.initializeApp(FB_CFG,name):firebase.initializeApp(FB_CFG))", "firebase.initializeApp(FB_CFG,name)")
+# whatever asks for a script gets the lab's own (addScript lives in index.html since 23 Dec 2026)
+one('function addScript(src){return ', "function addScript(src){src=/^lab\\//.test(src)?src:'lab/'+src.split('/').pop();return ")
 i = h.index('<title>'); h = h[:i] + SHIM + h[i:]
 bad = set(re.findall(r'''["'`]((?:functions/)?[A-Za-z0-9_-]+\.js)\b''', re.sub(r'/\*.*?\*/', '', h, flags=re.S))) - {'sw.js'}
 assert not bad, ('still from the live game', bad)
@@ -52,9 +54,9 @@ for n in names + ['icons.js']:
         a = "  document.body.appendChild(bar);const rg="; assert s.count(a) == 1
         s = s.replace(a, "  document.body.appendChild(bar);const st_=document.createElement('style');st_.textContent='#dnBar:not(.o)>*:not(:first-child){display:none!important}#dnBar:not(.o) #dnClock{min-width:0!important}#dnBar:not(.o) #dnClock{font-size:0}#dnBar:not(.o) #dnClock:after{content:\"TEST\";font-size:11px;letter-spacing:1px;opacity:.7}#dnBar.o{left:50%!important}';document.head.appendChild(st_);bar.style.top='calc(2px + env(safe-area-inset-top))';bar.style.left='28%';bar.firstChild.addEventListener('click',()=>bar.classList.toggle('o'));const rg=")
         s, k = re.subn(r"const TEST=/[^\n]*?\.test\(location\.hostname\);", "const TEST=true;", s); assert k == 1
-    if n == 'south.js':   # whatever asks for a script gets the lab's own
-        a = "sc.src = src + '?v=' + JSV;"; assert s.count(a) == 1
-        s = s.replace(a, "sc.src = (/^lab\\//.test(src) ? src : 'lab/' + src.split('/').pop()) + '?v=' + JSV;")
+    if n == 'crab.js':   # the bosses' measurements are the lab's own copy: the live game reads the one in assets/ (23 Dec 2026: the giant's eyes moved)
+        a = "fetch(v('bosses.json') + q(v('bosses.json')))"; assert s.count(a) == 1
+        J = rd('assets/bosses/bosses.json'); wr('lab/bosses.json', J); s = s.replace(a, "fetch('lab/bosses.json?v=%s')" % hashlib.md5(J.encode()).hexdigest()[:6])
     wr('lab/' + os.path.basename(n), s)
 wr('lab/version.txt', build)
 left = [n for n in names if re.search(r'\blocalStorage\b', re.sub(r'/\*.*?\*/|//[^\n]*', '', rd('lab/' + os.path.basename(n)), flags=re.S))]

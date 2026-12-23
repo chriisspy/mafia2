@@ -143,6 +143,17 @@ const BF = window.bossFx = {on: false, live: false, owner: null, theme: null, T:
   frame: 0, tf: -1, tl: 0, objF: -1, ms: 0, msN: 0, msMax: 0, msF: 0, crk: 0, amb: 0};
 const BLANK = can(1, 1), CAP = {em: 170, sm: 64, ash: 130, spr: 100, spl: 40, fires: 24, temp: 7};
 const fireAt = f => f.at ? f.at() : [f.x, f.y];
+/* ---------- IN THE 3D WORLD (23 Dec 2026, w3d.js) ---------- the ground is not squashed there and the camera is turned: a spot of the game's map and how high over the floor it is -> the dot on the screen (pt), and
+   back again (spot3). Fires that burn on the map are blocks with a light of their own where the place says so (bfires): then only the ones that catch in the fight are drawn. No tints over the whole picture: the
+   3D world is dark by itself. */
+const in3 = () => !!(window.W3D && W3D.on && typeof WL !== 'undefined' && WL.me), A3 = {f: -1, x: 0, y: 0, a: 0, b: 0, A: 1, B: 0, C: 0, D: 1, U: 1, h: 16};
+function aim3() { if (A3.f === BF.frame) return; const m = WL.me, P = W3D.places[m.loc], H = W3D.cur && W3D.cur.H; if (!P || !H) return; A3.f = BF.frame; const sea = typeof SEA !== 'undefined' && m.loc === SEA, r = BF.arena, x = r && !sea ? r.x + r.w / 2 : m.x, y = r && !sea ? r.y + r.h / 2 : m.y, h = sea ? 10 : P.floor || H.gy(...P.to(x, y)), at = (X_, Y_, Z_) => { const q = P.to(X_, Y_); return H.at(q[0], Z_, q[1]); };
+  const o = at(x, y, h), a = at(x + 256, y, h), c = at(x, y + 256, h), u = at(x, y, h + 64); A3.x = x; A3.y = y; A3.h = h; A3.a = o[0]; A3.b = o[1]; A3.A = (a[0] - o[0]) / 256; A3.B = (a[1] - o[1]) / 256; A3.C = (c[0] - o[0]) / 256; A3.D = (c[1] - o[1]) / 256; A3.U = (o[1] - u[1]) / 64; }
+const pt = (x, y, z) => { if (!in3()) return [X(x), Y(y) - Math.round(z || 0)]; const u = x - A3.x, v = y - A3.y; return [Math.round(A3.a + u * A3.A + v * A3.C), Math.round(A3.b + u * A3.B + v * A3.D - (z || 0) * A3.U)]; };
+const spot3 = (sx, sy) => { const p = sx - A3.a, q = sy - A3.b, d = A3.A * A3.D - A3.B * A3.C; return [A3.x + (p * A3.D - q * A3.C) / d, A3.y + (q * A3.A - p * A3.B) / d]; };
+const blocks = f => f.map && in3() && !!W3D.places[WL.me.loc].bfires;
+/* the picture's shake, for a place's shake() (w3d.js moves the whole of it; the sea has a kick of its own) */
+BF.shake3 = () => { if (!BF.live || BF.shk <= 0) return null; const a = Math.max(1, Math.round(BF.shkA * Math.min(1, BF.shk / .12))); return [Math.round(rnd(-a, a)), Math.round(rnd(-a, a))]; };
 function addFire(x, y, sz, o) { if (BF.fires.length >= CAP.fires) return null; const T = BF.T, f = Object.assign({x, y, sz: sz | 0, kind: T.fire, water: T.water, map: false, th: 0, lit: false, on: 0, life: Infinity, t: 0, seed: Math.random(), emA: 0, smA: 0, dsz: -1}, o || {}); BF.fires.push(f); return f; }
 
 BF.start = o => { o = o || {}; const T = THEME[o.theme] || THEME.fire, was = BF.live; BF.theme = THEME[o.theme] ? o.theme : 'fire'; BF.T = T; BF.owner = o.owner || null; BF.arena = o.arena || null; BF.ok = typeof o.ok === 'function' ? o.ok : null;
@@ -156,7 +167,7 @@ BF.stop = now => { if (!BF.live) return; BF.on = false; BF.stopping = true; if (
 BF.hp = f => { if (!BF.on) return; f = cl(+f || 0, 0, 1); if (f < BF.hpF - .004) { BF.red = .45; BF.hurtK = Math.min(1, (BF.hpF - f) * 4 + .4); } BF.hpF = f; };
 BF.boss = f => { if (!BF.on) return; BF.bossF = cl(+f || 0, 0, 1); };
 BF.hit = (kind, x, y, o) => { if (!BF.live) return; o = o || {}; const big = kind === 'big', th = BF.theme;
-  if (o.shake !== false) { BF.shk = Math.max(BF.shk, big ? .32 : .14); BF.shkA = Math.max(BF.shk > 0 ? BF.shkA : 0, big ? 2 : 1); }
+  if (o.shake !== false) { BF.shk = Math.max(BF.shk, big ? .32 : .14); BF.shkA = Math.max(BF.shk > 0 ? BF.shkA : 0, big ? 2 : 1); if (typeof sea3 === 'function' && sea3() && WL.me && WL.me.loc === SEA) OC.kick = Math.max(OC.kick || 0, big ? 2.4 : 1.1); }
   BF.fl = Math.max(BF.fl, big ? .5 : .16); BF.flCol = th === 'rot' ? '220,170,255' : th === 'fire' ? '255,210,150' : '225,235,255'; if (big) BF.freeze = Math.max(BF.freeze, .05);
   if (x == null) return; const P = PAL[BF.T.fire], n = big ? 30 : 12;
   for (let i = 0; i < n && BF.em.length < CAP.em; i++) { const a = rnd(-Math.PI, 0), v = rnd(30, big ? 130 : 80); BF.em.push({x: x + rnd(-4, 4), y, z: rnd(2, 10), vx: Math.cos(a) * v, vy: Math.sin(a) * v * .3, vz: -Math.sin(a) * v * .8 + 20, t: 0, l: rnd(.6, 1.5), g: 60, P: P.em}); }
@@ -168,7 +179,7 @@ function catchAt(x, y, sz) { const A = BF.arena; if (A && (x < A.x || y < A.y ||
 function ign(f) { const p = fireAt(f), P = PAL[f.kind]; for (let i = 0; i < 10 && BF.em.length < CAP.em; i++) BF.em.push({x: p[0] + rnd(-3, 3), y: p[1], z: rnd(1, 6), vx: rnd(-25, 25), vy: 0, vz: rnd(30, 70), t: 0, l: rnd(.5, 1.1), g: 30, P: P.em});
   if (onScr(p[0], p[1], 30) && typeof sfx === 'function') sfx('bfx_ignite'); }
 function spray(x, y, n) { for (let i = 0; i < n && BF.spr.length < CAP.spr; i++) { const a = rnd(-Math.PI * .85, -Math.PI * .15), v = rnd(30, 80); BF.spr.push({x: x + rnd(-5, 5), y, z: 1, vx: Math.cos(a) * v * .6, vz: -Math.sin(a) * v, t: 0, l: rnd(.4, .8)}); } }
-const onScr = (x, y, pad) => typeof cam !== 'undefined' && x > cam.x - pad && x < cam.x + cam.lw + pad && y > cam.y - pad && y < cam.y + cam.lh + pad * 2;
+const onScr = (x, y, pad) => in3() ? (aim3(), (p => p[0] > -pad && p[0] < cam.lw + pad && p[1] > -pad && p[1] < cam.lh + pad * 2)(pt(x, y, 0))) : typeof cam !== 'undefined' && x > cam.x - pad && x < cam.x + cam.lw + pad && y > cam.y - pad && y < cam.y + cam.lh + pad * 2;
 
 /* ---------- each frame (the first call of a frame runs it) ---------- */
 function tick() { const now = performance.now(); if (BF.tf === BF.frame && now - BF.tl < 30) return; BF.tf = BF.frame; let dt = Math.min(.05, Math.max(0, (now - (BF.tl || now)) / 1000)); BF.tl = now;
@@ -185,7 +196,7 @@ function tick() { const now = performance.now(); if (BF.tf === BF.frame && now -
     if (f.water && f.lit && BF.clear && f.life - f.t > .6) { const p = fireAt(f); for (const q of BF.clear) if (Math.hypot(p[0] - q[0], (p[1] - q[1]) * 1.5) < q[2]) { f.life = f.t + .6; break; } }   // a hull ploughs through it: it gutters out
     const left = f.life - f.t; if (left <= 0) { const p = fireAt(f); smoke(p[0], p[1], 4, f.kind, 3); BF.fires.splice(i, 1); continue; }
     f.dsz = !f.lit ? -1 : f.on < .35 ? Math.max(0, f.sz - 1) : left < .4 ? f.sz - 2 : left < 1 ? f.sz - 1 : f.sz; if (BF.stopping && BF.fade < .5) f.dsz = Math.min(f.dsz, f.sz - 1);
-    if (f.dsz < 0 || !dt) continue; const p = fireAt(f), H = FSZ[f.dsz][1], W = FSZ[f.dsz][0];
+    if (f.dsz < 0 || !dt || blocks(f)) continue; const p = fireAt(f), H = FSZ[f.dsz][1], W = FSZ[f.dsz][0];
     f.emA += dt * [3, 6, 10][f.dsz] * (.45 + I) * (onScr(p[0], p[1], 40) ? 1 : 0); while (f.emA > 1) { f.emA--; if (BF.em.length < CAP.em) BF.em.push({x: p[0] + rnd(-W / 3, W / 3), y: p[1], z: H * rnd(.4, .9), vx: rnd(-8, 8), vy: 0, vz: rnd(16, 38), t: 0, l: rnd(1, 2.4), g: -4, sw: rnd(0, 6), P: PAL[f.kind].em}); }
     f.smA += dt * [.5, .9, 1.5][f.dsz] * (.6 + I * .6) * (onScr(p[0], p[1], 40) ? 1 : 0); while (f.smA > 1) { f.smA--; smoke(p[0] + rnd(-2, 2), p[1], H * .8, f.kind, 1); } }
   // late in a fight, small fires start by themselves where the fight allows
@@ -196,7 +207,13 @@ function tick() { const now = performance.now(); if (BF.tf === BF.frame && now -
   for (let i = BF.sm.length - 1; i >= 0; i--) { const s = BF.sm[i]; s.t += dt; if (s.t >= s.l) { BF.sm[i] = BF.sm[BF.sm.length - 1]; BF.sm.pop(); continue; } s.x += s.vx * dt; s.z += s.vz * dt; s.vz *= 1 - dt * .3; }
   for (let i = BF.spr.length - 1; i >= 0; i--) { const s = BF.spr[i]; s.t += dt; s.vz -= 220 * dt; s.x += s.vx * dt; s.z += s.vz * dt; if (s.t >= s.l || s.z < 0) { BF.spr[i] = BF.spr[BF.spr.length - 1]; BF.spr.pop(); } }
   for (let i = BF.spl.length - 1; i >= 0; i--) { const s = BF.spl[i]; s.t += dt; if (s.t > .16) { BF.spl[i] = BF.spl[BF.spl.length - 1]; BF.spl.pop(); } }
-  if (typeof cam !== 'undefined') {
+  if (in3()) { aim3(); const on = () => spot3(rnd(-10, cam.lw + 10), rnd(-10, cam.lh + 60));   /* (ash comes down out of the air, embers go up from the floor, wherever you look) */
+    if (T.ash && !BF.stopping) { BF.amb += dt * 16 * (.45 + I) * T.ash; while (BF.amb > 1) { BF.amb--; if (BF.ash.length < CAP.ash) { const q = on(); BF.ash.push({x: q[0], y: q[1], z: rnd(60, 150), vy: rnd(12, 24) * sp, vx: rnd(-7, 3), sw: rnd(0, 6), t: 0, c: Math.random() < .2 ? 2 : Math.random() < .5 ? 1 : 0}); } } }
+    for (let i = BF.ash.length - 1; i >= 0; i--) { const a = BF.ash[i]; a.t += dt; a.z = (a.z || 0) - a.vy * dt; a.x += (a.vx + Math.sin(a.t * 1.7 + a.sw) * 6) * dt; if (a.z < 0 || a.t > 30) { BF.ash[i] = BF.ash[BF.ash.length - 1]; BF.ash.pop(); } }
+    if (T.embers && !BF.stopping) { BF.amb += dt * 9 * (.35 + I); while (BF.amb > 1) { BF.amb--; if (BF.em.length < CAP.em) { const q = on(); BF.em.push({x: q[0], y: q[1], z: 0, vx: rnd(-6, 10), vy: 0, vz: rnd(22, 48) * sp, t: 0, l: rnd(1.6, 3), g: -2, sw: rnd(2, 9), P: PAL.fire.em}); } } }
+    if (T.spray && !BF.stopping && Math.random() < dt * .9 * T.spray * (.3 + I)) { const q = on(); spray(q[0], q[1], Math.round(rnd(6, 13))); }
+    if (T.rain && !BF.stopping) { const k = T.rain * (.55 + .45 * I) * cam.lw * cam.lh / 2600; let a = dt * k; while (a > 0 && BF.spl.length < CAP.spl) { if (Math.random() < a) BF.spl.push({x: Math.round(rnd(0, cam.lw)), y: Math.round(rnd(cam.lh * .1, cam.lh)), t: 0}); a--; } } }
+  else if (typeof cam !== 'undefined') {
     if (T.ash && !BF.stopping) { BF.amb += dt * 16 * (.45 + I) * T.ash; while (BF.amb > 1) { BF.amb--; if (BF.ash.length < CAP.ash) BF.ash.push({x: cam.x + rnd(-30, cam.lw + 30), y: cam.y - rnd(2, 20), vy: rnd(7, 15) * sp, vx: rnd(-7, 3), sw: rnd(0, 6), t: 0, c: Math.random() < .2 ? 2 : Math.random() < .5 ? 1 : 0}); } }
     for (let i = BF.ash.length - 1; i >= 0; i--) { const a = BF.ash[i]; a.t += dt; a.y += a.vy * dt; a.x += (a.vx + Math.sin(a.t * 1.7 + a.sw) * 6) * dt; if (a.y > cam.y + cam.lh + 4 || a.t > 30) { BF.ash[i] = BF.ash[BF.ash.length - 1]; BF.ash.pop(); } }
     if (T.embers && !BF.stopping) { BF.amb += dt * 9 * (.35 + I); while (BF.amb > 1) { BF.amb--; if (BF.em.length < CAP.em) BF.em.push({x: cam.x + rnd(0, cam.lw), y: cam.y + cam.lh + 6, z: 0, vx: rnd(-6, 10), vy: 0, vz: rnd(22, 48) * sp, t: 0, l: rnd(2.5, 5), g: -2, sw: rnd(2, 9), P: PAL.fire.em}); } }
@@ -211,7 +228,7 @@ function tick() { const now = performance.now(); if (BF.tf === BF.frame && now -
   if (BF.on && BF.hpS < .36 && BF.hpF > 0) { const k = (.36 - BF.hpS) / .36, per = 60 / (66 + 74 * k); BF.beatT += dt; if (BF.beatT >= per) { BF.beatT = 0; if (typeof sfx === 'function') sfx('bfx_heart'); } BF.beat = BF.beatT / per; } else { BF.beat = 1; BF.beatT = 0; }
   // fire crackle, quietly, while a fire is on screen
   // the fires' sound: one soft fire bed (bossFx.fireLoop), louder the more fires are on screen and the hotter the fight (7 Dec: the old clicky crackle is gone)
-  { let n = 0; for (const f of BF.fires) if (f.dsz >= 0) { const p = fireAt(f); if (onScr(p[0], p[1], 20)) n += f.dsz + 1; } BF.fireLoop('bossfx', BF.stopping ? 0 : Math.min(1, n / 6) * BF.fade, I); }
+  { let n = 0; for (const f of BF.fires) if (f.dsz >= 0 && !blocks(f)) { const p = fireAt(f); if (onScr(p[0], p[1], 20)) n += f.dsz + 1; } BF.fireLoop('bossfx', BF.stopping ? 0 : Math.min(1, n / 6) * BF.fade, I); }
   auTick(); }
 function smoke(x, y, z, kind, n) { for (let i = 0; i < n && BF.sm.length < CAP.sm; i++) BF.sm.push({x: x + rnd(-2, 2), y, z: z + rnd(0, 3), vx: rnd(3, 9) * (BF.theme === 'rot' ? -1 : 1), vz: rnd(9, 16), t: 0, l: rnd(2.2, 3.8), r0: rnd(1.5, 3), k: kind}); }
 function bolt() { if (typeof cam === 'undefined') return; const W = cam.lw, H = cam.lh, r = Math.random; let x = W * rnd(.12, .88), y = -2; const seg = [[x, y]], end = H * (BF.theme === 'rot' ? rnd(.08, .17) : rnd(.3, .62)), br = [];   // (rot: far off, in the sky over the ship)
@@ -230,7 +247,7 @@ const GLOW = {};   // a fire's light: a soft round glow painted at art size (so 
 function glow(kind, r) { const k = kind + r; if (GLOW[k]) return GLOW[k]; const n = 2 * r, c = can(n, n), g = c.getContext('2d'), gr = g.createRadialGradient(r, r, 0, r, r, r), col = PAL[kind].light;
   gr.addColorStop(0, `rgba(${col},1)`); gr.addColorStop(.35, `rgba(${col},.45)`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; g.fillRect(0, 0, n, n); return GLOW[k] = c; }
 BF.objs = out => { if (!BF.live || !out) return; tick(); const t = performance.now(); BF.objF = BF.frame;
-  for (const f of BF.fires) { if (f.dsz < 0) continue; const p = fireAt(f); out.push({img: BLANK, x: -9999, y: -9999, base: p[1] + (f.water ? -2 : 0), after() { const a = performance.now(); fireDraw(f, t); BF.msF += performance.now() - a; }}); } };
+  const w3 = in3(); BF.fires.forEach(f => { if (f.dsz < 0 || w3 && blocks(f)) return; const p = fireAt(f); if (w3 && !onScr(p[0], p[1], 50)) return; out.push({img: BLANK, x: -9999, y: -9999, base: p[1] + (f.water ? -2 : 0), ...(w3 ? {glow: true, w3k: f, w3b: [p[0] - 40, p[1] - 56, 80, 84]} : {}), after() { const a = performance.now(); fireDraw(f, t); BF.msF += performance.now() - a; }}); }); };
 // whole-art-pixel rows of the finished picture slid sideways: the air above a fire wobbles
 const SHC = can(8, 8), SHX = SHC.getContext('2d');   // (the patch is copied out once, then its rows laid back shifted: never the canvas onto itself row by row)
 function shimmer(x, y, w, h, t, s) { const L = lx.canvas, k = cam.hi ? S : 1; if (x < 0 || y < 0 || x + w > cam.lw || y + h > cam.lh) return; const W = w * k, H = h * k;
@@ -238,18 +255,18 @@ function shimmer(x, y, w, h, t, s) { const L = lx.canvas, k = cam.hi ? S : 1; if
   lx.save(); lx.setTransform(1, 0, 0, 1, 0, 0); lx.globalAlpha = 1;
   for (let r = 0; r < h; r++) { const o = Math.round(Math.sin(t / 120 + r * .9 + s) * (r < h * .35 ? .4 : .75)); if (!o) continue; lx.drawImage(SHC, 0, r * k, W, k, (x + o) * k, (y + r) * k, W, k); } lx.restore(); }
 function drawWorld(t) { const T = BF.T, F = BF.fade, W = cam.lw, H = cam.lh, I = BF.I;
-  if (BF.objF !== BF.frame) for (const f of BF.fires) fireDraw(f, t);   // (the fight did not sort them in)
+  const w3 = in3(); if (w3) aim3(); if (BF.objF !== BF.frame && !w3) for (const f of BF.fires) fireDraw(f, t);   // (the fight did not sort them in)
   // the fires' light on the ground and on whoever stands near
   // (each fire's light is stamped in fireDraw, UNDER its flame, so the flame keeps its colours)
   // heat shimmer over the bigger fires
-  if (T.shimmer) for (const f of BF.fires) { if (f.dsz < 1) continue; const p = fireAt(f), w = FSZ[f.dsz][0] + 6, h = 12; shimmer(X(p[0]) - (w >> 1), Y(p[1]) - FSZ[f.dsz][1] - h + 3, w, h, t, f.seed * 9); }
+  if (T.shimmer && !w3) for (const f of BF.fires) { if (f.dsz < 1) continue; const p = fireAt(f), w = FSZ[f.dsz][0] + 6, h = 12; shimmer(X(p[0]) - (w >> 1), Y(p[1]) - FSZ[f.dsz][1] - h + 3, w, h, t, f.seed * 9); }
   // smoke
-  lx.globalAlpha = F; for (const s of BF.sm) { const u = s.t / s.l, r = Math.round(s.r0 + u * 4.5), im = puff(Math.max(1, Math.min(8, r)), s.k, u < .35 ? 0 : u < .7 ? 1 : 2); lx.drawImage(im, X(s.x) - r, Y(s.y) - Math.round(s.z) - r); }
+  lx.globalAlpha = F; for (const s of BF.sm) { const u = s.t / s.l, r = Math.round(s.r0 + u * 4.5), im = puff(Math.max(1, Math.min(8, r)), s.k, u < .35 ? 0 : u < .7 ? 1 : 2); const q = pt(s.x, s.y, s.z); lx.drawImage(im, q[0] - r, q[1] - r); }
   // embers: hot when young, cooling to dark red; they wink
-  for (const e of BF.em) { const u = e.t / e.l, P = e.P, c = P[Math.min(4, Math.floor(u * 4.6))]; if (u > .5 && ((e.t * 13 + e.x) | 0) % 3 === 0) continue; lx.fillStyle = c; const x = X(e.x), y = Y(e.y) - Math.round(e.z); lx.fillRect(x, y, 1, 1); if (u < .25 && e.vz > 30) lx.fillRect(x, y + 1, 1, 1); }
+  for (const e of BF.em) { const u = e.t / e.l, P = e.P, c = P[Math.min(4, Math.floor(u * 4.6))]; if (u > .5 && ((e.t * 13 + e.x) | 0) % 3 === 0) continue; lx.fillStyle = c; const [x, y] = pt(e.x, e.y, e.z); lx.fillRect(x, y, 1, 1); if (u < .25 && e.vz > 30) lx.fillRect(x, y + 1, 1, 1); }
   // fog / smoke banks, rolling across (two layers, a third late in the fight)
   if (T.fog) { const tt = t / 1000, ky = typeof cam.y === 'number' ? cam.y : 0, sp = .6 + .9 * I, sets = T.fog === 'rot' ? [[.62, 7, .3, 11], [.06, -4.5, .24, 23], [.84, 11, .24, 37]] : [[-.1, 5, .32, 51], [.7, -3, .18, 61]];
-    sets.forEach(([fy, v, a, sd], i) => { if (i === 2 && I < .55) return; const tex = fogTex(T.fog, sd), off = Math.round(((-cam.x * (.35 + i * .15) + tt * v * sp) % 256 + 256) % 256), y = Math.round(H * fy + Math.sin(tt * .23 + i) * 5 - (ky * .05 % 8));
+    if (!w3) sets.forEach(([fy, v, a, sd], i) => { if (i === 2 && I < .55) return; const tex = fogTex(T.fog, sd), off = Math.round(((-cam.x * (.35 + i * .15) + tt * v * sp) % 256 + 256) % 256), y = Math.round(H * fy + Math.sin(tt * .23 + i) * 5 - (ky * .05 % 8));
       lx.globalAlpha = a * F * (i === 2 ? (I - .55) / .45 : 1) * (T.fog === 'rot' ? 1.25 + .35 * I : 1); for (let x = off - 256; x < W; x += 256) lx.drawImage(tex, x, y); });
     // (3 Dec, HA) rot: walls of fog piled up at the arena's two sides, rolling and lumpy, thicker as the fight goes on
     if (T.edge) { const sh = Math.round(30 - 18 * I);   // (pushed out past the screen edge early on; it creeps in as he weakens)
@@ -257,18 +274,19 @@ function drawWorld(t) { const T = BF.T, F = BF.fade, W = cam.lw, H = cam.lh, I =
         lx.globalAlpha = F * (.72 + .2 * I); for (let y = yo - 128; y < H; y += 128) lx.drawImage(tex, s ? W - tex.width + sh + wob : -sh + wob, y); } } }
   lx.globalAlpha = F;
   // falling ash
-  if (BF.ash.length) { const C = ['#5c4c6e', '#887898', '#3a2c4a']; for (let c = 0; c < 3; c++) { lx.fillStyle = C[c]; for (const a of BF.ash) if (a.c === c) { const x = X(a.x), y = Y(a.y); lx.fillRect(x, y, c === 1 && (a.t * 4 | 0) % 2 ? 2 : 1, 1); } } }
+  if (BF.ash.length) { const C = ['#5c4c6e', '#887898', '#3a2c4a']; for (let c = 0; c < 3; c++) { lx.fillStyle = C[c]; for (const a of BF.ash) if (a.c === c) { const [x, y] = pt(a.x, a.y, a.z); lx.fillRect(x, y, c === 1 && (a.t * 4 | 0) % 2 ? 2 : 1, 1); } } }
   // rain: two sheets of slanted streaks (a moving pattern, no particles), splashes where it lands
   if (T.rain) { const tt = t / 1000, k = T.rain * (.55 + .45 * I), sp = 1 + I * .5;
     lx.fillStyle = 'rgba(170,190,235,.28)'; let n = Math.round(W * H / 700 * k); for (let i = 0; i < n; i++) { const h = (i * 7919) % 997, x = Math.round(((h * 13 + tt * 70 * sp) % (W + 40)) - 20), y = Math.round(((h * 31 + tt * 300 * sp) % (H + 40)) - 20); lx.fillRect(x, y, 1, 3); }
     lx.fillStyle = 'rgba(215,228,255,.5)'; n = Math.round(W * H / 1500 * k); for (let i = 0; i < n; i++) { const h = (i * 4801 + 13) % 991, x = Math.round(((h * 17 + tt * 120 * sp) % (W + 40)) - 20), y = Math.round(((h * 29 + tt * 520 * sp) % (H + 40)) - 20); lx.fillRect(x, y, 1, 3); lx.fillRect(x - 1, y + 3, 1, 3); }
     lx.fillStyle = 'rgba(220,235,255,.6)'; for (const s of BF.spl) { const o = s.t < .08 ? 0 : 1; lx.fillRect(s.x - 1 - o, s.y - o, 1, 1); lx.fillRect(s.x + 1 + o, s.y - o, 1, 1); if (!o) lx.fillRect(s.x, s.y, 1, 1); } }
   // spray
-  if (BF.spr.length) { for (const s of BF.spr) { lx.fillStyle = s.t / s.l < .5 ? '#f4fbff' : '#a8c8e8'; lx.fillRect(X(s.x), Y(s.y) - Math.round(s.z), 1, 1); } }
+  if (BF.spr.length) { for (const s of BF.spr) { lx.fillStyle = s.t / s.l < .5 ? '#f4fbff' : '#a8c8e8'; const q = pt(s.x, s.y, s.z); lx.fillRect(q[0], q[1], 1, 1); } }
   lx.globalAlpha = 1; }
 function drawScreen(t) { const T = BF.T, F = BF.fade, W = cam.lw, H = cam.lh, I = BF.I, th = BF.theme;
   // the theme's colour of light
-  if (th === 'rot') { lx.globalCompositeOperation = 'multiply'; lx.globalAlpha = (.16 + .1 * I) * F; lx.fillStyle = '#c8b0ec'; lx.fillRect(0, 0, W, H);
+  const w3 = in3(); if (w3) ;   /* (nothing over the whole 3D picture) */
+  else if (th === 'rot') { lx.globalCompositeOperation = 'multiply'; lx.globalAlpha = (.16 + .1 * I) * F; lx.fillStyle = '#c8b0ec'; lx.fillRect(0, 0, W, H);
     lx.globalCompositeOperation = 'lighter'; lx.globalAlpha = F * (.03 + .05 * BF.flk); lx.fillStyle = BF.flk > .7 ? '#4c8a2a' : '#5a2a7a'; lx.fillRect(0, 0, W, H); }
   else if (th === 'fire') { lx.globalCompositeOperation = 'lighter'; lx.globalAlpha = F * (.035 + .045 * BF.flk * I); lx.fillStyle = '#ff6a1e'; lx.fillRect(0, 0, W, H); }
   else { lx.globalCompositeOperation = 'multiply'; lx.globalAlpha = F * (th === 'storm' ? .2 + .12 * I : .1 + .08 * I); lx.fillStyle = '#a6b2d8'; lx.fillRect(0, 0, W, H); }
@@ -280,7 +298,7 @@ function drawScreen(t) { const T = BF.T, F = BF.fade, W = cam.lw, H = cam.lh, I 
     lx.globalAlpha = 1; }
   // low health: colour drains away, the red edges creep in, beat, and crack into veins
   const hp = BF.hpS, sev = cl((.6 - hp) / .6, 0, 1), low = cl((.3 - hp) / .3, 0, 1);
-  if (low > 0) { lx.globalCompositeOperation = 'saturation'; lx.globalAlpha = (.06 + .14 * low) * F; lx.fillStyle = '#808080'; lx.fillRect(0, 0, W, H); lx.globalCompositeOperation = 'source-over'; lx.globalAlpha = 1; }
+  if (low > 0 && !w3) { lx.globalCompositeOperation = 'saturation'; lx.globalAlpha = (.06 + .14 * low) * F; lx.fillStyle = '#808080'; lx.fillRect(0, 0, W, H); lx.globalCompositeOperation = 'source-over'; lx.globalAlpha = 1; }
   const b = BF.beat, pulse = low > 0 ? Math.max(Math.exp(-b * 12), b > .2 ? .7 * Math.exp(-(b - .2) * 12) : 0) : 0, hurt = BF.red > 0 ? BF.red / .45 : 0;
   let L = Math.round(sev * (NL - 2)) + (pulse > .5 ? 1 : 0) + Math.round(hurt * 2 * (BF.hurtK || 1));
   if (L > 0) { vgSize(W, H); L = cl(L, 0, NL - 1); lx.globalAlpha = (.4 + .07 * pulse + .1 * hurt) * F; lx.drawImage(vgLevel(L), 0, 0);
@@ -290,11 +308,12 @@ function drawScreen(t) { const T = BF.T, F = BF.fade, W = cam.lw, H = cam.lh, I 
   // (build the other red levels a few per frame, so none is made in a frame that matters)
   if (VG.w) for (let i = 0, n = 0; i < NL && n < 1; i++) if (!VG.lv[i]) { vgLevel(i); n++; } }
 BF.draw = layer => { if (!BF.live || typeof cam === 'undefined' || typeof lx === 'undefined') return; const a = performance.now(); tick(); if (!BF.live) return; const t = performance.now();
+  if (in3()) { const c = [cam.x, cam.y], T0 = lx.getTransform(); W3D.whole(); try { if (layer !== 'screen') drawWorld(t); if (layer !== 'world') drawScreen(t); } catch (e) { console.error('bossFx', e); } cam.x = c[0]; cam.y = c[1]; lx.setTransform(T0); lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over'; BF.msF += performance.now() - a; return; }
   try { if (layer !== 'screen') drawWorld(t); if (layer !== 'world') drawScreen(t); } catch (e) { console.error('bossFx', e); } lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over';
   BF.msF += performance.now() - a; };
 /* (3 Dec, HA) bossFx.light(): for a fight that darkens its own picture after the scene (blight.js: a night tint and a vignette): the fires are
    lights, so after that darkening their glow is laid on again (added) and the flames are lifted back to their own colours, embers too. */
-BF.light = () => { if (!BF.live || typeof cam === 'undefined' || typeof lx === 'undefined') return; const a = performance.now(), t = a, F = BF.fade, I = BF.I;
+BF.light = () => { if (!BF.live || in3() || typeof cam === 'undefined' || typeof lx === 'undefined') return; const a = performance.now(), t = a, F = BF.fade, I = BF.I;
   for (const f of BF.fires) { if (f.dsz < 0 || f.water) continue; const p = fireAt(f), sx = X(p[0]), sy = Y(p[1]); if (sx < -40 || sx > cam.lw + 40 || sy < -10 || sy > cam.lh + 50) continue;
     const fr = flames(f.kind, f.dsz), im = fr[Math.floor(t / 85 + f.seed * 6) % 6], h = im.height, fk = .85 + .15 * Math.sin(t / 97 + f.seed * 20) * Math.sin(t / 41 + f.seed * 7), gl = glow(f.kind, [24, 34, 46][f.dsz]);
     lx.globalCompositeOperation = 'lighter'; lx.globalAlpha = F * f.on * (.3 + .14 * I) * fk; lx.drawImage(gl, sx - (gl.width >> 1), sy - Math.round(h * .25) - (gl.height >> 1));   // its light pooled on the planks

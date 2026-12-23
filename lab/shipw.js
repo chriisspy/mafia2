@@ -23,6 +23,8 @@
 const BTD = {J: null, im: null, art: null, ok: false, fr: {}, pp: {}, parts: {}, ship: null, moor: -1, foot: null, pick: null, q: [], qOn: false, want: 0, bytes: 0, lastS: -1,
   remoteT: 0, prox: null, stub: null, T: 0, cost: {n: 0, ms: 0, max: 0}, flash: false};
 const BT_NAME = 'The Black Tide', BT_ANG = 32, BT_NEAR = 900, BT_FAR = 1500;
+/* IN THE 3D SEA (23 Dec 2026) she is a ship of blocks (island/ships.json 'tide'): nothing is baked, the packed strip is never fetched, and the cards are pictures of the block ships (w3ship.js DECK3.shot) */
+const sw3 = () => !!window.DECK3 && sea3(), SW_SQ = typeof SEA3D !== 'undefined' && SEA3D ? 1 : .55;
 const swLab = () => typeof LABLOCAL !== 'undefined' && LABLOCAL;
 const swS = () => (typeof PQ !== 'undefined' ? PQ.s | 0 : 0);
 const swV = f => f + '?v=' + (typeof av === 'function' ? av(f) : BUILD);
@@ -45,7 +47,7 @@ function shipwLoad() { if (typeof OC === 'undefined' || !OC.J || typeof VES === 
     const h = Math.round(J.s * J.squash), H = h + J.n + 4; BTD.T = Math.max(0, H - 2 - Math.round(h / 2) - J.low.z - Math.ceil(J.low.r * J.squash) - 3);   // (rows 0, 1, 3: never anything above this row)
     const B0 = VES.blight;   // HANDLING: The Reckoning's own (his call, 2 Dec: same top speed for now); her top speed follows hers, upgrades and all, never a fight's slow-down
     VES.tide = {st: 'sw_ship', acc: B0.acc, coast: B0.coast, turn: B0.turn, bow: J.bow, stern: J.stern, hw: J.hw, seat: J.wheel, lift: J.qdeck, big: 1, rig: J.rig, helm: J.helm, ang: BT_ANG,
-      view: (typeof NV !== 'undefined' && NV.base && NV.base.view) || B0.view || 340, snd: 'pq_creak', over: swOver, need: () => { swArt().catch(() => {}); }, parts: swParts, whl: J.whl, wl: J.wl};
+      view: (typeof NV !== 'undefined' && NV.base && NV.base.view) || B0.view || 340, snd: 'pq_creak', over: swOver, need: () => { if (!sw3()) swArt().catch(() => {}); }, parts: swParts, whl: J.whl, wl: J.wl};
     Object.defineProperty(VES.tide, 'vmax', {get: () => (typeof NV !== 'undefined' && NV.base ? NV.base.vmax : VES.blight.vmax), enumerable: true});
     if (!VES_IDS.includes('tide')) VES_IDS.push('tide');
     BTD.ship = {x: 0, y: 0, a: Math.PI / 2, v: 0, av: 0, k: 'tide', at: -1, lock: true};
@@ -134,7 +136,7 @@ function swDockMoor() { const D = window.rotSpot && rotSpot('dock'); if (!D) ret
   BTD.moor = OC.moors.push({id: 'tide', isle: OC.J.isles.rot || null, big: true, fit: 1, x: D[0], y: D[1], a: D[2], foot: [D[0], D[1], 'front']}) - 1; BTD.foot = null; return BTD.moor; }
 function swDockFoot() { const q = OC.moors[BTD.moor]; if (!q || BTD.foot || !OC.J.isles.rot) return; const V = VES.tide, c = Math.cos(q.a), s = Math.sin(q.a), Bl = window.rotSpot && rotSpot('blight');
   let best = null, bs = 1e9;
-  for (let al = -V.stern + 24; al <= V.bow - 24; al += 6) for (const sd of [-1, 1]) for (let d = V.hw + 2; d < V.hw + 60; d += 2) { const ax = sd * d, x = q.x + ax * s + al * c, y = q.y + .55 * (al * s - ax * c);
+  for (let al = -V.stern + 24; al <= V.bow - 24; al += 6) for (const sd of [-1, 1]) for (let d = V.hw + 2; d < V.hw + 60; d += 2) { const ax = sd * d, x = q.x + ax * s + al * c, y = q.y + SW_SQ * (al * s - ax * c);
     if (!seaFoot(x, y)) continue;   /* (past the dock's edge posts: solid, not floor) */ const sc = d - V.hw + (Bl ? Math.hypot(x - Bl[0], y - Bl[1]) * .35 : 0); if (sc < bs) { bs = sc; best = [Math.round(x), Math.round(y)]; } break; }
   if (!best) return; BTD.foot = best; q.foot = [best[0], best[1], dirFrom(q.x - best[0], q.y - best[1])]; }
 // each time you come out to sea (and when the quest moves on): where she is, whether she is yours
@@ -152,6 +154,7 @@ function swTick(m, dt, t) { if (!BTD.J || !BTD.ship) return; const B = BTD.ship,
   if (s !== BTD.lastS) { const was = BTD.lastS; BTD.lastS = s; if (was >= 0 || s >= 12) swPlace(); }
   if (BTD.moor >= 0 && !BTD.foot) swDockFoot();
   const inF = OC.fleet.includes(B), sailing = OC.sail && OC.boat === B, remote = performance.now() - BTD.remoteT < 3000, dist = Math.hypot(m.x - B.x, m.y - B.y);
+  if (sw3()) { swNoHunt(); swBtn(m); return; }
   if (sailing || remote || (inF && dist < BT_NEAR)) { const all = sailing || remote; if (BTD.im) swQueue(B, all); else if (swMissing(B, all).length) swArt().then(() => swQueue(B, all)).catch(() => {}); }
   else if (BTD.im && !BTD.qOn && dist > BT_FAR) swDrop();
   if (!sailing && !remote && BTD.want === 2 && dist > BT_FAR) BTD.want = 1;
@@ -173,26 +176,31 @@ function swOver(B, bob, t) { const J = BTD.J; if (!J) return; const A = seaDrawA
 const swBtnEl = (() => { const b = rndBtn('swPickBtn', 'anchor', 'Ships'); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); swPickOpen(); }); return b; })();
 setInterval(() => { const m = typeof WL !== 'undefined' && WL.me; if (swBtnEl.classList.contains('on') && !(m && typeof SEA !== 'undefined' && m.loc === SEA && scene === scenes.town)) swBtnEl.classList.remove('on'); }, 400);   // (off the sea: gone)
 function swBtn(m) { let on = false; if (swS() >= 14 && !OC.sail && !seaBusy() && typeof krPeteAt === 'function' && typeof krKey === 'function' && krKey()) { const p = krPeteAt(); on = Math.hypot(m.x - p[0], m.y - p[1]) < 70; }
-  if (on !== swBtnEl.classList.contains('on')) swBtnEl.classList.toggle('on', on); }
+  if (on !== swBtnEl.classList.contains('on')) rndShow(swBtnEl, on); }   // (23 Dec 2026: rndShow gives her the round disc too: she was an anchor with nothing behind it)
 (() => { const ref = $('#beerModal'), d = document.createElement('div'); d.className = 'modal panel'; d.id = 'swPick';
   d.innerHTML = `<div class="swh"><button class="btn dark" id="swPickX">${typeof ic === 'function' ? ic('cross', 2, 'solo') : 'X'}</button></div><div id="swCards"></div>`;
   ref.parentNode.insertBefore(d, ref); d.querySelector('#swPickX').onclick = () => { d.classList.remove('on'); sfx('close'); };
-  const st = document.createElement('style'); st.textContent = '#swPick{z-index:12}#swPick .swh{display:flex;justify-content:flex-end;margin-bottom:6px}#swCards{display:flex;gap:10px}'
-    + '#swCards button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;padding:8px 4px 10px;border:3px solid #1a1430;background:#2c2747;color:#fff;font:inherit;font-size:13px;letter-spacing:1px;cursor:pointer}'
+  const st = document.createElement('style'); st.textContent = '#swPick{z-index:12}#swPick .swh{display:flex;justify-content:flex-end;margin-bottom:6px}#swCards{display:flex;gap:4px}'
+    + '#swCards button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;padding:8px 0 10px;border:3px solid #1a1430;background:#2c2747;color:#fff;font:inherit;font-size:13px;letter-spacing:1px;cursor:pointer}'
     + '#swCards button.on{background:#4a3f78;box-shadow:inset 0 0 0 2px #ffd25e}#swCards canvas{width:100%;height:auto;image-rendering:pixelated}';
   document.head.appendChild(st); })();
 // a ship's picture for a card: her hull, her rig and her wheel at one heading, cut to what it holds
 function swShot(rows, ai) { const W = swW(), H = swH(), c = mk(W, H), x = c.getContext('2d'); for (const f of rows) if (f) x.drawImage(f.c, f.x, f.y); return swCrop(c); }
 function swCrop(c) { const W = c.width, H = c.height, d = c.getContext('2d').getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = -1, y1 = -1; for (let y = 0; y < H; y++) for (let X = 0; X < W; X++) if (d[(y * W + X) * 4 + 3]) { if (X < x0) x0 = X; if (X > x1) x1 = X; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   if (x1 < 0) return c; const o = mk(x1 - x0 + 1, y1 - y0 + 1); o.getContext('2d').drawImage(c, -x0, -y0); return o; }
-function swTideShot(ai) { return swArt().then(() => { BTD.sync = 9; const P = swParts(ai, true) || [], h = swFrame(0, ai), w = swFrame(BTD.J.helm, ai); BTD.sync = 0;   // (a picture of her at exactly this heading: baked now, never a near one)
+function swTideShot(ai) { if (sw3()) return DECK3.shot('tide'); return swArt().then(() => { BTD.sync = 9; const P = swParts(ai, true) || [], h = swFrame(0, ai), w = swFrame(BTD.J.helm, ai); BTD.sync = 0;   // (a picture of her at exactly this heading: baked now, never a near one)
   return swShot([h && {c: h, x: 0, y: BTD.T}, w && {c: w, x: 0, y: BTD.T}, ...P.map(p => ({c: p.c, x: p.x, y: p.y + BTD.T}))], ai); }); }
-function swReckShot(ai) { if (typeof PQ === 'undefined' || !PQ.ship) return Promise.resolve(null); const go = () => { const h = stackFrame('pq_ship', 0, ai), r = stackFrame('pq_ship', 2, ai), w = stackFrame('pq_ship', 3, ai);
+function swReckShot(ai) { if (typeof PQ === 'undefined' || !PQ.ship) return Promise.resolve(null); if (sw3()) return DECK3.shot(PQ.ship); const go = () => { const h = stackFrame('pq_ship', 0, ai), r = stackFrame('pq_ship', 2, ai), w = stackFrame('pq_ship', 3, ai);
     if (!h) return null; const c = mk(h.width, h.height), x = c.getContext('2d'); x.drawImage(h, 0, 0); if (w) x.drawImage(w, 0, 0); if (r) x.drawImage(r, 0, 0); return swCrop(c); };
   if (IMG['stack/pq_ship']) return Promise.resolve(go()); if (window.pqArt) pqArt(); return (PQ.art || Promise.resolve()).then(go, () => null); }
+// (23 Dec 2026) a card's picture in whole dots of this screen, the biggest that fits: stretched to the card some of her pixels were wider than others
+// (all of them the same size of dot; ?flat=1: her flat picture has big dots of its own, so each card there its own size)
+const swFit = () => requestAnimationFrame(() => { const r = window.devicePixelRatio || 1, L = [...$('#swCards').querySelectorAll('canvas')], one = c => Math.floor(c.parentNode.clientWidth * r / c.width), k = Math.min(...L.map(one)); if (L.length && L[0].parentNode.clientWidth) for (const c of L) c.style.width = c.width * Math.max(1, typeof SEA3D !== 'undefined' && SEA3D ? k : one(c)) / r + 'px'; });
+const swWide = on => { $('#swCards').classList.toggle('ent', on); $('#swPick').classList.toggle('ent', on); };   // (more than two cards: two and two, sideways all beside each other)
+addEventListener('resize', swFit);
 function swPickOpen() { document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); const box = $('#swCards'); box.innerHTML = ''; const cur = swPick() || 'reck', got = [];
   for (const [k, name] of [['reck', 'The Reckoning'], ['tide', BT_NAME], ...(swDead() ? [['dead', 'The Dead Letter']] : [])]) { const b = document.createElement('button'); b.className = k === cur ? 'on' : ''; b.dataset.k = k; b.innerHTML = `<span>${name}</span>`; box.appendChild(b);
-    got.push((k === 'dead' ? dlPic(9).then(c => c && swCrop(c)) : k === 'tide' ? swTideShot(9) : swReckShot(9)).then(c => { if (c) b.insertBefore(c, b.firstChild); }).catch(() => {}));
+    got.push((k === 'dead' ? dlPic(9).then(c => c && swCrop(c)) : k === 'tide' ? swTideShot(9) : swReckShot(9)).then(c => { if (c) { b.insertBefore(c, b.firstChild); swFit(); } }).catch(() => {}));
     b.onclick = () => swChoose(k); }
   $('#swPick').classList.add('on'); sfx('pq_note'); ldWait(Promise.all(got), {live: () => $('#swPick').classList.contains('on')}).catch(() => {}); }
 function swChoose(k) { const d = $('#swPick'); if (k === (swPick() || 'reck')) { d.classList.remove('on'); return; }
@@ -212,12 +220,12 @@ window.shipwCost = () => { const C = BTD.cost, r = {jobs: C.n, avgMs: C.n ? +(C.
 /* ================= THE LAB: the Sea menu ================= */
 window.shipwLab = k => { if (!swLab()) { toast('Only in the lab on this computer'); return; } if (!BTD.J || typeof PQ === 'undefined' || !PQ.ship) { toast('The Black Tide is still loading'); return; }
   document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on'));
-  const want = k === 'rot' ? 13 : 14;   /* ('moored at Rot': 13, the fog crossed, so she can be seen; she is there, locked, from 12) */ if ((PQL.s | 0) !== want) { PQL.s = want; PQL.h = 15; PQL.isle = 1; pqSave(); pqSet(want); }
+  const want = k === 'rot' ? 13 : 14;   /* ('moored at Rot': 13, the fog crossed, so she can be seen; she is there, locked, from 12) */ if ((PQL.s | 0) !== want || (PQ.s | 0) !== want) { PQL.s = want; PQL.h = 15; PQL.isle = 1; pqSave(); pqSet(want); }
   if (k !== 'picker') { delete BTL.pick; swSave(); }
   if (window.rotLoad && typeof ROT !== 'undefined' && !ROT.added) try { rtAdd(); } catch (e) {}
   const sea = fn => { const f = () => { seaLab(); const t0 = performance.now(), iv = setInterval(() => { const m = WL.me; if (m && m.loc === SEA && scene === scenes.town && !WL.fading && OC.layers) { clearInterval(iv); if (OC.cut) cutEnd(true); setTimeout(() => fn(WL.me), 80); } else if (performance.now() - t0 > 9000) clearInterval(iv); }, 60); };
     if (scene === scenes.town && WL.me) f(); else go('town', () => setTimeout(f, 450)); };
-  sea(m => { if (typeof krFleet === 'function') krFleet(); BTD.lastS = swS(); swPlace(); const B = BTD.ship; swArt().catch(() => {});
+  sea(m => { if (typeof krFleet === 'function') krFleet(); BTD.lastS = swS(); swPlace(); const B = BTD.ship; if (!sw3()) swArt().catch(() => {});
     if (k === 'rot') { const O = OC.mine; OC.boat = O; O.at = -1; O.x = B.x - 150; O.y = B.y + 40; O.a = -Math.PI / 2; O.v = 0; O.av = 0; OC.sail = true; OC.hop = OC.dock = null; OC.tgt = null; OC.auto = null;
       m.x = O.x; m.y = O.y; m.path = []; m.todo = null; m.walk = false; OC.camOk = false; netMove(); return; }
     if (k === 'yours') { seaMoorBoat(0, OC.mine); B.lock = false; OC.boat = B; OC.sail = true; OC.hop = OC.dock = null; OC.tgt = null; OC.auto = null;
@@ -241,10 +249,10 @@ const swEntShips = () => { const a = [], s = swS(); try { if (s >= 8 && typeof P
   try { if (swDead() && typeof DLS !== 'undefined' && DLS.ship) a.push(['dead', 'The Dead Letter', DLS.ship]); } catch (e) {}
   return a; };
 function swEntBoatShot() { try { const h = stackFrame('sea_boat', 0, 9); if (!h) return null; const c = mk(h.width, h.height); c.getContext('2d').drawImage(h, 0, 0); return swCrop(c); } catch (e) { return null; } }
-function swEntOpen(board) { const list = swEntShips(), box = $('#swCards'), d = $('#swPick'); document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); box.innerHTML = ''; box.classList.add('ent');
-  const card = (name, pic, fn) => { const b = document.createElement('button'); b.innerHTML = `<span>${name}</span>`; box.appendChild(b); Promise.resolve(pic).then(c => { if (c) b.insertBefore(c, b.firstChild); }).catch(() => {});
+function swEntOpen(board) { const list = swEntShips(), box = $('#swCards'), d = $('#swPick'); document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); box.innerHTML = ''; swWide(true);
+  const card = (name, pic, fn) => { const b = document.createElement('button'); b.innerHTML = `<span>${name}</span>`; box.appendChild(b); Promise.resolve(pic).then(c => { if (c) { b.insertBefore(c, b.firstChild); swFit(); } }).catch(() => {});
     b.onclick = () => { d.classList.remove('on'); fn(); }; };
-  card('Your boat', swEntBoatShot(), board);
+  card('Your boat', sw3() ? DECK3.shot('boat') : swEntBoatShot(), board);
   for (const [k, name, B] of list) card(name, k === 'dead' ? dlPic(9).then(c => c && swCrop(c)) : k === 'tide' ? swTideShot(9) : swReckShot(9), () => swEntSail(k, B));
   d.classList.add('on'); sfx('pq_note'); }
 function swEntSail(k, B) { const m = WL.me; if (!m || m.loc !== SEA || OC.sail || seaBusy()) return; const xf = $('#xfade'); xf.classList.add('on'); sfx('pq_creak');
@@ -253,8 +261,9 @@ function swEntSail(k, B) { const m = WL.me; if (!m || m.loc !== SEA || OC.sail |
         seaLeaveDeck(); B.lock = false; B.at = -1; B.x = p[0]; B.y = p[1]; B.a = p[2]; B.v = 0; B.av = 0; OC.boat = B; OC.sail = true; OC.tgt = null; OC.auto = null; OC.hop = OC.dock = null;
         m.x = B.x; m.y = B.y; m.path = []; m.todo = null; m.walk = false; WL.sel = null; wlMenu(); OC.camOk = false; netMove(); } } catch (e) { console.error(e); }
     setTimeout(() => xf.classList.remove('on'), 120); }, 320); }
-(() => { const st = document.createElement('style'); st.textContent = '#swCards.ent{flex-wrap:wrap;justify-content:center}#swCards.ent button{flex:0 0 calc(50% - 5px);box-sizing:border-box}'; document.head.appendChild(st);
-  const po = swPickOpen; swPickOpen = function () { $('#swCards').classList.remove('ent'); return po.apply(this, arguments); };   /* (Pete's yard: its own row) */
+(() => { const st = document.createElement('style'); st.textContent = '#swCards.ent{flex-wrap:wrap;justify-content:center}#swCards.ent button{flex:0 0 calc(50% - 2px);box-sizing:border-box}'
+    + '#phone.land #swPick.ent{width:min(660px,calc(100% - 28px - var(--sl) - var(--sr)))!important}#phone.land #swCards.ent button{flex:1 1 0}'; document.head.appendChild(st);
+  const po = swPickOpen; swPickOpen = function () { swWide(!!swDead()); return po.apply(this, arguments); };   /* (Pete's yard: its own row) */
   const sb = seaBoard; seaBoard = function () { try { const m = WL.me;
       if (m && m.loc === SEA && !OC.sail && !seaBusy() && !m.ko && !(typeof FISH !== 'undefined' && FISH.on)) { const B = seaVesNear(m) || OC.boat; if (B === OC.mine && B.at === 0 && swEntShips().length) { swEntOpen(() => sb()); return; } } } catch (e) { console.error(e); }
     return sb.apply(this, arguments); }; })();

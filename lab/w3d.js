@@ -16,7 +16,10 @@ window.W3D = (() => {
   /* A PLACE JOINS IN: W3D.use('south', {t: its name in the 3D world, ...W3D.at(how far right, how far down), and if it needs them:
      skip(o): a thing the game draws there that the 3D place has of its own (true = leave it out, 'after' = leave the picture out but still do its o.after)
      foot(o): where a thing stands, [x, y], when that is not the bottom of its picture
-     add(): spots you can walk from, for the walk map, [[x, y], ...]}) */
+     add(): spots you can walk from, for the walk map, [[x, y], ...]
+     walk: false = the game's own walking, on masks of its own (the Deep Seas). Then also gy(x, y): how high you stand at a spot of the game's map, and spot(sx, sy): which spot of it a tap means
+     wait(f, m): true = not yet, the picture is not the right one (the place shows a loader of its own)})
+     A person with up3 stands exactly that high (somebody on a ship); wet3 = no shadow (a swimmer) */
   W3.at2 = at; W3.use = (k, o) => { const l = typeof k === 'number' ? k : K(k); if (l != null) PL[l] = {...PL[l], ...o}; };
   /* y does not run evenly everywhere: pts = [[game y, 3D z], ...], straight lines between them */
   W3.bend = (ox, pts) => { const L = (v, a, b) => { let i = 0; while (i < pts.length - 2 && v > pts[i + 1][a]) i++; const p = pts[i], q = pts[i + 1]; return p[b] + (v - p[a]) * (q[b] - p[b]) / (q[a] - p[a]); }; return {to: (x, y) => [x + ox, L(y, 0, 1)], from: (x, z) => [x - ox, L(z, 1, 0)]}; };
@@ -26,17 +29,20 @@ window.W3D = (() => {
   const KEEP = 2, box = document.createElement('div');
   box.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;overflow:hidden;z-index:0;left:0;top:0;width:100%;height:100%'; box.setAttribute('aria-hidden', 'true');
   const fit = f => { const w = cv.clientWidth, h = cv.clientHeight; if (f.w === w && f.h === h && f.d === DPR) return; f.w = w; f.h = h; f.d = DPR; f.el.style.width = w + 'px'; f.el.style.height = h + 'px'; try { Object.assign(f.el.contentWindow, {HOSTDPR: DPR, HOSTW: w, HOSTH: h}); f.el.contentWindow.dispatchEvent(new Event('resize')); } catch (e) {} };
+  /* on the first screen, before you have picked a world: the big files of the 3D town come in quietly, so its door opens at once (23 Dec 2026) */
+  W3.fetchTown = () => { if (W3.dead || /^(localhost|127\.)/.test(location.hostname) && !/[?&]ft\b/.test(location.search)) return null; const q = '?v=' + JSV, g = u => fetch(u).then(r => r.arrayBuffer()).catch(() => {});
+    return Promise.all(['town.png', 'town-map.png', 'town-parts.png', 'town.json', 'tex.png', 'cabins.json', 'ship3d.png', 'me.png', 'me.json', 'agent.png', 'agent.json', ...'core more house smart furnish render view3d town play inside actors wreck park folk free cabins south life fish use decor3d projects3d looks3d cabins3d homes places spinwheel fire doors host ui camset'.split(' ').map(n => n + '.js')].map(n => g('island/' + n + q))); };
   function frame(t) {
     let f = W3.F[t]; if (f) { f.used = performance.now(); return f; }
     f = W3.F[t] = {t, el: document.createElement('iframe'), H: null, ok: false, bad: false, used: performance.now()};
     f.el.style.cssText = 'position:absolute;left:0;top:0;border:0'; f.el.tabIndex = -1; f.el.src = `island-test.html?host=1&test=1&town=${t}&v=${JSV}`; if (!box.isConnected) cv.parentNode.insertBefore(box, cv); box.appendChild(f.el); fit(f);
-    f.p = new Promise((ok, no) => { const t0 = performance.now(), iv = setInterval(() => { let H = null; const w = f.el.contentWindow;
+    f.p = new Promise((ok, no) => { const t0 = performance.now(), iv = setInterval(() => { if (f.gone) { clearInterval(iv); no(new Error('left')); return; } let H = null; const w = f.el.contentWindow;
       try { Object.assign(w, {HOSTDPR: DPR, HOSTW: f.w || cv.clientWidth, HOSTH: f.h || cv.clientHeight}); H = w.eval('typeof HOST!=="undefined"?HOST:null'); } catch (e) {}
-      if (H && H.err) { clearInterval(iv); f.bad = true; W3.dead = true; stalls(false); no(new Error(H.err)); return; }
+      if (H && H.err) { clearInterval(iv); f.bad = true; W3.dead = true; stalls(false); if (window.flatsBack) flatsBack(); no(new Error(H.err)); return; }
       if (H && H.ready) { try { if (!f.H) { f.H = H; f.w = 0; fit(f); H.time(gameClock().f); if (W3.camFix) W3.camFix(f, true); H.hurry(10); } for (let i = 0; i < 3; i++) H.tick(performance.now()); } catch (e) { console.warn('w3d', t, e); } if (H.n > 8 && !H.busy) { f.t1 = f.t1 || performance.now(); if (H.full || performance.now() - f.t1 > 2500) { H.hurry(0); clearInterval(iv); f.ok = true; f.tl = Math.round(performance.now() - f.t1); ok(f); } } return; }
-      if (performance.now() - t0 > 25000) { clearInterval(iv); f.bad = true; no(new Error('offline')); } }, 60); });
+      if (performance.now() - t0 > 25000 || !H && w && w.HOSTFAIL) { clearInterval(iv); f.bad = true; no(new Error('offline')); } }, 60); });
     f.p.catch(() => {});
-    const L = Object.values(W3.F).sort((a, b) => b.used - a.used); for (const o of L.slice(KEEP)) if (o !== f && o !== W3.cur) { o.el.remove(); delete W3.F[o.t]; }
+    const L = Object.values(W3.F).sort((a, b) => b.used - a.used); for (const o of L.slice(KEEP)) if (o !== f && o !== W3.cur && (o.ok || o.bad || L.length > KEEP + 1)) { o.gone = true; o.el.remove(); delete W3.F[o.t]; }   /* (one that is still on its way is kept a little longer: somebody may be at its door) */
     return f; }
   const placeOf = loc => W3.dead ? null : PL[loc] || null;
   W3.ready = loc => { const P = placeOf(loc); if (!P) return null; const f = frame(P.t); return f.ok ? null : f.p.catch(e => { console.warn('w3d', P.t, e); }); };
@@ -53,11 +59,15 @@ window.W3D = (() => {
   /* the picture at art size, for whoever is behind something in a place that is copied. At most once a frame */
   let low = null, lowN = -1; const lowPic = () => { const P = R.pic, w = Math.round(P.w / P.s), h = Math.round(P.h / P.s); if (lowN === R.n) return low; lowN = R.n; if (!low || low.width !== w || low.height !== h) low = mk(w, h); const x = low.getContext('2d'); x.imageSmoothingEnabled = false; x.globalCompositeOperation = 'copy'; x.drawImage(P.c, 0, 0, w, h); return low; };
   { const fr = scenes.town.frame; scenes.town.frame = function (dt, t) { inTown = true; W3.dt = dt; try { return fr.apply(this, arguments); } finally { inTown = false; W3.end(); } }; }
+  /* the loader waits for the place you are in, never for one you have left */
+  const letGo = () => { if (R.hold) R.hold(); R.hold = R.hf = null; };
+  setInterval(() => { if (R.hold) { const m = WL.me, P = m && placeOf(m.loc); if (!P || scene !== scenes.town || W3.F[P.t] !== R.hf) letGo(); } }, 200);
   W3.end = () => { if (W3.on) { W3.on = false; lx = lo.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); } };
   W3.take = (img, cx, cy, o) => { const m = WL.me; if (!inTown || !m || scene !== scenes.town || W3.on) return false; const P = placeOf(m.loc); if (!P) return false;
-    const f = frame(P.t); if (f.bad) return false; if (!f.ok) { if (!R.hold) { R.hold = ldHold({full: true, after: 0}); f.p.catch(() => {}).then(() => { R.hold && R.hold(); R.hold = null; }); } return false; }
+    const f = frame(P.t); if (f.bad) { if (m.loc !== SEA && !f.told && !W3.dead) { f.told = 1; ldFail(() => { f.el.remove(); if (W3.F[P.t] === f) delete W3.F[P.t]; }, () => {}); } return false; }   /* (a file never came: Try again. The sea asks for itself: w3sea.js) */
+    if (!f.ok) { if (R.hf !== f) letGo(); if (!R.hold) { R.hf = f; R.hold = ldHold({full: true, after: 0}); f.p.catch(() => {}).then(() => { if (R.hf === f) letGo(); }); } return false; }
     const H = f.H; W3.cur = f; f.used = performance.now(); fit(f); R.P = P; R.H = H; W3.on = true;
-    const g = P.to(m.x, m.y); H.put(g[0], g[1]); H.time(gameClock().f);
+    if (P.wait && P.wait(f, m)) { W3.on = false; return false; } const g = P.to(m.x, m.y); H.put(g[0], g[1]); if (P.gy) H.me.y = P.gy(m.x, m.y, m); H.time(gameClock().f);
     H.bodies = casts(P, H, m);
     if (W3.camFix) W3.camFix(f);
     if (P.before) P.before(f, m); const jx = cx - m.x, jy = cy - m.y;
@@ -73,13 +83,13 @@ window.W3D = (() => {
   let CAST = [], castAt = null;
   const bulk = p => { const D = STACK[p.name], k = D && D.px === 1 ? 1 : 2; if (D) return [clamp((D.s || 24) * k * .22, 7, 20), clamp((D.n || 16) * k * .8, 8, 34), D.ground ? 0 : (D.hover || 0) + (p.rise || 0) * 40]; const f = SP[p.name] && SP[p.name].front; return [f && f.w ? clamp(f.w * .42, 5, 14) : 8.5, f && f.h ? clamp(f.h * 1.06, 14, 44) : 29, FLY[p.name] ? 4 : 0]; };
   function casts(P, H, m) { const L = W3.aboard ? [] : [H.me], wet = H.me.y === H.WADE && !isFly(m) && !m.seat; H.me.so = !!m.seat; if (wet) H.wade(m, H.me.x, H.me.z); if (castAt !== m.loc) return L;
-    for (const c of CAST) { const p = c.p, e = c.e, x = e ? e.x + c.dx : p.x, y = e ? e.y + c.dy : p.y, b = bulk(p); if (e === m) { [H.me.sr, H.me.sh] = b; H.me.up = b[2] + (p.lift || 0) + (isFly(m) ? Math.max(0, high(m) - H.me.y) : 0); H.me.so = !!c.no || wet; continue; } if (c.no) continue;
-      const q = P.to(x, y), g = H.gy(q[0], q[1]); if (g === H.WADE && !(e && isFly(e))) { H.wade(e || p, q[0], q[1]); continue; } L.push({x: q[0], y: g, z: q[1], off: false, sr: b[0], sh: b[1], up: b[2] + (p.lift || 0) + (e && isFly(e) ? Math.max(0, high(e) - g) : 0)}); }
+    for (const c of CAST) { const p = c.p, e = c.e, x = e ? e.x + c.dx : p.x, y = e ? e.y + c.dy : p.y, b = bulk(p); if (e === m && !p.up3) { [H.me.sr, H.me.sh] = b; H.me.up = b[2] + (p.lift || 0) + (isFly(m) ? Math.max(0, high(m) - H.me.y) : 0); H.me.so = !!c.no || wet; continue; } if (c.no) continue;
+      const q = P.to(x, y), g = P.gy ? P.gy(x, y, e) : H.gy(q[0], q[1]); if (g === H.WADE && !(e && isFly(e))) { H.wade(e || p, q[0], q[1]); continue; } L.push({x: q[0], y: g, z: q[1], off: false, sr: b[0], sh: b[1], up: b[2] + (p.lift || 0) + (e && isFly(e) ? Math.max(0, high(e) - g) : 0)}); }
     return L; }
   const H1 = () => cv.height;
   const base = (dx, dy) => { const z = R.z, s = R.S; lx.setTransform(s * z, 0, 0, s * z, W / 2 * (1 - z) + dx * s * z, H1() / 2 * (1 - z) + dy * s * z); lx.imageSmoothingEnabled = false; };
   /* where a spot of the game's map is on the screen, in art pixels */
-  const look = (x, y, up) => { const q = R.P.to(x, y), h = up != null ? up : R.P.floor || R.H.gy(q[0], q[1]); return [...R.H.at(q[0], h, q[1]), q[0], h, q[1]]; };
+  const look = (x, y, up) => { const q = R.P.to(x, y), h = up != null ? up : R.P.gy ? R.P.gy(x, y) : R.P.floor || R.H.gy(q[0], q[1]); return [...R.H.at(q[0], h, q[1]), q[0], h, q[1]]; };
   /* what is drawn next belongs at this spot */
   W3.at = (x, y, h) => { const p = look(x, y, h), ix = Math.floor(p[0]), iy = Math.floor(p[1]); cam.x = x - ix; cam.y = y - iy; base(p[0] - ix, p[1] - iy); return p; };
   /* is this spot behind something? */
@@ -130,14 +140,14 @@ window.W3D = (() => {
   /* what the 3D place has of its own */
   let own = null; const mine = o => { if (o.ci != null || (o.fw != null && o.fade != null && o.solid != null)) return true; if (!own) { own = new WeakSet(); for (const b of BUILDINGS) if (IMG['bld/' + b.k]) own.add(IMG['bld/' + b.k]); } return own.has(o.img) || (IMG['fish/stall'] && o.img === IMG['fish/stall'] ? R.P.t === 'lake' ? 'after' : true : R.P.skip ? R.P.skip(o) : false); };
   W3.scene = (people, objs) => { nf++; const items = [], hits = new Map(), H = R.H;
-    CAST = (people || []).map(p => ({p, e: p.e, dx: p.e ? p.x - p.e.x : 0, dy: p.e ? p.y - p.e.y : 0, no: R.P.raw && p.e && p.e.h3c != null || p.pose === 'sit' || p.pose === 'dead' || p.head || !!p.cover || p.a != null && p.a < .5 || p.alpha != null && p.alpha < .7})); castAt = WL.me && WL.me.loc;
+    CAST = (people || []).map(p => ({p, e: p.e, dx: p.e ? p.x - p.e.x : 0, dy: p.e ? p.y - p.e.y : 0, no: R.P.raw && p.e && p.e.h3c != null || p.up3 != null || !!p.wet3 || p.pose === 'sit' || p.pose === 'dead' || p.head || !!p.cover || p.a != null && p.a < .5 || p.alpha != null && p.alpha < .7})); castAt = WL.me && WL.me.loc;
     for (const p of people || []) { if (W3.aboard && p.e === WL.me) continue; const q = R.P.to(p.x, p.y); items.push({d: H.deep(q[0], q[1]) + (p.sortY != null ? (p.sortY - p.y) : 0), p}); }
     const bare = W3.bare; W3.bare = null;
     for (let o of objs || []) { if (!o || !o.img || !o.img.width) continue; const sk = mine(o); if (sk && (sk !== 'after' || !o.after)) continue; if (bare && !sk && !o.alphaArt) { const b = bare(o.img); if (b && b !== o.img) o = {...o, img: b}; } const ow = o.w || o.img.width, oh = o.h || o.img.height; let fx = o.x + ow / 2, fy = o.base >= o.y && o.base <= o.y + oh + 60 ? o.base : o.y + oh, top = false;
       if (o.base > o.y + oh + 60) { top = true; let bd = 70; for (const p of people || []) { const d = Math.abs(p.x - fx) * 2 + Math.abs(p.y - (o.y + oh) - 26); if (Math.abs(p.x - fx) < 16 && p.y > o.y && d < bd) { bd = d; fx = p.x; fy = p.y; } } }
       if (R.P.foot) { const q = R.P.foot(o); if (q) { fx = q[0]; fy = q[1]; } } const flat = o.base < o.y + 2; if (flat) fy = o.y + oh / 2; const q = R.P.to(fx, fy); items.push({d: top ? 1e9 : flat ? -1e9 + q[1] : H.deep(q[0], q[1]), o, fx, fy, ow, oh, top, only: sk === 'after'}); }
     items.sort((a, b) => a.d - b.d);
-    for (const it of items) { if (it.p) { const p = it.p, c = {...p, dir: seen(p.dir), noShadow: true}; if (p.ang != null) c.ang = p.ang - H.yaw; c.w3 = -H.yaw; const h = stand(p.e || p.p || p.name + (p.phase || ''), p.x, p.y, () => drawChar(c), [AX - 40, AY - 80, AX + 40, AY + 14], false, R.P.raw && p.e && p.e.h3c != null ? R.P.floor + p.e.h3c : p.e && isFly(p.e) ? high(p.e) : undefined, SOFT(p), STACK[p.name] || FLY[p.name] ? null : sigOf(c), p.walk || p.pose && p.pose !== 'sit' ? 45 : 95); if (h && !(R.P.raw && p.e && p.e.dk3 < .7 && p.e.dk3 != null)) hits.set(p, h); }
+    for (const it of items) { if (it.p) { const p = it.p, c = {...p, dir: seen(p.dir), noShadow: true}; if (p.ang != null) c.ang = p.ang - H.yaw; c.w3 = -H.yaw; const h = stand(p.e || p.p || p.name + (p.phase || ''), p.x, p.y, () => drawChar(c), [AX - 40, AY - 80, AX + 40, AY + 14], false, p.up3 != null ? p.up3 : R.P.raw && p.e && p.e.h3c != null ? R.P.floor + p.e.h3c : p.e && isFly(p.e) ? high(p.e) : undefined, SOFT(p), STACK[p.name] || FLY[p.name] ? null : sigOf(c), p.walk || p.pose && p.pose !== 'sit' ? 45 : 95); if (h && !(R.P.raw && p.e && p.e.dk3 < .7 && p.e.dk3 != null)) hits.set(p, h); }
       else { const o = it.o, x0 = AX + o.x - it.fx, y0 = AY + o.y - it.fy; if (it.ow > 200 || it.oh > 160) { W3.at(it.fx, it.fy); if (it.only) o.after(); else drawObj(o); continue; }
         stand(o.w3k || o.img, it.fx, it.fy, () => { if (it.only) o.after(); else drawObj(o); return null; }, [x0 - 10, y0 - 14, x0 + it.ow + 10, y0 + it.oh + 8], it.top || o.glow, undefined, false, it.only || o.after ? null : sigOf(o) + (o.x - it.fx).toFixed(2) + ',' + (o.y - it.fy).toFixed(2), o.img instanceof HTMLImageElement ? 1e9 : 45); } }
     for (const M of [HID, LIT, OWN]) if (M.size > 60) for (const [k, v] of M) if (v.n < nf - 30) M.delete(k);
@@ -155,7 +165,7 @@ window.W3D = (() => {
       for (const o of [3, 6, 9]) { for (const sd of [1, -1]) { const X = a[0] - uz * o * sd, Z = a[1] + ux * o * sd; if (l.H.probe(X, Z, ux, uz, 4)) { best = sd; break; } } if (best) break; }
       if (best) r = go(-uz * best, ux * best, sp * .8); }
     return l.P.from(r[0], r[1]); };
-  W3.spot = e => { const r = cv.getBoundingClientRect(), s = R.S, h = R.H.touch((e.clientX - r.left) * DPR / s, (e.clientY - r.top) * DPR / s), q = R.P.from(h[0], h[1]); return [q[0], q[1] - (h[2] > 26 && !R.P.raw ? h[2] - 16 : 0)]; };
+  W3.spot = e => { const r = cv.getBoundingClientRect(), s = R.S; if (R.P.spot) return R.P.spot((e.clientX - r.left) * DPR / s, (e.clientY - r.top) * DPR / s); const h = R.H.touch((e.clientX - r.left) * DPR / s, (e.clientY - r.top) * DPR / s), q = R.P.from(h[0], h[1]); return [q[0], q[1] - (h[2] > 26 && !R.P.raw ? h[2] - 16 : 0)]; };
 
   /* the way round for a tap, the town people and the practice players: found by walking the 3D place itself, once */
   /* the 3D town goes on past the bottom of the flat map: over the road and down the path to the South (Chris, 23 Dec 2026: "walking on the path below the bus stop should take the player to the south") */
@@ -226,7 +236,7 @@ if (window.W3D) { const W3 = W3D, SP_ = 84; let tr = null; const mid = (a, b, k)
 
 /* ---------- THE CAMERA, in the game's own menu (23 Dec 2026). Chris: "in settings have camera settings to change the default, and have a "Mafia Original" setting". Everyday, Mafia Original (straight on,
    like the flat map) or your own; the card lies low, so the world changes behind it. Kept on this phone (m2_cam: the island's page uses the same) ---------- */
-{ const NM = {day: 'Everyday', orig: 'Mafia Original', own: 'My own'}, LO = .36, HI = 1.04, D = [-.41105, .55065], $1 = s => document.querySelector(s);
+if (window.W3D) { const NM = {day: 'Everyday', orig: 'Mafia Original', own: 'My own'}, LO = .36, HI = 1.04, D = [-.41105, .55065], $1 = s => document.querySelector(s);
   const load = (key, d) => { let q = {yaw: D[0], tilt: D[1], z: 0, own: null, ...d}; try { const s = JSON.parse(LABSTORE.getItem(key)); if (s && NM[s.k]) q = {...q, ...s}; } catch (e) {} if (!Array.isArray(q.own) || !q.own.every(isFinite)) q.own = q.k === 'own' ? [q.yaw, q.tilt] : null; q.key = key; q.n = 0; return q; };
   /* the mines have a camera of their own, Mafia Original until you pick another down there (Chris, 23 Dec 2026: "lets make the default view when entering the mines the mafia original camera"). c: the one for the place you are in */
   const all = load('m2_cam', {k: 'day'}), mine = load('m2_cam_mine', {k: 'orig', z: all.z, own: all.own}), of = f => f && f.t === 'mine' ? mine : all; let c = all;

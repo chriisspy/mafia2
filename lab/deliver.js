@@ -153,23 +153,24 @@
   ref.parentNode.insertBefore(d, ref);
   const M = {which: 'town', W: 1, H: 1, ox: 0};
   const locOf = () => M.which === 'south' ? SOUTH : -1;
-  function paint() { const c = $('#dlvCv'), x = c.getContext('2d');
+  function paint() { const c = $('#dlvCv'), x = c.getContext('2d'); M.ph = window.mapPhoto ? mapPhoto(M.which) : null; c.style.imageRendering = M.ph ? 'auto' : '';
+    if (M.ph) { const {P, im} = M.ph, k = M.which; M.W = c.width = P.w; M.H = c.height = P.h; M.ox = 0; x.fillStyle = '#3f8f35'; x.fillRect(0, 0, P.w, P.h); const put = () => { if (M.which === k) x.drawImage(im, 0, 0); }; if (im.complete && im.width) put(); else im.addEventListener('load', put, {once: true}); return; }
     if (M.which === 'south') { const g = IMG['hall/south']; M.W = g.width; M.H = g.height; M.ox = 0; c.width = M.W; c.height = M.H; x.drawImage(g, 0, 0);
       try { southObjs({x: -9999, y: -9999}, 0).sort((a, b) => a.base - b.base).forEach(o => { if (o.img) x.drawImage(o.img, o.x, o.y); }); } catch (e) {} }
     else { const g = dayTown(); M.W = g.width; M.H = g.height; M.ox = g.ox || 0; c.width = M.W; c.height = M.H; x.drawImage(g, 0, 0); try { const w = wheelObj(); if (w && w.img) x.drawImage(w.img, w.x + M.ox, w.y); } catch (e) {} } }
   function heads() { const box = $('#dlvIn'), m = WL.me, L = locOf(); box.querySelectorAll('.dlvP').forEach(e => e.remove());
     for (const e of wlAll()) { if (!e || e.loc !== L || e.ko) continue; const p = PEOPLE[e.i]; if (!p) continue; const src = face(e === m ? looksLike(0) : p.skin); if (!src) continue;
-      const b = document.createElement('button'); b.className = 'dlvP' + (e === m ? ' me' : ''); b.style.left = clamp((e.x + M.ox) / M.W * 100, 4, 96) + '%'; b.style.top = clamp(e.y / M.H * 100, 5, 100) + '%';
+      const b = document.createElement('button'); b.className = 'dlvP' + (e === m ? ' me' : ''); const [bx, by] = M.ph ? M.ph.at(e.x, e.y) : [e.x + M.ox, e.y]; b.style.left = clamp(bx / M.W * 100, 4, 96) + '%'; b.style.top = clamp(by / M.H * 100, 5, 100) + '%';
       b.innerHTML = `<img src="${src}" alt="">` + (e === m ? '' : `<span></span>`); if (e !== m) { b.querySelector('span').textContent = p.n || ''; b.onclick = ev => { ev.stopPropagation(); go(L, e.x + (e.x > m.x || m.loc !== L ? -14 : 14), e.y + 2); }; }
       box.appendChild(b); } }
   function tab(k) { M.which = k === 'south' && hasSouth() ? 'south' : 'town'; d.querySelectorAll('#dlvTabs .btn').forEach(b => b.classList.toggle('sel', b.dataset.k === M.which)); paint(); heads();
-    const m = WL.me, sc = $('#dlvScroll'); requestAnimationFrame(() => { sc.scrollTop = m.loc === locOf() ? Math.max(0, m.y / M.H * $('#dlvIn').clientHeight - sc.clientHeight / 2) : 0; }); }
+    const m = WL.me, sc = $('#dlvScroll'); requestAnimationFrame(() => { sc.scrollTop = m.loc === locOf() ? Math.max(0, (M.ph ? M.ph.at(m.x, m.y)[1] : m.y) / M.H * $('#dlvIn').clientHeight - sc.clientHeight / 2) : 0; }); }
   function open() { const m = WL.me; if (!m) return; document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on'));
     $('#dlvTabs').style.display = hasSouth() ? '' : 'none'; d.classList.add('on'); tab(m.loc === -1 ? 'town' : 'south'); snd('click'); }
   function shut() { d.classList.remove('on'); }
   $('#dlvX').onclick = () => { shut(); snd('close'); };
   d.querySelectorAll('#dlvTabs .btn').forEach(b => { b.onclick = () => { snd('click'); tab(b.dataset.k); }; });
-  $('#dlvIn').addEventListener('click', e => { const r = $('#dlvCv').getBoundingClientRect(); if (!r.width) return; go(locOf(), (e.clientX - r.left) / r.width * M.W - M.ox, (e.clientY - r.top) / r.height * M.H); });
+  $('#dlvIn').addEventListener('click', e => { const r = $('#dlvCv').getBoundingClientRect(); if (!r.width) return; const px = (e.clientX - r.left) / r.width * M.W, py = (e.clientY - r.top) / r.height * M.H; if (M.ph) go(locOf(), ...M.ph.from(px, py)); else go(locOf(), px - M.ox, py); });
   setInterval(() => { if (d.classList.contains('on')) { if (!can()) shut(); else heads(); } }, 700);
 
   window.deliverLab = (k, x, y, loc) => { if (typeof LABLOCAL === 'undefined' || !LABLOCAL) return;

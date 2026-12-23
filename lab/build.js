@@ -50,7 +50,8 @@
      see your chopping (each player has their own trees). */
   const tree = q => q && q.lib === 'tallpine', STUMP = new WeakMap(), GEO = new WeakMap(), SHAKE = {i: -1, t: 0};
   const SWINGS = 5, SW = .66, HIT_AT = .6, STEPS = 40, REACH = 21, NEAR = 36, INK = '#181425', NAVY = 'rgb(18,28,58)';   // swings a tree; seconds a swing; when in it the axe lands; pictures in a quarter turn
-  const LOGS = {}, TAKE = {}, SIDE = {}, CHIPS = [], FLY = [], FX = {shake: 0, seen: 0, dt: 0}, BL = mk(1, 1);
+  let SIDE = {};
+  const LOGS = {}, TAKE = {}, CHIPS = [], FLY = [], FX = {shake: 0, seen: 0, dt: 0}, BL = mk(1, 1);
   let CH = null, pi = null, LOGIMG = null;   // CH: the chop going on {i, q, im, g, dir, ph: 'swing' | 'fall' | 'lie', ...}
   const stump = im => { let s = STUMP.get(im); if (s) return s; const keep = Math.min(im.height, im.height - im.base + 11); s = mk(im.width, im.height); s.getContext('2d').drawImage(im, 0, im.height - keep, im.width, keep, 0, im.height - keep, im.width, keep); s.base = im.base; STUMP.set(im, s); return s; };
   // a picture turned by `a` (clockwise) about (px, py), which lands on C in an N x N picture. No blur: every pixel is read whole from the original
@@ -92,7 +93,7 @@
   SFX.treefall = () => { tone(88, .32, {type: 'triangle', vol: .26, to: 36}); hiss(.34, {vol: .17, lp: 480}); hiss(.5, {vol: .07, bp: 3200, at: .02}); };
   SFX.logs = () => { [300, 230, 190].forEach((f, i) => tone(f, .05, {type: 'triangle', vol: .13, to: f * .6, at: i * .055})); hiss(.08, {vol: .06, bp: 1500}); };
   { const css = document.createElement('style'); css.textContent = '#chopBtn{position:absolute;display:none;transform:translate(-50%,-100%);z-index:5;width:50px;height:50px;padding:0 0 3px;align-items:center;justify-content:center;background:#2a2346;border-color:#0f0b1e;box-shadow:inset 0 -5px 0 #1b1532,0 3px 0 #0009}'
-      + '#chopBtn.on{display:flex;animation:tmPop .16s cubic-bezier(.2,1.5,.4,1)}#chopBtn:active{transform:translate(-50%,-100%) translateY(2px)}#chopBtn img{vertical-align:0!important}'; document.head.appendChild(css); }
+      + '#chopBtn.on{display:flex;animation:tmPop .16s cubic-bezier(.2,1.5,.4,1)}#phone #chopBtn#chopBtn:active{transform:translate(-50%,-100%) translateY(2px)!important}#chopBtn img{vertical-align:0!important}'; document.head.appendChild(css); }
   $('#townHud').insertAdjacentHTML('beforeend', '<button class="btn" id="chopBtn">' + img('axe', 3) + '</button>');
   // the server, or (in the lab, matLab) a stand-in that answers the same way
   const call = (op, d) => !M.lab ? srv(op, d) : new Promise((res, rej) => setTimeout(() => { if (op === 'chop') res({got: 2 + (Math.random() < .35 ? 1 : 0), i: d.i, until: Date.now() + REGROW, wood: M.wood}); else { const have = M.logs[d.i] | 0, n = Math.min(have, d.n || have, window.invRoom ? invRoom('wood') : have); if (n < 1) { rej(new Error('Backpack full.')); return; } res({got: n, wood: M.wood + n, i: d.i, left: have - n}); } }, 150));   /* (4 Dec) the backpack (inv.js), like functions/build.js logTake */
@@ -100,17 +101,25 @@
   /* the South's own code (south.js) loads AFTER this file, so its hooks wait for it */
   const wait = setInterval(() => { if (typeof propImg !== 'function' || typeof southObjs !== 'function' || typeof SH === 'undefined' || typeof S_PROPS === 'undefined') return; clearInterval(wait);
   pi = propImg; propImg = function (q) { const im = pi(q); if (!im || !tree(q)) return im; const i = S_PROPS.indexOf(q); return M.cut[i] > Date.now() || (CH && CH.i === i && CH.ph !== 'swing') ? stump(im) : im; };   // a pine that is down (or coming down) shows only its foot
-  const foot = (q, im, g) => [q.x + g.px, q.y + im.base];   // where the trunk meets the ground
-  const okAt = (x, y) => { const H = hallOf(SOUTH), G = hallGrid(H); return hallOk(SOUTH, x, y) && !!G[Math.floor(y / H.gs) * H.gw + Math.floor(x / H.gs)]; };   // you can walk to exactly here (the path finder works in 4 px squares)
+  /* IN THE 3D SOUTH (23 Dec 2026; a flat snowy pine fell over there while the real tree stood on) the trees are the ones that stand there (island/south.js, CHOP3): each of the game's 89 is the one nearest to it that you can walk up to.
+     t3() = that place's own hands for them, or null in the flat picture */
+  const P3 = f => { const P = W3D.places[SOUTH], T = f.el.contentWindow.eval('typeof CHOP3!=="undefined"&&window.HOSTQ?CHOP3:null'); if (!T) return null; SIDE = {}; const C = [], n = [];
+    const free3 = (gx, gy) => [1, -1].some(d => [[REACH, 1], [REACH, 4], [REACH - 3, 6]].some(([a, b]) => wlOk(SOUTH, gx - d * a, gy + b)));   // you can walk to a spot beside it
+    S_PROPS.forEach((q, i) => { if (tree(q)) { n.push(i); q.at3 = null; } }); for (const [o, x, z] of T.list()) { const [gx, gy] = P.from(x, z); if (!free3(gx, gy)) continue; for (const i of n) C.push([Math.hypot(S_PROPS[i].x + 20 - gx, S_PROPS[i].y + 50 - gy), i, o, gx, gy]); }
+    C.sort((a, b) => a[0] - b[0]); const O = new Set(); for (const [, i, o, x, y] of C) { const q = S_PROPS[i]; if (q.at3 || O.has(o)) continue; O.add(o); q.at3 = [x, y]; q.o3 = o; } return T; };
+  const t3 = () => { const f = window.W3D && !W3D.dead && WL.me && WL.me.loc === SOUTH && W3D.cur; if (!f || f.t !== 'south' || !f.ok) return null; if (f.chop === undefined) { f.chop = null; try { f.chop = P3(f); } catch (e) { console.error(e); } } return f.chop; };
+  const foot = (q, im, g) => t3() && q.at3 ? q.at3 : [q.x + g.px, q.y + im.base];   // where the trunk meets the ground
+  const walkOk = (x, y) => { return t3() ? wlOk(SOUTH, x, y) : hallOk(SOUTH, x, y); };
+  const okAt = (x, y) => { if (t3()) return walkOk(x, y); const H = hallOf(SOUTH), G = hallGrid(H); return hallOk(SOUTH, x, y) && !!G[Math.floor(y / H.gs) * H.gw + Math.floor(x / H.gs)]; };   // you can walk to exactly here (the path finder works in 4 px squares)
   /* which way tree i falls and where you stand to chop it: you on one side, the logs on the other. Fixed by the ground round the tree. */
   const side = i => { if (SIDE[i]) return SIDE[i]; const q = S_PROPS[i], im = pi(q), g = geo(im), [gx, gy] = foot(q, im, g); let best = null;
     for (const d of (i % 2 ? [1, -1] : [-1, 1])) { const st = [[REACH, 1], [REACH, 4], [REACH - 3, 6], [REACH - 6, 7]].map(([ax, ay]) => [gx - d * ax, gy + ay]), k = st.findIndex(([x, y]) => okAt(x, y)); let sc = k < 0 ? -9 : 4 - k * .5;
-      for (let n = 0; n < 3; n++) if (hallOk(SOUTH, gx + d * (16 + n * 15), gy)) sc++; if (!best || sc > best.sc) best = {sc, dir: d, ok: k >= 0, sx: k < 0 ? gx : st[k][0], sy: k < 0 ? gy : st[k][1]}; }
+      for (let n = 0; n < 3; n++) if (walkOk(gx + d * (16 + n * 15), gy)) sc++; if (!best || sc > best.sc) best = {sc, dir: d, ok: k >= 0, sx: k < 0 ? gx : st[k][0], sy: k < 0 ? gy : st[k][1]}; }
     return SIDE[i] = best; };
   // where tree i's logs lie: along the way it fell, each on ground you can walk on
   const spots = (i, n) => { const q = S_PROPS[i], im = pi(q), g = geo(im), [gx, gy] = foot(q, im, g), s = side(i), out = [];
     for (let k = 0; k < n; k++) { let x = Math.round(gx + s.dir * (16 + (k % 3) * 15 + (i * 7 + k * 5) % 4)), y = gy + [2, -2, 3, 6, -5, 7][k % 6];
-      if (!hallOk(SOUTH, x, y)) find: for (let r = 3; r <= 30; r += 3) for (let a = 0; a < 12; a++) { const x1 = Math.round(x + Math.cos(a / 12 * 6.283) * r), y1 = Math.round(y + Math.sin(a / 12 * 6.283) * r * .7); if (hallOk(SOUTH, x1, y1)) { x = x1; y = y1; break find; } }
+      if (!walkOk(x, y)) find: for (let r = 3; r <= 30; r += 3) for (let a = 0; a < 12; a++) { const x1 = Math.round(x + Math.cos(a / 12 * 6.283) * r), y1 = Math.round(y + Math.sin(a / 12 * 6.283) * r * .7); if (walkOk(x1, y1)) { x = x1; y = y1; break find; } }
       out.push([x, y]); } return out; };
   const logImg = g => LOGIMG || (LOGIMG = [['.KKKKKKKKKKK.', 'KEEEKLLLLLLMK', 'KEeEKMLMMLMMK', 'KEeEKMMMMMMDK', 'KEeEKMDMMDDDK', 'KEEEKDDDDDDDK', '.KKKKKKKKKKK.'], ['.KKKKKKKK.', 'KLLLLKEEEK', 'KMLMMKEeEK', 'KMMMDKEeEK', 'KMDDDKEeEK', 'KDDDDKEEEK', '.KKKKKKKK.']].map(r => px(r, {K: INK, E: '#f6dfae', e: '#e5ae58', L: g.bark[2], M: g.bark[1], D: g.bark[0]})));
   // the pieces on the ground are whatever the wallet says is lying there (except round the tree you are felling, or one you are picking up from)
@@ -121,20 +130,22 @@
       CHIPS.push({x, y: y + Math.random() * 2, z: z + Math.random() * 3, vx: Math.cos(a) * s * .6 - dir * (10 + Math.random() * 26), vy: Math.sin(a) * s * .3, vz: 30 + Math.random() * 60, col: cols[(Math.random() * cols.length) | 0], sz: i % 4 ? 1 : 2, t: 0, l: .5 + Math.random() * .4}); } };
 
   /* ---------- the chop itself ---------- */
-  function treeAt(x, y) { for (let i = 0; i < S_PROPS.length; i++) { const q = S_PROPS[i]; if (!tree(q)) continue; const im = IMG['sp/' + q.lib]; if (!im) continue;
+  function treeAt(x, y) { if (t3()) { let b = -1, bd = 24; S_PROPS.forEach((q, i) => { const d = tree(q) && q.at3 ? Math.hypot(x - q.at3[0], y - q.at3[1]) : 99; if (d < bd) { bd = d; b = i; } }); return b; }
+    for (let i = 0; i < S_PROPS.length; i++) { const q = S_PROPS[i]; if (!tree(q)) continue; const im = IMG['sp/' + q.lib]; if (!im) continue;
       if (x > q.x + im.width * .2 && x < q.x + im.width * .8 && y > q.y + im.height * .25 && y < q.y + im.height + 2) return i; } return -1; }
-  const free = i => tree(S_PROPS[i]) && pi(S_PROPS[i]) && !(M.cut[i] > Date.now()) && !(M.logs[i] > 0) && side(i).ok;   // standing, no logs of it left lying, and there is somewhere to stand
+  const free = i => tree(S_PROPS[i]) && (!t3() || !!S_PROPS[i].at3) && pi(S_PROPS[i]) && !(M.cut[i] > Date.now()) && !(M.logs[i] > 0) && side(i).ok;   // standing, no logs of it left lying, and there is somewhere to stand
   function start(i) { const m = WL.me; if (!m || CH || !M.axe || !free(i)) return; const s = side(i); wlGo(m, s.sx, s.sy, () => begin(i)); }
   function begin(i) { const m = WL.me, q = S_PROPS[i]; if (!m || CH || m.loc !== SOUTH || !free(i)) return; const s = side(i); if (Math.hypot(m.x - s.sx, m.y - s.sy) > 6) return;
     const im = pi(q); CH = {i, q, im, g: geo(im), dir: s.dir, sx: m.x, sy: m.y, n: 0, t: 0, hit: false, ph: 'swing', th: 0, w: 0, lt: 0, pre: 0, res: null, err: null}; m.path = []; m.todo = null; m.walk = false; m.dir = s.dir > 0 ? 'right' : 'left'; }
-  function hit(c) { const g = c.g, [gx, gy] = foot(c.q, c.im, g); sfx('chop'); chips(gx - c.dir * (g.half[0] || 4), gy + 1, 10, c.n >= SWINGS ? 12 : 7, ['#f6dfae', '#e5ae58', '#e5ae58', g.bark[1], g.bark[2], g.bark[0]], c.dir);
+  function hit(c) { const g = c.g, [gx, gy] = foot(c.q, c.im, g); sfx('chop'); const T = t3(); if (T) T.hit(c.q.o3, c.dir, c.n >= SWINGS); else chips(gx - c.dir * (g.half[0] || 4), gy + 1, 10, c.n >= SWINGS ? 12 : 7, ['#f6dfae', '#e5ae58', '#e5ae58', g.bark[1], g.bark[2], g.bark[0]], c.dir);
     if (c.n < SWINGS) { SHAKE.i = c.i; SHAKE.t = performance.now(); return; }
-    c.ph = 'fall'; c.th = .02; c.w = .2; sfx('treecrack');   // the last swing: over it goes, and the server is told
+    c.ph = 'fall'; c.th = .02; c.w = .2; c.ft = 0; sfx('treecrack'); if (T) T.fell(c.q.o3, c.dir);   // the last swing: over it goes, and the server is told
     call('chop', {i: c.i}).then(r => { M.cut[c.i] = r.until || Date.now() + REGROW; M.logs[c.i] = r.got | 0; c.res = r; }, e => { c.err = (e && e.message) || 'No connection. Try again.'; }); }
-  function land(c) { const g = c.g, [gx, gy] = foot(c.q, c.im, g); sfx('treefall'); FX.shake = .3;
+  function land(c) { const g = c.g, [gx, gy] = foot(c.q, c.im, g); sfx('treefall'); FX.shake = .3; if (t3()) return;
     for (const r of [.2, .45, .7, .92]) { puffAt(gx + c.dir * g.cut * r, gy + 3, 5); chips(gx + c.dir * g.cut * r, gy + 2, 2, 4, g.leaf, 0, .8); } }
   function burst(c) { const g = c.g, [gx, gy] = foot(c.q, c.im, g), n = Math.min(6, c.res.got | 0); sfx('logs'); FX.shake = Math.max(FX.shake, .1); logImg(g);
     LOGS[c.i] = spots(c.i, n).map(([x, y], k) => ({x, y, v: (c.i + k) % 2, t: -k * .05, fx: gx + c.dir * (10 + (k + .5) * (g.cut - 14) / n), fy: gy}));
+    if (t3()) { t3().split(c.q.o3); CH = null; return; }
     for (let r = .12; r < 1; r += .11) { const x = gx + c.dir * g.cut * r; chips(x, gy + 2, 4, r < .35 ? 3 : 5, r < .35 ? g.bark : g.leaf, 0, 1.2); if (r < .5) chips(x, gy + 2, 3, 2, ['#f6dfae', '#e5ae58'], 0); puffAt(x, gy + 2, 2); }
     CH = null; }
   function give(i, T) { const n = T.n, P = LOGS[i] || []; T.busy = true;
@@ -142,12 +153,14 @@
       LOGS[i] = P.filter(p => !p.tk); if (!LOGS[i].length) delete LOGS[i]; delete TAKE[i];
       sfx('coin'); headSay(WL.me, `${img('wood')} <b>+${r.got}</b>`, {t: 2, cls: 'res'}); if ($('#smithModal') && $('#smithModal').classList.contains('on') && window.smithUI) smithUI(); },
       e => { for (const p of P) if (p.tk) { p.tk = 0; p.t = -2.5; } delete TAKE[i]; if (/Backpack full/.test(e && e.message) && window.invFull) invFull(); else wlSay((e && e.message) || 'No connection. Try again.', 'bad'); }); }
-  function tick(dt, m) { FX.dt = dt; FX.seen = performance.now(); FX.shake = Math.max(0, FX.shake - dt); lay(); const c = CH;
+  function tick(dt, m) { FX.dt = dt; FX.seen = performance.now(); FX.shake = Math.max(0, FX.shake - dt); lay(); const c = CH, T = t3();
+    if (T && !((FX.sync = (FX.sync || 0) - dt) > 0)) { FX.sync = .5; S_PROPS.forEach((q, i) => { if (q.at3 && !(c && c.i === i)) T.set(q.o3, M.cut[i] > Date.now()); }); }   // yours that are down lie down there too, and stand again when they have grown
     if (c && c.ph === 'swing') { if (m.seat || m.ko || Math.hypot(m.x - c.sx, m.y - c.sy) > 2.5 || (m.path && m.path.length) || document.querySelector('.modal.on')) CH = null;   // walked off: the chop is dropped, the tree stands
-      else { m.dir = c.dir > 0 ? 'right' : 'left'; m.walk = false; if (c.pre <= STEPS) turn(c.g, c.dir, c.pre++);   /* the fall's pictures are made ready while you swing */ c.t += dt;
+      else { m.dir = c.dir > 0 ? 'right' : 'left'; m.walk = false; if (!T && c.pre <= STEPS) turn(c.g, c.dir, c.pre++);   /* the fall's pictures are made ready while you swing */ c.t += dt;
         if (!c.hit && c.t >= SW * HIT_AT) { c.hit = true; c.n++; hit(c); } if (c.ph === 'swing' && c.t >= SW + .08) { c.t = 0; c.hit = false; } } }
     else if (c) { if (c.t < SW) c.t = Math.hypot(m.x - c.sx, m.y - c.sy) > 2.5 ? SW : c.t + dt;   // the end of the last swing, unless you step away
-      if (c.err) { CH = null; wlSay(c.err, 'bad'); }   // the server said no: the tree stands again
+      if (c.err) { CH = null; if (T) T.back(c.q.o3); wlSay(c.err, 'bad'); }   // the server said no: the tree stands again
+      else if (c.ph === 'fall' && T) { c.ft += dt; if (T.lies(c.q.o3) || c.ft > 3) { c.ph = 'lie'; land(c); } }
       else if (c.ph === 'fall') { c.w += 10 * Math.sin(Math.max(c.th, .04)) * dt; c.th += c.w * dt; if (c.th >= Math.PI / 2) { c.th = Math.PI / 2; c.ph = 'lie'; land(c); } }   // a real fall: slow to start, then faster and faster
       else { c.lt += dt; if (c.lt > .36 && c.res) burst(c); } }
     for (const i in LOGS) { const T = TAKE[i]; for (const p of LOGS[i]) { p.t += dt; if (p.tk || p.t < .55 || (T && T.busy) || (CH && CH.ph === 'swing') || m.ko || Math.abs(m.x - p.x) > 8 || Math.abs(m.y - p.y) > 6) continue;   // walked over a piece
@@ -172,7 +185,14 @@
     for (let i = CHIPS.length - 1; i >= 0; i--) { const p = CHIPS[i]; p.t += dt; if (p.t > p.l) { CHIPS.splice(i, 1); continue; } if (p.z > 0 || p.vz > 0) { p.x += p.vx * dt; p.y += p.vy * dt; p.vz -= 260 * dt; p.z += p.vz * dt; if (p.z <= 0) { p.z = 0; p.vz = 0; } }   // up, over, down, then it lies there a moment
       lx.fillStyle = p.col; lx.fillRect(X(p.x), Y(p.y - p.z), p.sz, p.sz); }
     for (let i = FLY.length - 1; i >= 0; i--) { const p = FLY[i]; p.t += dt; if (p.t > .2) { FLY.splice(i, 1); continue; } const k = p.t / .2, im = LOGIMG[p.v]; lx.drawImage(im, X(p.x + (m.x - p.x) * k) - (im.width >> 1), Y(p.y + (m.y - 14 - p.y) * k - Math.sin(Math.PI * k) * 5) - im.height + 1); } }   // a piece you picked up hops to you
-  { const so = southObjs; southObjs = function (m, dt) { const out = so(m, dt), c = CH;
+  /* in 3D the logs are real ones too (they hop out of the trunk, and to you when you walk over them), and the axe is in your hands */
+  function objs3(m, out, c) { const Q = [], P = W3D.places[SOUTH], put = (x, y, h, a) => { const q = P.to(x, y); Q.push([q[0], q[1], h, a]); };
+    for (const i in LOGS) LOGS[i].forEach((p, n) => { if (p.tk || p.t < 0) return; const k = clamp(p.t / .32, 0, 1), f = p.fx != null; put(f ? p.fx + (p.x - p.fx) * k : p.x, f ? p.fy + (p.y - p.fy) * k : p.y, !f ? 0 : k < 1 ? Math.sin(Math.PI * k) * 16 : p.t < .46 ? Math.sin(Math.PI * (p.t - .32) / .14) * 3 : 0, i * 1.7 + n * 1.1 + (1 - k) * 4); });
+    for (let i = FLY.length - 1; i >= 0; i--) { const p = FLY[i]; p.t += FX.dt; if (p.t > .2) { FLY.splice(i, 1); continue; } const k = p.t / .2; put(p.x + (m.x - p.x) * k, p.y + (m.y - p.y) * k, 14 * k + Math.sin(Math.PI * k) * 7, k * 3); }
+    t3().logs(Q);
+    if (c && (c.ph === 'swing' || c.t < SW)) { const P = pose(Math.min(1, c.t / SW)), st = ((Math.round(P.a / (Math.PI * 2) * 64) % 64) + 64) % 64; out.push({img: axeImg(st, c.dir < 0), w3k: AXE, x: Math.round(m.x + c.dir * (P.ox + 5)) - 18, y: Math.round(m.y - 8 - P.lift) - 18, base: m.y + .5}); }
+    return out; }
+  { const so = southObjs; southObjs = function (m, dt) { const out = so(m, dt), c = CH; if (t3()) return objs3(m, out, c);
       if (SHAKE.i >= 0) { const q = S_PROPS[SHAKE.i], k = performance.now() - SHAKE.t; if (q && k < 220) { const o = out.find(o => o.x === q.x && o.y === q.y && o.img === propImg(q)); if (o) o.x += Math.round(Math.sin(k * .09) * 2); } }   // the tree shudders on each hit
       if (c && c.ph !== 'swing') { const q = c.q, g = c.g, [gx, gy] = foot(q, c.im, g), th = c.ph === 'lie' ? Math.PI / 2 - (c.lt < .24 ? .1 * Math.sin(Math.PI * c.lt / .24) : 0) : c.th, st = clamp(Math.round(th / (Math.PI / 2) * STEPS), 0, STEPS);   // landed: one small bounce
         out.push({img: BL, x: 0, y: 0, base: -1e9, after: () => fallShadow(g, gx, gy, c.dir, th)}, {img: turn(g, c.dir, st), x: q.x + Math.floor(g.px) - g.R, y: q.y + g.cut - g.R, base: gy + .2}); }
@@ -185,8 +205,8 @@
   { const fr = SH.frame; SH.frame = function (m, people, dt, t, H, im) { tick(dt, m); const c = CH;
       if (c && (c.ph === 'swing' || c.t < SW)) { const P = pose(Math.min(1, c.t / SW)); people = people.map(p => p.e === m ? {...p, dir: c.dir > 0 ? 'right' : 'left', x: p.x + c.dir * P.ox, lift: (p.lift || 0) + P.lift, walk: false} : p); }
       const hits = fr.call(this, m, people, dt, t, H, im), b = $('#chopBtn'); let best = -1, bd = NEAR, at = null;
-      if (M.axe && !CH && !m.seat && !m.ko && !document.querySelector('.modal.on')) for (let i = 0; i < S_PROPS.length; i++) { const q = S_PROPS[i]; if (!tree(q) || Math.abs(q.x + 20 - m.x) > 60 || !free(i)) continue; const pim = pi(q), [gx, gy] = foot(q, pim, geo(pim)), d = Math.hypot(m.x - gx, (m.y - gy) * 1.2); if (d < bd) { bd = d; best = i; at = [gx, q.y + Math.round(pim.height * .36)]; } }
-      if (best < 0) b.classList.remove('on'); else { b.dataset.i = best; b.style.left = clamp((at[0] - cam.x - (cam.fx || 0)) * S / DPR, 30, cv.clientWidth - 30) + 'px'; b.style.top = Math.max(56, (at[1] - cam.y - (cam.fy || 0)) * S / DPR) + 'px'; b.classList.add('on'); }
+      if (M.axe && !CH && !m.seat && !m.ko && !document.querySelector('.modal.on')) for (let i = 0; i < S_PROPS.length; i++) { const q = S_PROPS[i]; if (!tree(q) || Math.abs((q.at3 && t3() ? q.at3[0] : q.x + 20) - m.x) > 60 || !free(i)) continue; const pim = pi(q), [gx, gy] = foot(q, pim, geo(pim)), d = Math.hypot(m.x - gx, (m.y - gy) * 1.2); if (d < bd) { bd = d; best = i; at = t3() ? [gx, gy - 40, gy] : [gx, q.y + Math.round(pim.height * .36)]; } }
+      if (best < 0) b.classList.remove('on'); else { if (at[2]) W3at(at[0], at[2]); b.dataset.i = best; b.style.left = clamp((at[0] - cam.x - (cam.fx || 0)) * S / DPR, 30, cv.clientWidth - 30) + 'px'; b.style.top = Math.max(56, (at[1] - cam.y - (cam.fy || 0)) * S / DPR) + 'px'; b.classList.add('on'); }
       return hits; }; }
   $('#chopBtn').onclick = e => { e.stopPropagation(); const b = $('#chopBtn'); b.classList.remove('on'); start(+b.dataset.i); };
   { const tp = SH.tap; SH.tap = (e, m, x, y) => { if (CH && CH.ph === 'swing') CH = null;   // a tap anywhere while you swing: you stop and walk

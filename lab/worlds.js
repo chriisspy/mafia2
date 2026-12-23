@@ -76,7 +76,7 @@ function worldHome(){const box=$('#homeWorlds');if(!box)return;const u=acctUser(
   const all={...WORLD.mine};if(u&&WORLD.owned&&WORLD.mineOk&&!all[WORLD.owned])all[WORLD.owned]={name:'Your world',own:true};   /* (22 Dec 2026) the world you made is always on your home screen, even if its entry was lost: going in writes the entry back */
   const mine=Object.entries(all).sort((a,b)=>(b[1].own?1:0)-(a[1].own?1:0));
   box.innerHTML=Object.entries(WORLD.inv).filter(([w])=>!WORLD.mine[w]).map(([w,v])=>`<div class="wcard inv" data-w="${w}"><span class="wt"><b>${esc(v.name||'A world')}</b><small>${esc(v.by||'A friend')} invited you</small></span><button class="btn red" data-a="yes">Join</button><button class="btn" data-a="no">${ic('cross',2,'solo')}</button></div>`).join('')
-    +mine.map(([w,v])=>{const sh=worldShotOf(w);return`<button class="wcard shot${v.own?' mine':''}${sh?'':' map'}" data-w="${w}" style="--shot:url('${sh||(XMAS?'assets/xmas/day-big.webp':'assets/town4/day.png')}')"><span class="wt"><b>${esc(v.name||'World')}</b>${v.own?'':'<small>Member</small>'}</span><span class="wgo">Enter</span></button>`;}).join('');
+    +mine.map(([w,v])=>{const sh=worldShotOf(w);return`<button class="wcard shot${v.own?' mine':''}${sh?'':' map'}" data-w="${w}" style="--shot:url('${sh||(XMAS?'assets/xmas/day-big-s.webp':'assets/town4/day.png')}')"><span class="wt"><b>${esc(v.name||'World')}</b>${v.own?'':'<small>Member</small>'}</span><span class="wgo">Enter</span></button>`;}).join('');
   $('#homeCreate').classList.toggle('gone',!!(u&&WORLD.owned));}
 $('#homeWorlds').onclick=e=>{const c=e.target.closest('.wcard');if(!c||NET.busy)return;const w=c.dataset.w,b=e.target.closest('button[data-a]');
   if(c.classList.contains('inv')){if(!b)return;if(b.dataset.a==='no'){sfx('click');if(wEmail())NET.db.ref('invitesByEmail/'+ekey(wEmail())+'/'+w).remove().catch(()=>{});NET.db.ref('invitesByUid/'+NET.uid+'/'+w).remove().catch(()=>{});return;}
@@ -242,7 +242,7 @@ $('#townStart').addEventListener('click',()=>$('#mafiaModal').classList.remove('
   const show = (name, sub, shot) => { $('#wbShot').style.backgroundImage = `url('${shot}')`; $('#wbName').textContent = name; $('#wbSub').textContent = sub; M.classList.add('on'); };
   const hide = () => { M.classList.remove('on'); B.ask = false; };
   const forget = () => { try { LABSTORE.removeItem('m2_lobby'); } catch (e) {} };
-  const shotOf = w => worldShotOf(w) || (XMAS ? 'assets/xmas/day-big.webp' : 'assets/town4/day.png');
+  const shotOf = w => worldShotOf(w) || (XMAS ? 'assets/xmas/day-big-s.webp' : 'assets/town4/day.png');
   // the game has just opened and you were in this world last time: load it, show it, and wait to be told
   window.worldBack = async wid => { B.wid = wid; B.ask = B.bad = false; $('#wbYes').textContent = 'Join'; hide();
     try { const [u, w] = await ldWait((async () => { await netLoad(); let u = acctUser(); for (let i = 0; i < 40 && !u; i++) { await new Promise(r => setTimeout(r, 150)); u = acctUser(); }   // signing back in takes a moment

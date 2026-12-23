@@ -97,3 +97,31 @@ function footIn(){const q=ARRIVE[HERE][QS.get('from')]||Object.values(ARRIVE[HER
   me.y=groundAt(ex,ez,20);at(0);me.hx=q[2];me.hz=q[3];me.way=[];iris(0);cam.mode='follow';camSnap();
   CUT={t:0,foot:1,step(){t0=t0||frame.t;const t=(frame.t-t0)/1000;iris(clamp(t/.32,0,1));at(clamp(t/.36,0,1));me.walk=1;if(t>=.36){at(1);me.x=Math.round(me.x);me.z=Math.round(me.z);me.walk=0;iris(1);CUT=null;}}};}
 if(TOWN){const ps3=parkStep;parkStep=dt=>{ps3(dt);if(HERE_.step)HERE_.step(dt);if(DARK){REAL.t=(REAL.t+dt/2880)%1;if(!auto&&Math.abs(T-.95)<.02)T=.95;}if(FORE)flies(dt);if(!CAB)footTrip();};const g=go;go=()=>{g();if(QS.get('by')==='foot')setTimeout(footIn,0);};}
+
+/* CHOPPING WOOD (23 Dec 2026). The game keeps the wood (build.js: which of your trees are down, the logs, the axe in your hands); the tree itself is one of these. A tree here is felled whole, the way a car knocks one over
+   (wreck.js: topple), and leaves a stump until it has grown back. Every tree you can walk up to is one of the game's 89 */
+const CHOP3=(()=>{const L=new Map();let made=false;
+  /* every tree of the South: its cells, and where its trunk stands */
+  const all=()=>{if(made)return L;made=true;const G=new Map();for(let i=0;i<W.length;i++){const o=OBJ[i];if(o&&W[i])(G.get(o)||G.set(o,[]).get(o)).push(i);}
+    for(const[o,C]of G){let top=0,x=0,z=0,n=0;for(const i of C)top=Math.max(top,xyz(i)[1]);if(top<3)continue;for(const i of C){const p=xyz(i),m=M[W[i]];if(p[1]!==1)continue;for(let k=0;k<256;k++)if(m.c[k]){x+=p[0]*16+(k&15)+.5;z+=p[2]*16+(k>>4)+.5;n++;}}
+      if(n&&n<260)L.set(o,{o,n,i:C[0],x:x/n,z:z/n,h:top*16,cut:null,st:[],q:null});}return L;};
+  const open=(x,z)=>{if(x<6||z<6||x>MX-7||z>MZ-7)return false;const y=groundAt(x,z,20);if(y<=SEA||y>21||solidW(x|0,y+10,z|0)||solidW(x|0,y+22,z|0))return false;let n=0;for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]])if(HOST.probe(x,z,a,b,4))n++;return n>1;};
+  /* the stump: as thick as this tree's own trunk, and right where it stood (that is often over the line between two squares) */
+  const ST=new Map(),stump=t=>{const r=clamp(Math.sqrt(t.n/Math.PI)+.9,3.6,7),ox=Math.round(t.x)-8,oz=Math.round(t.z)-8;for(let X=ox>>4;X<=ox+15>>4;X++)for(let Z=oz>>4;Z<=oz+15>>4;Z++){if(!inG(X,1,Z)||W[ci(X,1,Z)])continue;const dx=X*16-ox,dz=Z*16-oz,k=[dx,dz,r.toFixed(1)].join();
+      if(!ST.has(k)){const id=model((x,y,z)=>{const a=x+dx,c=z+dz,d=Math.hypot(a+.5-8,c+.5-8);if(y>7||d>r+(y<2?1-y*.5:0))return 0;return y===7?(d>r-1?LGD:(d*1.2|0)&1?PLL:PL):[(a+c)%4===0?LGD:LG,6];},{mat:'wood'});need(id);ST.set(k,M[id].c.some(v=>v)?id:0);}
+      const id=ST.get(k);if(!id)continue;const i=ci(X,1,Z);W[i]=need(id);OBJ[i]=0;t.st.push(i);CUTS.push([i,W[i]]);}};
+  /* out of the world: into the air (fall) or simply gone (it was down already when you came) */
+  const down=(t,f)=>{if(t.cut)return;const k=BROKE.length;if(f)topple(t.i,'Tree',f,0,0);else take(t.i);t.cut=BROKE.splice(k)[0];if(f)t.q=JUNK[JUNK.length-1];stump(t);flush();};
+  const back=t=>{if(!t.cut)return;for(const i of t.st){CUTS.push([i,W[i]]);W[i]=0;}t.st=[];putBack(t.cut);t.cut=null;gone(t);flush();};
+  const gone=t=>{if(!t.q)return;const k=JUNK.indexOf(t.q);if(k>=0)JUNK.splice(k,1);t.q=null;},of=o=>all().get(o);
+  const LG_=[];
+  return{/* the pieces: [x, z, how high off the ground, which way it lies], the same logs a felled tree breaks into on the test page */
+    logs(Q){while(LG_.length>Q.length){const k=JUNK.indexOf(LG_.pop());if(k>=0)JUNK.splice(k,1);}Q.forEach(([x,z,h,a],n)=>{const c=Math.cos(a),s=Math.sin(a),q=LG_[n]||(LG_[n]={m:LOGV,pv:[3,3,7.5],pal:JROW,ph:0,t:0,sl:1,rad:8,mat:'wood',vx:0,vy:0,vz:0});q.x=x;q.y=19+h;q.z=z;q.R=[c,0,-s,0,1,0,s,0,c];q.un=0;q.t=0;if(!JUNK.includes(q))JUNK.push(q);});},
+    list:()=>[...all().values()].map(t=>[t.o,t.x,t.z,t.h]),open,
+    /* the axe lands: bits of bark, and leaves come down */
+    hit(o,d,last){const t=of(o);if(!t)return;chips(t.x-d*4,24,t.z+3,last?12:8,MATC.wood,-d*60,20);leaves(t.x,52,t.z+6,last?14:6,'Tree');},
+    fell(o,d){const t=of(o);if(t)down(t,d);},
+    lies(o){const t=of(o);return!t||!t.q||!!(t.q.hit||t.q.sl)||!JUNK.includes(t.q);},
+    /* it breaks up where it lies */
+    split(o){const t=of(o);if(!t||!t.q)return;const u=t.q.up||[0,1,0],h=t.q.H;for(let k=1;k<5;k++)leaves(t.x+u[0]*h*k/5,18+u[1]*h*k/5,t.z+u[2]*h*k/5,12,'Tree');chips(t.x+u[0]*14,22,t.z+4,8,MATC.wood);gone(t);},
+    set(o,cut){const t=of(o);if(!t||!!t.cut===!!cut)return;if(cut)down(t,0);else if(nobody(t.x,t.z,18))back(t);},back(o){const t=of(o);if(t)back(t);}};})();

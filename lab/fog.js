@@ -43,6 +43,7 @@ const FGN = {y0: 1700, x0: 2440, x1: 3500,   // the bank's south face (it wobble
   hp: 100, copper: 1.5, ghost: .65, dmg: .8, atk: [1, .88, .7],
   harpRl: 9, pin: 8, pinHead: 9, harpRange: 380,   // the harpoon: reload s | an arm pinned s | the head pinned s | its reach
   die: 7.4, part: 8.2, motes: 44, cap: 60};
+if (SEA3D) { for (const k of ['y0', 'x0', 'x1', 'laneW', 'laneOut', 'mouth', 'krAt', 'near']) FGN[k] = Math.round(FGN[k] * SEA_FAR); FGN.lane = FGN.lane.map(p => seaFar(p[0], p[1])); }   // (23 Dec 2026: the 3D sea lies further apart, sea.js SEA_FAR)
 const FG_LINES = {back: ["Nobody sails out of that, captain.", "Too thick. We'd never find the way.", "Bring her about. Not in there."],
   boat: ["Not in this. We need The Reckoning."], wrong: ["Wrong way in. Follow the chart."], lost: ["The fog spat us out... Again, captain?"]};
 const FG = {J: null, tex: null, F: null, M: null, P: null, c: null, f: null, sc: null, ring: null, motes: [], gl: [], curl: [], said: 0, saidAt: 0, moanT: 6, bellT: 14, drT: 0,
@@ -95,7 +96,8 @@ const fgXe = (y, tt) => FGN.x1 + 16 * Math.sin(y * .012 + 4 + tt * .27) + 8 * Ma
 function fgDepth(x, y) { const tt = performance.now() / 1000, dS = fgYs(x, tt) - y, dW = x - fgXw(y, tt), dE = fgXe(y, tt) - x, d = Math.min(dS, dW, dE);
   return {d, nx: d === dW ? -1 : d === dE ? 1 : 0, ny: d === dS ? 1 : 0}; }
 // is the view anywhere near it
-function fgViewNear(pad) { return cam.x + cam.lw > FGN.x0 - pad && cam.x < FGN.x1 + pad && cam.y < FGN.y0 + 40 + pad; }
+const fg3 = () => !!window.FOG3 && FOG3.sea();   // (23 Dec 2026: the 3D sea; how all this looks there is w3fog.js)
+function fgViewNear(pad) { if (fg3()) { const l = FOG3.look(); return l[0] + 230 > FGN.x0 - pad && l[0] - 230 < FGN.x1 + pad && l[1] - 340 < FGN.y0 + 40 + pad; } return cam.x + cam.lw > FGN.x0 - pad && cam.x < FGN.x1 + pad && cam.y < FGN.y0 + 40 + pad; }
 // the bank is drawn: pq 9 - 12 (not 8: batch 4's kraken is as it was), and while it parts
 const fgShown = () => { const s = fgS(); return (s >= 9 && s <= 12) || !!(FG.sc && FG.sc.k === 'part'); };
 
@@ -192,11 +194,11 @@ function fgRoute(t, from, to, a0, over) { const tt = t / 1000, step = 9, glow = 
   lx.globalAlpha = 1; if (glow.length) lights(glow, t); }
 
 /* ================= THE LANTERN'S LIGHT: where it hangs on her bow (deep.js draws it), its flare, the motes off it ================= */
-function fgLanternAt(B, t) { const V = ves(B), back = typeof DP_BOW !== 'undefined' ? DP_BOW.back : 22, z = typeof DP_BOW !== 'undefined' ? DP_BOW.z : 30, p = nvOn(B, 0, V.bow - back, 0), P = seaHull(B, t), bob = P ? P.bob : 0;
+function fgLanternAt(B, t) { if (fg3()) return FOG3.lanternAt(B); const V = ves(B), back = typeof DP_BOW !== 'undefined' ? DP_BOW.back : 22, z = typeof DP_BOW !== 'undefined' ? DP_BOW.z : 30, p = nvOn(B, 0, V.bow - back, 0), P = seaHull(B, t), bob = P ? P.bob : 0;
   return [p[0], p[1] - z - 14 - bob, p[0], p[1]]; }
 function fgMotesTick(dt) { const L = FG.motes, lp = FG.lp, R = FG.ring; for (let i = L.length - 1; i >= 0; i--) { const q = L[i]; q.t += dt; if (q.t > q.l) { L[i] = L[L.length - 1]; L.pop(); continue; } q.x += q.vx * dt + Math.sin(q.t * 2.3 + q.ph) * 4 * dt; q.y += q.vy * dt; q.z += q.vz * dt; }
   if (!lp || !R || R.s < .3 || !FG.c) return; const want = Math.round(FGN.motes * FG.c.lit); for (let n = 0; n < 2 && L.length < want; n++) { const a = Math.random() * TAU2, r = fgRnd(6, 70);
-    L.push({x: lp[2] + Math.cos(a) * r, y: lp[3] + Math.sin(a) * r * .55, z: fgRnd(4, 40), vx: fgRnd(-6, 6), vy: fgRnd(-4, 4), vz: fgRnd(5, 14), t: 0, l: fgRnd(2.2, 4.5), ph: Math.random() * 9}); } }
+    L.push({x: lp[2] + Math.cos(a) * r, y: lp[3] + Math.sin(a) * r * SEA_DSQ, z: fgRnd(4, 40), vx: fgRnd(-6, 6), vy: fgRnd(-4, 4), vz: fgRnd(5, 14), t: 0, l: fgRnd(2.2, 4.5), ph: Math.random() * 9}); } }
 function fgMotesDraw(t) { const glow = []; for (const q of FG.motes) { const k = Math.sin(Math.min(1, q.t / q.l) * Math.PI), x = X(q.x), y = Y(q.y - q.z); if (k < .08) continue; lx.globalAlpha = k;
     lx.fillStyle = (q.ph * 7 | 0) % 3 ? '#c49aff' : '#f4e8ff'; lx.fillRect(x, y, 1, 1); if (glow.length < 10 && (q.ph * 13 | 0) % 4 === 0) glow.push([q.x, q.y - q.z, 4, '170,110,255', .3 * k, 90 + glow.length]); }
   lx.globalAlpha = 1; if (glow.length) lights(glow, t); }
@@ -207,8 +209,8 @@ function fgLanternGlow(t) { const lp = FG.lp; if (!lp || !FG.c) return; const k 
 /* (the game's own art at its own scale: The Reckoning's rig, pq_ship's rig row turned to a heading, cut at a waterline, its sails holed and torn, the
    whole of it gone grey and dead, weed at the water, its foot under the water thinned out in dithered steps; made once each, one a frame) */
 const FG_WRECK = [[2440, 1700, 'full', 6, 11], [2800, 1765, 'one', 0, 23], [3180, 1755, 'broken', 20, 37], [3505, 1600, 'one', 16, 41], [3250, 1390, 'full', 26, 53],
-  [2420, 1480, 'broken', 4, 67], [3420, 1150, 'full', 10, 83]];
-const FG_FLOAT = [[2640, 1720, 0], [2800, 1595, 3], [3200, 1590, 6], [3330, 1475, 2], [2900, 1545, 7], [2650, 1455, 4], [3060, 1360, 1], [2800, 1270, 5]];
+  [2420, 1480, 'broken', 4, 67], [3420, 1150, 'full', 10, 83]].map(w => SEA3D ? [...seaFar(w[0], w[1]), ...w.slice(2)] : w);
+const FG_FLOAT = [[2640, 1720, 0], [2800, 1595, 3], [3200, 1590, 6], [3330, 1475, 2], [2900, 1545, 7], [2650, 1455, 4], [3060, 1360, 1], [2800, 1270, 5]].map(w => SEA3D ? [...seaFar(w[0], w[1]), w[2]] : w);
 function fgRigWreck(kind, ai, seed) { const f = stackFrame('pq_ship', (VES.blight && VES.blight.rig) || 2, ai); if (!f || f === SEA_BLANK || f.width < 8) return null;
   let sd = seed * 7919 + 13; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, hsh = n => (((n * 2654435761) >>> 0) % 1000) / 1000;
   const W = f.width, H = f.height, c0 = mk(W, H), g0 = c0.getContext('2d', {willReadFrequently: true}); g0.drawImage(f, 0, 0); const S = g0.getImageData(0, 0, W, H).data, A = i => S[i * 4 + 3] > 60;
@@ -245,7 +247,7 @@ function fgWreckObjs(out, t) { const s = fgS(); if (s < 9 || !fgViewNear(160)) r
 /* ================= THE CROSSING ================= */
 const fgShip = () => typeof PQ !== 'undefined' && PQ.ship;
 const fgInShip = () => OC.sail && OC.boat && OC.boat === fgShip();
-const fgBow = B => { const V = ves(B); return [B.x + Math.cos(B.a) * V.bow, B.y + Math.sin(B.a) * V.bow * .55]; };
+const fgBow = B => { const V = ves(B); return [B.x + Math.cos(B.a) * V.bow, B.y + Math.sin(B.a) * V.bow * SEA_DSQ]; };
 // the lantern flares and the lane opens
 function fgBegin(B, s0) { FG.c = {prog: s0 || 0, lit: 0, off: 0, t: 0}; sfx('fg_ignite'); sfx('kr_glow'); FG.flash = 1; if (typeof krArt === 'function') krArt(); if (window.navArt) navArt();
   if (typeof NV !== 'undefined') NV.next = performance.now() + 9e8; seaRough(.55); FG.rSet = true; FG.moanT = 3; }
@@ -269,14 +271,14 @@ function fgTick(m, dt, t) { const s = fgS(), now = performance.now(); FG.flash =
   // lightning inside the fog, moans, a bell: in it or at its edge
   const inFog = FG.c || (K && KRA.A.re) || (fgShown() && fgViewNear(0) && m && fgDepth(m.x, m.y).d > -200);
   for (let i = FG.gl.length - 1; i >= 0; i--) { const q = FG.gl[i]; q.t += dt; if (q.t > q.l) FG.gl.splice(i, 1); }
-  if (inFog && !FG.sc) { if (Math.random() < dt * .16 && FG.gl.length < 3) { const a = Math.random() * TAU2, r = fgRnd(140, 260); FG.gl.push({x: cam.x + cam.lw / 2 + Math.cos(a) * r, y: cam.y + cam.lh / 2 + Math.sin(a) * r * .8, r: fgRnd(50, 110), t: 0, l: fgRnd(.35, .6)}); setTimeout(() => sfx('kr_thunder'), fgRnd(300, 1200)); }
+  if (inFog && !FG.sc) { if (Math.random() < dt * .16 && FG.gl.length < 3) { const a = Math.random() * TAU2, r = fgRnd(140, 260); const l = fg3() ? FOG3.look() : [cam.x + cam.lw / 2, cam.y + cam.lh / 2]; FG.gl.push({x: l[0] + Math.cos(a) * r, y: l[1] + Math.sin(a) * r * .8, r: fgRnd(50, 110), t: 0, l: fgRnd(.35, .6)}); setTimeout(() => sfx('kr_thunder'), fgRnd(300, 1200)); }
     if (Math.random() < dt * .025 && !(K && KRA.A.re)) krLightning();
     if ((FG.moanT -= dt) <= 0) { FG.moanT = fgRnd(7, 14); sfx(Math.random() < .3 ? 'fg_bell' : 'fg_moan'); if (Math.random() < .4) setTimeout(() => sfx('kr_creak'), 900); } }
   if (!FG.c && !K && FG.rSet && !FG.sc) { seaRough(null); FG.rSet = false; } }
 function fgRingTick(B, dt, t) { const K = typeof KRA !== 'undefined' && KRA.A && KRA.A.re ? KRA.A : null; let T = null;
   if (B && (FG.c || K || (FG.sc && FG.sc.k === 'part'))) { const V = ves(B), u = Math.cos(B.a), v = Math.sin(B.a);
-    T = {x: B.x + u * 20, y: B.y + v * 20 * .55 - 4, a: B.a, ra: (V.bow + V.stern) / 2 + 50, rb: V.hw + 72, up: 125, s: FG.c ? (.25 + .75 * ease(FG.c.lit)) * (1 - .2 * FG.c.off) : 1};
-    const H = K && K.head; if (H) { T = {x: lerp(B.x, H.x, .42), y: lerp(B.y, H.y, .42), a: 0, ra: 360, rb: 320, up: 300, s: 1}; }   // (the arena: her, the arms, and the head reared up to its full height)
+    const G3 = fg3() ? 34 : 0; T = {x: B.x + u * 20, y: B.y + v * 20 * SEA_DSQ - (G3 ? 0 : 4), a: B.a, ra: (V.bow + V.stern) / 2 + 50 + G3, rb: V.hw + 72 + G3, up: 125, s: FG.c ? (.25 + .75 * ease(FG.c.lit)) * (1 - .2 * FG.c.off) : 1};
+    const H = K && K.head; if (H) { T = {x: lerp(B.x, H.x, .42), y: lerp(B.y, H.y, .42), a: 0, ra: G3 ? 260 : 360, rb: G3 ? 250 : 320, up: 300, s: 1}; }   // (the arena: her, the arms, and the head reared up to its full height)
     if (FG.sc && FG.sc.k === 'part') { const R0 = FG.ring || T; T = Object.assign({}, R0, {s: 1 + 7 * ease(clamp(FG.part, 0, 1))}); } }
   if (!T) { if (FG.ring) { FG.ring.s += (0 - FG.ring.s) * Math.min(1, dt * 4); if (FG.ring.s < .02) FG.ring = null; } return; }
   if (!FG.ring) { FG.ring = Object.assign({}, T, {s: FG.c ? .1 : T.s}); return; } const R = FG.ring, k = Math.min(1, dt * (K ? 1.6 : 3.2));
@@ -305,13 +307,14 @@ function fgKraken(B) { if (typeof KRA === 'undefined' || KRA.A) return; const hp
   try { if (typeof SMG !== 'undefined' && (SMG.sm.pow | 0) > 0 && typeof smOp === 'function') smOp('smPowder').then(r => { if (typeof smTake === 'function') smTake(r); if (FG.f) { FG.f.pow = true; headSay(WL.me, `${typeof smIconImg === 'function' ? smIconImg('powder', 2) : ''} <b>x2</b>`, {t: 2.4, cls: 'res'}); sfx('nv_load'); } }, () => {}); } catch (e) {}
   fgBossBar(1); }
 // where the head comes up: far off ahead in the fog (as it rises, and in phase 1: out of reach), or close beside her (her north side, in reach of her guns)
-window.fogHeadSpot = (B, far) => { const V = ves(B); if (far) return [B.x + krRnd(-50, 50), B.y - 205];
-  const sd = nvOn(B, 1, 0)[1] < B.y ? 1 : -1, H = KRA.A && KRA.A.head;
-  for (let n = 0; n < 16; n++) { const p = nvOn(B, sd * (V.hw + krRnd(130, 160)), krRnd(-70, 60)); if (seaSolid(p[0], p[1])) continue; if (H && n < 10 && Math.hypot(p[0] - H.x, p[1] - H.y) < 60) continue;
-    if (KRA.arms.some(a => a.mode !== 'sink' && Math.hypot(a.bx - p[0], (a.by - p[1]) / .55) < 60)) continue; return p; }
+// (3D sea: "ahead" and "her north side" are up the picture, however the camera is turned: FOG3.up; the head stands high, so a little off to one side, or her own masts are in front of its face)
+window.fogHeadSpot = (B, far) => { const V = ves(B), u3 = fg3() ? FOG3.up() : null; if (far) { if (u3) { const s = LAND ? (Math.random() < .5 ? -1 : 1) * krRnd(98, 112) : krRnd(-34, 34), f = (LAND ? 53 : 130) / u3[2]; return [B.x + u3[0] * f - u3[1] * s, B.y + u3[1] * f + u3[0] * s]; }   /* (a phone on its side has no room above her: there it watches from up beside her) */ return [B.x + krRnd(-50, 50), B.y - (SEA3D ? 250 : 205)]; }
+  const n1 = nvOn(B, 1, 0), sd = (u3 ? (n1[0] - B.x) * u3[0] + (n1[1] - B.y) * u3[1] > 0 : n1[1] < B.y) ? 1 : -1, H = KRA.A && KRA.A.head;
+  for (let n = 0; n < 16; n++) { const p = nvOn(B, sd * (V.hw + (u3 && LAND ? krRnd(98, 116) : krRnd(130, 160))), krRnd(-70, 60) * (u3 ? .5 : 1)); if (seaSolid(p[0], p[1])) continue; if (H && n < 10 && Math.hypot(p[0] - H.x, p[1] - H.y) < (u3 ? 34 : 60)) continue;
+    if (KRA.arms.some(a => a.mode !== 'sink' && Math.hypot(a.bx - p[0], (a.by - p[1]) / SEA_DSQ) < 60)) continue; return p; }
   return nvOn(B, sd * (V.hw + 140), 0); };
 const fgHeadUp = H => !!H && (H.st === 'up' || (H.st === 'rise' && H.rise > .5));
-window.fogHeadAt = (x, y) => { const H = KRA.A && KRA.A.head; return fgHeadUp(H) && Math.abs(x - H.x) < 50 && y > H.y - 34 && y < H.y + 10; };
+window.fogHeadAt = (x, y) => { const H = KRA.A && KRA.A.head; return fgHeadUp(H) && Math.abs(x - H.x) < 50 && (SEA3D ? Math.abs(y - H.y) < 40 : y > H.y - 34 && y < H.y + 10); };
 window.fogDmg = () => (FG.f && FG.f.pow ? 2 : 1);
 function fgHurt(n) { const F = FG.f; if (!F || F.fx) return; const t = (performance.now() - F.t0) / 1000; F.boss = Math.max(t < FGN.minFight ? 1 : 0, F.boss - n); F.hitT = .3; }
 window.fogArmHit = (a, dmg) => { fgHurt(FGN.armHit * dmg + (a.hp <= 0 ? FGN.armKill : 0)); };
@@ -321,8 +324,8 @@ window.fogBallHead = b => { if (!window.fogHeadAt(b.x, b.y)) return false; const
 window.fogFight = (A, B, V, dt) => { const F = FG.f; if (!F) return; if (window.bossFx) bossFx.boss(F.boss / FGN.boss);   /* (3 Dec: the boss's health drives bossfx.js's intensity) */ const H = A.head, m = WL.me;
   if (!A.dr || A.t - A.dr > 4.4) { A.dr = A.t; sfx('kr_drone'); } if (Math.random() < dt * .05) krLightning();
   // the camera: on her, leaning toward the arms that are up
-  { const T = window.krShipCam ? krShipCam(A, B, 0) : [B.x, B.y - 30];   /* (3 Dec, his call: zoomed in on her in the middle, the arms in view, the head may be off the screen: kraken.js krShipCam) */
-    if (!FG.cam) FG.cam = T.slice(); FG.cam[0] += (T[0] - FG.cam[0]) * Math.min(1, dt * 3); FG.cam[1] += (T[1] - FG.cam[1]) * Math.min(1, dt * 3); A.cam = [Math.round(FG.cam[0]), Math.round(FG.cam[1])]; }
+  { const T = window.krShipCam ? krShipCam(A, B, fg3() && LAND && H && H.st !== 'under' ? .28 : 0) : [B.x, B.y - 30];   /* (3 Dec, his call: zoomed in on her in the middle, the arms in view, the head may be off the screen: kraken.js krShipCam) */
+    if (!FG.cam) FG.cam = T.slice(); FG.cam[0] += (T[0] - FG.cam[0]) * Math.min(1, dt * 3); FG.cam[1] += (T[1] - FG.cam[1]) * Math.min(1, dt * 3); A.cam = fg3() ? [FG.cam[0], FG.cam[1], T[2]] : [Math.round(FG.cam[0]), Math.round(FG.cam[1])]; }
   // the arms: more of them as it gets angrier, from the side with fewer
   const live = KRA.arms.filter(a => a.mode !== 'sink' && a.mode !== 'die'), want = F.ph === 1 ? (A.t < 8 ? 2 : 3) : F.ph === 2 ? 2 : 3;
   A.sp -= dt; if (A.t > 1.2 && live.length < want && A.sp <= 0) { const n = [-1, 1].map(sd => live.filter(a => a.sd === sd).length), sd = n[0] < n[1] ? -1 : n[1] < n[0] ? 1 : -(KRA.lastSd || 1); if (krSpawn(B, V, sd)) A.sp = krRnd(2, 3.4) * (F.ph === 3 ? .7 : 1); }
@@ -365,10 +368,10 @@ if (window.M2_ICONS && !M2_ICONS.harpoon) M2_ICONS.harpoon = ['.....KKKKK', '...
 function fgButtons() { const b = $('#fogHarp'); if (!b) return; const F = FG.f, A = KRA.A, on = !!(F && F.harp && A && A.ph === 'fight' && !document.querySelector('.modal.on')); rndShow(b, on); if (!on) return;
   const f = $('#krFire'), base = f && f.style.bottom ? parseFloat(f.style.bottom) : 143, v = (base + 94) + 'px'; if (b.style.bottom !== v) b.style.bottom = v;
   const rl = F.hrl > 0, k = rl ? (1 - F.hrl / FGN.harpRl).toFixed(2) : '1'; if (b.classList.contains('rl') !== rl) b.classList.toggle('rl', rl); if (b.dataset.rl !== k) { b.dataset.rl = k; b.style.setProperty('--rl', k); } }
-const fgBowGun = B => { const V = ves(B); return nvOn(B, 0, V.bow - 10, (KRA.deck || 30) + 6); };
+const fgBowGun = B => { const V = ves(B); if (fg3()) { const p = SEA3F.on(B, 0, V.bow - 12, 5); return [p[0], p[1], p[2] - 10]; } return nvOn(B, 0, V.bow - 10, (KRA.deck || 30) + 6); };
 function fgHarpoon() { const F = FG.f, A = KRA.A; if (!F || !A || A.ph !== 'fight' || !F.harp) return; if (F.hrl > 0 || F.shot) { sfx('nope'); return; } const B = krShip(), P = fgBowGun(B), H = A.head;
-  let tg = null; if (F.ph === 3 && H && H.st === 'up' && F.pinH <= 0 && Math.hypot(H.x - P[0], (H.y - P[1]) / .55) < FGN.harpRange + 120) tg = {head: true};
-  else { let bd = FGN.harpRange; for (const a of KRA.arms) { if (!a.pts || a.mode === 'sink' || a.mode === 'die' || a.mode === 'pin') continue; const q = a.pts[15], d = Math.hypot(q.x - P[0], (q.y - P[1]) / .55); if (d < bd) { bd = d; tg = {a}; } } }
+  let tg = null; if (F.ph === 3 && H && H.st === 'up' && F.pinH <= 0 && Math.hypot(H.x - P[0], (H.y - P[1]) / SEA_DSQ) < FGN.harpRange + 120) tg = {head: true};
+  else { let bd = FGN.harpRange; for (const a of KRA.arms) { if (!a.pts || a.mode === 'sink' || a.mode === 'die' || a.mode === 'pin') continue; const q = a.pts[15], d = Math.hypot(q.x - P[0], (q.y - P[1]) / SEA_DSQ); if (d < bd) { bd = d; tg = {a}; } } }
   if (!tg) { sfx('nope'); return; } F.shot = {tg, t: 0, T: .34}; F.hrl = FGN.harpRl; sfx('fg_harp'); NV.kick = Math.max(NV.kick || 0, .4); nvSmoke(P[0], P[1], P[2], 0, -.3, 4); }
 const fgTgtPt = (tg, H) => tg.head ? (H.hp ? [H.hp[0], H.hp[1], H.hp[2]] : [H.x + (H.jx || 0), H.y, 46 * Math.max(0, H.rise)]) :   /* (3 Dec: H.hp, its brow on the 8-direction art: kraken.js) */ (tg.a.pts ? [tg.a.pts[15].x, tg.a.pts[15].y, tg.a.pts[15].z] : null);
 function fgHarpTick(A, B, dt) { const F = FG.f; F.hrl = Math.max(0, F.hrl - dt); const S = F.shot, H = A.head;
@@ -392,7 +395,7 @@ window.fogFx = (A, B, V, dt) => { const F = FG.f; if (!F) return; const H = A.he
   if (F.fx === 'lost') { FG.black = ramp(T, .9, 2.1); if (T < 1.6) KRA.shk = Math.max(KRA.shk, 3); if (T > 2.4) { krEnd(); fgWashOut(B); } return; }
   if (F.fx !== 'die') return;
   // THE DEATH: it surges up shrieking, shudders, its eye goes out, it sinks backward into a whirlpool
-  const tgt = window.krShipCam ? krShipCam(A, B, .25) : [lerp(B.x, H.x, .55), lerp(B.y - 24, H.y - 80, .6)];   /* (3 Dec: on her, leaning a quarter toward its death) */ if (!FG.cam) FG.cam = tgt.slice(); FG.cam[0] += (tgt[0] - FG.cam[0]) * Math.min(1, dt * 2); FG.cam[1] += (tgt[1] - FG.cam[1]) * Math.min(1, dt * 2); A.cam = [Math.round(FG.cam[0]), Math.round(FG.cam[1])];
+  const tgt = window.krShipCam ? krShipCam(A, B, .25) : [lerp(B.x, H.x, .55), lerp(B.y - 24, H.y - 80, .6)];   /* (3 Dec: on her, leaning a quarter toward its death) */ if (!FG.cam) FG.cam = tgt.slice(); FG.cam[0] += (tgt[0] - FG.cam[0]) * Math.min(1, dt * 2); FG.cam[1] += (tgt[1] - FG.cam[1]) * Math.min(1, dt * 2); A.cam = fg3() ? [FG.cam[0], FG.cam[1], tgt[2]] : [Math.round(FG.cam[0]), Math.round(FG.cam[1])];
   H.st = 'death'; H.red = true;
   if (T < 1.4) { H.rise = lerp(H.rise, 1.3, Math.min(1, dt * 3)); H.jx = Math.sin(T * 40) * 2.5 * (1 - T / 1.4) + Math.sin(T * 17) * 1.5; H.eye = 1; KRA.shk = Math.max(KRA.shk, 3.5);
     if ((F.inkT = (F.inkT || 0) - dt) <= 0) { F.inkT = .16; krInk(H.x + krRnd(-40, 40), H.y + krRnd(-6, 4), krRnd(10, 60)); krSplash(H.x + krRnd(-50, 50), H.y, 10, 1); } }
@@ -408,13 +411,13 @@ function fgWin(A, B) { const F = FG.f; F.fx = 'die'; if (window.bossFx && bossFx
   KRA.arms.forEach((a, i) => { krLetGo(a); if (a.mode === 'sink' || a.mode === 'die') return; a.mode = 'die'; a.mt = -i * .22; a.K = {zb: 18, pitch: 40, curl: 30, yaw: 20}; });
   fgOp('fogWin').then(r => { F.won = r || {}; }, e => { F.won = {err: e.message}; }); }
 // the whirlpool where it went down: dashed foam rings turning and closing in
-function fgWhirl(out, t) { const F = FG.f, A = KRA.A; if (!F || !F.whirl || !A || !A.head) return; const H = A.head, k = F.whirl, tt = t / 1000;
+function fgWhirl(out, t) { const F = FG.f, A = KRA.A; if (!F || !F.whirl || !A || !A.head || fg3()) return; const H = A.head, k = F.whirl, tt = t / 1000;
   out.push({img: SEA_BLANK, x: 0, y: 0, base: H.y - 2, after() { const cx = X(H.x), cy = Y(H.y);
     for (let i = 0; i < 6; i++) { const r = (16 + i * 13) * (1 - .15 * Math.sin(tt * 2 + i)), rot = -tt * (1.6 - i * .18) + i, a = k * (1 - i / 7); if (a <= .03) continue;
       for (let j = 0; j < 22; j++) { const an = rot + j / 22 * TAU2; if ((j + i) % 4 === 0) continue; lx.globalAlpha = a; lx.fillStyle = (j + i) % 3 ? '#cfe8ff' : '#7fb8d8'; lx.fillRect(Math.round(cx + Math.cos(an) * r), Math.round(cy + Math.sin(an) * r * .45), 2, 1); } }
     lx.globalAlpha = k * .5; lx.fillStyle = '#0a0e24'; lx.beginPath(); lx.ellipse(cx, cy, 12 * k, 5 * k, 0, 0, 7); lx.fill(); lx.globalAlpha = 1; }}); }
 // washed out: she lies at the fog's mouth, heading out to sea; black lifts
-function fgWashOut(B) { FG.f = null; FG.cam = null; fgDrop(); const m = WL.me, V = ves(B), p = fgAt(0); let x = p[0], y = p[1] + 220, a = Math.PI / 2; const fr = typeof seaFree === 'function' ? seaFree(x, y, a, V) : null; if (fr) { x = fr[0]; y = fr[1]; a = fr[2]; }
+function fgWashOut(B) { hallBars(true); $('#phone').classList.add('krCut'); /* krEnd gave the buttons back: not on a black picture */ FG.f = null; FG.cam = null; fgDrop(); const m = WL.me, V = ves(B), p = fgAt(0); let x = p[0], y = p[1] + 220, a = Math.PI / 2; const fr = typeof seaFree === 'function' ? seaFree(x, y, a, V) : null; if (fr) { x = fr[0]; y = fr[1]; a = fr[2]; }
   B.x = x; B.y = y; B.a = a; B.v = 0; B.av = 0; if (OC.boat === B && m) { m.x = x; m.y = y; } OC.camOk = false; OC.tgt = null; OC.auto = null; if (typeof NV !== 'undefined') NV.next = performance.now() + 90000;
   FG.sc = {k: 'out', t: 0}; FG.black = 1; }
 
@@ -422,7 +425,7 @@ function fgWashOut(B) { FG.f = null; FG.cam = null; fgDrop(); const m = WL.me, V
 function fgIsleArt() { try { const I = OC.J && OC.J.isles && OC.J.isles.rot; if (I && typeof isleArt === 'function') isleArt(I); if (typeof rtArt === 'function' && typeof ROT !== 'undefined' && ROT.J) rtArt(); } catch (e) {} }
 /* ---------- THE FOG PARTS: the ring blows open, the bank thins away, the view opens north to Rot Island under purple lightning; then pq 13 ---------- */
 function fgPartStart(B) { const F = FG.f; krEnd(); hallBars(true); $('#phone').classList.add('krCut'); FG.f = null; FG.cam = null; FG.won = F ? F.won : null; FG.wonP = F ? F : null;
-  const isle = (window.rotSpot && (rotSpot('crater') || rotSpot('land'))) || [2975, 560]; FG.sc = {k: 'part', t: 0, B, from: [B.x, B.y - 24], to: [isle[0], isle[1] + 30]}; FG.part = 0; fgIsleArt(); sfx('fg_part'); seaRough(.25); FG.rSet = true; }
+  const isle = (window.rotSpot && (rotSpot('crater') || rotSpot('land'))) || (SEA3D ? seaFar(2975, 560) : [2975, 560]); FG.sc = {k: 'part', t: 0, B, from: [B.x, B.y - (SEA3D ? 0 : 24)], to: [isle[0], isle[1] + (SEA3D ? 110 : 30)]}; FG.part = 0; fgIsleArt(); sfx('fg_part'); seaRough(.25); FG.rSet = true; }
 function fgScTick(dt, t) { const S = FG.sc; S.t += dt; const T = S.t;
   if (S.k === 'out') { FG.black = 1 - ease(ramp(T, .3, 1.8)); if (T > .9 && !S.said) { S.said = 1; headSay(WL.me, FG_LINES.lost[0], {t: 3.6}); } if (T > 1.9) { FG.sc = null; FG.black = 0; hallBars(false); $('#phone').classList.remove('krCut'); } return; }
   if (S.k !== 'part') return; FG.part = ease(ramp(T, .2, 3.4)); const go = ease(ramp(T, 1.0, 3.6)), back = ease(ramp(T, 6.4, FGN.part));
@@ -451,8 +454,8 @@ function fgRoutes(t, over) { const C = FG.c, s = fgS(); if (C) fgRoute(t, C.prog
   else if (s === 12 && fgInShip() && !(KRA && KRA.A)) { const B = fgShip(), d = Math.hypot(B.x - FGN.lane[0][0], B.y - FGN.lane[0][1]); if (d < 520) fgRoute(t, 0, 360, .55 * (1 - d / 520), over); } }   // (her lantern finds the chart's way in as she nears it)
 function fgWrap() { if (fgWrap.done || typeof SEH === 'undefined') return; fgWrap.done = true;
   { const fr = SEH.frame; SEH.frame = (m, people, dt, t, H) => { try { fgTick(m, dt, t); const want = fgShown() && fgViewNear(10) ? 1 : 0; FG.vis += (want - FG.vis) * Math.min(1, dt * 4); if (!want && FG.vis < .02) FG.vis = 0; } catch (e) { console.error(e); }
-      const hits = fr(m, people, dt, t, H); if (FG.black > 0) { lx.fillStyle = `rgba(5,3,10,${clamp(FG.black, 0, 1).toFixed(3)})`; lx.fillRect(0, 0, cam.lw, cam.lh); } return FG.sc ? new Map() : hits; }; }
-  { const se = window.seaExtra; window.seaExtra = (out, m, dt, t, onScr) => { if (se) se(out, m, dt, t, onScr); try { fgWreckObjs(out, t); fgWhirl(out, t); fgObj(out, m, dt, t); if (FG.c || (fgS() === 12 && fgInShip())) out.push({img: SEA_BLANK, x: 0, y: 0, base: -1.5e9, after() { try { fgRoutes(t, false); } catch (e) { console.error(e); } }}); } catch (e) { console.error(e); } }; }
+      const hits = fr(m, people, dt, t, H); if (FG.black > 0) { if (window.W3D && W3D.on) W3D.whole(); lx.fillStyle = `rgba(5,3,10,${clamp(FG.black, 0, 1).toFixed(3)})`; lx.fillRect(0, 0, cam.lw, cam.lh); } return FG.sc ? new Map() : hits; }; }
+  { const se = window.seaExtra; window.seaExtra = (out, m, dt, t, onScr) => { if (se) se(out, m, dt, t, onScr); if (fg3()) { try { FOG3.objs(out, m, t); } catch (e) { console.error(e); } return; } try { fgWreckObjs(out, t); fgWhirl(out, t); fgObj(out, m, dt, t); if (FG.c || (fgS() === 12 && fgInShip())) out.push({img: SEA_BLANK, x: 0, y: 0, base: -1.5e9, after() { try { fgRoutes(t, false); } catch (e) { console.error(e); } }}); } catch (e) { console.error(e); } }; }
   { const sc = window.seaCam; window.seaCam = (fx, fy, m) => { if (FG.sc && FG.sc.k === 'part' && FG.sc.cam) return FG.sc.cam; return sc ? sc(fx, fy, m) : null; }; }
   { const eh = window.seaEnterHook; window.seaEnterHook = () => { if (eh) eh(); try { fgReset(); } catch (e) { console.error(e); } }; }
   { const tp = SEH.tap; SEH.tap = (e, m, x, y) => { if (FG.sc) return true; return tp(e, m, x, y); }; }
@@ -463,9 +466,9 @@ function fgWrap() { if (fgWrap.done || typeof SEH === 'undefined') return; fgWra
       const r = bs.apply(this, arguments); try { fgSteer(m, dt); } catch (e) { console.error(e); } return r; }; }
   { const mp = seaMusPick; seaMusPick = function (dt) { if (FG.c || FG.sc) { if (MUS.want) music(null); if ((FG.drT -= dt) <= 0) { FG.drT = 4.4; sfx('kr_drone'); } return; } return mp.apply(this, arguments); }; } }
 // leaving the sea, or coming into it: nothing half done (a scene that was parting the fog still gives its quest step)
-function fgReset() { if (FG.sc && FG.sc.k === 'part') fgPartEnd(); FG.sc = null; FG.black = 0; FG.f = null; FG.cam = null; FG.c = null; FG.ring = null; FG.motes.length = 0; FG.gl.length = 0; if (FG.rSet) { seaRough(null); FG.rSet = false; } fgBossBar(null); const b = $('#fogHarp'); if (b) rndShow(b, false); }
+function fgReset() { if (FG.sc && FG.sc.k === 'part') fgPartEnd(); if (FG.sc) { hallBars(false); $('#phone').classList.remove('krCut'); } FG.sc = null; FG.black = 0; FG.f = null; FG.cam = null; FG.c = null; FG.ring = null; FG.motes.length = 0; FG.gl.length = 0; if (FG.rSet) { seaRough(null); FG.rSet = false; } fgBossBar(null); const b = $('#fogHarp'); if (b) rndShow(b, false); }
 // the wall kraken.js draws at the top of the sea: none over the rematch (the fog here is the arena's edge), parting with the fog, and gone over the lane once it has
-window.fogWallK = m => { if (FG.f) return 0; if (FG.sc && FG.sc.k === 'part') return 1 - FG.part; if (fgS() >= 13) { const cx = cam.x + cam.lw / 2, d = Math.max(FGN.x0 - cx, cx - FGN.x1, 0); return clamp((d - 100) / 300, 0, 1); } return 1; };
+window.fogWallK = m => { if (FG.f) return 0; if (FG.sc && FG.sc.k === 'part') return 1 - FG.part; if (fgS() >= 13) { const cx = fg3() ? m.x : cam.x + cam.lw / 2, d = Math.max(FGN.x0 - cx, cx - FGN.x1, 0); return clamp((d - 100) / 300, 0, 1); } return 1; };
 setInterval(() => { const m = WL.me; if ((FG.c || FG.sc || FG.f) && (scene !== scenes.town || !m || m.loc !== SEA)) fgReset(); }, 400);
 window.fogCost = () => { const C = FG.cost, r = {frames: C.n, avgMs: C.n ? +(C.ms / C.n).toFixed(2) : 0, maxMs: +C.max.toFixed(2), motes: FG.motes.length}; FG.cost = {n: 0, ms: 0, max: 0}; return r; };
 window.fogState = () => ({pq: fgS(), c: FG.c && {prog: Math.round(FG.c.prog), lit: +FG.c.lit.toFixed(2), off: +FG.c.off.toFixed(2)}, f: FG.f && {boss: +FG.f.boss.toFixed(1), ph: FG.f.ph, harp: FG.f.harp, pow: FG.f.pow, pinH: +FG.f.pinH.toFixed(1), hrl: +FG.f.hrl.toFixed(1), head: KRA.A && KRA.A.head && KRA.A.head.st, fx: FG.f.fx, t: +((performance.now() - FG.f.t0) / 1000).toFixed(1)},

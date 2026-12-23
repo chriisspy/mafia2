@@ -44,7 +44,7 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
       mop('mgo', {lv}).then(r => { if (den) denGeo(); else { mineGeo(lv); mineFill(r.k || ''); } mineBake(); MN.busy = false;
         stand(m, (typeof at === 'function' ? at() : at) || mineSpawn()); mineHead(); if (fn) fn(m); }, e => { MN.busy = false; toast(e.message); }); }, true);
   }
-  const den = fn => mine(MR.levels, true, [PIP_STAND[0], PIP_STAND[1], 'back'], fn);
+  const den = fn => mine(MR.pipLv, true, [PIP_STAND[0], PIP_STAND[1], 'back'], fn);
   const liftSpot = () => [MN.lift[0] * CS + 8, (MN.lift[1] + 1) * CS + (isFloor(MN.lift[0], MN.lift[1] + 2) ? 13 : 9), 'back'];
   const crackSpot = () => { const C = MN.crack; return C ? [C.gx * CS + 8, (C.gy + 1) * CS + 9, 'back'] : null; };
   const lavaSpot = () => { const E = MN.ember; if (!E) return null; const i = E.stones[0]; return [(i % MGW) * CS + 8, (((i / MGW) | 0) + 1) * CS + 9, 'back']; };   // the floor in front of the first stepping stone
@@ -66,13 +66,13 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
       ...['0 Nothing yet', '1 Crack open', '2 Moon snips', '3 Moonmoss', '4 Pip healed', '5 Four stones', '6 Temple open', '7 King thanked'].map((n, s) => [n, () => { hush(); setQ(s); toast('Quest step ' + s); }, s]),
       ['All 4 keystones', () => { hush(); setQ(Math.max(5, QUEST.s)); toast('All 4 keystones'); }], ['Reset quest', () => { hush(); resetQ(); toast('Quest reset'); }]]],
     ['PLACES', [
-      ["Pip's den", () => { atLeast(1); mine(MR.levels, true); }],
-      ['Level 12 crack', () => mine(MR.levels, false, crackSpot)],
+      ["Pip's den", () => { atLeast(1); mine(MR.pipLv, true); }],
+      ['Level 12 crack', () => mine(MR.pipLv, false, crackSpot)],
       ['Level 11 lava stones', () => lava()],
       ['Town: forest gap', () => to(-1, [FGAP.x + 40, FGAP.at, 'left'])],
       ['Forest: way in', () => to(FOREST, null, null, true)],
       ['Forest: glade', () => to(FOREST, () => [F_GLADE.x, F_GLADE.y + 72, 'back'])],
-      ['South boulders', () => to(SOUTH, below(46))],
+      ['South boulders', () => to(SOUTH, () => { const d = rockDoor(); return [d[0] + 30, d[1] + 30, 'back']; })],
       ['Temple hollow', () => to(HOLLOW, null, null, true)],
       ['Throne hall', () => to(THRONE, null, null, true)],
       ['Lake jetty end', () => to(LAKE, [FISH_ME[0], FISH_ME[1], 'back'])],
@@ -109,6 +109,7 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
     try { ACT[+b.dataset.q](); } catch (err) { console.error(err); toast(err.message); } };
   $('#labQuest').style.display = ''; $('#labQuest').onclick = () => { document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); paint(); $('#questModal').classList.add('on'); };
   $('#questX').onclick = () => $('#questModal').classList.remove('on');
+  window.QLAB = {groups: G, hush, to, mine, den: () => { atLeast(1); mine(MR.pipLv, true); }, lift: () => to(MINE, liftSpot, () => { LIFT.coolT = 0; liftOpen(); }, true), reset: () => { hush(); resetQ(); }};   // for labgo.js, the lab's GO TO menu
   const st = document.createElement('style');
   st.textContent = '#questList .qh{font-size:11px;letter-spacing:2px;opacity:.7;margin:10px 0 4px}#questList .qg{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}#questList .btn{font-size:13px;padding:5px 4px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '#phone.land #questList .qg{grid-template-columns:repeat(4,1fr)}';

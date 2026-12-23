@@ -30,6 +30,8 @@ const SMN = {min: 40, maxPow: 5,
   loot: [[0.45, {coins: [9000, 13000]}], [0.75, {wood: [40, 80], iron: [2, 4]}], [0.90, {coins: [15000, 20000]}], [0.95, {cry: [15, 25]}], [1, {coins: [25000, 35000]}]],   // (4 Dec) = functions/smug.js LOOT
   anchor: [3330, 1990, -Math.PI / 2], start: [3500, 2330, -2.05],   // her brig at anchor (and where the duel starts from) | where The Reckoning is put for it
   intro: 3.4, strike: 4.2};
+if (SEA3D) { SMN.anchor = [...seaFar(SMN.anchor[0], SMN.anchor[1]), SMN.anchor[2]]; SMN.start = [SMN.anchor[0] + 120, SMN.anchor[1] + 225, -2.06]; }   // (23 Dec 2026: the 3D sea lies further apart, sea.js SEA_FAR; its ships are smaller, so the two of them start nearer)
+const sm3 = () => !!window.SM3 && sea3();   // the cove in blocks: w3reef.js
 const SM_ISLA = {k: 'isla', name: 'CAPTAIN ISLA VANE'};
 const ISLA_FIRST = ['Nobody finds my cove by accident.', "That ship in my bay... that's Pete's work. I'd know his planking anywhere.", "So you're the fool going after Blight.",
   'Good. I hate that rotten old crook more than I hate the tax man.', "You'll want the way through the fog. There's only one safe channel.",
@@ -123,13 +125,14 @@ function smugLoad() { if (typeof OC === 'undefined' || !OC.J || typeof SEH === '
     SMG.moor = OC.moors.findIndex(q => q.id === 'smug' && !q.big); SMG.big = OC.moors.findIndex(q => q.id === 'smug' && q.big);
     if (STACK.nv_brig) STACK.sm_brig = Object.assign({}, STACK.nv_brig);
     if (typeof NK !== 'undefined' && NK.brig) NK.isla = Object.assign({}, NK.brig, {st: 'sm_brig', k: 'smbrig', hp: 1150, duelV: 92, turn: 1.3, keep: 150, gap: 4.4, dmg: 8, heavy: 7, round: 5, bar: 34});
+    if (SEA3D && NK.isla) Object.assign(NK.isla, {duelV: 88, keep: 114});   // (as w3ship.js changes the hunters: the block ships fight nearer)
     if (typeof VES !== 'undefined' && VES.nvbrig) VES.smbrig = Object.assign({}, VES.nvbrig, {st: 'sm_brig'});
     if (typeof NV !== 'undefined' && NV.J && NV.J.brig) NV.J.isla = NV.J.brig;
     smWrap(); }).catch(e => console.warn('smug', e)); }
 // pictures: the people when you come near the cove; her brig when you are near it (or the duel); the black sails only once you fly them
 function smArt() { if (SMG.art) return SMG.art; return SMG.art = load('smug/people', 'assets/smug/people.png').then(() => { const im = IMG['smug/people'], P = SMG.J.people;
     for (const k of SM_PPL) { const f = makeDir(seaCut(im, P.rects[k]), false, (P.eyes[k] || []).filter(e => e[2] === 2)); SP['sm_' + k] = {front: f, back: f, right: f, left: f}; } SMG.ok = true; }).catch(e => { SMG.art = null; console.warn('smug', e); }); }
-function smBrigArt() { if (SMG.bArt) return SMG.bArt; return SMG.bArt = load('stack/sm_brig', 'assets/smug/brig.png').then(() => { SMG.bOk = true; }).catch(() => { SMG.bArt = null; }); }
+function smBrigArt() { if (sm3()) return SM3.ready(); if (SMG.bArt) return SMG.bArt; return SMG.bArt = load('stack/sm_brig', 'assets/smug/brig.png').then(() => { SMG.bOk = true; }).catch(() => { SMG.bArt = null; }); }
 function smSailsArt() { return Promise.resolve(); }   // (the black sails are a recolour now: nothing to fetch)
 
 /* ---------- where things are ---------- */
@@ -139,26 +142,26 @@ const smInner = (x, y) => { const I = SMG.I, N = I.inner; return ((x - I.x - N.c
 function smIslaAt() { if (SMG.laugh && SMG.lAt) return SMG.lAt; return smAt('isla'); }
 const smWho = k => k === 'isla' ? smIslaAt() : smAt(k);
 const smCanDuel = () => smS() >= 11 && !smMap() && typeof PQ !== 'undefined' && PQ.ship && window.krLaunched && krLaunched();
-const smArmed = () => typeof NV !== 'undefined' && (NV.st.g | 0) > 0;
+const smArmed = () => typeof NV !== 'undefined' && (NV.st.g | 0) > 0 && (typeof nvGunsOn !== 'function' || nvGunsOn(-1).length + nvGunsOn(1).length > 0);   // (every gun smashed is no guns: you could not fire one shot at her)
 
 /* ---------- THE PEOPLE: drawn as the cast are (sea.js draws them in its sort) ---------- */
 function smPeople(m, t) { if (!SMG.I || !smOn(m, 300)) return []; if (!SMG.ok) { smArt(); return []; } const out = [], T = SMG.talk;
   for (const k of SM_PPL) { if (k === 'isla' && SMG.duel) continue; const P = smWho(k), dx = m.x - P[0], dy = m.y - P[1], talking = T && T.who === k;
-    out.push({e: SMG.npc[k], name: 'sm_' + k, dir: Math.hypot(dx, dy) < 70 ? dirFrom(dx, dy) : 'front', x: P[0], y: P[1] - (talking ? Math.round(Math.abs(Math.sin(t / 170))) : 0), sortY: P[1], t, phase: 300 + SM_PPL.indexOf(k) * 170, walk: false}); }
+    out.push({e: SMG.npc[k], name: 'sm_' + k, dir: Math.hypot(dx, dy) < 70 ? dirFrom(dx, dy) : 'front', x: P[0], ...(sm3() ? {y: P[1], up3: seaHigh(P[0], P[1]) + (talking ? Math.round(Math.abs(Math.sin(t / 170))) : 0)} : {y: P[1] - (talking ? Math.round(Math.abs(Math.sin(t / 170))) : 0)}), sortY: P[1], t, phase: 300 + SM_PPL.indexOf(k) * 170, walk: false}); }
   return out; }
 
 /* ---------- TALK: the night-film subtitles (mine.js sayLine), tap to go on ---------- */
 function smTalk(k) { const m = WL.me, now = performance.now(); if (SMG.talk || now < SMG.coolT || SMG.duel || SMG.scene || smS() < 11) return; const P = smWho(k); m.dir = dirFrom(P[0] - m.x, P[1] - m.y); m.path = []; m.todo = null; m.walk = false;
   let L, end = null; const pick = A => A[Math.floor(Math.random() * A.length)];
   if (k === 'isla') { if (smMap()) L = pick(ISLA_DONE); else if (!SML.met && !(SMG.sm && SMG.sm.met) && !SMG.met) { L = ISLA_FIRST; end = () => { SMG.met = true; try { LABSTORE.setItem('m2_sm_met', '1'); } catch (e) {} }; }
-    else if (!smArmed()) L = pick(ISLA_NOGUNS); else L = pick(ISLA_AGAIN); }
+    else if (!smArmed()) L = pick(ISLA_NOGUNS); else { L = pick(ISLA_AGAIN); SMG.askNo = false; } }   // (you came back to her yourself: her wager is asked again)
   else if (k === 'barkeep') { L = pick(SM_LINES.barkeep); end = smShopOpen; }
   else L = pick(SM_LINES[k]);
   SMG.talk = {L, i: 0, who: k, end}; sfx('pip'); sayLine(L[0]); }
 try { SMG.met = LABSTORE.getItem('m2_sm_met') === '1'; } catch (e) {}
 function smTalkNext() { const T = SMG.talk; if (!T) return; if (sayTyping()) { sayFinish(); return; } if (++T.i < T.L.length) { sfx('pip'); sayLine(T.L[T.i]); return; } const e = T.end; smHush(); if (e) e(); }
 function smHush() { SMG.talk = null; SMG.coolT = performance.now() + 700; sayOff(); }
-function smWalkUp(m, J) { if (!SMG.ok || SMG.talk || OC.sail || seaBusy() || SMG.duel || SMG.scene || smS() < 11 || !J || !smOn(m)) return false; const jl = Math.hypot(J.x, J.y); if (jl < .3) return false;
+function smWalkUp(m, J) { if (!SMG.ok || SMG.talk || performance.now() < (SMG.lostT || 0) || OC.sail || seaBusy() || SMG.duel || SMG.scene || smS() < 11 || !J || !smOn(m)) return false; const jl = Math.hypot(J.x, J.y); if (jl < .3) return false;
   for (const k of SM_PPL) { const P = smWho(k), dx = P[0] - m.x, dy = P[1] - m.y, d = Math.hypot(dx, dy); if (d < 22 && d > 0 && (J.x * dx + J.y * dy) / (jl * d) > .55) { smTalk(k); return !!SMG.talk; } }
   return false; }
 
@@ -170,8 +173,8 @@ function smWalkUp(m, J) { if (!SMG.ok || SMG.talk || OC.sail || seaBusy() || SMG
   a.querySelector('#smAskGo').onclick = () => { a.classList.remove('on'); smDuelAsk(); };
   a.querySelector('#smAskNo').onclick = () => { a.classList.remove('on'); SMG.askNo = true; sfx('close'); };
   const st = document.createElement('style'); st.textContent = '#phone.smCut .rndBtn,#phone.smCut #pqBtn,#phone.smCut #fishRodBtn{display:none!important}'
-    + '#smAsk{position:absolute;left:66px;right:12px;top:calc(58px + env(safe-area-inset-top));z-index:11;display:none;padding:10px 12px 12px;text-align:center;pointer-events:auto}#smAsk.on{display:block;animation:daIn .25s ease-out}'
-    + '#smAsk h3{font-size:20px;margin-bottom:2px}#smAsk .row{justify-content:center;margin-top:10px}#phone.land #smAsk{top:54px;left:0;right:0;margin:0 auto;width:min(340px,56%)}'
+    + '#smAsk{position:absolute;left:66px;right:7px;top:calc(50px + env(safe-area-inset-top));z-index:11;display:none;padding:10px 12px 12px;text-align:center;pointer-events:auto}#smAsk.on{display:block;animation:daIn .25s ease-out}'
+    + '#smAsk h3{font-size:20px;margin-bottom:2px}#smAsk .row{justify-content:center;margin-top:10px}#phone.land #smAsk{top:54px;left:calc(72px + var(--sl,0px));right:auto;width:min(236px,34%)}'
     + '#smBoss{position:absolute;left:50%;top:calc(52px + env(safe-area-inset-top));transform:translateX(-50%);width:min(300px,72%);z-index:8;display:none;pointer-events:none;text-align:center}#smBoss.on{display:block}'
     + '#smBoss b{display:block;font-size:12px;letter-spacing:2px;color:#ffd9cf;text-shadow:0 2px 0 #1a1430;margin-bottom:4px}'
     + '#smBoss i{display:block;height:10px;background:#3a3052;border:3px solid #1a1430;border-radius:3px;box-shadow:0 3px 0 #0007;overflow:hidden}#smBoss i u{display:block;height:100%;width:100%;background:#e43b44;box-shadow:inset 0 2px 0 #ff8a7a;transform-origin:0 50%;transition:transform .15s}'
@@ -183,44 +186,49 @@ function smNearIsla(m, pad) { if (!SMG.I || !smOn(m)) return false; const P = sm
   const I = SMG.I, dn = I.props.find(q => q.k === 'den'); if (!dn) return false; const r = SMG.J.props.den, cx = I.x + dn.x + r[2] / 2, by = I.y + dn.base;
   return Math.abs(m.x - cx) < r[2] / 2 + pad && m.y > by - 6 && m.y < by + 24 + pad; }
 function smButtons(m) { const a = $('#smAsk'); if (!a) return; if (SMG.askNo && !smNearIsla(m, 18)) SMG.askNo = false;
-  const on = !SMG.askNo && !document.querySelector('.modal.on') && SMG.ok && !SMG.talk && !SMG.duel && !SMG.scene && !SMG.pend && !OC.sail && !seaBusy() && !WL.fading
-    && !(typeof nvFight === 'function' && nvFight()) && smCanDuel() && smArmed() && (SMG.met || SML.met) && smNearIsla(m, 0);
+  const on = !!(!SMG.askNo && performance.now() > (SMG.lostT || 0) && !document.querySelector('.modal.on') && SMG.ok && !SMG.talk && !SMG.duel && !SMG.scene && !SMG.pend && !OC.sail && !seaBusy() && !WL.fading
+    && !(typeof nvFight === 'function' && nvFight()) && smCanDuel() && smArmed() && (SMG.met || SML.met) && smNearIsla(m, 0));   // (true or false, never nothing at all: that made it blink)
   if (on !== a.classList.contains('on')) { a.classList.toggle('on', on); if (on) sfx('pip'); } }
 function smDuelAsk() { const m = WL.me; if (!m || SMG.duel || SMG.pend || !smCanDuel() || !smArmed() || (typeof nvFight === 'function' && nvFight())) return; sfx('click'); SMG.pend = true;
   ldWait(Promise.all([smBrigArt(), window.navArt ? navArt() : 0]), {live: () => scene === scenes.town && WL.me === m}).then(() => smOp('smDuel')).then(r => { SMG.pend = false; smTake(r); smDuelStart(); }, e => { SMG.pend = false; if (!e.left) wlSay(ldWhy(e, 'No connection. Try again.'), 'bad'); }); }
 // at the wheel of The Reckoning, out in the bay, facing her: a short look at her (letterbox, the sting, her line), then the fight
 function smHelm(m, x, y, a) { const B = PQ.ship; if (!OC.fleet.includes(B)) OC.fleet.push(B); B.at = -1; B.x = x; B.y = y; B.a = a; B.v = 0; B.av = 0; B.lock = false; OC.boat = B; OC.sail = true; OC.hop = OC.dock = null; OC.tgt = null; OC.auto = null;
-  m.x = B.x; m.y = B.y; m.path = []; m.todo = null; m.walk = false; OC.camOk = false; if (window.pqArt) pqArt(); if (typeof NV !== 'undefined') { NV.deck = null; NV.next = performance.now() + 9e8; } netMove(); }
+  m.x = B.x; m.y = B.y; m.path = []; m.todo = null; m.walk = false; OC.camOk = false; if (window.pqArt) pqArt(); if (typeof NV !== 'undefined') { NV.deck = null; NV.next = performance.now() + 9e8; } netMove(); if (sm3()) SM3.snap(); }
 function smDuelStart() { const m = WL.me, xf = $('#xfade'); if (SMG.talk) smHush(); document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on'));
-  SMG.duel = {ph: 'fade', t: 0}; xf.classList.add('on'); if (typeof nvBakeRow === 'function') { const at = Math.round(((SMN.anchor[2] - Math.PI / 2) / (Math.PI * 2) * 32 % 32 + 32) % 32); for (const r of [0, 1, 2]) nvBakeRow('sm_brig', r, null, at); }   // (her turned pictures baked while the look at her plays: never mid-fight)
-  setTimeout(() => { if (!SMG.duel) { xf.classList.remove('on'); return; } smHelm(m, SMN.start[0], SMN.start[1], SMN.start[2]); SMG.duel = {ph: 'intro', t: 0}; hallBars(true); $('#phone').classList.add('smCut'); sfx('sm_sting');
-    setTimeout(() => xf.classList.remove('on'), 90); }, 300); }
-function smFoe() { const A = SMN.anchor, K = NK.isla; return {x: A[0], y: A[1], a: A[2], v: 30, av: 0, kind: 'isla', k: 'smbrig', hp: K.hp, hp0: K.hp, age: 0, fire: 2.6, fog: 0, flash: 0, leave: 0, sink: null,
+  SMG.duel = {ph: 'fade', t: 0}; xf.classList.add('on'); if (typeof nvBakeRow === 'function' && !sm3()) { const at = Math.round(((SMN.anchor[2] - Math.PI / 2) / (Math.PI * 2) * 32 % 32 + 32) % 32); for (const r of [0, 1, 2]) nvBakeRow('sm_brig', r, null, at); }   // (her turned pictures baked while the look at her plays: never mid-fight)
+  setTimeout(() => { if (!SMG.duel) { xf.classList.remove('on'); return; } smHelm(m, SMN.start[0], SMN.start[1], SMN.start[2]); SMG.duel = {ph: 'intro', t: 0}; document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); hallBars(true); $('#phone').classList.add('smCut'); sfx('sm_sting');
+    smFadeUp(90); }, 300); }
+// the black lifts: in the 3D world only once the place is there
+function smFadeUp(ms) { const xf = $('#xfade'), t0 = performance.now(), go = () => { if (sm3() && SM3.wait() && performance.now() - t0 < 8000) setTimeout(go, 60); else xf.classList.remove('on'); }; setTimeout(go, ms); }
+function smFoe() { const A = SMN.anchor, K = NK.isla; return sm3() ? Object.assign(SM3.her(), smFoeAt(A, K)) : smFoeAt(A, K); }
+function smFoeAt(A, K) { return {x: A[0], y: A[1], a: A[2], v: 30, av: 0, kind: 'isla', k: 'smbrig', hp: K.hp, hp0: K.hp, age: 0, fire: 2.6, fog: 0, flash: 0, leave: 0, sink: null,
   ph: 1.3, mode: 'close', modeT: 3, limped: true, spots: [], emit: 0, wind: 0, isla: true}; }
 function smFight() { const D = SMG.duel; D.ph = 'fight'; D.t = 0; hallBars(false); $('#phone').classList.remove('smCut'); sayOff();
-  NV.kind = 'brig'; NV.encT = 0; NV.sunk = 0; NV.hp = nrMax(); NV.dmN = 0; NV.spots.length = 0; NV.foes.push(D.H = smFoe()); if (typeof seaMusic === 'function') seaMusic('battle');
+  NV.kind = 'brig'; NV.encT = Math.max(0, NAV.kinds.brig.min - (SMN.min + 3)); NV.sunk = 0;   // (the duel has its own shortest time, functions/smug.js MIN_MS: with the hunting brig's 135 s she hung on at a sliver of health and could not be beaten)
+  NV.hp = nrMax(); NV.dmN = 0; NV.spots.length = 0; NV.foes.push(D.H = smFoe()); if (typeof seaMusic === 'function') seaMusic('battle');
   $('#smBoss').classList.add('on'); smBossBar(1);
-  if (window.bossFx) { const B = PQ.ship, f = []; for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + .4, r = 140 + (i % 2) * 110, x = B.x + Math.cos(a) * r, y = B.y + Math.sin(a) * r * .7; if (typeof seaMode !== 'function' || seaMode(x, y) === 'swim') f.push([x, y, i % 3 ? 1 : 2]); }
+  if (window.bossFx) { const B = PQ.ship, f = []; for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + .4, r = 140 + (i % 2) * 110, x = B.x + Math.cos(a) * r, y = B.y + Math.sin(a) * r * (SEA3D ? 1 : .7); if (typeof seaMode !== 'function' || seaMode(x, y) === 'swim') f.push([x, y, i % 3 ? 1 : 2]); }
     bossFx.start({theme: 'sea', owner: 'smug', fires: f, intensity: .4}); if (bossFx.music) bossFx.music('isla'); } }   // (3 Dec, bossfx.js: rain, spray, burning wreckage round the duel, the red edges; naval.js feeds it and draws it)
 function smBossBar(k) { if (window.bossFx && bossFx.bar) { const e = $('#smBoss'); if (e) e.classList.remove('on'); bossFx.bar({name: SM_ISLA.name, theme: 'isla', icon: 'ship'}); bossFx.barSet(k); return; }   // (3 Dec: the shared boss bar, bossfx.js)
   const u = $('#smBoss u'), w = 'scaleX(' + Math.max(0, Math.round(k * 100)) / 100 + ')'; if (u && u.style.transform !== w) u.style.transform = w; }
-function smDuelTick(m, dt, t) { const D = SMG.duel; if (!D) return; D.t += dt;
+function smDuelTick(m, dt, t) { const D = SMG.duel; if (!D) return; if (D.ph === 'intro' && sm3() && SM3.wait()) return; D.t += dt;
   if (D.ph === 'intro') { const B = PQ.ship; if (B) { B.v = 0; B.av = 0; } if (D.t > 1.5 && !D.said) { D.said = true; sayLine(SM_DUEL_GO); SMG.flapT = 0; } if (D.t > SMN.intro) smFight(); return; }
-  if (D.ph === 'fight') { const H = D.H; if (!H) return; smBossBar(H.hp / H.hp0);
+  if (D.ph === 'fight') { const H = D.H; if (!H) return; smBossBar(H.hp / H.hp0); if (sm3()) { OC.alArm = false; OC.alNo = performance.now() + 300; }   // (no landing by itself in the fight, sea.js seaAutoLand3: a turn close to a shore put you on the beach, and the duel was over without a word. A tap on the land still takes you there)
     if (!NV.foes.includes(H) && !H.strike) { smDuelEnd(); return; }   // (gone: she sailed off when you ran, or you were sunk and woke)
     if (H.strike) { H.strike.t += dt; if (H.strike.t > SMN.strike && !D.out) { D.out = true; smWinScene(); } } } }
-function smDuelEnd() { const D = SMG.duel; SMG.duel = null; if (window.bossFx && bossFx.owner === 'smug') bossFx.stop(); if (window.bossFx && bossFx.barHide) bossFx.barHide(); if (window.bossFx && bossFx.music) bossFx.music(null); $('#smBoss').classList.remove('on'); $('#phone').classList.remove('smCut'); hallBars(false); if (D && D.H) { const i = NV.foes.indexOf(D.H); if (i >= 0) NV.foes.splice(i, 1); }
+function smDuelEnd() { const D = SMG.duel; SMG.duel = null; if (window.SM3) SM3.end(); if (window.bossFx && bossFx.owner === 'smug') bossFx.stop(); if (window.bossFx && bossFx.barHide) bossFx.barHide(); if (window.bossFx && bossFx.music) bossFx.music(null); $('#smBoss').classList.remove('on'); $('#phone').classList.remove('smCut'); hallBars(false); if (D && D.H) { const i = NV.foes.indexOf(D.H); if (i >= 0) NV.foes.splice(i, 1); }
   if (typeof seaMusic === 'function') seaMusic(null); }
 // SHE STRIKES HER COLOURS: her hull at nothing, she does not sink. Her guns fall silent, she loses way, her flag comes down the mast (smFlagObj)
-function smStrike(H) { if (H.strike) return; if (window.bossFx && bossFx.sting) bossFx.sting('win'); H.strike = {t: 0}; H.hp = 0; H.v *= .6; NV.balls.length = 0; NV.marks.length = 0; NV.stop = Math.max(NV.stop, .14); NV.kick = 1; sfx('nv_crack'); setTimeout(() => sfx('sm_strike'), 400);
+function smStrike(H) { if (H.strike) return; if (window.bossFx && bossFx.sting) bossFx.sting('win'); H.strike = {t: 0}; H.hp = 0; H.v *= .6; setTimeout(() => { NV.balls.length = 0; NV.marks.length = 0; }, 0);   // (not at once: naval.js is still going through its balls, and tripped over the empty list)
+  NV.stop = Math.max(NV.stop, .14); NV.kick = 1; sfx('nv_crack'); setTimeout(() => sfx('sm_strike'), 400);
   if (typeof seaMusic === 'function') seaMusic(null); smOp('smWin').then(r => { SMG.won = r; smTake(r); }, e => { SMG.won = {err: e.message}; }); }
 function smWinScene() { const m = WL.me, xf = $('#xfade'); xf.classList.add('on');
   setTimeout(() => { const D = SMG.duel; if (D && D.H) { const i = NV.foes.indexOf(D.H); if (i >= 0) NV.foes.splice(i, 1); } NV.kind = null; if (typeof nvClear === 'function') nvClear(); NV.next = performance.now() + 120000; smDuelEnd();
     OC.sail = false; OC.hop = OC.dock = null; OC.tgt = null; OC.auto = null; OC.boat = OC.mine; if (PQ.ship && SMG.big >= 0) { PQ.ship.lock = false; seaMoorBoat(SMG.big, PQ.ship); }
-    const p = smAt('win'); m.x = p[0]; m.y = p[1]; m.dir = 'left'; m.path = []; m.todo = null; m.walk = false; OC.camOk = false; netMove();
-    if (SMG.won && SMG.won.err) { setTimeout(() => xf.classList.remove('on'), 90); wlSay(SMG.won.err, 'bad'); SMG.won = null; return; }
-    SMG.scene = {k: 'win', t: 0}; hallBars(true); $('#phone').classList.add('smCut'); setTimeout(() => xf.classList.remove('on'), 120);
-    setTimeout(() => { SMG.talk = {L: ISLA_WIN, i: 0, who: 'isla', end: smGive}; sfx('pip'); sayLine(ISLA_WIN[0]); }, 900); }, 320); }
+    const p = smAt('win'); m.x = p[0]; m.y = p[1]; m.dir = 'left'; m.path = []; m.todo = null; m.walk = false; OC.camOk = false; netMove(); if (sm3()) SM3.snap();
+    if (SMG.won && SMG.won.err) { smFadeUp(90); wlSay(SMG.won.err, 'bad'); SMG.won = null; return; }
+    SMG.scene = {k: 'win', t: 0}; hallBars(true); $('#phone').classList.add('smCut'); smFadeUp(120);
+    const t0 = performance.now(), say = () => { if (!SMG.scene) return; if (sm3() && SM3.wait() && performance.now() - t0 < 8000) { setTimeout(say, 300); return; } SMG.talk = {L: ISLA_WIN, i: 0, who: 'isla', end: smGive}; sfx('pip'); sayLine(ISLA_WIN[0]); }; setTimeout(say, 900); }, 320); }
 function smGive() { hallBars(false); $('#phone').classList.remove('smCut'); SMG.scene = null; sfx('sm_win');
   const go = () => itemGot('THE FOG CHART', SM_ICON.chart, '255,220,150', smChartShow);
   if (SMG.won && SMG.won.got != null) { go(); SMG.won = null; return; }
@@ -236,8 +244,8 @@ function smNavWrap() { if (smNavWrap.done || typeof nvFoeTick !== 'function') re
   { const hh = nvHitHim; nvHitHim = function (H, b) { if (!SMG.powOn) return hh.apply(this, arguments); const d = NF.dmg; NF.dmg = d * 2; try { return hh.apply(this, arguments); } finally { NF.dmg = d; } }; }
   { const wk = nvWake; nvWake = function (m, S) { const duel = SMG.duel && SMG.duel.ph === 'fight'; const r = wk.apply(this, arguments); if (duel) try { smLost(m); } catch (e) { console.error(e); } return r; }; } }
 function smLost(m) { smDuelEnd(); if (m.loc !== SEA || !SMG.I) return; OC.sail = false; OC.boat = OC.mine; if (PQ.ship && SMG.big >= 0) { PQ.ship.lock = false; seaMoorBoat(SMG.big, PQ.ship); }
-  const p = smAt('wake'); m.x = p[0]; m.y = p[1]; m.dir = 'front'; m.path = []; m.todo = null; m.walk = false; OC.camOk = false; isleArt(SMG.I); netMove();
-  SMG.laugh = performance.now() + 30000; SMG.lAt = [p[0] - 22, p[1] + 4]; setTimeout(() => { sfx('sm_laugh'); SMG.talk = {L: ISLA_LOST, i: 0, who: 'isla', end: null}; sayLine(ISLA_LOST[0]); }, 1400); }
+  const p = smAt('wake'); m.x = p[0]; m.y = p[1]; m.dir = 'front'; m.path = []; m.todo = null; m.walk = false; OC.camOk = false; isleArt(SMG.I); netMove(); if (sm3()) SM3.snap(); SMG.lostT = performance.now() + 1500;
+  SMG.laugh = performance.now() + 30000; SMG.lAt = sm3() ? SM3.beside(p) : [p[0] - 22, p[1] + 4]; setTimeout(() => { sfx('sm_laugh'); SMG.talk = {L: ISLA_LOST, i: 0, who: 'isla', end: null}; sayLine(ISLA_LOST[0]); }, 1400); }
 // DOUBLE POWDER: when a fight begins (a hunter or her), one keg is spent and every ball you land hits twice as hard until it ends
 function smPowderTick() { if (typeof NV === 'undefined') return; const fight = NV.foes.length > 0; if (fight && !SMG.inFight) { SMG.inFight = true; SMG.powOn = false;
     if ((SMG.sm.pow | 0) > 0 && OC.sail && typeof nvSailHer === 'function' && nvSailHer()) smOp('smPowder').then(r => { smTake(r); SMG.powOn = true; headSay(WL.me, `${smIconImg('powder', 2)} <b>x2</b>`, {t: 2.4, cls: 'res'}); sfx('nv_load'); }, () => {}); }
@@ -250,7 +258,7 @@ function smFlagDraw(H, z, t, bob) { const p = nvOn(H, 0, -22, 0), x = X(p[0]), y
     lx.fillStyle = SM_K; lx.fillRect(cx, y - 1 + dy, 1, 7); lx.fillStyle = '#16141c'; lx.fillRect(cx, y + dy, 1, 5);
     if (i >= 3 && i <= 5) { lx.fillStyle = '#d23a32'; lx.fillRect(cx, y + 1 + dy, 1, i === 4 ? 3 : 2); } }   // black, a red mark
   lx.fillStyle = f ? '#3a3448' : '#2a2632'; lx.fillRect(x + sd * 9, y + Math.round(Math.sin(9 * .9 + t / 140) * 1.2), 1, 5); }
-function smBrigObjs(out, m, t) { if (typeof NV === 'undefined' || !STACK.sm_brig) return; const D = SMG.duel, A = SMN.anchor;
+function smBrigObjs(out, m, t) { if (sm3()) return SM3.brig(out, m, t); if (typeof NV === 'undefined' || !STACK.sm_brig) return; const D = SMG.duel, A = SMN.anchor;
   // at anchor (not while she is out fighting): one of her baked angles, a gentle bob, her flag
   if (!(D && D.ph === 'fight')) { if (Math.hypot(m.x - A[0], m.y - A[1]) > 900) return; smBrigArt(); if (!SMG.bOk) return;
     const H = SMG.anc || (SMG.anc = {x: A[0], y: A[1], a: A[2], ph: .7}); const ai = nvAngle(H, 32), im = stackFrame('sm_brig', 0, ai); if (!im) return;
@@ -325,6 +333,7 @@ async function smBuy(id, b) { if (b.disabled) return; b.disabled = true; try { c
 /* ---------- THE FOG CHART: its three torn pieces slide together (the YOU GOT card's OK opens it; the quest panel shows it again) ---------- */
 (() => { const ref = $('#beerModal'), d = document.createElement('div'); d.className = 'modal'; d.id = 'smChart'; d.innerHTML = '<canvas width="168" height="112"></canvas>'; ref.parentNode.insertBefore(d, ref);
   d.onclick = () => { d.classList.remove('on'); sfx('close'); };
+  document.addEventListener('pointerdown', e => { if (!d.classList.contains('on') || d.contains(e.target)) return; e.stopPropagation(); e.preventDefault(); d.onclick(); }, true);   // (it has no cross: a tap beside it puts it away as well)
   const st = document.createElement('style'); st.textContent = '#smChart{z-index:10;bottom:auto;top:calc(110px + env(safe-area-inset-top));padding:12px;background:#16233f;border:3px solid #1a1430;border-radius:6px;box-shadow:0 5px 0 #0009;text-align:center}'
     + '#smChart canvas{width:336px;max-width:78vw;height:auto;image-rendering:pixelated;display:block;margin:0 auto}#phone.land #smChart{top:14px;left:0;right:0;margin:0 auto;width:min(430px,70vw)}';
   document.head.appendChild(st); })();
@@ -379,13 +388,14 @@ function smWrap() { if (smWrap.done) return; smWrap.done = true; smNavWrap(); sm
       try { smTick(m, dt, t); const x = smPeople(m, t); if (x.length) people = people.concat(x); } catch (e) { console.error(e); }
       hits = fr(m, people, dt, t, H); if (SMG.duel || (SMG.I && smOn(m, 100))) { const C = SMG.cost, d = performance.now() - f0; C.n++; C.ms += d; C.max = Math.max(C.max, d); } return hits; }; }
   { const se = window.seaExtra; window.seaExtra = (out, m, dt, t, onScr) => { if (se) se(out, m, dt, t, onScr); try { const t0 = performance.now(); smBrigObjs(out, m, t); smLightObjs(out, m, t, onScr); SMG.objMs = performance.now() - t0; } catch (e) { console.error(e); } }; }
-  { const sc = window.seaCam; window.seaCam = (fx, fy, m) => { const D = SMG.duel; if (D && D.ph === 'intro') { const A = SMN.anchor, k = ease(ramp(D.t, .2, 1.6)) * (1 - ease(ramp(D.t, 2.6, SMN.intro))); return [lerp(fx, A[0], k * .85), lerp(fy, A[1] - 40, k * .85)]; }
-      if (D && D.H && D.H.strike) { const H = D.H, k = ease(Math.min(1, D.H.strike.t / 1.2)) * .7; return [lerp(fx, H.x, k), lerp(fy, H.y - 60, k)]; }
-      if (SMG.scene && SMG.scene.k === 'win') { const p = smAt('isla'), q = smAt('win'); return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 - 10]; }
+  { const sc = window.seaCam; window.seaCam = (fx, fy, m) => { const D = SMG.duel; if (D && D.ph === 'intro') { const A = SMN.anchor, k = ease(ramp(D.t, .2, 1.6)) * (1 - ease(ramp(D.t, 2.6, SMN.intro))); return sm3() ? [lerp(fx, A[0], k * .94), lerp(fy, A[1], k * .94), 34] : [lerp(fx, A[0], k * .85), lerp(fy, A[1] - 40, k * .85)]; }
+      if (D && D.H && D.H.strike) { const H = D.H, k = ease(Math.min(1, D.H.strike.t / 1.2)) * .7; return sm3() ? [lerp(fx, H.x, k * 1.3), lerp(fy, H.y, k * 1.3), 36] : [lerp(fx, H.x, k), lerp(fy, H.y - 60, k)]; }
+      if (SMG.scene && SMG.scene.k === 'win') { const p = smAt('isla'), q = smAt('win'); return sm3() ? [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, 34] : [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 - 10]; }
       return sc ? sc(fx, fy, m) : null; }; }
   { const eh = window.seaEnterHook; window.seaEnterHook = () => { if (eh) eh(); try { if (SMG.duel) smDuelEnd(); SMG.scene = null; SMG.laugh = 0; if (SMG.talk) smHush(); } catch (e) { console.error(e); } }; }
   { const tp = SEH.tap; SEH.tap = (e, m, x, y) => { if (SMG.duel && SMG.duel.ph === 'intro') return true; if (SMG.talk) { smTalkNext(); return true; } if (SMG.scene) return true;
-      if (SMG.ok && smS() >= 11 && !OC.sail && !seaBusy() && smOn(m)) { for (const k of SM_PPL) { const P = smWho(k); if (Math.abs(x - P[0]) < 12 && y > P[1] - 40 && y < P[1] + 5) { wlGo(m, P[0], P[1] + 14, () => smTalk(k)); return true; } }
+      if (SMG.ok && smS() >= 11 && !OC.sail && !seaBusy() && smOn(m)) { for (const k of SM_PPL) { const P = smWho(k); if (sm3() ? SM3.over(x, y, P) : Math.abs(x - P[0]) < 12 && y > P[1] - 40 && y < P[1] + 5) { wlGo(m, P[0], P[1] + 14, () => smTalk(k)); return true; } }
+        if (sm3()) { if (SM3.stall(x, y)) { const P = smAt('barkeep'); wlGo(m, P[0], P[1] + 14, () => smTalk('barkeep')); return true; } return tp(e, m, x, y); }
         const I = SMG.I, st = I.props.find(q => q.k === 'stall'); if (st) { const r = SMG.J.props.stall; if (x > I.x + st.x && x < I.x + st.x + r[2] && y > I.y + st.y && y < I.y + st.base + 3) { const P = smAt('barkeep'); wlGo(m, P[0], P[1] + 14, () => smTalk('barkeep')); return true; } } }
       return tp(e, m, x, y); }; }
   { const jy = SEH.joy; SEH.joy = (m, J) => { try { if ((SMG.duel && SMG.duel.ph === 'intro') || SMG.scene) return true; if (smWalkUp(m, J)) return true; } catch (e) { console.error(e); } return jy ? jy(m, J) : false; }; }
@@ -408,7 +418,7 @@ window.smugLab = k => { if (!smLab()) { toast('Only in the lab on this computer'
   document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); if (SMG.talk) smHush(); if (SMG.duel) smDuelEnd(); SMG.scene = null; hallBars(false); $('#phone').classList.remove('smCut');
   if (k === 'b5') { smB5LabSet(b => { b.ghost = 1; b.lantern = 1; b.map = 1; }); if ((PQL.s | 0) < 12) { PQL.s = 12; pqSave(); pqSet(12); } toast('Batch 5: all three done (quest step 12)'); return; }
   // the quest at 11 with The Reckoning launched (any launched Reckoning can duel her, 2 Dec), coins and crystals for the market
-  if ((PQL.s | 0) < 11 || k === 'arrive' || k === 'duel' || k === 'won') { if ((PQL.s | 0) !== 11) { PQL.s = 11; PQL.h = 15; PQL.isle = 1; pqSave(); pqSet(11); } }
+  if ((PQL.s | 0) < 11 || (PQ.s | 0) < 11 || k === 'arrive' || k === 'duel' || k === 'won') { if ((PQL.s | 0) !== 11 || (PQ.s | 0) !== 11) { PQL.s = 11; PQL.h = 15; PQL.isle = 1; pqSave(); pqSet(11); } }
   KRL.sh = Object.assign({hull: 1, deck: 1, rig: 1}, KRL.sh); KRL.l = 1; krSave(); KRA.sh = Object.assign({}, KRL.sh); KRA.l = 1; krApply();
   if (k !== 'won') smB5LabSet(b => { delete b.map; });
   if (coins < 250000) { coins = 250000; paintCoins(); } smLabCry(Math.max(0, 60 - smCry()));

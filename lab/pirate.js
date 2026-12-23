@@ -131,6 +131,7 @@ function pirateLoad() { if (typeof OC === 'undefined' || !OC.J) return Promise.r
     VES.blight = {st: 'pq_ship', vmax: 84, acc: .7, coast: .35, turn: 1.4, bow: S.bow || 36, stern: S.stern || 36, hw: S.hw || 12, seat: S.wheel, lift: S.qdeck, big: 1, rig: 2, helm: S.helm, ang: shpAng(), view: 340, snd: 'pq_creak', over: pqHoles, need: () => pqArt(), parts: pqRigPartsDraw, whl: S.walk && S.walk.wheel ? (S.walk.wheel[0] + S.walk.wheel[1]) / 2 : S.wheel + 12}; VES_IDS.push('blight');
     if (S.walk) { const h = S.walk.hwt; let i = h.length - 1; while (i > 0 && h[i] < 7) i--; VES.blight.wl = S.walk.y0 + i; }   // (2 Dec) where her stem meets the sea (sea.js: her bow spray goes there)
     PQ.moor = {cove: OC.moors.findIndex(q => q.id === 'cove' && q.big), amethyst: OC.moors.findIndex(q => q.id === 'amethyst' && q.big), jetty: OC.moors.findIndex(q => q.id === 'cove' && !q.big)};
+    if (SEA3D && PQ.moor.cove >= 0) { const q = OC.moors[PQ.moor.cove], I = pqIsle('cove'); q.x = I.x + 126; q.y = I.y + 14; q.foot = [I.x + 130, I.y + 64, 'front']; }   // (23 Dec 2026: along the open sand between the wreck and the tall grass, so that you can see her side, her holes and yourself: in 3D the grass stands in front of the old berth)
     PQ.ship = {x: 0, y: 0, a: 0, v: 0, av: 0, k: 'blight', at: PQ.moor.cove, lock: PQ.s < 3}; seaMoorBoat(PQ.moor.cove, PQ.ship); OC.fleet.push(PQ.ship);
     PQ.REPAIR = S.holes;   // THE REPAIR POINTS of a ship: where along her, how wide she is there, how high up her side (a bigger repair, later, is a longer list of these)
   }).catch(e => console.warn('pirate', e)); }
@@ -141,7 +142,8 @@ function pqArt() { if (PQ.art) return; PQ.art = Promise.all([load('stack/pq_ship
 const pqIsle = k => PQ.J && PQ.J.isles[k], pqAt = (k, p) => { const I = pqIsle(k); return [I.x + p[0], I.y + p[1]]; };
 const pqOnIsle = (m, k) => { const I = pqIsle(k); return !!I && m.x > I.x - 30 && m.x < I.x + I.w + 30 && m.y > I.y - 60 && m.y < I.y + I.h + 40; };
 // (2 Dec, v4) her berths, fitted to her new size once: each big landing moved straight out from its island until she lies clear of land (seaBoatHits), and 4 px more
-function pqBerthFit() { const V = VES.blight; if (!V) return; for (const q of OC.moors) { if (!q.big || q.fit) continue; q.fit = 1; const I = q.isle, away = I && q.y < I.cy ? -1 : 1;
+function pqBerthFit() { const V = VES.blight; if (!V) return; if (SEA3D && PQ.moor.jetty >= 0) { const I = pqIsle('cove'); OC.moors[PQ.moor.jetty].foot = [I.x + 243, I.y + 164, 'back']; }   // (3D: you step out onto the middle of his jetty, not between its edge and the lamp post)
+  for (const q of OC.moors) { if (!q.big || q.fit) continue; q.fit = 1; const I = q.isle, away = I && q.y < I.cy ? -1 : 1;
     for (let d = 0; d <= 120; d += 2) if (!seaBoatHits(q.x, q.y + away * d, q.a, V)) { if (d) q.y += away * (d + 4); break; } } }
 window.seaEnterHook = () => { if (!PQ.ship || PQ.back) return; pqBerthFit(); seaMoorBoat(PQ.moor.cove, PQ.ship); PQ.ship.lock = PQ.s < 3; PQ.rocks = null; PQ.trap = null; PQ.armed = true; PQ.surv = null; PQ.fix = null; if (PQ.talk) pqHush(); };   // each time you come out to sea she is back at the cove, as your own boat is back at the ship
 
@@ -162,12 +164,13 @@ function pqHolePos(B, i) { const R = PQ.REPAIR[i], a = B.a - Math.PI / 2, c = Ma
 function pqHoles(B, bob) { if (PQ.s >= 3) return; const Bs = typeof seaDrawA === 'function' ? {x: B.x, y: B.y, a: seaDrawA(B)} : B;   // (3 Dec: at the heading her picture is drawn at)
   for (let i = 0; i < PQ.REPAIR.length; i++) { if (!pqOpen(i)) continue; const p = pqHolePos(Bs, i), x = XP(p[0]) - 3, y = YP(p[1]) - 2 - bob;
     lx.fillStyle = '#2e1a14'; lx.fillRect(x - 1, y - 1, 7, 6); lx.fillStyle = '#0d0a1c'; lx.fillRect(x, y, 5, 4); lx.fillRect(x + 1, y - 1, 2, 1); lx.fillRect(x + 3, y + 4, 2, 1); lx.fillStyle = '#7a4a2c'; lx.fillRect(x + (i % 2 ? 3 : 1), y, 1, 2); } }
-const pqHoleNear = m => { if (PQ.s !== 2 || !PQ.ship || OC.sail) return -1; for (let i = 0; i < PQ.REPAIR.length; i++) { if (!pqOpen(i)) continue; const p = pqHolePos(PQ.ship, i); if (Math.abs(m.x - p[0]) < 10 && m.y > p[1] && m.y - p[1] < 64) return i; } return -1; };
+const pqSea3 = () => sea3() && !!window.cove3 && cove3.on();   // (23 Dec 2026: her holes, her side and the ways to go in the 3D world: w3cay.js)
+const pqHoleNear = m => { if (PQ.s !== 2 || !PQ.ship || OC.sail) return -1; if (pqSea3()) return cove3.near(m); for (let i = 0; i < PQ.REPAIR.length; i++) { if (!pqOpen(i)) continue; const p = pqHolePos(PQ.ship, i); if (Math.abs(m.x - p[0]) < 10 && m.y > p[1] && m.y - p[1] < 64) return i; } return -1; };
 function pqPatch() { const m = WL.me, i = m ? pqHoleNear(m) : -1; if (i < 0 || PQ.fix) return;
   if (pqWood() < PQ_WOOD) { wlSay('You need ' + PQ_WOOD + ' wood to patch a hole. You have ' + pqWood() + '.', 'bad'); sfx('nope'); return; }
-  const p = pqHolePos(PQ.ship, i); m.path = []; m.todo = null; m.walk = false; m.x = Math.round(p[0]); m.dir = 'back'; WL.sel = null; wlMenu(); PQ.fix = {i, t: 0, n: 0, x: p[0], y: p[1]}; netMove(); }
-function pqFixTick(dt) { const F = PQ.fix; if (!F) return; F.t += dt;
-  if (F.n < 4 && F.t > .18 + F.n * .3) { F.n++; sfx('pq_knock'); for (let k = 0; k < 5 && PQ.chips.length < 24; k++) PQ.chips.push({x: F.x + Math.random() * 6 - 3, y: F.y + 1, vx: Math.random() * 44 - 22, vy: -20 - Math.random() * 34, t: 0, l: .45 + Math.random() * .3, c: k % 2}); }
+  const s3 = pqSea3(), p = s3 ? cove3.at(PQ.ship, i) : pqHolePos(PQ.ship, i); m.path = []; m.todo = null; m.walk = false; if (!s3) m.x = Math.round(p[0]); m.dir = 'back'; WL.sel = null; wlMenu(); PQ.fix = {i, t: 0, n: 0, x: p[0], y: p[1], s3: s3 ? [m.x, m.y, ...cove3.stand(i, m)] : null}; netMove(); }
+function pqFixTick(dt) { const F = PQ.fix; if (!F) return; F.t += dt; if (F.s3) { const m = WL.me, S = F.s3, k = Math.min(1, F.t / .3); m.x = Math.round(lerp(S[0], S[2], k)); m.y = Math.round(lerp(S[1], S[3], k)); m.walk = k < 1; if (k === 1) { F.s3 = null; netMove(); } }   // (3D: the last steps up to her side)
+  if (F.n < 4 && F.t > .18 + F.n * .3) { F.n++; sfx('pq_knock'); if (pqSea3()) cove3.chips(F.i); else for (let k = 0; k < 5 && PQ.chips.length < 24; k++) PQ.chips.push({x: F.x + Math.random() * 6 - 3, y: F.y + 1, vx: Math.random() * 44 - 22, vy: -20 - Math.random() * 34, t: 0, l: .45 + Math.random() * .3, c: k % 2}); }
   if (F.t > 1.45 && !F.ask) { F.ask = true; pqOp('pqPatch', {i: F.i}).then(r => { PQ.fix = null; const was = PQ.s; pqSet(r.s, r.h); if (PQ.s >= 3 && was < 3) sfx('pq_done'); else sfx('click'); }, e => { PQ.fix = null; wlSay(e.message, 'bad'); }); } }
 
 /* ---------- THE TRAP (Amethyst Cay, the first time up the path, and again after a lost fight) ----------
@@ -227,11 +230,11 @@ function pqPeople(m, t) { const out = []; if (!PQ.J || !PQ.artOk) return out;
 
 /* ---------- things in the scene (sea.js seaExtra): the hammer and its chips, the fallen rocks ---------- */
 window.seaExtra = (out, m, dt, t) => { if (!PQ.J) return;
-  if (PQ.s >= 5 && pqOnIsle(m, 'cove')) { const B = pqAt('cove', pqIsle('cove').spots.blight); out.push({img: PQ_BOT_L, x: B[0] + 4, y: B[1] - 3, base: B[1]}); }   // (4 Dec) where he stood: one of his sealed bottles, left lying on the sand (just off the jetty's planks)
+  if (PQ.s >= 5 && pqOnIsle(m, 'cove')) { const B = pqAt('cove', pqIsle('cove').spots.blight); out.push(sea3() ? {img: PQ_BOT_L, x: B[0] + 11, y: B[1], base: B[1] + 4} : {img: PQ_BOT_L, x: B[0] + 4, y: B[1] - 3, base: B[1]}); }   // (4 Dec) where he stood: one of his sealed bottles, left lying on the sand (just off the jetty's planks)
   const F = PQ.fix; if (F && F.t < 1.45) { const f = Math.floor(F.t / .15) % 2; out.push({img: PQ_HAMMER[f], x: m.x + 3, y: m.y - 22 + f * 3, base: m.y + .5}); }
   if (PQ.chips.length) out.push({img: SEA_BLANK, x: 0, y: 0, base: m.y + 1, after() { for (let i = PQ.chips.length - 1; i >= 0; i--) { const p = PQ.chips[i]; p.t += dt; if (p.t >= p.l) { PQ.chips.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 190 * dt; lx.fillStyle = p.c ? '#e8c078' : '#a8683a'; lx.fillRect(X(p.x), Y(p.y), 2, p.c ? 1 : 2); } }});
   if (PQ.rocks) for (const r of PQ.rocks) { const T = PQ.trap; if (T && T.t < r.at) continue; if (!PQ.boulder && IMG['pirate/props']) PQ.boulder = seaCut(IMG['pirate/props'], PQ.J.props.boulder); const im = r.k === 3 && PQ.boulder ? PQ.boulder : PQ_ROCKS[r.k % 3]; out.push({img: im, x: r.x - (im.width >> 1), y: r.y - im.height + 1 - r.z, base: r.y}); } };
-window.seaMarkExtra = () => { const I = pqIsle('amethyst'); if (!I || PQ.s < 3 || PQ.s > 4 || OC.isl.amethyst) return []; return I.x < cam.x + cam.lw && I.x + I.w > cam.x && I.y < cam.y + cam.lh && I.y + I.h > cam.y ? [] : [[I.cx, I.cy, PQ_MARK]]; };   // Blight's mark: from the moment she is patched, until you have found the island yourself
+window.seaMarkExtra = () => { const I = pqIsle('amethyst'); if (!I || PQ.s < 3 || PQ.s > 4 || OC.isl.amethyst) return []; if (sea3()) return [[I.cx, I.cy, PQ_MARK]]; return I.x < cam.x + cam.lw && I.x + I.w > cam.x && I.y < cam.y + cam.lh && I.y + I.h > cam.y ? [] : [[I.cx, I.cy, PQ_MARK]]; };   // Blight's mark: from the moment she is patched, until you have found the island yourself
 
 /* ---------- HER ANGLES, BAKED AHEAD (v2: she is a big stack, 176 px slices, 90 high: one angle of one row takes ~14 ms to bake on a desktop, more on a phone).
    sea.js bakes an angle the first time she is drawn at it, which would hitch each time she turned to a new one. So while you are near her, every angle
@@ -299,8 +302,8 @@ function pqRigParts(ai, full, lim) { if (!full) return null; if (full.width < 8)
 /* ---------- the frame: wrapped round the sea's own ---------- */
 function pqTick(m, dt, t) { if (!PQ.J) return; const sea = scene === scenes.town && m.loc === SEA, foot = sea && !OC.sail && !seaBusy() && !m.ko && !WL.fading;
   if (!PQ.art && (Math.hypot(m.x - PQ.ship.x, m.y - PQ.ship.y) < 700 || pqOnIsle(m, 'amethyst'))) pqArt();
-  if (PQ.artOk && IMG['stack/pq_ship'] && Math.hypot(m.x - PQ.ship.x, m.y - PQ.ship.y) < 700) pqBakeAhead(PQ.ship, OC.sail && OC.boat === PQ.ship);
-  if (sea) pqPump();
+  if (!sea3() && PQ.artOk && IMG['stack/pq_ship'] && Math.hypot(m.x - PQ.ship.x, m.y - PQ.ship.y) < 700) pqBakeAhead(PQ.ship, OC.sail && OC.boat === PQ.ship);   // (3D: she is a block model, nothing to bake)
+  if (sea && !sea3()) pqPump();
   pqFixTick(dt); pqTrapTick(dt, m); pqSurvTick(dt);
   let act = null; const modal = !!document.querySelector('.modal.on');
   pqCoveTick(dt, m, foot && !modal);
@@ -333,14 +336,14 @@ function pqWalkUp(m, J) { if (!PQ.J || !PQ.artOk || PQ.talk || PQ.cb || OC.sail 
 function pirateWrap() { if (pirateWrap.done || typeof SEH === 'undefined') return; pirateWrap.done = true;
   const fr = SEH.frame; SEH.frame = (m, people, dt, t, H) => { try { pqTick(m, dt, t); const x = pqPeople(m, t); if (x.length) people = people.concat(x); } catch (e) { console.error(e); } return fr(m, people, dt, t, H); };
   const tp = SEH.tap; SEH.tap = (e, m, x, y) => { if (PQ.trap || PQ.fix || PQ.cb || (PQ.surv && PQ.surv.cut && !PQ.talk)) return true; if (PQ.talk) { pqNext(); return true; }
-    if (PQ.J && !OC.sail && !seaBusy() && !OC.cut) { if (PQ.s < 5 && PQ.artOk && pqOnIsle(m, 'cove')) { const B = pqAt('cove', pqIsle('cove').spots.blight); if (Math.abs(x - B[0]) < 12 && y > B[1] - 42 && y < B[1] + 5) { wlGo(m, B[0], B[1] + 15, blightTalk); return true; } }
+    if (PQ.J && !OC.sail && !seaBusy() && !OC.cut) { if (PQ.s < 5 && PQ.artOk && pqOnIsle(m, 'cove')) { const B = pqAt('cove', pqIsle('cove').spots.blight); if (Math.abs(x - B[0]) < 12 && y > B[1] - 42 && y < B[1] + 5) { if (sea3()) wlGo(m, B[0] - 17, B[1] + 9, blightTalk); else wlGo(m, B[0], B[1] + 15, blightTalk); return true; } }
       if (PQ.s >= 5 && PQ.artOk && pqOnIsle(m, 'amethyst')) for (let i = 0; i < 3; i++) { const p = pqSurvAt(i, 0); if (Math.abs(x - p[0]) < 12 && y > p[1] - 40 && y < p[1] + 5) { const C = pqAt('amethyst', pqIsle('amethyst').spots.camp[1]); wlGo(m, C[0], C[1] + 16, survTalk); return true; } } }
     return tp(e, m, x, y); };
   const jy = SEH.joy; SEH.joy = (m, J) => { try { if (pqWalkUp(m, J)) return true; } catch (e) { console.error(e); } return jy ? jy(m, J) : false; };
   const ws = wlStep; wlStep = function (e, dt) { if (e === WL.me && e.loc === SEA && (PQ.talk || PQ.fix || PQ.trap || PQ.cb || (PQ.surv && PQ.surv.cut))) { e.walk = false; e.path = []; return; } return ws(e, dt); };
   const jv = joyVec; joyVec = function () { const m = WL.me; return m && m.loc === SEA && scene === scenes.town && (PQ.fix || PQ.trap || PQ.cb || (PQ.surv && PQ.surv.cut)) ? null : jv(); };
   const q = quiet; quiet = function (now) { const m = WL.me; if (m && m.loc === SEA && scene === scenes.town && (PQ.talk || PQ.fix || PQ.trap || PQ.cb || PQ.surv || PQ.chips.length)) return false; return q(now); }; }
-setInterval(() => { if (scene !== scenes.town || !WL.me || WL.me.loc !== SEA) { for (const id of ['#pqAct']) { const b = $(id); if (b && b.classList.contains('on')) { b.classList.remove('on'); b.dataset.k = ''; } } PQ.act = null; if (PQ.talk) pqHush(); if (PQ.trap && !PQ.trap.ask) pqTrapEnd(); if (PQ.surv && PQ.surv.cut && !PQ.back) { PQ.surv = null; hallBars(false); } if (PQ.cb) { PQ.cb = null; hallBars(false); $('#phone').classList.remove('pqCut'); } } }, 400);
+setInterval(() => { if (scene !== scenes.town || !WL.me) { const q = $('#pqBtn'); if (q && q.classList.contains('on')) q.classList.remove('on'); }   /* (the Quest button stayed on the Home screen: its own tick runs in the town only) */ if (scene !== scenes.town || !WL.me || WL.me.loc !== SEA) { for (const id of ['#pqAct']) { const b = $(id); if (b && b.classList.contains('on')) { b.classList.remove('on'); b.dataset.k = ''; } } PQ.act = null; if (PQ.talk) pqHush(); if (PQ.trap && !PQ.trap.ask) pqTrapEnd(); if (PQ.surv && PQ.surv.cut && !PQ.back) { PQ.surv = null; hallBars(false); } if (PQ.cb) { PQ.cb = null; hallBars(false); $('#phone').classList.remove('pqCut'); } } }, 400);
 
 /* ---------- the buttons: Patch (1 Dec, his note: round, like the fishing button: index.html rndBtn, a hammer on it; sea.js's boat button gives way to it),
    and THE QUEST BUTTON (batch 3, it replaced the bottle button in the same place): the same button as the chat and the trophy above it, in their column,
@@ -362,9 +365,10 @@ const PQ_GUIDE_CSS = '#pqQuest .pqqi{display:flex;flex-wrap:wrap;gap:6px;margin:
   + 'background:linear-gradient(#ffd25e,#ffd25e) left 3px top 3px/2px 2px no-repeat,linear-gradient(#ffd25e,#ffd25e) right 3px top 3px/2px 2px no-repeat,linear-gradient(#ffd25e,#ffd25e) left 3px bottom 3px/2px 2px no-repeat,linear-gradient(#ffd25e,#ffd25e) right 3px bottom 3px/2px 2px no-repeat,#16233f;box-shadow:inset 0 0 0 1px #ffd25e,inset 0 0 0 2px #01032e,0 4px 0 #0009}'
   + '#pqBan.on{opacity:1;transform:translate(-50%,0);transition:opacity .16s ease-out,transform .45s cubic-bezier(.22,1.55,.45,1);pointer-events:auto;cursor:pointer}'
   + '#pqBan b{display:block;font-size:12px;font-weight:400;letter-spacing:2px;color:#8fd6ff;margin-bottom:3px}#pqBan span{display:block;font-size:16px;line-height:1.2;color:#fff}'
-  + '#pqTop{position:absolute;left:50%;top:calc(60px + env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:calc(100% - 140px);display:none;align-items:center;gap:6px;padding:3px 9px 4px;background:#0b0918b0;border-radius:4px;color:#f1e9ff;font-size:14px;line-height:1.2;text-align:center;pointer-events:none;z-index:5;text-shadow:0 1px 0 #000}'
+  + '#pqTop{position:absolute;left:50%;top:calc(60px + env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:calc(100% - 172px);display:none;align-items:center;gap:6px;padding:3px 9px 4px;background:#0b0918b0;border-radius:4px;color:#f1e9ff;font-size:14px;line-height:1.2;text-align:center;pointer-events:none;z-index:5;text-shadow:0 1px 0 #000}'
   + '#pqTop.on{display:flex}#pqTop canvas{width:22px;height:22px;image-rendering:pixelated;flex:none;margin-left:-3px}'
   + '#phone.pqCut .rndBtn,#phone.pqCut #pqBtn,#phone.pqCut #fishRodBtn{display:none!important}'
+  + '#phone#phone:is(.hasHbar,#_x._x) #hallBar .lrow{visibility:hidden}'   // (23 Dec 2026: sideways your coins stood out from under the film bar)
   + '#phone.land #pqBan{top:10px}#phone.land #pqTop{top:12px;max-width:calc(100% - 330px)}';
 // what to do now, at each step (the panel's one line), and the line for each step done. 8 is naval.js's (the ship refitted); 9 is batch 4's placeholder
 const PQ_GOAL = ['', 'Follow the riddle in the bottle', "Patch the four holes in Blight's ship", "Sail Blight's ship to Amethyst Cay", 'Beat the Crab King', 'Talk to the survivors',
@@ -373,6 +377,8 @@ const PQ_DONE = ['', 'Found a message in a bottle', 'Met Captain Blight at Dead 
   'Learned that Blight tricked you', "Saw Blight's island in the Seeing Stone", "Refitted Blight's ship for battle"];
 (() => {
   const b = rndBtn('pqAct', 'hammer', 'Patch');
+  /* (23 Dec 2026) the hammer goes the moment it is tapped and the rod's button slides into its place: the same finger, lifting, then began to fish, and a second quick tap went to whatever was behind it */
+  { let t = -1e9; window.addEventListener('pointerdown', e => { if (b.contains(e.target)) t = performance.now(); }, true); for (const k of ['pointerdown', 'click']) window.addEventListener(k, e => { if (performance.now() - t < 450 && !b.contains(e.target) && (e.target === cv || e.target.closest('.rndBtn,#fishRodBtn'))) { e.preventDefault(); e.stopImmediatePropagation(); } }, true); }
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (b.dataset.k === 'patch') pqPatch(); });
   const n = document.createElement('button'); n.id = 'pqBtn'; n.className = 'btn dark'; n.title = 'Quest'; $('#boardBtn') ? $('#boardBtn').after(n) : $('#fishRodBtn').after(n);
   n.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pqQuest(); });
@@ -384,11 +390,13 @@ const PQ_DONE = ['', 'Found a message in a bottle', 'Met Captain Blight at Dead 
   q.querySelector('#pqQNote').onclick = () => { q.classList.remove('on'); pqNote(); };
   q.querySelector('#pqQIsle').onclick = () => { q.classList.remove('on'); const v = $('#pqIsle'); v.classList.add('on'); sfx('pq_note'); };
   const v = document.createElement('div'); v.className = 'modal'; v.id = 'pqIsle'; v.innerHTML = '<canvas width="74" height="70"></canvas>'; ref.parentNode.insertBefore(v, ref); v.onclick = () => { v.classList.remove('on'); sfx('close'); };
+  /* a tap beside the note, or beside the island's shape, puts it away too */
+  window.addEventListener('pointerdown', e => { const o = d.classList.contains('on') ? d : v.classList.contains('on') ? v : null; if (!o || o.contains(e.target)) return; o.classList.remove('on'); if (e.target === cv) { e.preventDefault(); e.stopPropagation(); sfx('close'); } }, true);
   const st = document.createElement('style');
   st.textContent = '#pqBtn{position:absolute;left:10px;top:calc(216px + env(safe-area-inset-top));z-index:23;display:none;pointer-events:auto;cursor:pointer}#pqBtn.on{display:flex}#phone.land #pqBtn{left:calc(10px + var(--sl));top:210px}#phone.land #pqBtn.side{left:calc(60px + var(--sl));top:160px}'
     + `#phone #pqBtn#pqBtn{width:48px;height:48px;flex:0 0 48px;padding:0!important;border:0!important;background:url(${art}) 0 0/48px 96px no-repeat!important;background-origin:border-box!important;background-clip:border-box!important;clip-path:none!important;image-rendering:pixelated;font-size:0!important;transform:none!important}`
     + '#phone #pqBtn#pqBtn:active{background-position:0 -48px!important}'
-    + '#phone:not(.land):has(#chatBox.on) #pqBtn,#phone:not(.land):has(.modal.on) #pqBtn{visibility:hidden}'
+    + '#phone:not(.land):is(.hasChat,#_x._x) #pqBtn,#phone:not(.land).hasModal.hasModal #pqBtn{visibility:hidden}'
     + '#pqNote{padding:10px;z-index:10;bottom:auto;top:calc(120px + env(safe-area-inset-top));background:#16233f;border:3px solid #1a1430;border-radius:6px;box-shadow:0 5px 0 #0009}'
     + '#pqNote .pqp{background:#f4e3b0;border:3px solid #c9a35a;box-shadow:inset 0 0 0 3px #e8d090;border-radius:4px;padding:16px 14px 14px;color:#4a2a1c;text-align:center}#pqNote p{margin:0 0 9px;font-size:16px;line-height:1.3}#pqNote p:last-child{margin:0}'
     + '#phone.land #pqNote{top:14px;left:0;right:0;margin:0 auto;width:min(430px,70vw)}'
@@ -470,16 +478,16 @@ const PQ_STEPS = {
   1: {goal: 'Read the riddle, then sail north to find who sent the bottle', at: {cove: 'Find who sent the bottle'}, to: () => pqMid('cove'), items: () => [['note']]},
   2: {goal: 'Patch the 4 holes in Blight’s ship (5 wood each)', at: {cove: 'Walk up to each hole in Blight’s ship and tap the hammer'}, to: () => pqMid('cove'),
       ticks: () => [[`Holes patched: ${pqBits(PQ.h)} / ${PQ_HOLES}`, PQ.s >= 3]], items: () => [['wood', (PQ_HOLES - pqBits(PQ.h)) * PQ_WOOD]]},
-  3: {goal: 'Sail Blight’s ship west to Amethyst Cay', at: {cove: 'Board Blight’s ship and sail her west to Amethyst Cay', amethyst: 'Walk up the path to the cave by the volcano'},
+  3: {goal: 'Sail Blight’s ship west to Amethyst Cay', at: {cove: () => (pqHer() ? null : 'Board Blight’s ship and sail her west to Amethyst Cay'), amethyst: 'Walk up the path to the cave by the volcano'},
       to: () => (pqHer() ? pqMid('amethyst') : pqHerAt())},
   4: {goal: 'Beat the Crab King on Amethyst Cay', at: {amethyst: 'Go back up the path to the cave and face the Crab King'}, to: () => pqMid('amethyst')},
   5: {goal: 'Talk to the survivors at their camp on Amethyst Cay', at: {amethyst: true}, to: () => pqMid('amethyst'), items: () => [['stone']]},
-  6: {goal: 'Find the rock cut to the Seeing Stone’s shape on Amethyst Cay', at: {amethyst: 'Climb to the east ledge and walk up to the rock cut like the stone'}, to: () => pqMid('amethyst'), items: () => [['stone']]},
+  6: {goal: 'Find the rock cut to the Seeing Stone’s shape on Amethyst Cay', at: {amethyst: () => (typeof JW !== 'undefined' && (JW.ring || JW.float || JW.cut || JW.gl) ? null : 'Climb to the east ledge and walk up to the rock cut like the stone')}, to: () => pqMid('amethyst'), items: () => [['stone']]},
   '7a': {goal: 'Go back to Dead Calm Cove and look for Blight', at: {cove: 'Look for Blight where he stood'}, to: () => pqMid('cove'), items: () => [['skull']]},
   '7b': {goal: 'Upgrade the ship for battle', at: {cove: 'Walk to Blight’s ship and tap the hammer to upgrade her'}, to: () => pqMid('cove'),
       ticks: () => { const S = pqNvSt(), g = S.g | 0; return [[`New hull: ${pqNav('hullWood')} wood`, !!S.h], [`Iron plating: ${pqNav('plates')} iron plates (the Blacksmith makes them)`, !!S.i], [`Cannons: ${g} / ${pqNav('guns')} (${pqN(pqNav('gunCoins'))} coins each)`, g >= pqNav('guns')]]; },
       items: () => { const S = pqNvSt(); return [...(S.h ? [] : [['wood', pqNav('hullWood')]]), ...(S.i ? [] : [['iron', pqNav('plates')]])]; }},
-  8: {goal: 'Sail the upgraded ship north into the fog', at: {cove: 'Board her and sail north into the fog', fog: 'Keep sailing north'}, to: () => (pqHer() ? [2975, 990] : pqHerAt()), items: () => [['skull']]},
+  8: {goal: 'Sail the upgraded ship north into the fog', at: {cove: () => (pqHer() ? null : 'Board her and sail north into the fog'), fog: 'Keep sailing north'}, to: () => (pqHer() ? [2975, 990] : pqHerAt()), items: () => [['skull']]},
   9: {goal: 'Find out where you washed up', at: {key: 'Talk to the old sailor on the beach'}, to: () => pqMid('key')},
   '10a': {goal: 'Build a new ship with Pete: start with her keel and hull', at: {key: 'Talk to Pete to build her keel and hull'}, to: () => pqMid('key'), ticks: pqYardTicks, items: () => pqYardItems('hull')},
   '10b': {goal: 'Build The Reckoning’s deck and cabin with Pete', at: {key: 'Talk to Pete to build her deck and cabin'}, to: () => pqMid('key'), ticks: pqYardTicks, items: () => pqYardItems('deck')},
@@ -488,7 +496,7 @@ const PQ_STEPS = {
   11: {goal: () => { const L = pqB5Left(); return L.length ? 'Visit ' + pqAnd(L.map(b => b[2])) : 'Sail for the fog'; },
       at: {reef: () => (pqB5('ghost') ? null : `Find the ghosts’ lost things and give them back (${typeof RF !== 'undefined' && RF.st ? pqCnt(RF.st.fr) : 0} / 4)`),
            smug: () => (pqB5('map') ? null : 'Find Captain Isla in her den and win her cannon duel'),
-           deep: () => (pqB5('lantern') ? null : 'Sail into the ring of pillars'), hall: () => (pqB5('lantern') ? null : `Carry the pearl and light the braziers (${pqLit()} / 4)`)},
+           deep: () => (pqB5('lantern') ? null : 'Sail into the ring of pillars'), hall: () => (pqB5('lantern') ? null : pqLit() > 3 ? 'The door is open' : `Carry the pearl and light the braziers (${pqLit()} / 4)`)},
       to: () => pqNear(pqB5Left().map(b => b[1])), ticks: () => PQ_B5.map(b => [`${b[3]} (${b[2]})`, pqB5(b[0])]), items: () => [['chart']]},
   12: {goal: 'Sail The Reckoning into the fog and follow the chart’s lane', at: {fog: 'Follow the chart’s lane: the lantern burns the fog away'}, to: () => (pqHer() ? pqFogMouth() : pqHerAt()),
       items: () => [['chart'], ['lantern'], ['ghost'], ['harpoon'], ['skull']]},
@@ -549,7 +557,7 @@ function pqCutNow(m) { if (!m || scene !== scenes.town || WL.fading) return true
   try { if ((window.jwBusy && jwBusy()) || (typeof nvFight === 'function' && nvFight()) || (typeof KC !== 'undefined' && KC.on) || (typeof BL !== 'undefined' && BL.on) || (typeof SMG !== 'undefined' && SMG.duel)
       || (typeof KRA !== 'undefined' && KRA.A) || (typeof DP !== 'undefined' && DP.A) || (typeof AM !== 'undefined' && m.loc === AMETHYST && (AM.trap || AM.fight || (AM.surv && AM.surv.cut) || AM.stoneT >= 0))) return true; } catch (e) {}
   return false; }
-function pqCalm(m, modalOk) { const j = $('#joy'); return !pqCutNow(m) && !!j && j.classList.contains('on') && (modalOk || !document.querySelector('.modal.on')); }
+function pqCalm(m, modalOk) { const j = $('#joy'); return !(performance.now() < PQG.hold) && !pqCutNow(m) && !!j && j.classList.contains('on') && (modalOk || !document.querySelector('.modal.on')); }
 const pqTitleOn = () => { const t = document.querySelector('#townHud .title.banner.place'); return !!t && +getComputedStyle(t).opacity > .05; };
 
 const PQG = (() => { let r = '', b = ''; try { r = LABSTORE.getItem('m2_pq_read') || ''; b = LABSTORE.getItem('m2_pq_ban') || ''; } catch (e) {} return {read: r, ban: b, cur: null, pend: null, t: 0, banT: 0, top: null, topA: -2, skT: null, skW: false}; })();
@@ -564,7 +572,7 @@ function pqGuideTick(m, force) { const now = performance.now(); if (!force && no
   if (!G || !G.key) { nb.classList.remove('new'); PQG.pend = null; pqTopShow(null, -1); return; }
   if (G.key !== PQG.ban && (!PQG.pend || PQG.pend.key !== G.key)) PQG.pend = G;
   nb.classList.toggle('new', G.key !== PQG.read);
-  { const bn = $('#pqBan'); if (bn && bn.classList.contains('on') && pqCutNow(m)) bn.classList.remove('on'); }   // (a cutscene starting: the banner gets out of its way)
+  { const bn = $('#pqBan'); if (bn && bn.classList.contains('on') && (pqCutNow(m) || $('#phone').classList.contains('hasWin'))) bn.classList.remove('on'); }   // (a cutscene starting: the banner gets out of its way)
   if (PQG.pend && pqCalm(m, force)) { const P = PQG.pend; PQG.pend = null; PQG.ban = P.key; pqGSave(); if (P.key !== PQG.read) pqBanner(P.text); }
   pqTopTick(m, G); }
 function pqBanner(text) { const b = $('#pqBan'); if (!b) return; b.querySelector('span').textContent = text; b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); sfx('pq_upd');
@@ -574,12 +582,18 @@ function pqTopTick(m, G) { let txt = null, dir = -1;
     const w = pqWhere(m), at = G.S.at || {};
     if (w && w in at) { const h = typeof at[w] === 'function' ? at[w]() : at[w]; if (h) txt = h === true ? G.text : h; }
     if (txt == null && m.loc === SEA && (OC.sail || w === 'sea' || w === 'fog')) { txt = G.text; const T = G.S.to && G.S.to(), p = OC.sail && OC.boat ? OC.boat : m;
-      if (T && p && !(T[0] > cam.x && T[0] < cam.x + cam.lw && T[1] > cam.y && T[1] < cam.y + cam.lh)) dir = (Math.round(Math.atan2(T[1] - p.y, T[0] - p.x) / (Math.PI / 4)) + 8) % 8; } }
+      if (T && p && sea3()) dir = window.cove3 ? cove3.way(T, p) : -1;
+      else if (T && p && !(T[0] > cam.x && T[0] < cam.x + cam.lw && T[1] > cam.y && T[1] < cam.y + cam.lh)) dir = (Math.round(Math.atan2(T[1] - p.y, T[0] - p.x) / (Math.PI / 4)) + 8) % 8; } }
   pqTopShow(txt, dir); }
+/* (23 Dec 2026) the line at the top lies between the buttons on the left and the coin and bait chips on the right: its end was hidden under your coins. Measured when it comes on or changes, and once a second */
+function pqTopFit(e) { const now = performance.now(); if (e.classList.contains('on') && now - PQG.fitT < 1000 && PQG.fitS === PQG.top) return; PQG.fitT = now; PQG.fitS = PQG.top; const ph = $('#phone').getBoundingClientRect(), y0 = 54, y1 = 130; let l = 8, r = ph.width - 8;
+  for (const q of ['#menuBtn', '#chatBtn', '#boardBtn', '#pqBtn', '#mapBtn', '#lakeCoins', '#hallBar .lrow']) { const b = $(q), c = b && b.getBoundingClientRect(); if (!c || !c.width) continue; const x0 = c.left - ph.left, x1 = c.right - ph.left, t = c.top - ph.top; if (!LAND && (t > y1 || t + c.height < y0)) continue; if (LAND && t > 60) continue; if (x1 < ph.width / 2) l = Math.max(l, x1 + 8); else r = Math.min(r, x0 - 8); }
+  const h = Math.min(ph.width / 2 - l, r - ph.width / 2), mid = h * 2 >= 260 ? ph.width / 2 : (l + r) / 2, w = h * 2 >= 260 ? h * 2 : r - l; e.style.left = Math.round(mid) + 'px'; e.style.maxWidth = Math.round(w) + 'px';
+  /* the mine's LEVEL and hearts have that place: the line goes under them */ const H = $('#hallLine'), hr = H && H.textContent && H.getBoundingClientRect(), low = hr && hr.width && hr.top - ph.top < 120 ? Math.round(hr.bottom - ph.top + 7) + 'px' : ''; if (e.style.top !== low) e.style.top = low; }
 function pqTopShow(txt, dir) { const e = $('#pqTop'); if (!e) return; const on = !!txt;
   if (on) { if (PQG.top !== txt) { PQG.top = txt; e.querySelector('span').textContent = txt; }
     if (PQG.topA !== dir) { PQG.topA = dir; const c = e.querySelector('canvas'); c.style.display = dir < 0 ? 'none' : ''; if (dir >= 0) { const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.drawImage(pqArrow(dir), 0, 0); } } }
-  if (e.classList.contains('on') !== on) e.classList.toggle('on', on); }
+  if (on) pqTopFit(e); if (e.classList.contains('on') !== on) e.classList.toggle('on', on); }
 // the arrow (8 ways: 0 east, then clockwise), made in pixels here: a gold head and shaft, the game's navy line round it
 const PQ_ARR = [], PQ_ARR_NE = ['...........', '....######.', '.....#####.', '......####.', '......####.', '.....##.##.', '....##...#.', '...##......', '..##.......', '..#........', '...........'];
 function pqArrow(i) { if (PQ_ARR[i]) return PQ_ARR[i]; const N = 11, c = mk(N, N), x = c.getContext('2d'), d = x.createImageData(N, N), p = d.data, a = i * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a), on = new Uint8Array(N * N);
@@ -603,7 +617,7 @@ function pqCoveTick(dt, m, free) { const C = PQ.cb;
   if (C.t > PQ_COVE.s1 && !C.a) { C.a = 1; headSay(m, PQ_COVE.lines[0], {t: PQ_COVE.s2 - PQ_COVE.s1 - .15}); }
   if (C.t > PQ_COVE.s2 && !C.b) { C.b = 1; m.dir = 'front'; netMove(); headSay(m, PQ_COVE.lines[1], {t: PQ_COVE.end - PQ_COVE.s2 + .4}); }
   if (C.t > PQ_COVE.end && !C.ask) { C.ask = 1; hallBars(false); $('#phone').classList.remove('pqCut');
-    pqOp('pqCove').then(r => { PQ.cb = null; PQ.cove = 1; if (r && r.s != null) pqSet(r.s); pqGuideTick(WL.me, true); setTimeout(() => { if ((PQ.s | 0) === 7 && typeof nvOpen === 'function') nvOpen(); }, 450); },
+    pqOp('pqCove').then(r => { PQ.cb = null; PQ.cove = 1; if (r && r.s != null) pqSet(r.s); PQG.hold = performance.now() + 700;   /* (the refit panel first: the banner lay over its title and your coins; it comes when you close it) */ setTimeout(() => { if ((PQ.s | 0) === 7 && typeof nvOpen === 'function') nvOpen(); }, 450); },
       e => { PQ.cb = null; PQ.coveCool = performance.now() + 5000; wlSay(e.message, 'bad'); }); } }
 function pqCoveStart(m) { if (PQ.talk) pqHush(); m.path = []; m.todo = null; m.walk = false; WL.sel = null; wlMenu(); hallBars(true); $('#phone').classList.add('pqCut'); PQ.cb = {t: 0}; PQ.coveT = 0; sfx('pq_gone'); netMove(); }
 

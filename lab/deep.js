@@ -101,13 +101,14 @@ function dpLantArt() { if (DP.lantOk || DP.lantAsk) return; DP.lantAsk = true; (
 
 /* ================= AT SEA: the ring, Koral, the way down ================= */
 // the bow of whatever you sail: the point that sails into the ring
-function dpBow(B) { const V = ves(B); return [B.x + Math.cos(B.a) * V.bow * .8, B.y + Math.sin(B.a) * V.bow * .8 * .55]; }
+function dpBow(B) { const V = ves(B); return [B.x + Math.cos(B.a) * V.bow * .8, B.y + Math.sin(B.a) * V.bow * .8 * SEA_DSQ]; }
 function dpWatch(m, dt) { const I = dpIsle(); if (!I || !OC.J) return; const L = dpLag(), d = Math.hypot(m.x - L[0], m.y - L[1]);
   if (d < 900 && !DP.art && dpS() >= 11 && !dpHasLantern()) dpArt().catch(() => {});
   if (d < 240 && OC.sail) seaFound(I);
   if (dpS() >= 11 && dpHasLantern() && !DP.lantOk) dpLantArt();
   if (DP.A || !OC.sail || seaBusy() || WL.fading || m.ko || dpS() < 11 || dpHasLantern() || !DP.ok || !(typeof KRA !== 'undefined' && KRA.ok) || performance.now() < (DP.noAuto || 0)) return;
-  const b = dpBow(OC.boat); if (Math.hypot(b[0] - L[0], b[1] - L[1]) < L[2] + 62) dpRiseStart(); }
+  if ((typeof nvFight === 'function' && nvFight()) || (typeof SMG !== 'undefined' && SMG.duel)) return;   // (never in the middle of a fight: it took you down with Isla's guns still on you)
+  const b = dpBow(OC.boat); if (Math.hypot(b[0] - L[0], b[1] - L[1]) < L[2] + (sea3() ? 77 : 62)) dpRiseStart(); }   // (3D: from the north west the bow stops short of it at the rocks, and nothing happened)
 function dpRiseStart(after) { const m = WL.me, B = OC.boat; DP.ks = {}; DP.kt = 0; DP.A = {ph: after ? 'after' : DP.seen ? 'pull' : 'glow', t: 0, up: 0, li: -1, ring: 0}; m.path = []; m.todo = null; m.walk = false; OC.tgt = null; OC.auto = null;
   hallBars(true); sfx('dp_glow'); if (typeof music === 'function') music(null); }
 function dpSeaTick(dt) { const A = DP.A; if (!A) return; A.t += dt; const T = A.t;
@@ -128,7 +129,7 @@ function dpDescend() { const m = WL.me, B = OC.boat; DP.ret = {B, x: B.x, y: B.y
   ldWait(dpOp('dpStart').then(() => dpArt()), {full: true, max: 40000}).then(() => { DP.A = null; OC.shx = OC.shy = 0; hallBars(false); WL.fading = false; wlDoor(DEEP); },
     e => { dpSeaEnd(); wlSay(ldWhy(e, 'The Deep will not open. Try again.'), 'bad'); }); }
 // Koral in the lagoon, as a thing in the scene (sorted by the lagoon's middle: the pillars in front of him are in front of him)
-function dpKoralObj(out, t) { const A = DP.A, L = dpLag(); if (!A || typeof KRA === 'undefined' || !KRA.ok) return; const tt = t / 1000;
+function dpKoralObj(out, t) { if (sea3() && window.DP3) return DP3.koral(out, t); const A = DP.A, L = dpLag(); if (!A || typeof KRA === 'undefined' || !KRA.ok) return; const tt = t / 1000;
   const gl = A.ph === 'glow' ? ramp(A.t, 0, 2) : A.ph === 'pull' ? 1 + ramp(A.t, 0, 2) : 1;
   out.push({img: SEA_BLANK, x: 0, y: 0, base: L[1] - 6, after() { const cx = X(L[0]), wl = Y(L[1]);
     // the lagoon glows from below; rings spread from its middle
@@ -158,6 +159,7 @@ function dpBowLantern(B, bob, t) { if (!DP.lantOk || !PQ.ship || B !== PQ.ship |
 
 /* ================= THE SUNKEN HALL ================= */
 const dpSpot = k => DP.J.hall.spots[k];
+const dp3 = () => !!(window.DP3 && DP3.on());   // (23 Dec 2026) the hall in blocks (w3reef.js): distances are true ones there, nothing is squashed, and height is height
 function dpBlock(r, on) { const H = DPH; if (!H.m || H.w < 2) return; const [x0, y0, x1, y1] = r.map(Math.round);
   for (let y = Math.max(0, y0); y < Math.min(H.h, y1); y++) for (let x = Math.max(0, x0); x < Math.min(H.w, x1); x++) { const i = y * H.w + x; H.m[i] = on ? 0 : DP.base[i]; }
   for (let gy = Math.floor(y0 / 4); gy <= Math.floor((y1 - 1) / 4); gy++) for (let gx = Math.floor(x0 / 4); gx <= Math.floor((x1 - 1) / 4); gx++) { if (gx < 0 || gy < 0 || gx >= H.gw || gy >= H.gh) continue;
@@ -178,7 +180,7 @@ function dpHallNew(done) { const S = DP.J.hall.spots, R = DP.J.hall.rooms;
   dpBeam(); }
 function dpCrawler(x, y, home) { return {x, y, home, st: 'wander', t: dpR(0, 3), a: dpR(0, 6.28), tx: x, ty: y, hp: 1, ph: Math.random() * 9, flee: 0, dead: 0, lx: 0, ly: 0}; }
 // THE LIGHTS that hold the crawlers back and fill the pearl: [x, y, r, kind]
-function dpLights(m) { const S = dpSpot, H = DP.H, L = [];
+function dpLights(m) { const S = dpSpot, H = DP.H, L = []; if (dp3()) return DP3.lights();
   for (const s of S('shafts')) L.push([s[0], s[1], s[2], 'shaft']);
   L.push([S('prism')[0], S('prism')[1] - 6, 22, 'prism']);
   if (!H.pearl) L.push([S('pearl')[0], S('pearl')[1] - 22, 26, 'pearl']);   // (the pearl on its shell glows: the first thing you see down here)
@@ -192,7 +194,7 @@ function dpLights(m) { const S = dpSpot, H = DP.H, L = [];
   DPZ.node.forEach((q, i) => { const [x, y] = dpPzXY(q[0], q[1]); L.push([x, y - 10, H.pz.done ? 34 : lit.includes(i) ? 22 : 11, lit.includes(i) || H.pz.done ? 'lamp' : 'glint']); });
   return L; }
 const dpPearlR = () => { const H = DP.H; return DPN.r0 + DPN.r1 * H.c; };
-function dpInLight(L, x, y, pad) { for (const q of L) if (Math.hypot(x - q[0], (y - q[1]) * 1.1) < q[2] * .9 + (pad || 0)) return q; return null; }
+function dpInLight(L, x, y, pad) { for (const q of L) if (Math.hypot(x - q[0], (y - q[1]) * (q[4] ? 1 : 1.1)) < q[2] * .9 + (pad || 0)) return q; return null; }
 
 /* ---------- THE LIGHT PUZZLE (2 Dec): a lattice of cells in the mirror room. The prism is cell (0,0) and shines east. A mirror's state, one tap = an eighth:
    0 '-' (a beam along it passes, one striking it flat stops), 1 '\', 2 '|' (the same, upright), 3 '/'. Stones let the beam through and light; the stump stops it.
@@ -230,23 +232,23 @@ function dpBeam() { const H = DP.H, S = DP.J.hall.spots, base = DP.base, W = DPH
   // solved: a lance of light from the highest stone into the nest, while it lives
   if (H.pz.lance && H.nest) { const top = DPZ.node.map(p => dpPzXY(p[0], p[1])).sort((a, b) => a[1] - b[1])[0]; segs.push([top[0], top[1] - 2, n[0], n[1] + 4]); }
   const was = H.beam ? H.beam.lit.length : 0; H.beam = {segs, hit, lit: tr.lit, solved: tr.solved, end: tr.end};
-  if (tr.lit.length > was && !H.pz.done) { sfx('dp_lamp'); for (const i of tr.lit) { const p = dpPzXY(DPZ.node[i][0], DPZ.node[i][1]); if (!H.pz.seen[i]) dpBurst(p[0], p[1] - 14, '#e6c8ff', 6); H.pz.seen[i] = 1; } }
-  if (tr.solved && !H.pz.done) { H.pz.done = true; H.pz.t = 0; H.flash = .8; for (const p of DPZ.node) { const q = dpPzXY(p[0], p[1]); dpBurst(q[0], q[1] - 14, '#f4e8ff', 10); } } }
+  if (tr.lit.length > was && !H.pz.done) { sfx('dp_lamp'); for (const i of tr.lit) { const p = dpPzXY(DPZ.node[i][0], DPZ.node[i][1]); if (!H.pz.seen[i]) dpBurst(p[0], p[1], '#e6c8ff', 6, 14); H.pz.seen[i] = 1; } }
+  if (tr.solved && !H.pz.done) { H.pz.done = true; H.pz.t = 0; H.flash = .8; for (const p of DPZ.node) { const q = dpPzXY(p[0], p[1]); dpBurst(q[0], q[1], '#f4e8ff', 10, 14); } } }
 function dpTurn(i) { const H = DP.H, now = performance.now(); if (now < H.turnT || H.pz.done) return; H.turnT = now + 220; H.mir[i] = (H.mir[i] + 1) % 4; H.mirA = H.mirA || DPZ.mir.map(() => 0); H.mirA[i] = 1; sfx('dp_turn'); dpBeam(); }
 // the mirror you would turn: the nearest within reach of where you stand (you stand in front of it: below it on the screen)
-function dpPzNear(m) { const H = DP.H; if (!H || H.pz.done || m.loc !== DEEP) return -1; let best = -1, bd = 17;
-  DPZ.mir.forEach((p, i) => { const [x, y] = dpPzXY(p[0], p[1]), d = Math.hypot(m.x - x, (m.y - y - 7) * 1.2); if (d < bd) { bd = d; best = i; } }); return best; }
+function dpPzNear(m) { const H = DP.H; if (!H || H.pz.done || m.loc !== DEEP) return -1; const d3 = dp3(); let best = -1, bd = d3 ? 22 : 17;
+  DPZ.mir.forEach((p, i) => { const [x, y] = dpPzXY(p[0], p[1]), d = d3 ? Math.hypot(m.x - x, m.y - y) : Math.hypot(m.x - x, (m.y - y - 7) * 1.2); if (d < bd) { bd = d; best = i; } }); return best; }
 
 /* ---------- the trial's frame ---------- */
-function dpHallTick(m, dt, t) { const H = DP.H, S = DP.J.hall.spots; if (!H) return; const L = dpLights(m);
+function dpHallTick(m, dt, t) { const H = DP.H, S = DP.J.hall.spots; if (!H) return; const L = dpLights(m); if (H.door !== 1 && DP.shk) DP.shk = Math.max(0, DP.shk - dt * 2.4);   // (23 Dec: the shake of a hit dies away; it went on until you left)
   if (H.intro) { H.intro.t += dt; if (H.intro.t > 1.6) H.intro = null; }
   H.stag = Math.max(0, H.stag - dt); H.flash = Math.max(0, H.flash - dt * 2.2); if (H.mirA) for (let i = 0; i < H.mirA.length; i++) H.mirA[i] = Math.max(0, H.mirA[i] - dt * 3);
   // the pearl: picked up at its pedestal; its light drains in the dark and fills in light
-  if (!H.pearl && Math.hypot(m.x - S.pearl[0], m.y - S.pearl[1] - 10) < 14) { H.pearl = 1; H.c = 1; sfx('dp_pick'); dpBurst(S.pearl[0], S.pearl[1] - 22, '#f4e8ff', 12); }
+  const d3 = dp3(); if (!H.pearl && (d3 ? Math.hypot(m.x - S.pearl[0], m.y - S.pearl[1]) < 22 : Math.hypot(m.x - S.pearl[0], m.y - S.pearl[1] - 10) < 14)) { H.pearl = 1; H.c = 1; sfx('dp_pick'); dpBurst(S.pearl[0], S.pearl[1], '#f4e8ff', 12, 22); }
   if (H.pearl && !H.taken) { const lit = dpInLight(L, m.x, m.y, 0); H.c = clamp(H.c + (lit ? DPN.fill : -DPN.drain) * dt, 0, 1); }
   // the fires and the lamps the pearl lights
-  if (H.pearl) { ['b1', 'b2', null, 'b4'].forEach((k, i) => { if (!k || H.lit[i]) return; const p = S[k]; if (Math.hypot(m.x - p[0], m.y - p[1] - 6) < 20) dpLight(i); });
-    S.lamps.forEach((p, i) => { if (!H.lamps[i] && Math.hypot(m.x - p[0], m.y - p[1] - 4) < 16) { H.lamps[i] = true; sfx('dp_lamp'); dpBurst(p[0], p[1] - 14, '#e6c8ff', 8); } }); }
+  if (H.pearl) { ['b1', 'b2', null, 'b4'].forEach((k, i) => { if (!k || H.lit[i]) return; const p = S[k]; if (d3 ? Math.hypot(m.x - p[0], m.y - p[1]) < 25 : Math.hypot(m.x - p[0], m.y - p[1] - 6) < 20) dpLight(i); });
+    S.lamps.forEach((p, i) => { if (!H.lamps[i] && (d3 ? Math.hypot(m.x - p[0], m.y - p[1]) < 20 : Math.hypot(m.x - p[0], m.y - p[1] - 4) < 16)) { H.lamps[i] = true; sfx('dp_lamp'); dpBurst(p[0], p[1], '#e6c8ff', 8, 14); } }); }
   // the beam: what it reaches now
   // the puzzle: the first time you walk into the mirror room, one whisper (once ever: m2_dp_hint)
   const RM = DP.J.hall.rooms.M; if (!H.pz.hint && !H.pz.done && m.x > RM[0] && m.x < RM[2] && m.y > RM[1] && m.y < RM[3]) { H.pz.hint = true; let seen = false; try { seen = LABSTORE.getItem('m2_dp_hint') === '1'; } catch (e) {}
@@ -254,9 +256,9 @@ function dpHallTick(m, dt, t) { const H = DP.H, S = DP.J.hall.spots; if (!H) ret
   // solved: brazier 3 catches at once; a moment later a lance of light from the stones burns the nest
   if (H.pz.done) { H.pz.t += dt; if (!H.pz.lance && H.nest && H.pz.t > 1.3) { H.pz.lance = true; dpBeam(); } }
   const B = H.beam; if (B) { if (B.solved && !H.lit[2]) dpLight(2);
-    if (B.hit === 'nest' && H.nest && !H.pz.lance) { if (Math.random() < dt * 3) dpBurst(S.nest[0] + dpR(-10, 10), S.nest[1] - dpR(0, 10), '#c070ff', 1); }   // (the sun alone only makes it writhe)
-    if (H.pz.lance && H.nest) { if (H.nestT < 0) { H.nestT = 0; sfx('dp_burn'); } H.nestT += dt; if (Math.random() < .4) dpBurst(S.nest[0] + dpR(-14, 14), S.nest[1] - dpR(0, 14), '#c070ff', 1);
-      if (H.nestT > 2.4) { H.nest = 0; const n = S.nest; dpBlock([DP.J.hall.rooms.NP[0], n[1] - 14, DP.J.hall.rooms.NP[2], n[1] + 8], false); dpBurst(n[0], n[1] - 8, '#8a4cc8', 18); sfx('dp_hiss');
+    if (B.hit === 'nest' && H.nest && !H.pz.lance) { if (Math.random() < dt * 3) dpBurst(S.nest[0] + dpR(-10, 10), S.nest[1], '#c070ff', 1, dpR(0, 10)); }   // (the sun alone only makes it writhe)
+    if (H.pz.lance && H.nest) { if (H.nestT < 0) { H.nestT = 0; sfx('dp_burn'); } H.nestT += dt; if (Math.random() < .4) dpBurst(S.nest[0] + dpR(-14, 14), S.nest[1], '#c070ff', 1, dpR(0, 14));
+      if (H.nestT > 2.4) { H.nest = 0; const n = S.nest; dpBlock([DP.J.hall.rooms.NP[0], n[1] - 14, DP.J.hall.rooms.NP[2], n[1] + 8], false); dpBurst(n[0], n[1], '#8a4cc8', 18, 8); sfx('dp_hiss');
         H.crawl.push(dpCrawler(n[0] - 8, n[1] - 26, 'N'), dpCrawler(n[0] + 8, n[1] - 30, 'N')); dpBeam(); } }
     else if (H.nest && !(B.hit === 'nest')) H.nestT = Math.max(-1, H.nestT - dt); }
   dpCrawlTick(m, dt, L);
@@ -268,13 +270,13 @@ function dpHallTick(m, dt, t) { const H = DP.H, S = DP.J.hall.spots; if (!H) ret
   if (H.door === 2 && !H.taken && Math.hypot(m.x - S.altar[0], m.y - S.altar[1] - 16) < 20) dpTake();
   if (H.take) dpTakeTick(dt);
   dpPartsTick(dt); }
-function dpLight(i) { const H = DP.H, k = ['b1', 'b2', 'b3', 'b4'][i], p = DP.J.hall.spots[k]; H.lit[i] = 1; H.order.push(i); sfx('dp_fire'); dpBurst(p[0], p[1] - 24, '#e0b0ff', 16); H.flash = .6; }
+function dpLight(i) { const H = DP.H, k = ['b1', 'b2', 'b3', 'b4'][i], p = DP.J.hall.spots[k]; H.lit[i] = 1; H.order.push(i); sfx('dp_fire'); dpBurst(p[0], p[1], '#e0b0ff', 16, 24); H.flash = .6; }
 
 /* ---------- THE ROT CRAWLERS: slow; light makes them recoil; out of it they creep up, swell (eyes flare, a hiss) and lunge ---------- */
 function dpCrawlTick(m, dt, L) { const H = DP.H, R = DP.J.hall.rooms, pr = H.pearl ? dpPearlR() : 0, segs = H.beam ? H.beam.segs : [];
   for (const c of H.crawl) { if (c.dead) { c.dead += dt; continue; } c.t += dt; c.ph += dt; const rm = R[c.home];
     // the beam burns them
-    for (const s of segs) { const x0 = Math.min(s[0], s[2]) - 4, x1 = Math.max(s[0], s[2]) + 4, y0 = Math.min(s[1], s[3]) - 4, y1 = Math.max(s[1], s[3]) + 4; if (c.x > x0 && c.x < x1 && c.y > y0 && c.y < y1) { c.dead = .01; sfx('dp_burn'); dpBurst(c.x, c.y - 4, '#c070ff', 10); break; } }
+    for (const s of segs) { const x0 = Math.min(s[0], s[2]) - 4, x1 = Math.max(s[0], s[2]) + 4, y0 = Math.min(s[1], s[3]) - 4, y1 = Math.max(s[1], s[3]) + 4; if (c.x > x0 && c.x < x1 && c.y > y0 && c.y < y1) { c.dead = .01; sfx('dp_burn'); dpBurst(c.x, c.y, '#c070ff', 10, 4); break; } }
     if (c.dead) continue;
     const dx = m.x - c.x, dy = m.y - c.y, d = Math.hypot(dx, dy) || 1, src = dpInLight(L, c.x, c.y, 8), inPearl = H.pearl && d < pr + 4;
     let vx = 0, vy = 0;
@@ -292,13 +294,13 @@ function dpCrawlTick(m, dt, L) { const H = DP.H, R = DP.J.hall.rooms, pr = H.pea
     const nx = clamp(c.x + vx * dt, rm[0] + 5, rm[2] - 5), ny = clamp(c.y + vy * dt, rm[1] + 6, rm[3] - 3);
     if (DP.base[Math.round(ny) * DPH.w + Math.round(nx)]) { c.lx = nx - c.x; c.ly = ny - c.y; c.x = nx; c.y = ny; } else if (c.st === 'lunge') c.lt = 0; }
   H.crawl = H.crawl.filter(c => !(c.dead > .6)); }
-function dpHit(m, c) { const H = DP.H, a = Math.atan2(m.y - c.y, m.x - c.x); let k = 0; for (; k < DPN.knock; k++) { const x = m.x + Math.cos(a), y = m.y + Math.sin(a); if (!hallOk(DEEP, x, y)) break; m.x = x; m.y = y; }
+function dpHit(m, c) { const H = DP.H, a = Math.atan2(m.y - c.y, m.x - c.x); let k = 0; if (dp3()) { for (; k < DPN.knock; k += 2) { const q = W3D.step(m.x, m.y, {x: Math.cos(a), y: Math.sin(a)}, 2); if (!q) break; [m.x, m.y] = q; } } else for (; k < DPN.knock; k++) { const x = m.x + Math.cos(a), y = m.y + Math.sin(a); if (!hallOk(DEEP, x, y)) break; m.x = x; m.y = y; }
   m.path = []; m.todo = null; m.walk = false; H.stag = DPN.stag; H.hit = .5; H.c = Math.max(0, H.c - DPN.dim); c.st = 'back'; c.t = 0; c.lt = 0; sfx('dp_hit'); DP.shk = 1.2; netMove(); }
 
 /* ---------- TAKING THE LANTERN: the hall lights up, the carvings glow, the chord; the card; back up to the surface ---------- */
 function dpTake() { const H = DP.H, m = WL.me; H.taken = true; H.take = {t: 0}; m.path = []; m.todo = null; m.walk = false; m.dir = 'back'; hallBars(true); sfx('dp_choir'); }
 function dpTakeTick(dt) { const T = DP.H.take; T.t += dt;
-  if (T.t > 3.4 && !T.ask) { T.ask = true; dpOp('dpLantern').then(r => { if (r && r.s != null) pqSet(r.s); if (!dpLab()) window.B5W = Object.assign({}, window.B5W, r && r.b5); dpLantArt();
+  if (T.t > 3.4 && !T.ask) { T.ask = true; dpOp('dpLantern').then(r => { if (r && r.s != null) pqSet(r.s); if (!dpLab()) window.B5W = Object.assign({}, window.B5W, r && r.b5); dpLantArt(); hallBars(false);
       const icon = stackFrame('dp_lantern', 0, 0); itemGot('THE BRINEKIN LANTERN', icon || mk(1, 1), '190,120,255', dpSurface); },
     e => { T.ask = false; T.t = 2.4; wlSay(e.message, 'bad'); if (e && e.message === 'Too quick.') { DP.H.taken = false; DP.H.take = null; hallBars(false); } }); } }
 function dpSurface() { const m = WL.me; if (!m || m.loc !== DEEP) return; hallBars(false); dpToSea(true); }
@@ -314,9 +316,9 @@ function dpToSea(after) { const m = WL.me; if (DP.leaving || WL.fading || !m || 
   wlDoor(SEA); wait(); }
 
 /* ---------- little lives: sparks, bubbles, fish shadows, kelp ---------- */
-function dpBurst(x, y, col, n) { for (let i = 0; i < n && DP.parts.length < DPN.partsCap; i++) DP.parts.push({x, y, vx: dpR(-30, 30), vy: dpR(-40, -8), t: 0, l: dpR(.4, .9), col}); }
-function dpPartsTick(dt) { for (let i = DP.parts.length - 1; i >= 0; i--) { const p = DP.parts[i]; p.t += dt; if (p.t > p.l) { DP.parts.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 30 * dt; } }
-function dpPartsDraw() { for (const p of DP.parts) { lx.globalAlpha = 1 - p.t / p.l; lx.fillStyle = p.col; lx.fillRect(X(p.x), Y(p.y), 1, 1); } lx.globalAlpha = 1; }
+function dpBurst(x, y, col, n, up) { for (let i = 0; i < n && DP.parts.length < DPN.partsCap; i++) DP.parts.push({x, y, h: up || 0, vx: dpR(-30, 30), vz: dpR(-24, 24), vy: dpR(-40, -8), t: 0, l: dpR(.4, .9), col}); }   // (up: how high over that spot it starts)
+function dpPartsTick(dt) { for (let i = DP.parts.length - 1; i >= 0; i--) { const p = DP.parts[i]; p.t += dt; if (p.t > p.l) { DP.parts.splice(i, 1); continue; } p.x += p.vx * dt; p.h -= p.vy * dt; p.vy += 30 * dt; if (dp3()) { p.y += p.vz * dt; if (p.h < 0) p.h = 0; } } }
+function dpPartsDraw() { for (const p of DP.parts) { lx.globalAlpha = 1 - p.t / p.l; lx.fillStyle = p.col; lx.fillRect(X(p.x), Y(p.y - p.h), 1, 1); } lx.globalAlpha = 1; }
 function dpKelpInit() { if (DP.kelp) return; const R = DP.J.hall.rooms, K = DP.kelp = []; let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   for (const k of ['E', 'G', 'W', 'M', 'N', 'S']) { const r = R[k], n = Math.round((r[2] - r[0]) / 26); for (let i = 0; i < n; i++) { const x = r[0] + 6 + rnd() * (r[2] - r[0] - 12); if (k === 'G' && Math.abs(x - 288) < 26) continue; if (k === 'S' && Math.abs(x - 288) < 30) continue;
       K.push({x: Math.round(x), y: r[1] + 2, h: 9 + Math.floor(rnd() * 10), ph: rnd() * 6.28, c: rnd() < .5 ? 0 : 1}); } }
@@ -440,6 +442,7 @@ DPH.frame = (m, people, dt, t, Hh, img) => { const f0 = performance.now();
   if (H.door === 1) { const a = ease(ramp(H.doorT, 0, 1)) * (1 - ease(ramp(H.doorT, 4.4, 5))); fx = lerp(fx, S.door[0], a); fy = lerp(fy, S.door[1] + 10, a); }
   if (!DP.camOk || Math.hypot(fx - DP.cx, fy - DP.cy) > 500) { DP.cx = fx; DP.cy = fy; DP.camOk = true; } const ck = Math.min(1, dt * (H.door === 1 ? 3 : 10)); DP.cx += (fx - DP.cx) * ck; DP.cy += (fy - DP.cy) * ck;
   const sh = DP.shk || 0; view(IMG['hall/deep'], DP.cx + Math.round((Math.random() * 2 - 1) * sh), DP.cy + Math.round((Math.random() * 2 - 1) * sh * .6), 190, {hi: true, void: '#050a14', novig: true});
+  if (dp3() && W3D.on) { const hits = DP3.draw(m, people, dt, t); DP.amb = (DP.amb || 0) - dt; if (DP.amb <= 0) { DP.amb = 4.6; sfx('dp_drone'); } if (Math.random() < dt * .4) sfx('dp_bubble'); const C = DP.cost, d = performance.now() - f0; C.n++; C.ms += d; C.max = Math.max(C.max, d); return hits; }
   dpFishDraw(dt, t);
   if (H.intro) for (const p of people) if (p.e === m) p.alpha = ramp(H.intro.t, .2, 1.2);
   const hits = drawScene(people, null, null, dpHallObjs(m, dt, t));
@@ -461,6 +464,7 @@ DPH.joy = (m, J) => { const H = DP.H; if (!H) return true; if (H.door === 1 || H
   const E = S.exit; if (J.y > .5 && m.y > E[1] - 10 && Math.abs(m.x - E[0]) < 16 && !H.taken) { dpToSea(false); return true; }
   return true; };
 DPH.tap = (e, m, x, y) => { const H = DP.H; if (!H || H.door === 1 || H.take) return true; if (H.stag > 0) return true; const S = DP.J.hall.spots;
+  if (dp3()) return DP3.tap(e, m, x, y);
   if (!H.pz.done) for (let i = 0; i < DPZ.mir.length; i++) { const p = dpPzXY(DPZ.mir[i][0], DPZ.mir[i][1]); if (Math.abs(x - p[0]) < 10 && y > p[1] - 19 && y < p[1] + 7) { if (Math.hypot(m.x - p[0], m.y - p[1] - 8) < 26) dpTurn(i); else wlGo(m, p[0], p[1] + 9, () => dpTurn(i)); return true; } }
   const E = S.exit; if (Math.abs(x - E[0]) < 16 && y > E[1] - 8 && !H.taken) { wlGo(m, E[0], E[1] - 2, () => dpToSea(false)); return true; }
   wlGo(m, x, y + 6); holdWalk(e, scenes.town, (x, y) => { const m = WL.me; if (m.loc === DEEP && !m.ko && !(DP.H && (DP.H.stag > 0 || DP.H.take || DP.H.door === 1))) wlGo(m, x, y + 6); }); return true; };
@@ -468,8 +472,8 @@ DPH.tap = (e, m, x, y) => { const H = DP.H; if (!H || H.door === 1 || H.take) re
 /* ================= THE GAME'S OWN FUNCTIONS, WRAPPED (the way sea.js, pirate.js and kraken.js do it) ================= */
 function dpWrap() { if (dpWrap.done || typeof SEH === 'undefined') return; dpWrap.done = true;
   { const fr = SEH.frame; SEH.frame = (m, people, dt, t, H) => { try { dpWatch(m, dt); dpSeaTick(dt); } catch (e) { console.error(e); } return fr(m, people, dt, t, H); }; }
-  { const se = window.seaExtra; window.seaExtra = (out, m, dt, t, onScr) => { if (se) se(out, m, dt, t, onScr); try { dpKoralObj(out, t); } catch (e) { console.error(e); } }; }
-  { const sc = window.seaCam; window.seaCam = (fx, fy, m) => { const A = DP.A; if (A && dpIsle()) { const L = dpLag(), B = OC.boat, k = A.ph === 'glow' ? ease(ramp(A.t, 0, 2.2)) : A.ph === 'after' ? ease(ramp(A.t, 0, 1.6)) : 1; return [lerp(B.x, L[0], k), lerp(B.y - 20, L[1] - 50, k)]; } return sc ? sc(fx, fy, m) : null; }; }
+  { const se = window.seaExtra; window.seaExtra = (out, m, dt, t, onScr) => { if (se) se(out, m, dt, t, onScr); try { if (sea3() && window.DP3) DP3.bow(out, m, t); dpKoralObj(out, t); } catch (e) { console.error(e); } }; }
+  { const sc = window.seaCam; window.seaCam = (fx, fy, m) => { const A = DP.A; if (A && dpIsle() && sea3() && window.DP3) return DP3.cam(); if (A && dpIsle()) { const L = dpLag(), B = OC.boat, k = A.ph === 'glow' ? ease(ramp(A.t, 0, 2.2)) : A.ph === 'after' ? ease(ramp(A.t, 0, 1.6)) : 1; return [lerp(B.x, L[0], k), lerp(B.y - 20, L[1] - 50, k)]; } return sc ? sc(fx, fy, m) : null; }; }
   { const bs = boatStep; boatStep = function (m, dt) { if (DP.A && OC.sail) { const B = OC.boat; B.v *= Math.exp(-dt * 6); B.av = 0; seaSlide(B, ves(B), Math.cos(B.a) * B.v * dt, Math.sin(B.a) * B.v * dt); m.x = B.x; m.y = B.y; m.walk = false; m.path = []; m.todo = null; OC.tgt = null; return; } return bs.apply(this, arguments); }; }
   { const tp = SEH.tap; SEH.tap = (e, m, x, y) => { if (DP.A) { dpSeaNext(); return true; } return tp(e, m, x, y); }; }
   { const jy = SEH.joy; SEH.joy = (m, J) => { if (DP.A) return true; return jy ? jy(m, J) : false; }; }

@@ -70,7 +70,7 @@ function rtHallArt() { if (ROT.hArt) return ROT.hArt; const L = (k, f) => IMG[k]
     .catch(e => { ROT.hArt = null; console.warn('rot hall', e); throw e; }); }
 
 /* ---------- where things are ---------- */
-const rtBox = () => ROT.J && ROT.J.isle;
+const rtBox = () => ROT.I || (ROT.J && (ROT.far || (ROT.far = (I => { if (SEA3D) [I.x, I.y] = seaFar(I.x, I.y, I.w, I.h); return I; })(Object.assign({}, ROT.J.isle)))));   // (the 3D sea lies further apart: where the island is there)
 const rtAt = k => { const I = rtBox(), p = I.spots[k]; return [I.x + p[0], I.y + p[1]]; };
 const rtOn = (m, pad) => { const I = ROT.I; pad = pad || 0; return !!I && m.x > I.x - pad && m.x < I.x + I.w + pad && m.y > I.y - pad && m.y < I.y + I.h + pad; };
 window.rotSpot = k => { const I = rtBox(); if (!I) return null;
@@ -80,6 +80,9 @@ window.rotSpot = k => { const I = rtBox(); if (!I) return null;
   return I.spots[k] ? rtAt(k) : null; };
 window.rotCrater = () => { const I = rtBox(); if (!I) return null; const c = I.crater; return {x: I.x + c[0], y: I.y + c[1], rx: c[2], ry: c[3]}; };
 window.rotBlight = on => { ROT.hide = !on; };
+const rt3 = () => typeof sea3 === 'function' && sea3();
+// is a finger on something that stands at P, w to each side and h high (in the 3D world the picture is not the map: there it is asked on the screen)
+const rtHit = (x, y, P, w, h) => { if (!rt3() || !W3D.on && !(W3D.cur && W3D.cur.H)) return Math.abs(x - P[0]) < w && y > P[1] - h && y < P[1] + 5; const a = SEA3F.scr(x, y), b = SEA3F.scr(P[0], P[1]); return Math.abs(a[0] - b[0]) < w && a[1] > b[1] - h && a[1] < b[1] + 6; };
 const rtBlightOn = () => !!ROT.I && rtS() < 14 && !ROT.hide && !(typeof BL !== 'undefined' && BL.on);
 
 /* ---------- BLIGHT on his dock: drawn as the cast are (sea.js sorts him with everyone) ---------- */
@@ -89,16 +92,17 @@ function rtPeople(m, t) { if (!rtBlightOn() || !rtOn(m, 400)) return []; if (!RO
 function rtTalk() { const m = WL.me, now = performance.now(); if (ROT.talk || now < ROT.coolT || !rtBlightOn() || OC.sail || seaBusy()) return;
   if (rtS() < 13) { toast('Not yet.'); ROT.coolT = now + 2000; return; }
   m.path = []; m.todo = null; m.walk = false; const P = rtAt('blight'); m.dir = dirFrom(P[0] - m.x, P[1] - m.y);
-  ROT.talk = {i: 0, t: 0}; hallBars(true); sfx('rt_cold'); if (typeof music === 'function') music(null); setTimeout(() => { if (ROT.talk && ROT.talk.i === 0) { sayLine(RT_LINES[0]); sfx('rt_line'); ROT.talk.said = true; } }, 900); }
+  ROT.talk = {i: 0, t: 0}; hallBars(true); rtBtns(true); sfx('rt_cold'); if (typeof music === 'function') music(null); setTimeout(() => { if (ROT.talk && ROT.talk.i === 0) { sayLine(RT_LINES[0]); sfx('rt_line'); ROT.talk.said = true; } }, 900); }
 function rtTalkNext() { const T = ROT.talk; if (!T || !T.said) return; if (sayTyping()) { sayFinish(); return; } if (T.i === 0 && typeof window.blightHitIntro === 'function' && window.blightHitIntro()) { sayOff(); ROT.talk = null; ROT.coolT = performance.now() + 2500; return; }   /* (4 Dec, his ask: after his first line he strikes you into the duel: blight.js) */ if (++T.i < RT_LINES.length) { sayLine(RT_LINES[T.i]); sfx('rt_line'); return; }
-  sayOff(); ROT.talk = null; ROT.coolT = performance.now() + 2500; hallBars(false);
+  sayOff(); ROT.talk = null; ROT.coolT = performance.now() + 2500; hallBars(false); rtBtns(false);
   if (typeof window.blightBoss === 'function') { try { window.blightBoss(); } catch (e) { console.error(e); toast('Not yet.'); } } else toast('Not yet.'); }
-function rtHush() { if (!ROT.talk) return; ROT.talk = null; sayOff(); hallBars(false); ROT.coolT = performance.now() + 1500; }
+const rtBtns = on => { if (typeof blhBtns === 'function') blhBtns(on); };   // (no buttons over the picture while he talks: the same switch as his hit)
+function rtHush() { if (!ROT.talk) return; ROT.talk = null; sayOff(); hallBars(false); rtBtns(false); ROT.coolT = performance.now() + 1500; }
 function rtWalkUp(m, J) { if (!ROT.ok || ROT.talk || OC.sail || seaBusy() || !rtOn(m) || !J) return false; const jl = Math.hypot(J.x, J.y); if (jl < .3) return false;
   // into the workshop's door: push up into it
   const D = rtAt('door'); if (Math.abs(m.x - D[0]) < 8 && Math.abs(m.y - D[1]) < 7 && J.y < -.5) { rtEnter(); return true; }
   if (!rtBlightOn()) return false; const P = rtAt('blight'), dx = P[0] - m.x, dy = P[1] - m.y, d = Math.hypot(dx, dy);
-  if (d < 22 && d > 0 && (J.x * dx + J.y * dy) / (jl * d) > .55) { rtTalk(); return !!ROT.talk; }
+  if (d < (rt3() ? 29 : 22) && d > 0 && (J.x * dx + J.y * dy) / (jl * d) > .55) { rtTalk(); return !!ROT.talk; }   // (in the 3D world the ground is seen flatter: a little further off, or he stands in front of you)
   return false; }
 
 /* ---------- AT SEA: the island's life (seaExtra: things in the scene, sorted by their feet) ---------- */
@@ -108,7 +112,7 @@ const RT_CROW = (() => { const P = {K: '#141018', k: '#2e2440', e: '#d8d0e0', B:
     up: pxIcon(['K.......K', 'KK.....KK', '.KK.K.KK.', '..KKKKKB.', '...KK....'], P), dn: pxIcon(['.........', '...KKKKB.', '.KKKKKK..', 'KK.....KK', 'K.......K'], P)}; })();
 const rtFlip = im => { if (im._f) return im._f; const c = mk(im.width, im.height), x = c.getContext('2d'); x.translate(im.width, 0); x.scale(-1, 1); x.drawImage(im, 0, 0); return im._f = c; };
 // where crows sit: the top of the gibbet's arm, the stakes, the trees' highest twigs, the cages (read off the props' own pixels once they are in)
-function rtPerches() { const I = ROT.I, A = OC.isle.rot; if (!I || !A || !A.ok) return null; if (ROT.perch) return ROT.perch; const out = [];
+function rtPerches() { if (rt3()) return ROT.perch3 || (window.ROT3 && (ROT.perch3 = ROT3.perches())) || null; const I = ROT.I, A = OC.isle.rot; if (!I || !A || !A.ok) return null; if (ROT.perch) return ROT.perch; const out = [];
   A.props.forEach(p => { const k = p.q.k; if (!/^(gibbet|stake|tree|tree2|cage)$/.test(k)) return; const im = p.img, c = mk(im.width, im.height), x = c.getContext('2d'); x.drawImage(im, 0, 0);
     const d = x.getImageData(0, 0, im.width, im.height).data, top = cx => { for (let y = 0; y < im.height; y++) if (d[(y * im.width + cx) * 4 + 3] > 0) return y; return -1; };
     const cols = k === 'gibbet' ? [Math.round(im.width * .35)] : k === 'stake' ? [Math.round(im.width / 2)] : k === 'cage' ? [Math.round(im.width / 2)] : [Math.round(im.width * .3), Math.round(im.width * .7)];
@@ -116,13 +120,13 @@ function rtPerches() { const I = ROT.I, A = OC.isle.rot; if (!I || !A || !A.ok) 
   return ROT.perch = out; }
 function rtCrowInit() { const P = rtPerches(); if (!P || ROT.crows.length) return; const n = Math.min(7, P.length), pick = P.slice().sort(() => Math.random() - .5).slice(0, n);
   for (const p of pick) ROT.crows.push({p, x: p.x, y: p.y, z: 0, st: 'sit', t: rtR(0, 3), f: Math.random() < .5, peck: 0, vx: 0, vy: 0, home: 0}); }
-function rtCrowTick(m, dt) { const I = ROT.I; for (const c of ROT.crows) { c.t += dt;
-    if (c.st === 'sit') { c.x = c.p.x; c.y = c.p.y; c.z = 0; c.peck = Math.max(0, c.peck - dt); if (c.t > 2 && Math.random() < dt * .4) { c.peck = .35; c.t = 0; if (Math.random() < .3) c.f = !c.f; }
-      const d = Math.hypot(m.x - c.x, m.y - (c.p.base - 2)); if ((d < 52 && !OC.sail) || (OC.sail && d < 90)) { c.st = 'fly'; c.t = 0; const a = Math.atan2(c.y - m.y, c.x - m.x) + rtR(-.5, .5); c.vx = Math.cos(a) * 70; c.vy = Math.sin(a) * 40 - 10; c.f = c.vx < 0; if (Math.random() < .6) sfx('rt_caw'); sfx('rt_flap'); } }
-    else if (c.st === 'fly') { c.x += c.vx * dt; c.y += c.vy * dt; c.z = Math.min(70, c.z + 34 * dt); const cx = I.x + I.w / 2, cy = I.y + I.h * .42;   // (off, up, then round in a loose circle over the island)
-      if (c.t > 1.5) { const a = Math.atan2(c.y - cy, c.x - cx) + 1.4; c.vx += (Math.cos(a) * 60 - c.vx) * dt; c.vy += (Math.sin(a) * 34 - c.vy) * dt; c.f = c.vx < 0; }
+function rtCrowTick(m, dt) { const I = ROT.I, far = rt3() ? 1.6 : 1; for (const c of ROT.crows) { c.t += dt;
+    if (c.st === 'sit') { c.x = c.p.x; c.y = c.p.y; c.z = c.p.h || 0; c.peck = Math.max(0, c.peck - dt); if (c.t > 2 && Math.random() < dt * .4) { c.peck = .35; c.t = 0; if (Math.random() < .3) c.f = !c.f; }
+      const d = Math.hypot(m.x - c.x, m.y - (c.p.base - 2)); if ((d < 52 && !OC.sail) || (OC.sail && d < 90)) { c.st = 'fly'; c.t = 0; const a = Math.atan2(c.y - m.y, c.x - m.x) + rtR(-.5, .5); c.vx = Math.cos(a) * 70; c.vy = Math.sin(a) * 40 * far - 10; c.f = c.vx < 0; if (Math.random() < .6) sfx('rt_caw'); sfx('rt_flap'); } }
+    else if (c.st === 'fly') { c.x += c.vx * dt; c.y += c.vy * dt; c.z = Math.min(70 + (c.p.h || 0) * .6, c.z + 34 * dt); const cx = I.x + I.w / 2, cy = I.y + I.h * .42;   // (off, up, then round in a loose circle over the island)
+      if (c.t > 1.5) { const a = Math.atan2(c.y - cy, c.x - cx) + 1.4; c.vx += (Math.cos(a) * 60 - c.vx) * dt; c.vy += (Math.sin(a) * 34 * far - c.vy) * dt; c.f = c.vx < 0; }
       if (c.t > 7 && Math.hypot(m.x - c.p.x, m.y - c.p.base) > 90) { c.st = 'back'; c.t = 0; c.fx = c.x; c.fy = c.y; c.fz = c.z; } }
-    else if (c.st === 'back') { const k = Math.min(1, c.t / 2.2), e = ease(k); c.x = lerp(c.fx, c.p.x, e); c.y = lerp(c.fy, c.p.y, e); c.z = c.fz * (1 - e); c.f = c.p.x < c.fx;
+    else if (c.st === 'back') { const k = Math.min(1, c.t / 2.2), e = ease(k); c.x = lerp(c.fx, c.p.x, e); c.y = lerp(c.fy, c.p.y, e); c.z = lerp(c.fz, c.p.h || 0, e); c.f = c.p.x < c.fx;
       if (k >= 1) { c.st = 'sit'; c.t = 0; } if (Math.hypot(m.x - c.p.x, m.y - c.p.base) < 46 && !OC.sail) { c.st = 'fly'; c.t = 2; } } } }
 function rtCrowObjs(out, t) { for (const c of ROT.crows) { const fly = c.st !== 'sit', fr = fly ? (Math.floor(t / 110) % 2 ? RT_CROW.up : RT_CROW.dn) : c.peck > 0 ? RT_CROW.peck : RT_CROW.sit;
     out.push({img: SEA_BLANK, x: 0, y: 0, base: fly ? c.p.base + 400 : c.p.base, after() { const im = c.f ? rtFlip(fr) : fr, x = Math.round(X(c.x)) - (im.width >> 1), y = Math.round(Y(c.y) - c.z) - im.height + 1;
@@ -143,7 +147,7 @@ function rtMistTick(dt) { const I = ROT.I; for (const q of ROT.mist) { q.x += q.
 function rtPoolTick(dt) { const I = ROT.I; if (ROT.pools.length < 6 && Math.random() < dt * 2) { const P = I.pits[Math.random() < .5 ? 0 : 1];
     ROT.pools.push({x: I.x + P[0] + rtR(-26, 26), y: I.y + P[1] + rtR(4, 22), t: 0, l: rtR(.6, 1.2)}); }
   for (let i = ROT.pools.length - 1; i >= 0; i--) { const b = ROT.pools[i]; b.t += dt; if (b.t > b.l) { ROT.pools.splice(i, 1); if (Math.random() < .25 && Math.hypot(WL.me.x - b.x, WL.me.y - b.y) < 140) sfx('rt_bubble'); } } }
-function rtSeaObjs(out, m, t, onScr) { const I = ROT.I, A = OC.isle.rot; if (!I || !A || !A.ok || !onScr(I.x - 120, I.y - 80, I.w + 240, I.h + 160)) return; const tt = t / 1000;
+function rtSeaObjs(out, m, t, onScr) { if (rt3()) { if (ROT.I && window.ROT3) ROT3.objs(out, m, t); return; } const I = ROT.I, A = OC.isle.rot; if (!I || !A || !A.ok || !onScr(I.x - 120, I.y - 80, I.w + 240, I.h + 160)) return; const tt = t / 1000;
   rtCrowObjs(out, t);
   // the pits' bubbles, on the water (under everyone)
   out.push({img: SEA_BLANK, x: 0, y: 0, base: -1e8, after() { for (const b of ROT.pools) { const k = b.t / b.l, x = X(b.x), y = Y(b.y); lx.fillStyle = k < .7 ? '#7a9a6a' : '#b08ae0'; if (k < .7) lx.fillRect(x, y, 1, 1); else { lx.fillRect(x - 1, y, 1, 1); lx.fillRect(x + 1, y, 1, 1); lx.fillRect(x, y - 1, 1, 1); } } }});
@@ -231,7 +235,7 @@ function hoTry() { const m = WL.me, H = ROT.J && ROT.J.hoard; if (!m || m.loc !=
   if (rtS() < 14) { if (now < HO.push) return; HO.push = now + 1500; HO.rattle = .5; sfx('rt_rattle'); if (now - HO.said > 4000) { HO.said = now; wlSay('Sealed shut.'); } return; }
   m.path = []; m.todo = null; m.walk = false; m.dir = 'back';
   const c0 = COINHOLD.v != null ? COINHOLD.v : coins, y0 = typeof GOLD !== 'undefined' ? GOLD.cry | 0 : 0; coinHold(c0);
-  HO.run = {t: 0, tc: -1, k0: -1, r: null, c0, y0, gotC: 0, gotY: 0, ci: 0, spawned: 0, flash: 0, from: [m.x, m.y], to: [H.at[0], H.at[1] + 34]};   // (you step back to see it: in front of it your head hides it) HO.parts = []; hoChip(y0, true); sfx('rt_rattle');
+  HO.run = {t: 0, tc: -1, k0: -1, r: null, c0, y0, gotC: 0, gotY: 0, ci: 0, spawned: 0, flash: 0, from: [m.x, m.y], to: window.ROOM3 && ROOM3.on(ROTW) && hallOk(ROTW, H.at[0] - 20, H.at[1] + 32) ? [H.at[0] - 20, H.at[1] + 32] : [H.at[0], H.at[1] + 34]}; HO.parts = []; hoChip(y0, true); sfx('rt_rattle');   // (you step back to see it: in front of it your head hides it)
   rtOp('hoardOpen').then(r => { if (HO.run) HO.run.r = r || {}; }, e => { HO.run = null; coinFree(); hoChip(0, false); wlSay((e && e.message) || 'Try again.', 'bad'); }); }
 function hoWalkUp(m, J) { const H = ROT.J && ROT.J.hoard; if (!H || !ROT.hOk || hoOpened()) return false; const [hx, hy] = H.at;
   if (J.y < -.5 && Math.abs(m.x - hx) < 17 && m.y < hy + 7) { hoTry(); return !!HO.run; } return false; }
@@ -287,23 +291,24 @@ function hoLights() { const H = ROT.J && ROT.J.hoard; if (!H || !ROT.hOk) return
   if (R || !hoOpened()) return [[hx, hy - 8, 9, '230,40,40', .17, 43]];   // (his seal glows a little in the dark)
   return [[hx, my, 15, '255,190,80', .13, 44]]; }
 // over the gloom: the light pouring out, the flash, every coin and crystal, the dust glinting in the empty chest
-function hoDraw(t) { const H = ROT.J && ROT.J.hoard; if (!H) return; const [hx, hy] = H.at, my = hy - (H.foot[1] - H.mouth[1]), R = HO.run, tt = t / 1000;
+function hoDraw(t, p3) { const H = ROT.J && ROT.J.hoard; if (!H) return; const [hx, hy] = H.at, my = hy - (H.foot[1] - H.mouth[1]), R = HO.run, tt = t / 1000;   // (p3: the 3D room's own dots: a spot of the floor and how high over it)
+  const at = p3 || ((x, y, h) => [Math.round(X(x)), Math.round(Y(y - (h || 0)))]), C0 = at(hx, hy, 0), CX = C0[0], CY = C0[1] - (hy - my);   // (the chest's open mouth on the screen)
   if (R && R.tc >= 0) { const k = R.t - R.tc, a = k < 1.25 ? 0 : k < 2.35 ? (k - 1.25) / 1.1 * .5 : k < 3.2 ? 1 : Math.max(0, 1 - (k - 3.2) / 2.6);
     if (a > 0) { lx.save(); lx.globalCompositeOperation = 'lighter'; lx.fillStyle = '#ffd884';
-      for (let i = 0; i < 9; i++) { const off = (i - 4) * 3.2, w = i % 3 ? 2 : 1, len = (30 + 18 * Math.sin(tt * 2.1 + i * 1.7)) * (.4 + .6 * a), x0 = X(hx + off), y0 = Y(my);
+      for (let i = 0; i < 9; i++) { const off = (i - 4) * 3.2, w = i % 3 ? 2 : 1, len = (30 + 18 * Math.sin(tt * 2.1 + i * 1.7)) * (.4 + .6 * a), x0 = CX + off, y0 = CY;
         for (let j = 0; j < len; j += 2) { lx.globalAlpha = a * .2 * (1 - j / len); lx.fillRect(Math.round(x0 + off * j / 26), Math.round(y0 - j - 1), w, 2); } }
       lx.restore(); lx.globalAlpha = 1; }
-    if (R.flash > 0) { lx.save(); lx.globalCompositeOperation = 'lighter'; lx.globalAlpha = R.flash * .28; lx.fillStyle = '#ffd890'; lx.fillRect(Math.round(X(0)), Math.round(Y(0)), ROTH.w || 300, ROTH.h || 232); lx.restore(); lx.globalAlpha = 1; } }
+    if (R.flash > 0 && !p3) { lx.save(); lx.globalCompositeOperation = 'lighter'; lx.globalAlpha = R.flash * .28; lx.fillStyle = '#ffd890'; lx.fillRect(Math.round(X(0)), Math.round(Y(0)), ROTH.w || 300, ROTH.h || 232); lx.restore(); lx.globalAlpha = 1; } }
   else if (!R && hoOpened()) { const s = Math.floor(tt * 2.2); for (let i = 0; i < 2; i++) { const q = (s * 7 + i * 13) % 17, ph = (tt * 2.2) % 1; if (ph > .45) continue;
-      const gx = Math.round(X(hx - 10 + q * 1.25)), gy = Math.round(Y(my - 2 + (q % 3))); lx.fillStyle = ph < .2 ? '#fff4b8' : '#ffd85a'; lx.fillRect(gx, gy, 1, 1); if (ph < .2) { lx.globalAlpha = .6; lx.fillRect(gx - 1, gy, 3, 1); lx.fillRect(gx, gy - 1, 1, 3); lx.globalAlpha = 1; } } }
-  for (const p of HO.parts) { const sx = Math.round(X(p.x)), sy = Math.round(Y(p.gy - p.h)), gy = Math.round(Y(p.gy));
+      const gx = Math.round(CX - 10 + q * 1.25), gy = CY - 2 + (q % 3); lx.fillStyle = ph < .2 ? '#fff4b8' : '#ffd85a'; lx.fillRect(gx, gy, 1, 1); if (ph < .2) { lx.globalAlpha = .6; lx.fillRect(gx - 1, gy, 3, 1); lx.fillRect(gx, gy - 1, 1, 3); lx.globalAlpha = 1; } } }
+  for (const p of HO.parts) { const [sx, sy] = at(p.x, p.gy, p.h), gy = at(p.x, p.gy, 0)[1];
     if (p.kind === 'bit') { lx.globalAlpha = Math.min(1, (p.life - p.t) * 3); lx.fillStyle = p.c; lx.fillRect(sx, sy, p.s, 1 + (p.s > 1)); lx.globalAlpha = 1; continue; }
     if (p.kind === 'dust') { const f = p.t / p.life; lx.globalAlpha = .5 * (1 - f); lx.fillStyle = '#7a6a64'; lx.fillRect(sx, sy, f < .5 ? 2 : 1, 1); lx.globalAlpha = 1; continue; }
     if (p.kind === 'pop') { const f = p.t / p.life; lx.fillStyle = p.gem ? '#dff8ff' : '#fff4b8'; const r = f < .5 ? 1 : 2; lx.fillRect(sx - r, sy - 2, 1, 1); lx.fillRect(sx + r, sy - 2, 1, 1); lx.fillRect(sx, sy - 2 - r, 1, 1); lx.fillRect(sx, sy - 2 + r, 1, 1); continue; }
     if (p.h > 1) { lx.globalAlpha = .4; lx.fillStyle = '#0a0610'; lx.fillRect(sx - 1, gy, 3, 1); lx.globalAlpha = 1; }   // (its shadow on the floor)
     const im = p.kind === 'gem' ? HO_GEM : HO_COIN[p.st === 'rest' ? 0 : (Math.floor(p.t * 14) + p.ph) % 4]; lx.drawImage(im, sx - (im.width >> 1), sy - im.height + 1);
     if (p.st === 'rest' && ((p.t * 5 + p.ph * .7) % 2) < .22) { lx.fillStyle = '#ffffff'; lx.fillRect(sx + 1, sy - im.height, 1, 1); lx.globalAlpha = .7; lx.fillRect(sx, sy - im.height, 3, 1); lx.fillRect(sx + 1, sy - im.height - 1, 1, 3); lx.globalAlpha = 1; } } }
-setInterval(() => { const m = WL.me; if (HO.run && (scene !== scenes.town || !m || m.loc !== ROTW)) hoEnd(); }, 400);
+setInterval(() => { const m = WL.me; if (scene === scenes.town && m && m.loc === ROTW) return; if (HO.run) hoEnd(); if (HO.chipT > 0) { HO.chipT = 0; hoChip(0, false); } }, 250);   // (away from the room its chip goes too: the timer that takes it off runs in here only)
 
 /* ================= THE GAME'S OWN FUNCTIONS, WRAPPED (the way smug.js and deep.js do it) ================= */
 function rtWrap() { if (rtWrap.done || typeof SEH === 'undefined') return; rtWrap.done = true;
@@ -311,12 +316,12 @@ function rtWrap() { if (rtWrap.done || typeof SEH === 'undefined') return; rtWra
       try { rtTick(m, dt, t); const x = rtPeople(m, t); if (x.length) people = people.concat(x); } catch (e) { console.error(e); }
       const hits = fr(m, people, dt, t, H); if (ROT.I && rtOn(m, 200)) { const C = ROT.cost, d = performance.now() - f0; C.n++; C.ms += d; C.max = Math.max(C.max, d); } return hits; }; }
   { const se = window.seaExtra; window.seaExtra = (out, m, dt, t, onScr) => { if (se) se(out, m, dt, t, onScr); try { rtSeaObjs(out, m, t, onScr); } catch (e) { console.error(e); } }; }
-  { const sc = window.seaCam; window.seaCam = (fx, fy, m) => { if (ROT.talk) { const P = rtAt('blight'), k = ease(Math.min(1, (ROT.talk.t || 0) / 1.2)); return [lerp(fx, (m.x + P[0]) / 2, k), lerp(fy, (m.y + P[1]) / 2 - 16, k)]; } return sc ? sc(fx, fy, m) : null; }; }
+  { const sc = window.seaCam; window.seaCam = (fx, fy, m) => { if (ROT.talk) { const P = rtAt('blight'), k = ease(Math.min(1, (ROT.talk.t || 0) / 1.2)); return [lerp(fx, (m.x + P[0]) / 2, k), lerp(fy, (m.y + P[1]) / 2 - (rt3() ? 0 : 16), k), 32]; } return sc ? sc(fx, fy, m) : null; }; }
   { const eh = window.seaEnterHook; window.seaEnterHook = () => { if (eh) eh(); try { rtHush(); } catch (e) { console.error(e); } }; }
   { const tp = SEH.tap; SEH.tap = (e, m, x, y) => { if (ROT.talk) { rtTalkNext(); return true; }
       if (ROT.I && !OC.sail && !seaBusy() && rtOn(m)) { const I = ROT.I;
-        if (rtBlightOn() && ROT.ok) { const P = rtAt('blight'); if (Math.abs(x - P[0]) < 12 && y > P[1] - 38 && y < P[1] + 5) { wlGo(m, P[0], P[1] - 14, () => rtTalk()); return true; } }
-        if (x > I.x + 252 && x < I.x + 314 && y > I.y + 100 && y < I.y + 148) { const D = rtAt('door'); wlGo(m, D[0], D[1], () => rtEnter()); return true; } }
+        if (rtBlightOn() && ROT.ok) { const P = rtAt('blight'); if (rtHit(x, y, P, 12, 38)) { wlGo(m, P[0] + (rt3() ? 5 : 0), P[1] - (rt3() ? 27 : 14), () => rtTalk()); return true; } }
+        if (rt3() ? rtHit(x, y, rtAt('door'), 26, 44) : x > I.x + 252 && x < I.x + 314 && y > I.y + 100 && y < I.y + 148) { const D = rtAt('door'); wlGo(m, D[0], D[1], () => rtEnter()); return true; } }
       return tp(e, m, x, y); }; }
   { const jy = SEH.joy; SEH.joy = (m, J) => { try { if (ROT.talk) return true; if (rtWalkUp(m, J)) return true; } catch (e) { console.error(e); } return jy ? jy(m, J) : false; }; }
   { const ws = wlStep; wlStep = function (e, dt) { if (e === WL.me && ((e.loc === SEA && ROT.talk) || (e.loc === ROTW && HO.run))) { e.walk = false; e.path = []; return; } return ws(e, dt); }; }
@@ -337,7 +342,7 @@ window.rotCost = () => { const C = ROT.cost, r = {frames: C.n, avgMs: C.n ? +(C.
 /* ================= THE LAB: the Sea menu ================= */
 window.rotLab = k => { if (!rtLab()) { toast('Only in the lab on this computer'); return; } if (!ROT.J || typeof PQ === 'undefined') { toast('Rot Island is still loading'); return; }
   document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); rtHush();
-  const want = /^h(open|empty)$/.test(k) ? 14 : 13; if ((PQL.s | 0) !== want) { PQL.s = want; PQL.h = 15; PQL.isle = 1; delete PQL.next; pqSave(); pqSet(want); } rtAdd();
+  const want = /^h(open|empty)$/.test(k) ? 14 : 13; if ((PQL.s | 0) !== want || (PQ.s | 0) !== want) { PQL.s = want; PQL.h = 15; PQL.isle = 1; delete PQL.next; pqSave(); pqSet(want); } rtAdd();
   const sea = fn => { const f = () => { seaLab(); const t0 = performance.now(), iv = setInterval(() => { const m = WL.me; if (m && m.loc === SEA && scene === scenes.town && !WL.fading && OC.layers) { clearInterval(iv); if (OC.cut) cutEnd(true); setTimeout(() => fn(WL.me), 80); } else if (performance.now() - t0 > 9000) clearInterval(iv); }, 60); };
     if (scene === scenes.town && WL.me && WL.me.loc === SEA) fn(WL.me); else if (scene === scenes.town && WL.me) f(); else go('town', () => setTimeout(f, 450)); };
   const ashore = (m, p, dir) => { OC.sail = false; OC.hop = OC.dock = null; OC.boat = OC.mine; if (ROT.moor >= 0) seaMoorBoat(ROT.moor, OC.mine); isleArt(ROT.I); rtArt();

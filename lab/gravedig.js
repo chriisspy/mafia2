@@ -768,7 +768,7 @@
   function hud(t) { const ph = G.ph, B = G.B, show = ph === 'fight' || ph === 'candles' || ph === 'taunt' || ph === 'yank' || (ph === 'land' && G.t > 1.6);
     if (!show && ph !== 'lost') { if (window.bossFx && bossFx.barHide && bossFx.barOn && bossFx.barOn()) bossFx.barHide(); return; }
     /* (12 Dec, his catch) sideways the menu, players and chat buttons run down the left edge, over the hearts: there the hearts sit beside them, at the top */
-    let hx = 6, top = Math.max(youTop(), 6) + 4; if (LAND) { try { const c = $('#c').getBoundingClientRect(), bb = $('#menuBtn').getBoundingClientRect(); if (c.width && bb.width) { hx = Math.ceil((bb.right - c.left) / c.width * cam.lw) + 5; top = 6; } } catch (e) {} }
+    const top = LAND ? 6 : Math.max(youTop(), 6) + 4; if (t - G.hxT > 400 || !(t >= G.hxT)) { G.hxT = t; G.hx = 6; try { const c = $('#c').getBoundingClientRect(), e = LAND ? $('#menuBtn') : $('#chatBtn'), bb = e && e.offsetParent && e.getBoundingClientRect(); if (c.width && bb && bb.width) G.hx = Math.ceil((bb.right - c.left) / c.width * cam.lw) + 5; } catch (e) {} } const hx = G.hx;   // (upright too: beside the chat button, never under it, as in Blight's fight; measured now and then, not every frame)
     const g = typeof schnOn === 'function' && schnOn();
     if (typeof HEART !== 'undefined' && ph !== 'land') for (let i = 0; i < N.hearts; i++) { const im = HEART[i < G.hp ? (g ? 2 : 0) : 1], sh = G.red > 0 && i === G.hp ? (Math.floor(t / 40) % 2 ? 1 : -1) : 0; lx.drawImage(im, 0, 0, 7, 7, hx + i * 16 + sh, top, 14, 14); }
     if (window.bossFx && bossFx.bar && ph !== 'lost') { const two = B.F === 2 && ph !== 'land';
@@ -814,7 +814,8 @@
   { const q = quiet; quiet = function (now) { return here() && G.ph !== 'over' ? false : q(now); }; }
   try { const b = rndBtn('dgBtn', 'fist', 'Hit'); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); hit(); }); } catch (e) { console.warn('dgBtn', e); }
   addEventListener('keydown', e => { if (!here() || e.code !== 'Space' || /INPUT|TEXTAREA/.test((e.target && e.target.tagName) || '')) return; if (G.ph === 'over') return; e.preventDefault(); if (G.say) sayTap(); else hit(); });
-  setInterval(() => { try { const ph = document.getElementById('phone'); if (ph && ph.classList.contains('dgf') !== !!G.on) ph.classList.toggle('dgf', !!G.on); } catch (e) {} }, 300);
+  { const st = document.createElement('style'); st.textContent = '#phone.dgCut #pqBtn,#phone.dgCut #mapBtn,#phone#phone#phone.dgCut #townHud#townHud .tpanel{display:none!important}'; document.head.appendChild(st); }   // (the quest scroll and the shop row are off the picture, as in every other boss fight: crab.js and uikit.js, bossCut)
+  setInterval(() => { try { const ph = document.getElementById('phone'); if (!ph) return; for (const [k, on] of [['dgf', !!G.on], ['dgCut', !!G.on && G.ph !== 'over']]) if (ph.classList.contains(k) !== on) ph.classList.toggle(k, on); } catch (e) {} }, 300);
   setInterval(() => { if (!G.on) { const b = $('#dgBtn'); if (b && b.classList.contains('on')) rndShow(b, false); return; }
     const m = WL.me; if (scene !== scenes.town || !m || (m.loc !== CRYPT && m.loc !== OSS && !WL.fading)) out(); }, 400);
   sheetTry();

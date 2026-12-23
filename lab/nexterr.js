@@ -56,12 +56,14 @@
   const H = {m: null, cool: 0};   // the man: {x, y, a (seen), out (fading away)}
   const WISP = [px(['..y..', '.yYy.', 'yYWYy', 'yYWYy', '.yYy.', '..y..'], {y: '#ffb84a', Y: '#ffe08a', W: '#fffbe0'}),
     px(['.y...', '..yy.', '.yYYy', 'yYWYy', '.yYy.', '..y..'], {y: '#ffb84a', Y: '#ffe08a', W: '#fffbe0'})];
-  function wispReset() { W.i = 0; W.x = SPOTS[0][0]; W.y = SPOTS[0][1]; W.path = null; W.go = false; W.hunt = 0; W.a = 0; }
+  /* (23 Dec 2026) in the 3D town two of her lights hung behind a house, one of them behind the whole casino: there she waits a little further on, where you can see her */
+  function spots3() { if (SPOTS.d3 || !window.W3D || W3D.dead) return; SPOTS.d3 = 1; SPOTS[0] = [-30, 300]; SPOTS[2] = [135, 765]; SPOTS[3] = [400, 820]; if (!W.i && !W.go) [W.x, W.y] = SPOTS[0]; }
+  function wispReset() { spots3(); W.i = 0; W.x = SPOTS[0][0]; W.y = SPOTS[0][1]; W.path = null; W.go = false; W.hunt = 0; W.a = 0; }
   function wispNext() { if (W.i >= SPOTS.length - 1) { W.done = true; return; } W.i++; const [x, y] = SPOTS[W.i]; let p = null; try { p = townPath(W.x, W.y, x, y); } catch (e) {} W.path = p && p.length ? p.slice() : [[x, y]]; W.go = true; aPlay('flicker', .35, 1.4); }
   function spawnMan(m) { for (let n = 0; n < 16; n++) { const a = Math.random() * Math.PI * 2, d = 140 + Math.random() * 30, x = m.x + Math.cos(a) * d, y = m.y + Math.sin(a) * d * .8;
       if (typeof townOk === 'function' && !townOk(x, y)) continue; if (Math.hypot(x - W.x, y - W.y) < 50) continue; H.m = {x, y, a: 0, out: 0, t0: performance.now()}; aPlay('flicker', .5, .7); return; } }
   function caught(m) { H.ev = 'caught'; H.m = null; H.cool = performance.now() + 7000; WL.shake = Math.max(WL.shake || 0, 1.2); GL.flash = 1.15; aPlay('spook', 1); try { sfx('punch'); } catch (e) {} hush(); wispReset(); m.path = []; m.todo = null; }
-  function townTick(m, dt) {
+  function townTick(m, dt) { spots3();
     const live = on(ID.ribbon) && night() && !W.done;
     if (!live) { if (H.m || AU.lp.heart || AU.lp.eerie) { H.m = null; H.ev = 'day or done'; hush(); } if (!on(ID.ribbon)) { W.done = false; } W.a = Math.max(0, W.a - dt * 2); return; }
     W.a = Math.min(1, W.a + dt * 1.5);

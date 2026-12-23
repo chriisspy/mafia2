@@ -1,83 +1,107 @@
 /* THE MINE IN 3D, FOR THE REAL GAME (23 Dec 2026), ?town=mine. Chris: "the cave/mines should have levels", "do the mines work like the original mines with the pickaxe animation, gold chunks, crystals, etc?"
    Nothing is decided here. mine.js (the game) says what the level is: which squares are rock, where the gold, the crystals, the lamps, the ladders, the lift and the dangers are, and how hurt every
-   rock is. HERE_.game(S) builds exactly that, out of the level's own stone (the very colours of the cave he loves: mafia2-art/town3d/make_mine3d.py), and builds a corner again when something in it changes.
+   rock is. HERE_.begin(S), then HERE_.work(ms) again and again till it does not say null (w3more.js, a slice of 10 ms a picture; HERE_.game(S) = all at once), builds exactly that, out of the level's own stone (the very colours of the cave he loves: mafia2-art/town3d/make_mine3d.py), and builds a corner again when something in it changes.
+   THE STONE CHANGES EVERY TWO LEVELS (23 Dec 2026). Chris: "does the stone colour change per level like the old mines? i want there to be different theme every 2 levels that gets creepier and creepier". The shapes never change:
+   theme() paints the three boxes of colours over with the level's own (island/mine.json th, made by mafia2-art/town3d/mine_themes.py), its lamps with them, and layX() lays the small things of that theme along the walls.
    A square of the game's mine is two blocks wide here, so a level has the big open rooms and the big rocks of the cave he loves (make_cave.py, south.js). The walls are lumps of stone, tall behind you and low in front, so you always see in. */
 const MI={ox:48,oz:480,w:22,h:17,W:704,H:576,Y:64,S:null,V:null,ids:new Map(),lights:[],sig:'',C:null};
 const MIn=15,MIo=13,MIr=5;   /* the three boxes of colours: the level's stone, everything else, the rocks you break */
-(()=>{let bz0=0,bz1=0;const {W:LW,H:LH,Y:LY}=MI,BH=128,V=new Uint16Array(LW*BH*LY),vi=(x,y,z)=>x+LW*(z-bz0+BH*y),J3=(a,b,c)=>hs(a+911,b*3+17,c+401);
+(()=>{let bz0=0,bz1=0;const {W:LW,H:LH,Y:LY}=MI,BH=128,V=new Uint16Array(LW*BH*LY),vi=(x,y,z)=>y+LY*(x+LW*(z-bz0)),J3=(a,b,c)=>hs(a+911,b*3+17,c+401);
 /* ---------- the shape of it ---------- */
 const FL=new Uint8Array(LW*LH),DS=new Uint8Array(LW*LH),TOP=new Uint8Array(LW*LH),JT=new Uint8Array(LW*LH),JS=new Int16Array(LW*LH),BL=new Float32Array(LW*LH),TM=new Float32Array(LW*LH),FD=new Uint8Array(LW*LH);
-const box=(A,B,r,sx,sy,n,m)=>{for(let j=0;j<m;j++){let s=0;const o=j*sy;for(let i=-r;i<=r;i++)s+=A[o+Math.min(n-1,Math.max(0,i))*sx];for(let i=0;i<n;i++){B[o+i*sx]=s/(2*r+1);s+=A[o+Math.min(n-1,i+r+1)*sx]-A[o+Math.max(0,i-r)*sx];}}};
+const box=(A,B,r,sx,sy,n,m0,m1)=>{for(let j=m0;j<m1;j++){let s=0;const o=j*sy;for(let i=-r;i<=r;i++)s+=A[o+Math.min(n-1,Math.max(0,i))*sx];for(let i=0;i<n;i++){B[o+i*sx]=s/(2*r+1);s+=A[o+Math.min(n-1,i+r+1)*sx]-A[o+Math.max(0,i-r)*sx];}}};
 const nz=(x,z,g,k)=>{const X=x/g,Z=z/g,a=Math.floor(X),b=Math.floor(Z);let u=X-a,v=Z-b;u=u*u*(3-2*u);v=v*v*(3-2*v);const q=(i,j)=>hs(a+i,k,b+j);return(q(0,0)*(1-u)+q(1,0)*u)*(1-v)+(q(0,1)*(1-u)+q(1,1)*u)*v;};
+/* a whole row of it: the four corners are asked for once per square of g, not once per spot */
+const nzRow=(R,z,g,k)=>{const Z=z/g,b=Math.floor(Z);let v=Z-b,l=-1,p=0,q=0,r=0,s=0;v=v*v*(3-2*v);for(let x=0;x<LW;x++){const X=x/g,a=Math.floor(X);if(a!==l){l=a;p=hs(a,k,b);q=hs(a+1,k,b);r=hs(a,k,b+1);s=hs(a+1,k,b+1);}let u=X-a;u=u*u*(3-2*u);R[x]=(p*(1-u)+q*u)*(1-v)+(r*(1-u)+s*u)*v;}},N1=new Float64Array(LW),N2=new Float64Array(LW);
 /* the flat stones on top: one spot in every 13 x 13, and how high that stone stands */
 const g2=(a,b)=>[a*13+hs(a,61,b)*8,b*13+hs(a,62,b)*8,(hs(a,63,b)-.5)*7];
 const TG={w:Math.ceil(LW/13)+2,h:Math.ceil(LH/13)+2};TG.p=[];for(let b=-1;b<TG.h;b++)for(let a=-1;a<TG.w;a++)TG.p.push(g2(a,b));
 TG.p.forEach((q,i)=>q.i=i);const tgi=(a,b)=>(b+1)*(TG.w+1)+a+1;
 /* the lumps in the face of a wall */
 const PW=Math.ceil(LW/17)+3,PH=7,PD=Math.ceil(LH/17)+3,PP_=new Float32Array(PW*PH*PD*5);for(let y=0;y<PH;y++)for(let z=0;z<PD;z++)for(let x=0;x<PW;x++){const o=(x+PW*(z+PD*y))*5;PP_[o]=(x-1)*17+J3(x,y,z)*13;PP_[o+1]=(y-1)*13+J3(x+50,y,z)*9;PP_[o+2]=(z-1)*17+J3(x,y+50,z)*13;PP_[o+3]=(J3(x,y,z+50)-.5)*9;PP_[o+4]=J3(x+9,y+9,z);}
-let v0=0,v1=0,vk=0,vj=0;const vor=(x,y,z)=>{const a=(x/17|0)+1,b=(y/13|0)+1,c=(z/17|0)+1;v0=v1=1e9;for(let j=b-1;j<=b+1;j++)for(let k=c-1;k<=c+1;k++)for(let i=a-1;i<=a+1;i++){const o=(i+PW*(k+PD*j))*5,X=PP_[o]-x,Y=(PP_[o+1]-y)*1.2,Z=PP_[o+2]-z,d=X*X+Y*Y+Z*Z;if(d<v0){v1=v0;vj=vk;v0=d;vk=o;}else if(d<v1){v1=d;vj=o;}}v0=Math.sqrt(v0);v1=Math.sqrt(v1);};
+const PC_=new Float64Array(PW*PH*PD),PS_=new Float64Array(PW*PH*PD);for(let i=0;i<PC_.length;i++){const a=hs(i*5,91,2)*3.14;PC_[i]=Math.cos(a);PS_[i]=Math.sin(a);}
+/* which two lumps are nearest to a cube. Cubes on top of each other have the same ones round them: those are looked up once for 13 cubes (lumps), and the ones that can never be one of the two are left out at once */
+let v0=0,v1=0,vk=0,vj=0,cn=0,cx_=-1,cz_=-1,cb=-1;const CD=new Float64Array(27),CY=new Float64Array(27),CO=new Int32Array(27);
+function lumps(x,z,b){cx_=x;cz_=z;cb=b;const a=x/17|0,c=(z/17|0)+1,y0=(b-1)*13,y1=y0+12;let n=0,u0=1e18,u1=1e18;for(let j=b-1;j<=b+1;j++)for(let k=c-1;k<=c+1;k++){let o=(a+PW*(k+PD*j))*5;for(let i=0;i<3;i++,o+=5){const X=PP_[o]-x,Z=PP_[o+2]-z,y=PP_[o+1],d=X*X+Z*Z,p=y-y0,q=y1-y,m=(p>q?p:q)*1.2,h=d+m*m;CD[n]=d;CY[n]=y;CO[n++]=o;if(h<u0){u1=u0;u0=h;}else if(h<u1)u1=h;}}
+  u1+=1e-6;cn=0;for(let i=0;i<27;i++){const y=CY[i],e=(y<y0?y0-y:y>y1?y-y1:0)*1.2,d=CD[i];if(d+e*e>u1)continue;CD[cn]=d;CY[cn]=y;CO[cn++]=CO[i];}}
+const vor=(x,y,z)=>{const b=(y/13|0)+1;if(b!==cb||x!==cx_||z!==cz_)lumps(x,z,b);let d0=1e9,d1=1e9,k0=0,k1=0;for(let i=0;i<cn;i++){const Y=(CY[i]-y)*1.2,d=CD[i]+Y*Y;if(d<d0){d1=d0;k1=k0;d0=d;k0=CO[i];}else if(d<d1){d1=d;k1=CO[i];}}v0=Math.sqrt(d0);v1=Math.sqrt(d1);vk=k0;vj=k1;};
 const cellOf=(x,z)=>(x>>5)+MI.w*(z>>5),open_=(gx,gy)=>{const S=MI.S;if(gy>=MI.h)return S.way&&gx===S.entry[0];return gx>=0&&gy>=0&&gx<MI.w&&!S.cell[gx+MI.w*gy];};
 /* rock with floor all round it stands lower than the rock at the edge of the cave, as in the cave he loves */
 const BORD=new Uint8Array(MI.w*MI.h);function isles(){BORD.fill(0);const Q=[];const go=(x,y)=>{if(x<0||y<0||x>=MI.w||y>=MI.h)return;const i=x+MI.w*y;if(BORD[i]||!MI.S.cell[i])return;BORD[i]=1;Q.push([x,y]);};for(let x=0;x<MI.w;x++){go(x,0);go(x,MI.h-1);}for(let y=0;y<MI.h;y++){go(0,y);go(MI.w-1,y);}while(Q.length){const[x,y]=Q.pop();go(x+1,y);go(x-1,y);go(x,y+1);go(x,y-1);}}
-function shape(){for(let z=0;z<LH;z++)for(let x=0;x<LW;x++)BL[z*LW+x]=open_(x>>5,z>>5)?1:0;
-  for(let k=0;k<2;k++){box(BL,TM,10,1,LW,LW,LH);box(TM,BL,10,LW,1,LH,LW);}
-  for(let z=0;z<LH;z++)for(let x=0;x<LW;x++){const i=z*LW+x,o=open_(x>>5,z>>5),b=BL[i]+(nz(x,z,17,71)-.5)*.42+(nz(x,z,7,72)-.5)*.16;/* the middle of an open square always stays open */const m=o&&(x&31)>5&&(x&31)<26&&(z&31)>4&&(z&31)<27;FL[i]=m||b>.5?1:0;DS[i]=FL[i]?0:60;FD[i]=FL[i]?60:0;}const near=D=>{
-  /* how far each bit of rock is from the open cave */
-  for(let z=0;z<LH;z++)for(let x=0;x<LW;x++){const i=z*LW+x;let d=D[i];if(!d)continue;if(x)d=Math.min(d,D[i-1]+2);if(z){d=Math.min(d,D[i-LW]+2);if(x)d=Math.min(d,D[i-LW-1]+3);if(x<LW-1)d=Math.min(d,D[i-LW+1]+3);}D[i]=d;}
-  for(let z=LH-1;z>=0;z--)for(let x=LW-1;x>=0;x--){const i=z*LW+x;let d=D[i];if(!d)continue;if(x<LW-1)d=Math.min(d,D[i+1]+2);if(z<LH-1){d=Math.min(d,D[i+LW]+2);if(x<LW-1)d=Math.min(d,D[i+LW+1]+3);if(x)d=Math.min(d,D[i+LW-1]+3);}D[i]=d;}};near(DS);near(FD);
+const OP=new Uint8Array(MI.w*(MI.h+1)),HU=new Uint8Array(MI.w*(MI.h+1));   /* per square: open floor, how hurt the wall is */
+function*shape(){for(let y=0;y<=MI.h;y++)for(let x=0;x<MI.w;x++)OP[y*MI.w+x]=open_(x,y)?1:0;
+  for(let z=0;z<LH;z++)for(let x=0,r=(z>>5)*MI.w;x<LW;x+=32)BL.fill(OP[r+(x>>5)],z*LW+x,z*LW+x+32);yield;
+  for(let k=0;k<2;k++){for(let j=0;j<LH;j+=32){box(BL,TM,10,1,LW,LW,j,Math.min(LH,j+32));yield;}for(let j=0;j<LW;j+=32){box(TM,BL,10,LW,1,LH,j,Math.min(LW,j+32));yield;}}
+  for(let z=0;z<LH;z++){nzRow(N1,z,17,71);nzRow(N2,z,7,72);const r=(z>>5)*MI.w,mz=(z&31)>4&&(z&31)<27;for(let x=0;x<LW;x++){const i=z*LW+x,b=BL[i]+(N1[x]-.5)*.42+(N2[x]-.5)*.16,/* the middle of an open square always stays open */m=mz&&(x&31)>5&&(x&31)<26&&OP[r+(x>>5)];if(m||b>.5){FL[i]=1;DS[i]=0;FD[i]=60;}else{FL[i]=0;DS[i]=60;FD[i]=0;}}if((z&7)===7)yield;}
+  /* no stone in front of the elevator (23 Dec 2026: in Pip's tunnel half of its gate was behind the rocks) */{const L=MI.S.lift;if(L)for(let z=L[1]*32+29;z<L[1]*32+50;z++)for(let x=L[0]*32-12;x<L[0]*32+44;x++)if(OP[(z>>5)*MI.w+(x>>5)]||z<L[1]*32+34){const i=z*LW+x;if(!FL[i]){FL[i]=1;DS[i]=0;FD[i]=60;}}}yield;
+  /* how far each bit of rock is from the open cave, and each bit of floor from the rock */
+  for(const D of[DS,FD]){for(let z=0;z<LH;z++){for(let x=0;x<LW;x++){const i=z*LW+x;let d=D[i];if(!d)continue;if(x)d=Math.min(d,D[i-1]+2);if(z){d=Math.min(d,D[i-LW]+2);if(x)d=Math.min(d,D[i-LW-1]+3);if(x<LW-1)d=Math.min(d,D[i-LW+1]+3);}D[i]=d;}if((z&31)===31)yield;}
+    for(let z=LH-1;z>=0;z--){for(let x=LW-1;x>=0;x--){const i=z*LW+x;let d=D[i];if(!d)continue;if(x<LW-1)d=Math.min(d,D[i+1]+2);if(z<LH-1){d=Math.min(d,D[i+LW]+2);if(x<LW-1)d=Math.min(d,D[i+LW+1]+3);if(x)d=Math.min(d,D[i+LW-1]+3);}D[i]=d;}if(!(z&31))yield;}}
   /* how high a stone may be before it hides the floor behind it. The view goes up and a little to the left */
   const sx=Math.sin(HOME.yaw),sz=-Math.cos(HOME.yaw);for(const p of TG.p){const I=clamp(p[1]>>5,0,MI.h-1)*MI.w+clamp(p[0]>>5,0,MI.w-1),base=MI.S.cell[I]&&!BORD[I]?25:46;let h=base+p[2];for(let k=3;k<46;k+=3){const X=p[0]+sx*k|0,Z=p[1]+sz*k|0;if(X<0||Z<0||X>=LW||Z>=LH)break;if(FL[Z*LW+X]||X>6&&FL[Z*LW+X-7]&&k<40){h=13.4+p[2]*.16;break;}}p[3]=h;}}
 /* a column of rock: how high it is there, and whether it is in a joint between two stones */
 let jt=0,js=null;const topAt=(x,z)=>{const a=x/13|0,b=z/13|0;let d0=1e9,d1=1e9,s=null;for(let j=b-1;j<=b+1;j++)for(let i=a-1;i<=a+1;i++){const p=TG.p[tgi(i,j)];if(!p)continue;const d=(p[0]-x)**2+(p[1]-z)**2;if(d<d0){d1=d0;d0=d;s=p;}else if(d<d1)d1=d;}jt=Math.sqrt(d1)-Math.sqrt(d0);js=s;const low=s[3]<20?.25:1,d=DS[z*LW+x]/2;return s[3]-(jt<1.3?1.2*low:0)-Math.max(0,5-d)*.8*low;};
 
 /* ---------- putting a corner of it together: x0..x1, z0..z1 in tiny cubes ---------- */
-let bx0=0,bx1=0,o_=[0,0,0];
-const put=(x,y,z,c,n)=>{x=Math.round(x+o_[0]);y=Math.round(y+o_[1]);z=Math.round(z+o_[2]);if(x<bx0||x>=bx1||z<bz0||z>=bz1||y<0||y>=LY)return;V[vi(x,y,z)]=c?c|n<<8:0;},got=(x,y,z)=>{x=Math.round(x+o_[0]);y=Math.round(y+o_[1]);z=Math.round(z+o_[2]);return x<0||z<bz0||x>=LW||z>=bz1||y<0||y>=LY?0:V[vi(x,y,z)];};
-const K=(k,i)=>MI.C[k]+i,at_=(x,y,z,f)=>{o_=[x,y,z];f();o_=[0,0,0];};
-function tops(){for(let z=Math.max(0,bz0-1);z<Math.min(LH,bz1+1);z++)for(let x=Math.max(0,bx0-1);x<Math.min(LW,bx1+1);x++){const i=z*LW+x;TOP[i]=0;if(FL[i]||DS[i]>=35)continue;TOP[i]=Math.max(0,Math.round(Math.min(47,topAt(x,z))));JT[i]=Math.min(255,jt*20);JS[i]=js.i;}}
-function ground(){const S=MI.S,B=6;for(let z=bz0;z<bz1;z++)for(let x=bx0;x<bx1;x++){for(let y=0;y<LY;y++)V[vi(x,y,z)]=0;const i=z*LW+x,d=DS[i]/2;
-    /* the floor: trodden earth, a bit darker along the walls, pebbles */
-    const g=Math.sin(x*.09+Math.sin(z*.07)*2)+Math.sin(z*.11+x*.04)+(hs(x,81,z)-.5)*1.2;let c=g>1?1:g<-1?2:0;const h=hs(x,83,z);if(h>.975)c=3;else if(h<.02)c=2;
-    {/* flat little stones trodden into it */const cx=x>>3,cz=z>>3;if(hs(cx,3,cz)<.3){const w=2+(hs(cx,6,cz)*3|0),X=(x&7)-(hs(cx,4,cz)*5|0),Z=(z&7)-(hs(cx,5,cz)*5|0);if(X>=0&&Z>=0&&X<=w&&Z<w)c=X===w?2:Z===w-1?1:3;}}
-    c+=12+4*Math.min(5,Math.max(0,Math.round(FD[i]/3.6+(hs(x,84,z)-.5)*.7)));
-    if(FL[i])V[vi(x,15,z)]=B+c|MIn<<8;else V[vi(x,15,z)]=1|MIn<<8;
-    for(let y=11;y<15;y++)V[vi(x,y,z)]=FL[i]?B+14|MIn<<8:1|MIn<<8;
-    if(FL[i]||d>=17.5)continue;
-    const hurt=S.hurt.get(cellOf(x,z))|0,top=TOP[i],e=JT[i]/20,s=TG.p[JS[i]];if(top<1)continue;
-    for(let y=0;y<top;y++){let c=10,sol=true;if(d<8||y>top-3){vor(x,y,z);const ed=v1-v0,b=PP_[vk+3],q0=Math.min(1,ed/6),bul=(1-(1-q0)*(1-q0))*3.4+b*.2,face=d<7;
-        sol=d+bul-hurt*(hs(vk,86,1)>.45?1.6:.1)>3.6;
-        if(y>=top-1&&!(face&&ed<1.1)){const q=d+s[2]*.35;c=e<1.3?(d>5?10:9):q<3.4?6:q<6?7:q<9?8:q<12.5?9:q<15?10:11;}else c=stone(x,y,z,ed+0,hurt);}
-      if(sol)V[vi(x,16+y,z)]=B+c|MIn<<8;}}}
+let bx0=0,bx1=0,ox_=0,oy_=0,oz_=0;
+const put=(x,y,z,c,n)=>{x=Math.round(x+ox_);y=Math.round(y+oy_);z=Math.round(z+oz_);if(x<bx0||x>=bx1||z<bz0||z>=bz1||y<0||y>=LY)return;V[vi(x,y,z)]=c?c|n<<8:0;},got=(x,y,z)=>{x=Math.round(x+ox_);y=Math.round(y+oy_);z=Math.round(z+oz_);return x<0||z<bz0||x>=LW||z>=bz1||y<0||y>=LY?0:V[vi(x,y,z)];};
+/* the level's own colours. JM: what lies in the joints of its stone (1 embers, 2 veins, 3 slivers of amethyst), JQ: in how many of them */
+let JM=0,JQ=0,TH=0,shown=-1;const TINT=(k,b,s,f)=>{for(let i=0;i*6<s.length;i++){const v=parseInt(s.substr(i*6,6),16);PAL2[k+b+i]=[v>>16,v>>8&255,v&255,f?f(i):0];}};
+{const u0=uni;uni=T=>{const U=u0(T);if(MI.night)U.night=MI.night;return U;};}
+function theme(){const S=MI.S,n=S.den?21:clamp(S.lv||1,1,20);TH=S.den?2:(n-1)>>1;JM=S.den?0:[0,0,0,3,1,1,0,0,2,0][TH];JQ=[0,0,0,.2,.1,.34,0,0,.5,0][TH];}
+/* the paint itself goes on when the level is ready: until then the last one may still be on the screen */
+function paint(){const S=MI.S,n=S.den?21:clamp(S.lv||1,1,20);if(n===shown)return;shown=n;const t=TWN.J.th[n-1],C=MI.C;TINT(0,6,t.s,i=>i>43&&i<47?8:0);TINT(512,6,t.r);TINT(256,C.pit,t.p);TINT(256,C.fl0,t.f,()=>8);TINT(256,C.gold,t.g);TINT(256,C.chunk,t.c);
+  for(let g=0;g<5;g++)for(let i=0;i<8;i++){const v=parseInt(t.s.substr((36+i)*6,6),16),k=[0,.2,.42,.66,.86][g],b=[14+i*13,34+i*24,84+i*22],d=g?.8:.34;PAL2[256+GL+g*8+i]=[16,8,0].map((s,j)=>Math.round((v>>s&255)*d*(1-k)+b[j]*k)).concat(g>2?8:0);}
+  for(let i=0;i<6;i++)LAMP3[i]=t.l[i];for(let i=0;i<3;i++)LM_[i]=t.m[i];MI.night=t.n;Ucur=uni(Ucur.T);V3.pal();}
+const K=(k,i)=>MI.C[k]+i,at_=(x,y,z,f)=>{ox_=x;oy_=y;oz_=z;f();ox_=oy_=oz_=0;};
+const topsRow=z=>{for(let x=Math.max(0,bx0-1);x<Math.min(LW,bx1+1);x++){const i=z*LW+x;TOP[i]=0;if(FL[i]||DS[i]>=35)continue;TOP[i]=Math.max(0,Math.round(Math.min(47,topAt(x,z))));JT[i]=Math.min(255,jt*20);JS[i]=js.i;}};
+/* the floor: trodden earth, pebbles, flat little stones trodden into it. The same on every level, so it is thought up once (FB) */
+const FB=new Uint8Array(LW*LH).fill(255),floor0=(x,z)=>{const g=Math.sin(x*.09+Math.sin(z*.07)*2)+Math.sin(z*.11+x*.04)+(hs(x,81,z)-.5)*1.2;let c=g>1?1:g<-1?2:0;const h=hs(x,83,z);if(h>.975)c=3;else if(h<.02)c=2;
+  const cx=x>>3,cz=z>>3;if(hs(cx,3,cz)<.3){const w=2+(hs(cx,6,cz)*3|0),X=(x&7)-(hs(cx,4,cz)*5|0),Z=(z&7)-(hs(cx,5,cz)*5|0);if(X>=0&&Z>=0&&X<=w&&Z<w)c=X===w?2:Z===w-1?1:3;}return FB[z*LW+x]=c;};
+function groundRow(z){const B=6,N=MIn<<8,R=1|N,U=B+14|N,D10=B+10|N;V.fill(0,vi(bx0,0,z),vi(bx1-1,0,z)+LY);for(let x=bx0;x<bx1;x++){const i=z*LW+x,o=vi(x,0,z);
+    if(FL[i]){/* a bit darker along the walls */let c=FB[i];if(c===255)c=floor0(x,z);c+=12+4*Math.min(5,Math.max(0,Math.round(FD[i]/3.6+(hs(x,84,z)-.5)*.7)));V[o+11]=V[o+12]=V[o+13]=V[o+14]=U;V[o+15]=B+c|N;continue;}
+    V[o+11]=V[o+12]=V[o+13]=V[o+14]=V[o+15]=R;if(DS[i]>=35)continue;
+    const top=TOP[i];if(top<1)continue;const d=DS[i]/2,hurt=HU[(x>>5)+MI.w*(z>>5)],e=JT[i]/20,h2=TG.p[JS[i]][2]*.35,face=d<7;let y=0;if(d>=8)for(;y<=top-3;y++)V[o+16+y]=D10;
+    for(;y<top;y++){vor(x,y,z);const ed=v1-v0,q0=Math.min(1,ed/6),bul=(1-(1-q0)*(1-q0))*3.4+PP_[vk+3]*.2;if(!(d+bul-(hurt?hurt*(hs(vk,86,1)>.45?1.6:.1):0)>3.6))continue;let c;
+        if(y>=top-1&&!(face&&ed<1.1)){const q=d+h2;c=e<1.3?(d>5?10:9):q<3.4?6:q<6?7:q<9?8:q<12.5?9:q<15?10:11;}else c=stone(x,y,z,ed,hurt);
+      V[o+16+y]=B+c|N;}}}
 /* THE GOLD IN A WALL: chunks of it, stuck in the rock and half out of it (Chris, 23 Dec 2026: "look more like gold chunks in the wall rather than gold lines/veins"). Each is one lump cut in flat planes, every plane one tone,
    in a dark socket. A big one or two, then smaller ones round them. A rich wall has more. A hit wall has lost a few */
 const hsf=(x,z)=>{const g=(a,b)=>{const X=clamp(x+a,0,LW-1),Z=clamp(z+b,0,LH-1);return DS[Z*LW+X]/2;};return[g(3,0)-g(-3,0),g(0,3)-g(0,-3)];};
 const chunksOf=(gx,gy,k)=>{const rich=k==='R'||k==='r',L=[],big=rich?4:3,all=rich?13:9,i0=gx+MI.w*gy;for(let n=0;n<150&&L.length<all;n++){const x=gx*32+1+hs(i0,n,301)*30|0,z=gy*32+1+hs(i0,n,302)*30|0,d=DS[z*LW+x]/2;if(!d||d<3||d>5.5)continue;const t=topAt(x,z),low=t<20,r=L.length<big?(rich?5.6:5)+hs(i0,n,303)*1.6:2.4+hs(i0,n,303)*1.5,hi=Math.min(t-r*(low?.2:1.1),27);if(!low&&hi<r+3)continue;const y=low?t-r*.45:r+1+hs(i0,n,304)*(hi-r-1);
     if(L.some(q=>Math.hypot(q[0]-x,q[1]-y,q[2]-z)<(q[3]+r)*(r<4.2&&q[3]>4.2?.86:1.12)))continue;const g=hsf(x,z),l=Math.hypot(g[0],g[1])||1;L.push([x-g[0]/l*1.1,y,z-g[1]/l*1.1,r,n]);}return L;};
 const PLN=(n,s)=>{const P=[];for(let i=0;i<11;i++){const y=1-2*(i+.5)/11,a=i*2.4+hs(n,i,s)*1.1,q=Math.sqrt(1-y*y);P.push([Math.cos(a)*q,y,Math.sin(a)*q,.8+hs(n,i,s+1)*.24]);}return P;};
-function gold(){const S=MI.S,B=6;for(const[i,k]of S.vein){const gx=i%MI.w,gy=i/MI.w|0;if(!S.cell[i]||!touch(gx*32+16,gy*32+16,28))continue;const hurt=S.hurt.get(i)|0;
+function*gold(){const S=MI.S,B=6;for(const[i,k]of S.vein){const gx=i%MI.w,gy=i/MI.w|0;if(!S.cell[i]||!touch(gx*32+16,gy*32+16,28))continue;yield;const hurt=S.hurt.get(i)|0;
   for(const[cx,cy,cz,r,n]of chunksOf(gx,gy,k)){if(hurt&&r<4.2&&hs(n,i,305)<hurt*.3)continue;const P=PLN(n,i),R=Math.ceil(r+2);
     for(let y=Math.max(1,Math.floor(cy-R));y<cy+R;y++)for(let z=Math.max(bz0,Math.floor(cz-R));z<Math.min(bz1,cz+R);z++)for(let x=Math.max(bx0,Math.floor(cx-R));x<Math.min(bx1,cx+R);x++){const X=x-cx,Y=y-cy,Z=z-cz;let m=-9,b=-9,w=0;for(let q=0;q<11;q++){const p=P[q],e=(p[0]*X+p[1]*Y+p[2]*Z)/p[3];if(e>m){b=m;m=e;w=q;}else if(e>b)b=e;}
       if(m>r+1.5)continue;const o=vi(x,16+y,z);if(m>r){if(V[o]&&V[o]>>8===MIn)V[o]=B+36|MIn<<8;continue;}
       const p=P[w],t=p[1]*.8-p[0]*.3+p[2]*.22+(m-b<.7&&p[1]>-.2?.28:0);V[o]=K('chunk',t>.62?3:t>.16?2:t>-.32?1:0)|MIo<<8;}}}}
 /* one cube of the face of a wall: every stone is cut in a few flat planes, light on top, dark underneath, darkest in the gaps */
-function stone(x,y,z,ed,hurt){const X=x-PP_[vk],Y=y-PP_[vk+1],Z=z-PP_[vk+2],a=hs(vk,91,2)*3.14,k=PP_[vk+4];if(ed<.9+hurt*.8)return 36;
-  let t=3+(k>.72?1:k<.22?-1:0)+(Y>4?1:0)+(Y<-4?-1:0)+((X+Z*.7)*Math.cos(a)+Y*Math.sin(a)>(k-.5)*5?0:-1);if(ed<2.4)t+=Y>0?1:-1;if(ed>5&&Y>0&&hs(x>>2,y>>1,z>>2)>.93)t--;if(y<4)t--;return 36+clamp(t,1,7);}
+function stone(x,y,z,ed,hurt){const X=x-PP_[vk],Y=y-PP_[vk+1],Z=z-PP_[vk+2],k=PP_[vk+4],l5=vk/5;if(ed<.9+hurt*.8)return JM?joint(x,y,z,ed):36;if(JM===2&&ed<1.9&&hs(Math.min(vk,vj)/5,88,Math.max(vk,vj)/5)<JQ&&!ledge())return 44;
+  let t=3+(k>.72?1:k<.22?-1:0)+(Y>4?1:0)+(Y<-4?-1:0)+((X+Z*.7)*PC_[l5]+Y*PS_[l5]>(k-.5)*5?0:-1);if(ed<2.4)t+=Y>0?1:-1;if(ed>5&&Y>0&&hs(x>>2,y>>1,z>>2)>.93)t--;if(y<4)t--;return 36+clamp(t,1,7);}
+/* two stones one behind the other: seen from the front their joint is a whole ledge, so nothing glows there */
+const ledge=()=>{const X=PP_[vj]-PP_[vk],Y=PP_[vj+1]-PP_[vk+1],Z=PP_[vj+2]-PP_[vk+2];return Z*Z>.42*(X*X+Y*Y+Z*Z);};
+const joint=(x,y,z,ed)=>{const h=hs(Math.min(vk,vj)/5,88,Math.max(vk,vj)/5);if(h>JQ||ledge())return 36;if(JM===2)return ed<.55?45:44;const q=hs(x>>1,y>>1,z>>1)*.7+h/JQ*.3;return JM===1?(y>30||q<.34?36:q<.6?44:q<.86?45:46):q<.66?36:q<.78?44:q<.93?45:46;};
 /* the sides of a high stone that stick up above the one next to it */
-function sides(){const B=6;for(let z=Math.max(1,bz0);z<Math.min(LH-1,bz1);z++)for(let x=Math.max(1,bx0);x<Math.min(LW-1,bx1);x++){const i=z*LW+x,t=TOP[i];if(!t||DS[i]<11)continue;const m=Math.min(TOP[i-1],TOP[i+1],TOP[i+LW],TOP[i-LW]);for(let y=Math.max(0,m);y<t-1;y++){vor(x,y,z);V[vi(x,16+y,z)]=B+(DS[i]>24?10:Math.max(36,stone(x,y,z,v1-v0,0)-2))|MIn<<8;}}}
+function sidesRow(z){const B=6;for(let x=Math.max(1,bx0);x<Math.min(LW-1,bx1);x++){const i=z*LW+x,t=TOP[i];if(!t||DS[i]<11)continue;const m=Math.min(TOP[i-1],TOP[i+1],TOP[i+LW],TOP[i-LW]);for(let y=Math.max(0,m);y<t-1;y++){vor(x,y,z);V[vi(x,16+y,z)]=B+(DS[i]>24?10:(c=>c>43?36:Math.max(36,c-2))(stone(x,y,z,v1-v0,0)))|MIn<<8;}}}
 
 /* ---------- the things in it ---------- */
-/* a rock to break. st: how hurt it is, 0 to 2 */
-function rock(r){const L4=6,v=(r.a||0)&3,gem='eud'.includes(r.k),p=r.k!=='s',R=(p?[[13.4,19,12.4],[14.4,15.5,12.8],[12.6,20.5,12],[13.8,17,13]]:[[11.4,15,10.6],[13,14,10.8],[10.4,17,10],[11.8,14.5,11.4]])[v],rich=r.k==='r'?.22:0,L=[[0,R[1]*.8,-1]];
+/* a rock to break. st: how hurt it is, 0 to 2. There are only a few that look different, so a whole one is kept (ROCKS): where each of its cubes is, and what it is */
+const ROCKS=new Map(),RA=new Float64Array(11),RQ=new Uint16Array(31*32*32),RV=new Uint16Array(31*32*32);
+function rock(r){const st=r.st>0?r.st:0,key=r.k+((r.a||0)&3)+'.'+st+'.'+(st?r.gx:0);let R=ROCKS.get(key);if(!R){R=carve(r,st);if(ROCKS.size>40)ROCKS.delete(ROCKS.keys().next().value);}else ROCKS.delete(key);ROCKS.set(key,R);
+  const[Q,C]=R,x0=r.gx*32,z0=r.gy*32+1,all=x0>=bx0&&x0+32<=bx1&&z0>=bz0&&z0+32<=bz1;for(let i=0;i<Q.length;i++){const q=Q[i],x=x0+(q&31),z=z0+(q>>5&31);if(all||x>=bx0&&x<bx1&&z>=bz0&&z<bz1)V[vi(x,16+(q>>10),z)]=C[i];}}
+function carve(r,st){const L4=6,v=(r.a||0)&3,gem='eud'.includes(r.k),p=r.k!=='s',R=(p?[[13.4,19,12.4],[14.4,15.5,12.8],[12.6,20.5,12],[13.8,17,13]]:[[11.4,15,10.6],[13,14,10.8],[10.4,17,10],[11.8,14.5,11.4]])[v],rich=r.k==='r'?.22:0,L=[[0,R[1]*.8,-1]];
   for(let i=0;i<6;i++){const a=i*1.047+v*.6+hs(i,v,31)*.6;L.push([Math.cos(a)*R[0]*.74,R[1]*(.3+hs(i,v,32)*.3),Math.sin(a)*R[2]*.74]);}for(let i=0;i<4;i++){const a=i*1.571+v*.9+.5;L.push([Math.cos(a)*R[0]*.8,R[1]*.02,Math.sin(a)*R[2]*.8]);}
-  at_(r.gx*32+15.5,16,r.gy*32+16.5,()=>{for(let y=0;y<31;y++)for(let Z=-15.5;Z<16;Z++)for(let X=-15.5;X<16;X++){const e=(Math.abs(X/R[0])**3+Math.abs(Z/R[2])**3+Math.abs(y/R[1])**3.6)**.32;if(e>1.1)continue;
-      let a=99,b=99,i=0,k=0;L.forEach((l,q)=>{const d=Math.hypot(X-l[0],(y-l[1])*1.05,Z-l[2]);if(d<a){b=a;k=i;a=d;i=q;}else if(d<b){b=d;k=q;}});const s=b-a,vein=p&&(v!==1&&i&&k&&i<7&&k<7&&hs(i+k,v,36)>.35-rich||hs(Math.min(i,k)+v*13,Math.max(i,k),33)>(v===1?.62:.48)-rich);
-      if(r.st>0&&hs(i,v+r.gx,41)<(r.st>1?.42:.2)&&y>R[1]*.42)continue;/* bits of it are gone */
-      const dp=vein?0:Math.max(0,1.6-s)*(.045+r.st*.03);if(e+dp-Math.min(s,5)*.034+(hs(i,v,37)-.5)*.13>.86)continue;
-      const t=y/R[1]-X/R[0]*.3-Z/R[2]*.06+(hs(i,v,35)-.5)*.16;
-      if(vein&&y>0&&s<2.5+rich*4){put(X,y,Z,K(gem?r.k:'gold',t>.74?2:t>.1?1:0),MIo);continue;}if(vein&&s<3.7+rich*4){put(X,y,Z,L4+(gem?4:5),MIr);continue;}
-      put(X,y,Z,L4+(y===0?4:s<.8+r.st*.7?(t<.8?4:3):t>.86?0:t>.42?1:t>.02?2:3),MIr);}});}
+  const n=L.length,gone=L.map((_,i)=>st>0&&hs(i,v+r.gx,41)<(st>1?.42:.2)),lift=L.map((_,i)=>(hs(i,v,37)-.5)*.13),tone=L.map((_,i)=>(hs(i,v,35)-.5)*.16),vn=[];for(let i=0;i<n;i++)for(let k=0;k<n;k++)vn.push(p&&(v!==1&&i&&k&&i<7&&k<7&&hs(i+k,v,36)>.35-rich||hs(Math.min(i,k)+v*13,Math.max(i,k),33)>(v===1?.62:.48)-rich));
+  const gold=[0,1,2].map(i=>K(gem?r.k:'gold',i)|MIo<<8);let m=0;for(let y=0;y<31;y++){const ey=Math.abs(y/R[1])**3.6;for(let zi=0;zi<32;zi++){const Z=zi-15.5,ez=Math.abs(Z/R[2])**3;for(let q=0;q<n;q++){const Y=(y-L[q][1])*1.05,D=Z-L[q][2];RA[q]=Y*Y+D*D;}
+    for(let xi=0;xi<32;xi++){const X=xi-15.5,sum=Math.abs(X/R[0])**3+ez+ey;if(sum>1.36)continue;const e=sum**.32;if(e>1.1)continue;let a=1e9,b=1e9,i=0,k=0;for(let q=0;q<n;q++){const D=X-L[q][0],d=RA[q]+D*D;if(d<a){b=a;k=i;a=d;i=q;}else if(d<b){b=d;k=q;}}const s=Math.sqrt(b)-Math.sqrt(a),vein=vn[i*n+k];
+      if(gone[i]&&y>R[1]*.42)continue;/* bits of it are gone */
+      const dp=vein?0:Math.max(0,1.6-s)*(.045+r.st*.03);if(e+dp-Math.min(s,5)*.034+lift[i]>.86)continue;const t=y/R[1]-X/R[0]*.3-Z/R[2]*.06+tone[i];let c;
+      if(vein&&y>0&&s<2.5+rich*4)c=gold[t>.74?2:t>.1?1:0];else if(vein&&s<3.7+rich*4)c=L4+(gem?4:5)|MIr<<8;else c=L4+(y===0?4:s<.8+r.st*.7?(t<.8?4:3):t>.86?0:t>.42?1:t>.02?2:3)|MIr<<8;
+      RQ[m]=xi|zi<<5|y<<10;RV[m++]=c;}}}
+  return[RQ.slice(0,m),RV.slice(0,m)];}
 /* his cave's own lamp, on a post by the wall */
-function lantern(x,y,z){at_(x,y,z,()=>{for(let i=-3;i<4;i++)for(let j=-3;j<4;j++)for(let b=0;b<9;b++){const e=Math.max(Math.abs(i),Math.abs(j)),c=(b===0||b===7)&&e<3?K('iron',0):b>0&&b<7&&e<2?K('fl0',1):b>0&&b<7&&Math.abs(i)===2&&Math.abs(j)===2?K('iron',0):b===8&&e<1?K('iron',1):0;if(c)put(i,b,j,c,MIo);}});}
+function lantern(x,y,z){at_(x,y,z,()=>{for(let i=-3;i<4;i++)for(let j=-3;j<4;j++)for(let b=0;b<9;b++){const e=Math.max(Math.abs(i),Math.abs(j)),c=(b===0||b===7)&&e<3?K('iron',0):b>0&&b<7&&e<2?K('fl0',b===1||b===6?0:b>2&&b<5?2:1):b>0&&b<7&&Math.abs(i)===2&&Math.abs(j)===2?K('iron',0):b===8&&e<1?K('iron',1):0;if(c)put(i,b,j,c,MIo);}});}
 const post=(x,z)=>{at_(x,16,z,()=>{for(let a=-2;a<3;a++)for(let b=-2;b<3;b++)for(let y=0;y<(Math.max(Math.abs(a),Math.abs(b))<2?24:2);y++)put(a,y,b,K('w3',(a+3)%6),MIo);});lantern(x,40,z);};
 function lamp(i){const gx=i%MI.w,gy=i/MI.w|0,x=gx*32+16;let z=gy*32+44;while(z>gy*32+20&&FL[(z-1)*LW+x])z--;post(x,z+3);}
 /* dk(y) = how far into the dark it is there, 0 (plain) to 7 (black) */
@@ -97,13 +121,46 @@ function lift(){const[gx,gy]=MI.S.lift,x=gx*32+16,z=gy*32+30;at_(x,16,z,()=>{for
 /* the way out at the bottom of level 1: the timber mouth, the day behind it */
 function mouth(){const S=MI.S,x=S.entry[0]*32+16,red=S.den;at_(x,0,512,()=>{for(let X=-15;X<16;X++)for(let d=-34;d<64;d++){const k=(d+34)/98,z=512+d;if(z<LH&&FL[z*LW+x+X]&&red){if(BAY[(X+16&3)+4*(d+36&3)]+.47<k*k*.7)put(X,15,d,K('lava',1),MIo);}else if(z<LH&&FL[z*LW+x+X]){/* the light of outside on the floor: plain grey, no colour of its own, so it is right by day and by night. It fades in, softer at the sides */
       const w=1-(X/19)**2*.7,l=clamp((k-.12)*1.12,0,1)**1.5*w*7*clamp((63-d)/20,0,1)+BAY[(X+16&3)+4*(d+36&3)]*.9-.2;if(l>=0)put(X,15,d,K('day',Math.min(6,l|0)),MIo);}}});if(!red)frame(x,514,20,36,0);}
-function lava(){const S=MI.S,L=S.lava,on=(x,z)=>x>=0&&z>=0&&L.has(cellOf(x,z));for(const i of L){const gx=i%MI.w,gy=i/MI.w|0;if(!touch(gx*32+16,gy*32+16,18))continue;const w=L.has(i-1),e=L.has(i+1),n=L.has(i-MI.w),s=L.has(i+MI.w);for(let Z=0;Z<32;Z++)for(let X=0;X<32;X++){const x=gx*32+X,z=gy*32+Z,dx=Math.min(w?9:X,e?9:31-X),dz=Math.min(n?9:Z,s?9:31-Z),wb=nz(x,z,9,95)*4,d=Math.min(dx,dz,dx<6&&dz<6?6-Math.hypot(6-dx,6-dz):9)-wb+.6;if(d<0)continue;
+/* THE SHORE OF THE LAVA (23 Dec 2026: "a rectangle with hard straight edges"): how far inside a pool a spot is, below 0 on the ground. It wanders in and out, its corners are round, and where there is rock there is no shore: it laps
+   at the stones, however they stand. mine.js asks the very same thing before it burns you (HERE_.burn), so what burns is what you see */
+const shore=(x,z)=>{const S=MI.S,L=S.lava,W_=MI.w;if(x<0||z<0||x>=LW||z>=LH)return-9;let i=cellOf(x,z),X=x&31,Z=z&31;
+  if(!L.has(i)){/* the foot of a wall is never straight: the bit of ground in the wall's own square belongs to the square in front of it */if(!S.cell[i])return-9;let b=11,k=0;if(X<b&&!S.cell[i-1]){b=X;k=-1;}if(31-X<b&&!S.cell[i+1]){b=31-X;k=1;}if(Z<b&&!S.cell[i-W_]){b=Z;k=-W_;}if(31-Z<b&&!S.cell[i+W_]){b=31-Z;k=W_;}i+=k;if(!k||!L.has(i))return-9;if(k===-1)X=31;else if(k===1)X=0;else if(k<0)Z=31;else Z=0;}
+  const on=k=>L.has(k)||!!S.cell[k],w=on(i-1),e=on(i+1),n=on(i-W_),s=on(i+W_),A=31-X,C=31-Z;let d=Math.min(w?16:X,e?16:A,n?16:Z,s?16:C);const cor=(p,q,a,b,k)=>{if(!p&&!q){if(a<15&&b<15)d=Math.min(d,15-Math.hypot(15-a,15-b));}else if(p&&q&&!on(k))d=Math.min(d,Math.hypot(a,b));};cor(w,n,X,Z,i-1-W_);cor(e,n,A,Z,i+1-W_);cor(w,s,X,C,i-1+W_);cor(e,s,A,C,i+1+W_);
+  return d-nz(x,z,13,95)*10-nz(x,z,6,96)*3.4+4;};HERE_.burn=(x,z)=>MI.S&&MI.S.lava?shore(Math.round(x),Math.round(z)):-9;
+function*lava(){const S=MI.S,L=S.lava,Q=new Set(L);for(const i of L)for(const k of[i-1,i+1,i-MI.w,i+MI.w])if(S.cell[k])Q.add(k);for(const i of Q){const gx=i%MI.w,gy=i/MI.w|0;if(!touch(gx*32+16,gy*32+16,18))continue;yield;for(let Z=0;Z<32;Z++)for(let X=0;X<32;X++){const x=gx*32+X,z=gy*32+Z;if(!FL[z*LW+x])continue;const d=shore(x,z);if(d<0){if(d>-1.7)put(x,15,z,B_+13,MIn);continue;}
       const u=Math.sin(x*.42+nz(x,z,9,96)*5)+Math.sin(z*.5+nz(x,z,11,97)*5);for(let y=13;y<17;y++)put(x,y,z,0);put(x,12,z,K('lava',1),MIo);if(d<1.1)put(x,13,z,K('lava',0),MIo);else put(x,13,z,K('lava',d<2.2?1:u>1.15?5:u>.55?4:u<-1.1?1:u<-.4?2:3),MIo);}}}
+/* LEVELS 13 TO 20 (minedeep.js does what moves). A pit: a sheer drop, its stone sides going black */
+function*pits(){const S=MI.S,P_=S.pits,on=(x,z)=>x>=0&&z>=0&&P_.has(cellOf(x,z));for(const i of P_){const gx=i%MI.w,gy=i/MI.w|0;if(!touch(gx*32+16,gy*32+16,18))continue;yield;const w=P_.has(i-1),e=P_.has(i+1),n=P_.has(i-MI.w),s=P_.has(i+MI.w);for(let Z=0;Z<32;Z++)for(let X=0;X<32;X++){const x=gx*32+X,z=gy*32+Z,dx=Math.min(w?9:X,e?9:31-X),dz=Math.min(n?9:Z,s?9:31-Z);
+    let d=Math.min(dx,dz,dx<6&&dz<6?6-Math.hypot(6-dx,6-dz):9);/* the corner where two arms of it meet */if(w&&n&&!P_.has(i-1-MI.w))d=Math.min(d,Math.hypot(X,Z));if(e&&n&&!P_.has(i+1-MI.w))d=Math.min(d,Math.hypot(31-X,Z));if(w&&s&&!P_.has(i-1+MI.w))d=Math.min(d,Math.hypot(X,31-Z));if(e&&s&&!P_.has(i+1+MI.w))d=Math.min(d,Math.hypot(31-X,31-Z));
+    d-=nz(x,z,8,95)*3.4-.4;if(d<0||!FL[z*LW+x])continue;for(let y=0;y<17;y++)put(x,y,z,0);if(d<2.2)for(let y=0;y<16;y++){const q=inky(x+z,y,(15-y)*.5+.2),k=hs((x+z)>>3,y>>2,31);put(x,y,z,y>14?B_+13:q>6?MI.C.dark:MI.C.pit+q*3+(k*3|0),y>14?MIn:MIo);}else put(x,0,z,MI.C.dark,MIo);}}}
+const B_=6;
+/* a cutting in the rock at each end of a cart run: a dark floor that goes black, stone sides, two beams across */
+function cutting(gx,gy,dx,dz){const cx=gx*32+16-dx*16,cz=gy*32+16-dz*16;if(!touch(cx+dx*16,cz+dz*16,34))return;const P=(u,v,y,c,n)=>{const x=dx?cx+dx*u-(dx<0?1:0):cx+v,z=dz?cz+dz*u-(dz<0?1:0):cz+v;put(x,y,z,c,n);};
+  for(let u=-5;u<33;u++)for(let v=-15;v<16;v++){const a=Math.abs(v),e=a>13;if(u<0&&e)continue;const x=dx?cx+dx*u-(dx<0?1:0):cx+v,z=dz?cz+dz*u-(dz<0?1:0):cz+v,top=TOP[clamp(z,0,LH-1)*LW+clamp(x,0,LW-1)]||0;if(e){for(let y=0;y<Math.max(12,top);y++){const s=inky(x+z,y,u*.24);if(u>1&&(a===14))P(u,v,16+y,s>6?MI.C.dark:MI.C.pit+s*3+(hs((x+z)>>3,y>>2,8)*3|0),MIo);}continue;}
+    for(let y=0;y<48;y++)P(u,v,16+y,0);const k=clamp(Math.floor(u*.24+BAY[(x&3)+4*(z&3)]+.5),0,7);P(u,v,15,k>6?MI.C.dark:MI.C.pit+k*3+(hs(x>>1,7,z>>1)*3|0),MIo);if(u>29)for(let y=0;y<Math.max(14,top);y++)P(u,v,16+y,MI.C.dark,MIo);}
+  for(const u of[3,17])for(let v=-17;v<18;v++)for(let y=0;y<30;y++)for(let q=0;q<4;q++){const a=Math.abs(v);if(a<14&&y<25)continue;const g=a<14?(v+60)%17===0?6:1+((y+q)%4):y%13===6?6:1+(a+q)%4;P(u+q,v,16+y,K('w3',g),MIo);}}
+/* the grates the steam comes out of */
+function grate(i){const x=i%MI.w*32+16,z=(i/MI.w|0)*32+16;for(let X=-12;X<12;X++)for(let Z=-12;Z<12;Z++){const a=Math.max(Math.abs(X+.5),Math.abs(Z+.5));if(Math.abs(X+.5)+Math.abs(Z+.5)>21)continue;if(a>9.6){put(x+X,15,z+Z,K('iron',Z<0||X<0?2:1),MIo);if(a<10.6)put(x+X,16,z+Z,K('iron',Math.abs(X*Z)>90?3:2),MIo);}else if((X+60)%4<2){for(let y=11;y<16;y++)put(x+X,y,z+Z,0);put(x+X,10,z+Z,MI.C.dark,MIo);}else put(x+X,15,z+Z,K('iron',(X+60)%4===2?3:1),MIo);}}
+/* a boardwalk: planks lying on two beams */
+function planks(i){const S=MI.S,gx=i%MI.w*32,gy=(i/MI.w|0)*32,on=k=>S.plank.includes(k),w=on(i-1),e=on(i+1),n=on(i-MI.w),s=on(i+MI.w);for(let Z=0;Z<32;Z++)for(let X=0;X<32;X++){const x=gx+X,z=gy+Z,b=x>>3,j=x&7;if(!FL[z*LW+x]||j===7||!n&&Z<2+hs(b,1,3)*4||!s&&Z>29-hs(b,2,3)*4||!w&&X<2||!e&&X>29)continue;const t=hs(b,3,gy>>5)*3|0,g=hs(b*7+j,4,z>>3)>.82?-1:0;put(x,16,z,K('w3',Math.max(0,1+t+g+(j===0?-1:0))),MIo);if((z&31)===5||(z&31)===26)if(j===3)put(x,17,z,K('iron',2),MIo);}}
+/* where a crawler sleeps: old web, bones */
+function lair(i){const x=i%MI.w*32+16,z=(i/MI.w|0)*32+16;for(let k=0;k<11;k++){const a=k*.571+hs(i,k,1)*.3,r=11+hs(i,k,2)*4;for(let q=2;q<r;q+=.6)put(x+Math.cos(a)*q,16,z+Math.sin(a)*q*.94,K('web',0),MIo);}for(const r of[5,8.5,12])for(let a=0;a<6.28;a+=.05){const q=r-Math.abs(Math.sin(a*5.5))*1.4;put(x+Math.cos(a)*q,16,z+Math.sin(a)*q*.94,K('web',0),MIo);}
+  for(let k=0;k<3;k++){const a=hs(i,k,5)*6.28,X=x+Math.cos(a)*11,Z=z+Math.sin(a)*10,b=hs(i,k,6)*3;for(let q=-4;q<5;q++)for(let y=0;y<(Math.abs(q)>3?3:2);y++)put(X+Math.cos(b)*q,16+y,Z+Math.sin(b)*q,K('bone',y?2:1),MIo);}}
 function spike(x,z,h,r,hi){at_(x,16,z,()=>{for(let y=0;y<h;y++){const q=r*(1-y/h)+.35;for(let X=-6;X<7;X++)for(let Z=-6;Z<7;Z++)if(Math.hypot(X,Z)<=q)put(X,y,Z,y>h-3?K('bone',2):6+(X<0?0:X>0?2:1),y>h-3?MIo:MIr);}});}
 function spikes(i,v){const x=i%MI.w*32,z=(i/MI.w|0)*32;[[[7,8,14,4],[24,9,12,4],[15,20,21,5.4]],[[24,8,15,4.2],[8,11,12,3.8],[17,21,20,5.4]],[[7,9,15,4.2],[25,11,11,3.6],[17,21,21,5.4]]][v|0].forEach(q=>spike(x+q[0],z+q[1],q[2],q[3]));}
 function pops(i){const x=i%MI.w*32+8,z=(i/MI.w|0)*32+8;for(const a of[3,8,13])for(let X=-2;X<3;X++)for(let Z=-2;Z<3;Z++){const e=Math.max(Math.abs(X),Math.abs(Z));if(e===2&&Math.abs(X)===Math.abs(Z))continue;if(e<2){for(let y=9;y<17;y++)put(x+a+X-.5,y,z+10+Z,0);put(x+a+X-.5,9,z+10+Z,MI.C.dark,MIo);}else put(x+a+X-.5,15,z+10+Z,K('iron',Z<0?1:3),MIo);}}
 function shroom(x,z,t){for(const[a,b,h,r]of[[0,0,7,3.4],[5,2,4,2.4],[-4,3,5,2.2]])at_(x+a,16,z+b,()=>{for(let y=0;y<h;y++)put(0,y,0,K('bone',2),MIo);for(let y=0;y<4;y++)for(let X=-4;X<5;X++)for(let Z=-4;Z<5;Z++)if(Math.hypot(X,Z,y*1.5)<=r)put(X,h+y,Z,K('sh'+t,y===0?0:hs(X+9,y,Z)>.8?2:1),MIo);});}
-function crack(){const C=MI.S.crack,x=C.gx*32+16;let z=C.gy*32+44;while(z>C.gy*32+20&&FL[(z-1)*LW+x])z--;if(C.open){for(let y=0;y<34;y++){const w=y>24?11-(y-24)*.9:11;for(let X=-13;X<14;X++)for(let d=-24;d<6;d++){if(Math.abs(X)>w+hs(X,y>>1,5)*1.6)continue;put(x+X,16+y,z+d,d<-21?(y<12?K('crack',0):MI.C.dark):0,MIo);}}for(let X=-11;X<12;X++)for(let d=-21;d<1;d++)put(x+X,15,z+d,MI.C.dark+1,MIo);return;}
+/* THE WAY TO PIP, BROKEN OPEN (23 Dec 2026: it had a flat bright blue board at its back). A ragged hole in the rock: its sides and its back are the level's own stones, and through a black split at the back comes a soft blue light that
+   dies away along them. GL: the level's stone with that light on it, five steps from dark to lit, eight tones each (paint) */
+const GL=162,glow=(q,x,y)=>clamp(Math.floor((1-q)*5+BAY[(x&3)+4*(y&3)]),0,4),lit3=(x,y,z,q)=>{vor(x,y,z);const s=stone(x,y,z,v1-v0,0);return GL+glow(q,x+z,y)*8+(s>43?0:s-36);};
+function hole(x,z){const mid=y=>(nz(y,3,7,61)-.5)*7,half=y=>(y>21?11.4-(y-21)*.7:11.4)+(nz(y,8,4,62)-.5)*3.4,split=y=>y>31?-1:(y<16?6.4:6.4-(y-16)*.42)+(hs(y>>1,9,4)-.5)*2,ox=y=>mid(y)*.35;
+  for(let y=0;y<37;y++){const h=half(y),s=split(y),sx=mid(y*1.7+20)*.7;for(let X=-17;X<18;X++){const a=Math.abs(X-ox(y))-h;if(a>3)continue;const e=Math.abs(X-sx)-s;for(let d=-24;d<6;d++){const D=-d;
+      if(a<0&&D<19){put(x+X,16+y,z+d,0);continue;}
+      if(a<0){/* the back of it */vor(x+X,y,z+d);if(e<0||D===19&&v1-v0<1.4){put(x+X,16+y,z+d,D>22?MI.C.dark:0,MIo);continue;}put(x+X,16+y,z+d,lit3(x+X,y,z+d,Math.min(1,.05+e/5.5+(y>22?(y-22)*.06:0))),MIo);}
+      else if(d<0&&got(x+X,16+y,z+d)||d<-3)/* its sides: black at the mouth, lit where the light comes in */put(x+X,16+y,z+d,D<4&&a>1.4?got(x+X,16+y,z+d)&255:lit3(x+X,y,z+d,Math.min(1,.1+(20-D)*.075+(y>20?(y-20)*.05:0))),D<4&&a>1.4?got(x+X,16+y,z+d)>>8:MIo);}}}
+  const sx=mid(20)*.7;for(let X=-14;X<15;X++)for(let d=-20;d<3;d++){if(Math.abs(X-ox(0))>=half(0)||d>-1&&FL[(z+d)*LW+x+X])continue;/* its ground: the cave's own, darker, with the light lying on it like a fan */
+    const g=glow(clamp(.2+Math.hypot((X-sx)*.95,d+21)*.062+(nz(x+X,z+d,5,63)-.5)*.3,0,1),x+X,z+d);put(x+X,15,z+d,g?GL+g*8+clamp(1+(hs((x+X)>>2,7,(z+d)>>2)*4|0),1,5):18+floor0(x+X,z+d)+4*clamp(Math.round(3.4-d*.12+(hs(x+X,84,z+d)-.5)*.7),0,5),g?MIo:MIn);}}
+function crack(){const C=MI.S.crack,x=C.gx*32+16;let z=C.gy*32+44;while(z>C.gy*32+20&&FL[(z-1)*LW+x])z--;if(C.open){hole(x,z);return;}
   let X=0;for(let y=2;y<34;y++){if(y%3===0)X+=hs(y,7,1)>.5?1:-1;X=clamp(X,-4,4);for(let d=3;d>-7;d--)for(const a of[0,1,...(y%7===3?[2,3,4]:y%9===5?[-1,-2,-3]:[])])if(got(x+X+a,16+y,z+d))put(x+X+a,16+y,z+d,K('crack',a>1||a<0?0:y%5<2?2:1),MIo);}}
 function slab(q){const x=q[0]*32+15.5,z=q[1]*32+16;at_(x,0,z,()=>{for(let X=-12;X<13;X++)for(let Z=-11;Z<12;Z++){if(Math.abs(X)+Math.abs(Z)>17)continue;for(let y=12;y<(q[2]?16:14);y++)put(X,y,Z,q[2]?6+(y===15?(hs(X>>1,4,Z>>1)>.7?1:0):3):y<13?K('lava',0):K('lava',1),q[2]?MIr:MIo);}});}
 /* Pip's den: the bent bars, the crystals, his nest, the little pool */
@@ -113,7 +170,7 @@ function den(){const D=MI.S.den,[cx,cy]=D.cage,x=cx*32-2,z=cy*32+16;if(touch(x+5
   const ux=D.pool[0]*2,uz=D.pool[1]*2;if(touch(ux,uz,20))for(let X=-17;X<18;X++)for(let Z=-9;Z<10;Z++){const d=Math.hypot(X/16.6,Z/8.4);if(d>1)continue;put(ux+X,15,uz+Z,0);put(ux+X,14,uz+Z,K('water',d>.88?0:hs(X>>2,6,Z>>1)>.86?2:1),MIo);}}
 
 /* the rails: from the lift, by the widest way, to the far end of the level. The game only knows floor, so nothing is in the way */
-MI.rail=[];MI.end=null;MI.more=[];function layRail(){const S=MI.S,R=MI.rail=[];MI.end=null;if(S.den||!S.lift)return;const n=MI.w*MI.h,bad=new Set([...S.lava,...S.spikes.map(q=>q[0]),...S.pops,...S.rocks.map(r=>r.gx+MI.w*r.gy)]);if(S.shaft)bad.add(S.shaft[0]+MI.w*S.shaft[1]);const s=S.lift[0]+MI.w*(S.lift[1]+1);
+MI.rail=[];MI.end=null;MI.more=[];function layRail(){const S=MI.S,R=MI.rail=[];MI.end=null;if(S.den||!S.lift)return;if(S.lanes.length){for(const q of S.lanes){const dx=Math.sign(q.b[0]-q.a[0]),dz=Math.sign(q.b[1]-q.a[1]),L=(Math.abs(q.b[0]-q.a[0])+Math.abs(q.b[1]-q.a[1]))*32+16;for(let l=0;l<L;l+=.5)R.push([q.a[0]*32+16+dx*(l-8),q.a[1]*32+16+dz*(l-8),dx,dz,l,1]);}return;}const n=MI.w*MI.h,bad=new Set([...S.lava,...S.pits,...S.plank,...S.grates,...S.nests,...S.spikes.map(q=>q[0]),...S.pops,...S.rocks.map(r=>r.gx+MI.w*r.gy)]);if(S.shaft)bad.add(S.shaft[0]+MI.w*S.shaft[1]);const s=S.lift[0]+MI.w*(S.lift[1]+1);
   const ok=i=>i>=0&&i<n&&!S.cell[i]&&!bad.has(i),D=new Float32Array(n).fill(1e9),F=new Int32Array(n).fill(-1),N=[1,-1,MI.w,-MI.w],Q=[s];if(!ok(s))return;D[s]=0;while(Q.length){let b=0;for(let j=1;j<Q.length;j++)if(D[Q[j]]<D[Q[b]])b=j;const i=Q.splice(b,1)[0];for(const d of N){const k=i+d;if(!ok(k))continue;let w=1;for(const e of[...N,MI.w+1,MI.w-1,1-MI.w,-1-MI.w])if(S.cell[k+e])w+=.45;if(F[i]>=0&&i-F[i]!==d)w+=.7;if(D[i]+w<D[k]){D[k]=D[i]+w;F[k]=i;if(!Q.includes(k))Q.push(k);}}}
   /* it ends in the back wall, in an old drift with the cart standing in it */
   const drift=i=>{const w=MI.w;for(const k of[i-w,i-2*w])for(const e of[-1,0,1])if(!S.cell[k+e]||S.vein.has(k+e))return false;return i>3*w&&!S.lamps.includes(i-w)&&!(S.crack&&S.crack.i===i-w)&&!(S.up&&i%w===S.entry[0]);};
@@ -121,7 +178,7 @@ MI.rail=[];MI.end=null;MI.more=[];function layRail(){const S=MI.S,R=MI.rail=[];M
   if(drift(e)&&P.length>3){MI.end=e;const q=P[P.length-1];P.push([q[0],q[1]-26],[q[0],q[1]-46]);}
   for(let t=0;t<3;t++){const O=[P[0]];for(let i=0;i<P.length-1;i++){const[a,b_]=[P[i],P[i+1]];O.push([a[0]*.75+b_[0]*.25,a[1]*.75+b_[1]*.25],[a[0]*.25+b_[0]*.75,a[1]*.25+b_[1]*.75]);}O.push(P[P.length-1]);P=O;}
   let l=0;for(let i=0;i<P.length-1;i++){const[a,b_]=[P[i],P[i+1]],L=Math.hypot(b_[0]-a[0],b_[1]-a[1]);if(!L)continue;const tx=(b_[0]-a[0])/L,tz=(b_[1]-a[1])/L;for(let q=l?1-l%1:0;q<L;q+=.5)R.push([a[0]+tx*q,a[1]+tz*q,tx,tz,l+q]);l+=L;}}
-function rails(){for(const[x,z,tx,tz,l]of MI.rail){if(!touch(x,z,13))continue;const n=l/8|0,k=l%8|0,in_=MI.end!=null&&z<(MI.end/MI.w|0)*32+4&&Math.abs(x-MI.end%MI.w*32-16)<3;for(let o=-10.5;o<=10.5;o+=.5){const X=Math.floor(x+tz*o),Z=Math.floor(z-tx*o),a=Math.abs(o);if(X<0||Z<0||X>=LW||Z>=LH||!FL[Z*LW+X]&&!in_)continue;const rl=a>=5&&a<7;if(k<5&&a<=10-(hs(n,o>0?1:0,4)>.6?1:0)&&!rl)put(X,16,Z,K('tie',k===4?4:((hs(n,1,1)*4|0)+(hs(n,o>>1,k)>.8?1:0))%4),MIo);if(rl){put(X,16,Z,K('mesh',0),MIo);put(X,17,Z,K('rail',a<6?0:1),MIo);}}}}
+function*rails(){let c=0;for(const[x,z,tx,tz,l,run]of MI.rail){if(!touch(x,z,13))continue;if(++c%24===0)yield;const n=l/8|0,k=l%8|0,in_=run||MI.end!=null&&z<(MI.end/MI.w|0)*32+4&&Math.abs(x-MI.end%MI.w*32-16)<3;for(let o=-10.5;o<=10.5;o+=.5){const X=Math.floor(x+tz*o),Z=Math.floor(z-tx*o),a=Math.abs(o);if(X<0||Z<0||X>=LW||Z>=LH||!FL[Z*LW+X]&&!in_)continue;const rl=a>=5&&a<7;if(k<5&&a<=10-(hs(n,o>0?1:0,4)>.6?1:0)&&!rl)put(X,16,Z,K('tie',k===4?4:((hs(n,1,1)*4|0)+(hs(n,o>>1,k)>.8?1:0))%4),MIo);if(rl){put(X,16,Z,K('mesh',0),MIo);put(X,17,Z,K('rail',a<6?0:1),MIo);}}}}
 
 /* the old drift: dark, darker the further in, and his cart full of rock and gold */
 function drift(){const x=MI.end%MI.w*32+16,z=(MI.end/MI.w|0)*32;if(!touch(x,z-14,36))return;at_(x,0,z,()=>{for(let X=-17;X<18;X++)for(let d=-38;d<8;d++){for(let y=16;y<54;y++){const e=Math.abs(X)>14||d<-36||y>16+37-Math.max(0,Math.abs(X)-8);if(!e)put(X,y,d,0);else if(d<0&&y<54)put(X,y,d,d>-6?14:d>-14?15:16,MIn);}if(Math.abs(X)<15)put(X,15,d,d>-8?21:d>-18?18:17,MIn);}});frame(x,z+3,20,37,0);}
@@ -131,37 +188,147 @@ function cart(){const x=MI.end%MI.w*32+16,z=(MI.end/MI.w|0)*32-3;if(!touch(x,z,2
     if(!c&&y>13){let bi=-1,m=9;G.forEach((g,n)=>{const d=Math.sqrt((u-g[0])**2+(v-g[1])**2+((y-g[2]+2)*1.1)**2)/g[3];if(d<m){m=d;bi=n;}});if(m<1&&a<hl-1&&b<hw-1){const t=(y-G[bi][2]+2)/G[bi][3]-u*.02;c=bi===1||bi===3||bi===5?[K('gold',t>.62?2:t>.05?1:0),MIo]:[6+(t>.62?0:t>.05?1:3),MIr];}}
     if(c)put(v,y,u,c[0],c[1]);}});}
 /* his cave has a lamp in every corner: posts along the walls where the game has none */
-function moreLamps(){const S=MI.S,w=MI.w,O=MI.more=[],L=[...S.lamps.map(i=>[i%w*32+16,(i/w|0)*32+40]),...(S.lift?[[S.lift[0]*32+16,S.lift[1]*32+40]]:[])];if(S.den)return;const no=new Set([...S.lava,...S.spikes.map(q=>q[0]),...S.pops,...S.rocks.map(r=>r.gx+w*r.gy)]);if(S.shaft)no.add(S.shaft[0]+w*S.shaft[1]);if(MI.end!=null)no.add(MI.end);if(S.up)no.add(S.entry[0]+w*S.entry[1]);
+function moreLamps(){const S=MI.S,w=MI.w,O=MI.more=[],L=[...S.lamps.map(i=>[i%w*32+16,(i/w|0)*32+40]),...(S.lift?[[S.lift[0]*32+16,S.lift[1]*32+40]]:[])];if(S.den)return;const no=new Set([...S.no,...S.pits,...S.plank,...S.lava,...S.spikes.map(q=>q[0]),...S.pops,...S.rocks.map(r=>r.gx+w*r.gy)]);if(S.shaft)no.add(S.shaft[0]+w*S.shaft[1]);if(MI.end!=null)no.add(MI.end);if(S.up)no.add(S.entry[0]+w*S.entry[1]);
   const wall=(x,y)=>S.cell[x+w*y]&&!(S.lift&&x===S.lift[0]&&y===S.lift[1]),C=[];for(let y=2;y<MI.h-2;y++)for(let x=1;x<w-1;x++){const i=x+w*y;if(S.cell[i]||no.has(i)||S.lift&&Math.abs(x-S.lift[0])<2&&y===S.lift[1]+1)continue;const o=hs(x,y,77);if(wall(x,y-1)&&!S.vein.has(i-w)&&!(S.crack&&S.crack.i===i-w))C.push([o,x,y,0]);if(wall(x-1,y)&&!S.vein.has(i-1))C.push([o+1,x,y,1]);if(wall(x+1,y)&&!S.vein.has(i+1))C.push([o+1,x,y,2]);if(wall(x,y+1))C.push([o+2,x,y,3]);}
   C.sort((p,q)=>p[0]-q[0]);const fl=(x,z)=>FL[z*LW+x];for(const[,gx,gy,k]of C){let x=gx*32+16,z=gy*32+16;if(L.some(q=>Math.hypot(q[0]-x,q[1]-z)<112))continue;if(k===0)while(z>gy*32&&fl(x,z-1))z--;if(k===1)while(x>gx*32&&fl(x-1,z))x--;if(k===2)while(x<gx*32+31&&fl(x+1,z))x++;if(k===3)while(z<gy*32+31&&fl(x,z+1))z++;x+=k===1?3:k===2?-3:0;z+=k===0?3:k===3?-3:0;
     if(MI.rail.some(q=>Math.abs(q[0]-x)<11&&Math.abs(q[1]-z)<11))continue;L.push([x,z]);O.push([x,z,gx+w*gy+[-w,-1,1,w][k]]);}}
 
+/* ---------- THE SMALL THINGS OF EACH THEME (23 Dec 2026) ----------
+   Chris: "i want there to be different theme every 2 levels that gets creepier and creepier". Two or three things of its own for every pair of levels. They hang on a wall, stand against its foot or lie flat, never on a square
+   that has something to do, so nothing is ever in the way. XT: [what, how many on the first and the second level of the pair, where: n the back wall, h high on the back wall (over spikes and pits too: nothing of it is on the ground), a any wall, c a corner, f the floor, how wide it is to each side] */
+const XT=[[['boards',3,2,'n',9],['root',6,6,'h',11],['moss',8,7,'a',9]],
+  [['web',8,9,'c',11],['tally',3,4,'h',12],['pool',5,5,'a',13]],
+  [['caps',7,7,'a',8],['pool',5,6,'a',13],['bones',0,3,'a',9]],
+  [['helmet',1,2,'a',8],['caps',7,7,'a',8],['bones',4,5,'a',9],['web',3,5,'c',11]],
+  [['claws',4,6,'h',10],['skull',3,4,'a',7],['bones',4,4,'a',9],['cinder',7,8,'f',9]],
+  [['hand',3,5,'h',10],['skulls',3,4,'a',11],['claws',3,4,'h',10],['cinder',8,9,'f',9]],
+  [['ribs',4,5,'h',13],['inwall',4,5,'h',12],['gnarl',6,8,'n',12],['bones',4,5,'a',9]],
+  [['cocoon',3,5,'h',8],['bigweb',5,6,'h',14],['eggs',5,7,'a',11],['web',5,7,'c',11]],
+  [['press',4,6,'h',11],['pods',7,8,'a',10],['vein',6,8,'a',8]],
+  [['face',6,9,'h',10],['chain',5,6,'h',9],['shackle',3,5,'a',8]]];
+MI.ex=[];MI.spots=[];MI.no=new Set();
+function layX(){const S=MI.S,w=MI.w,X=MI.ex=[];MI.spots=[];MI.no=new Set();if(S.den)return;
+  const no=MI.no=new Set([...S.no,...S.pits,...S.plank,...S.lava,...S.grates,...S.nests,...S.pops,...S.spikes.map(q=>q[0]),...S.slabs.map(q=>q[0]+w*q[1]),...S.rocks.map(r=>r.gx+w*r.gy)]);if(S.shaft)no.add(S.shaft[0]+w*S.shaft[1]);if(MI.end!=null)no.add(MI.end);no.add(S.entry[0]+w*S.entry[1]);if(S.lift)for(const d of[-1,0,1])no.add(S.lift[0]+d+w*(S.lift[1]+1));
+  const hard=new Set([...S.slabs.map(q=>q[0]+w*q[1]),...S.rocks.map(r=>r.gx+w*r.gy),S.entry[0]+w*S.entry[1]]);if(S.shaft)hard.add(S.shaft[0]+w*S.shaft[1]);if(MI.end!=null)hard.add(MI.end);if(S.lift)for(const d of[-1,0,1])hard.add(S.lift[0]+d+w*(S.lift[1]+1));for(const q of S.lanes)for(const e of[q.a,q.b])for(let y=-1;y<2;y++)for(let x=-1;x<2;x++)hard.add(e[0]+x+w*(e[1]+y));
+  const free=j=>S.cell[j]&&!S.vein.has(j)&&!(S.crack&&S.crack.i===j)&&!S.lamps.includes(j)&&!(S.lift&&j===S.lift[0]+w*S.lift[1]),C=[],F=[],fl=(x,z)=>FL[z*LW+x],lo=(MI.S.lv||1)&1;
+  for(let y=2;y<MI.h-1;y++)for(let x=1;x<w-1;x++){const i=x+w*y,soft=no.has(i);if(S.cell[i]||hard.has(i))continue;if(!soft)F.push([x,y,4]);for(let k=0;k<(soft?1:3);k++){const j=i+[-w,-1,1][k];if(free(j))C.push([x,y,k,j,k?0:S.cell[i-1]?1:S.cell[i+1]?-1:0,soft]);}}
+  const L=[...S.lamps.map(i=>[i%w*32+16,(i/w|0)*32+40,5]),...MI.more.map(q=>[q[0],q[1],5])],near=(x,z,r)=>L.some(q=>Math.abs(q[0]-x)<q[2]+r&&Math.abs(q[1]-z)<24),onRail=(x,z,r)=>MI.rail.some(q=>Math.abs(q[0]-x)<r&&Math.abs(q[1]-z)<r);
+  /* one of each in turn, so the first thing on the list never takes every wall there is */
+  const T=XT[TH].map(([what,n0,n1,at,r],t)=>({what,n:lo?n0:n1,at,r,i:0,P:(at==='f'?F:C.filter(c=>at==='h'?!c[2]:c[5]?false:at==='n'?!c[2]:at==='c'?c[4]:true)).map(c=>[hs(c[0]+t*31,c[1],140+c[2]),c]).sort((a,b)=>a[0]-b[0])}));
+  for(let more=true;more;){more=false;for(const q of T){if(q.n<=0)continue;const{what,at,r}=q;while(q.i<q.P.length){const[o,[gx,gy,k,j,cr]]=q.P[q.i++];let x=gx*32+16,z=gy*32+16;if(at!=='f'){if(k===0)while(z>gy*32-6&&fl(x,z-1))z--;if(k===1)while(x>gx*32-6&&fl(x-1,z))x--;if(k===2)while(x<gx*32+37&&fl(x+1,z))x++;if(k===1)x+=r>9?9:7;if(k===2)x-=r>9?9:7;if(k===0&&at==='a')z+=1;if(at==='c')while(fl(x-cr,z+2)&&Math.abs(x-gx*32-16)<22)x-=cr;}
+    if(near(x,z,at==='c'?4:r)||at!=='n'&&at!=='h'&&at!=='c'&&onRail(x,z+(k?0:6),r+11))continue;X.push([what,x,z,at==='f'?-1:j,Math.floor(o*9973),cr,k]);L.push([x,z,r]);q.n--;more=true;break;}}}}
+/* the skin of the wall there: the first stone you see, coming from the front */
+const skinAt=(x,y,z)=>{for(let d=5;d>-13;d--){const v=got(x,16+y,z+d);if(v)return v>>8===MIn?z+d:null;}return null;},mark=(x,y,z,c,n)=>{x=Math.round(x);y=Math.round(y);const q=skinAt(x,y,z);if(q!==null)put(x,16+y,q,c,n||MIn);},AC=i=>50+i,high=(x,z)=>{x=clamp(Math.round(x),2,LW-3);z=clamp(Math.round(z),2,LH-3);return DS[z*LW+x]?Math.round(topAt(x,z)):0;};
+/* something long and round along points [x, y, z]. c: its darkest of three tones */
+function tube(P,r0,r1,c,n){for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])||1,up=Math.abs(b[1]-a[1])>Math.hypot(b[0]-a[0],b[2]-a[2]);for(let t=0;t<L;t+=.7){const k=t/L,X=a[0]+(b[0]-a[0])*k,Y=a[1]+(b[1]-a[1])*k,Z=a[2]+(b[2]-a[2])*k,r=r0+(r1-r0)*(i+k)/(P.length-1),R=Math.ceil(r);
+  for(let q=-R;q<=R;q++)for(let e=-R;e<=R;e++)for(let d=-R;d<=R;d++){if(q*q+e*e+d*d>r*r+.35||Y+e<-1)continue;const s=(up?-q:e)/Math.max(1,r)+(hs((X+q)>>1,(Y+e)/3|0,(Z+d)>>1)-.5)*.7;put(X+q,16+Y+e,Z+d,c+(s>.4?2:s<-.3?0:1),n);}}}}
+const ball=(x,y,z,r,sy,f)=>{const R=Math.ceil(r);for(let e=-R;e<=R*sy+1;e++)for(let d=-R;d<=R;d++)for(let q=-R;q<=R;q++){const m=Math.hypot(q,e/sy,d)/r;if(m>1||y+e<0)continue;const c=f((e/sy*.9-q*.45+d*.35)/r+(hs(x+q>>1,y+e>>1,z+d>>1)-.5)*.35,q,e,d,m);if(c)put(x+q,16+y+e,z+d,c[0],c[1]);}};
+const bone=(x,y,z,a,l)=>{for(let q=-l;q<=l;q+=.7){const e=Math.abs(q)>l-1.4;for(let i=e?-1:0;i<=1;i++)for(let h=0;h<2;h++)put(x+Math.cos(a)*q-Math.sin(a)*i,16+y+h,z+Math.sin(a)*q*.9+Math.cos(a)*i,K('bone',h?(hs(q|0,i,l)>.8?1:2):e?1:0),MIo);}};
+/* a skull, looking a little to the side (f) */
+const skull=(x,y,z,f)=>{for(let e=0;e<8;e++)for(let q=-4;q<5;q++)for(let d=-4;d<5;d++){const top=e>2,m=top?Math.hypot(q/3.9,(e-4)/3.5,d/3.8):Math.max(Math.abs(q)/2.6,Math.abs(d-.8)/3);if(m>1)continue;const Q=q-f,face=d>(e>3?1:0),eye=face&&(Q===-2||Q===-1||Q===1||Q===2)&&(e===3||e===4),no=face&&Q===0&&e===2,tooth=face&&e===0&&(q&1);
+    put(x+q,16+y+e,z+d,eye||no?MI.C.dark:K('bone',tooth?0:e>5||q<-1&&e>2?2:q>2||e<2?0:1),MIo);}};
+/* carved out of the wall's own stone: H(u, v) says how far it stands out (null: nothing), hole(u, v) where it is black */
+const relief=(x,z,y0,U,V,H,hole,b)=>{const g=(u,v)=>{const h=H(u,v);return h===null?-.6:h;};for(let v=0;v<=V;v++)for(let u=-U;u<=U;u++){const h=H(u,v);if(h===null)continue;const t=clamp(Math.round((b||4)+.75*(g(u,v-1)-g(u,v+1))+.55*(g(u+1,v)-g(u-1,v))+(hs((x+u)>>1,v>>1,7)-.5)*.8),1,7),dk=hole&&hole(u,v);for(let d=-7;d<=Math.round(h);d++)put(x+u,16+y0+v,z-1+d,dk?MI.C.dark:42+t,dk?MIo:MIn);}};
+/* an open hand, its wrist down: how deep inside it (u, v) is, below 0 outside */
+const seg=(u,v,a,b,c,d,r)=>{const k=clamp(((u-a)*(c-a)+(v-b)*(d-b))/((c-a)**2+(d-b)**2),0,1);return r-Math.hypot(u-a-(c-a)*k,v-b-(d-b)*k);},palm=(u,v)=>{let m=4.4*(1-Math.hypot(u/4.4,(v-5.4)/5));for(let i=0;i<4;i++)m=Math.max(m,seg(u,v,-3.3+i*2.2,8.5,-4.9+i*3.1,[15,17.4,17,14.4][i],1.15));return Math.max(m,seg(u,v,3.2,4,8,9.4,1.3));};
+const link=(x,y,z,side)=>{for(let v=0;v<6;v++)for(let u=-2;u<3;u++){if(side?u:Math.abs(u)+(v===0||v===5?1:0)>2||Math.abs(u)<2&&v>0&&v<5)continue;put(x+u,16+y+v,z+(side&&(v===0||v===5)?0:side?1:0),K('iron',side?1:u<0||v>3?3:2),MIo);}};
+const XD={
+  /* 1-2: what grows down from the wood above, moss, old boards */
+  root(x,z,s){for(let j=0;j<4;j++){const a=x-9+j*6+hs(s,j,1)*3,t=high(a,z-5);if(t<12)continue;const l=7+hs(s,j,2)*(t>30?16:7),b=a+(hs(s,j,3)-.5)*7;tube([[a,t-1,z-4],[a+(b-a)*.4,t-4,z-.5],[b,t-l,z+.5]],1.1,.5,AC(3),MIn);for(let q=0;q<4;q++){const y=t-3-hs(s,j,q+10)*(l-3),X=a+(b-a)*clamp((t-y)/l,0,1)+(q&1?1:-1)*1.4;put(X,16+y,z+1,AC(6+(q&1)),MIn);put(X+(q&1?1:-1),16+y,z+1,AC(7),MIn);}}},
+  moss(x,z,s,c,k){for(let i=0;i<7;i++){const X=x+(k?0:(hs(s,i,1)-.5)*17),Z=z+(k?(hs(s,i,1)-.5)*15:hs(s,i,2)*4),r=1.8+hs(s,i,3)*2;for(let a=-4;a<5;a++)for(let b=-3;b<4;b++){const m=Math.hypot(a,b*1.2)/r;if(m>1||!FL[clamp(Z+b|0,0,LH-1)*LW+clamp(X+a|0,0,LW-1)])continue;const h=m<.45?2:1;for(let y=0;y<h;y++)put(X+a,16+y,Z+b,AC(y===h-1&&hs(X+a|0,3,Z+b|0)>.45?7:6),MIn);}}if(!k)for(let u=-8;u<9;u++)for(let y=0;y<3+hs(x+u,s&63,4)*7;y++)if(hs(x+u,y>>1,5)>.25)mark(x+u,y,z,AC(hs(x+u,y,6)>.6?7:6));},
+  boards(x,z,s){for(let k=0;k<3;k++){const h=17+hs(s,k,1)*9|0,X=x-9+k*6+(hs(s,k,2)*2|0);for(let y=0;y<h;y++){const Z=z-1+Math.round((h-y)*.27)+k%2;for(let a=0;a<5;a++){if(y>h-3&&hs(a,k,s&31)>.5)continue;for(let d=0;d<2;d++)put(X+a,16+y,Z-d,K('w3',a===4||y===0?0:y===h-4||y===4?(a===2?6:1):1+(a>>1)+(hs(X+a,y>>2,3)>.8?1:0)),MIo);}}}},
+  /* 3-4: cobwebs in the corners, somebody counted the days */
+  web(x,z,s,c){const Y=Math.min(29,Math.max(18,high(x+c*3,z-6)-1)),l=13+hs(s,1,1)*4;for(const a of[0,.4,.8,1.2,1.57])for(let q=0;q<l;q+=.6)put(x+c*Math.cos(a)*q,16+Y-Math.sin(a)*q,z,K('web',1),MIo);for(const r of[4,7.5,11,14])if(r<l)for(let a=0;a<1.57;a+=.05){const q=r-Math.abs(Math.sin(a/.4*Math.PI))*1.7;put(x+c*Math.cos(a)*q,16+Y-Math.sin(a)*q,z,K('web',0),MIo);}},
+  tally(x,z,s){for(let g=0;g<3;g++){const X=x-(g<2?15:9)+(g&1)*17,Y=g>1?6:17,n=g===2?2+s%2:4;for(let i=0;i<n;i++)for(let y=0;y<8;y++){const a=X+i*3+(hs(s,i,g)>.5&&y>4?1:0);mark(a+1,Y+y-(i&1),z,42);mark(a,Y+y-(i&1),z,49);}if(n===4)for(let q=0;q<13;q++){mark(X-2+q,Y+1+q*.42,z,42);mark(X-2+q,Y+2+q*.42,z,49);}}},
+  pool(x,z,s,c,k){const Z0=k?z:z+9;for(let X=-13;X<14;X++)for(let Z=-8;Z<9;Z++){const d=Math.hypot(X/(10+hs(s,1,1)*2),Z/(5+hs(s,2,1)*1.6))+(hs((x+X)>>2,s&7,(Z0+Z)>>2)-.5)*.22,o=clamp(Z0+Z|0,0,LH-1)*LW+clamp(x+X|0,0,LW-1);if(d>1.2||!FL[o]||MI.no.has(cellOf(x+X|0,Z0+Z|0)))continue;if(d>1){put(x+X,15,Z0+Z,20,MIn);continue;}put(x+X,15,Z0+Z,0);put(x+X,14,Z0+Z,K('water',d>.86?0:hs((x+X)>>2,6,Z0+Z>>1)>.88?2:1),MIo);}},
+  /* 5-8: mushrooms that light up, a helmet nobody came back for */
+  caps(x,z,s,c,k){shroom(x,k?z:z+5,TH);},
+  helmet(x,z,s,c,k){const Z=k?z:z+7,T=i=>K('tub',i);ball(x,1,Z,5.6,.92,(t,q,e,d)=>[T(e<0?8:d>3&&Math.abs(q)<1&&e<5?8:t>.5?4:t>0?6:t>-.4?5:7),MIo]);for(let a=0;a<6.28;a+=.08)for(const r of[6,6.8])put(x+Math.cos(a)*r,17,Z+Math.sin(a)*r,T(Math.sin(a)<-.2?5:Math.cos(a)<0?6:7),MIo);for(let q=-2;q<3;q++)for(let e=0;e<5;e++)for(let d=0;d<2;d++){const m=Math.abs(q)===2||e===0||e===4;if(m&&Math.abs(q)===2&&(e===0||e===4))continue;put(x+q,18+e,Z+5+d,m?T(4):d?(q===-1&&e===3?T(6):MI.C.dark+1):T(8),MIo);}},
+  /* 6 and on: bones and skulls */
+  bones(x,z,s,c,k){const Z=k?z:z+6;bone(x-3,0,Z,hs(s,1,1)*3,5);bone(x+4,0,Z+3,1+hs(s,2,1)*2,4);if(s%3===0)skull(x+1,0,Z-3,s%2?1:-1);},
+  skull(x,z,s,c,k){skull(x,0,k?z:z+5,(s%3)-1);},
+  skulls(x,z,s,c,k){const Z=k?z:z+4;[[-8,0,1],[0,0,2],[8,0,0],[-4,6,-1],[4,6,-1],[0,12,-2]].slice(0,5+s%2).forEach(([a,y,d],i)=>skull(x+a,y,Z+d,(s>>i)%3-1));},
+  /* 9-12: something with claws, embers under the floor, a hand of ash */
+  claws(x,z,s){const f=s&1?1:-1;for(let i=0;i<4;i++){const l=15+[2,6,5,0][i];for(let t=0;t<l;t+=.5){const X=x+f*(-8+i*4.6+t*.36+Math.sin(t*.14)*1.2),Y=27-[3,0,1,4][i]-t;mark(X,Y,z,42);if(t>1&&t<l-2)mark(X+1,Y,z,42);mark(X-1,Y,z,48);}}},
+  cinder(x,z,s){let a=hs(s,1,1)*6.28;const go=(X,Z,a,n)=>{for(let i=0;i<n;i++){a+=(hs(s,i,n)-.5)*1.3;X+=Math.cos(a);Z+=Math.sin(a);const x_=Math.round(X),z_=Math.round(Z);if(x_<1||z_<1||x_>LW-2||z_>LH-2||MI.no.has(cellOf(x_,z_)))return;const e=i<2||i>n-4;for(const[q,d]of[[1,0],[-1,0],[0,1],[0,-1]])if(got(x_+q,15,z_+d)>>8===MIn&&(got(x_+q,15,z_+d)&255)<50)put(x_+q,15,z_+d,18,MIn);if(got(x_,15,z_)>>8===MIn)put(x_,15,z_,e?AC(0):AC(hs(x_,1,z_)>.55?1:0),MIn);if(i===(n>>1)&&n>16)go(X,Z,a+1.2,n*.5|0);}};go(x-Math.cos(a)*10,z-Math.sin(a)*10,a,24);},
+  hand(x,z,s){const f=s&1?1:-1,Y=8+(s>>2)%5;for(let u=-10;u<11;u++)for(let v=0;v<20;v++){const m=palm(u*f,v);if(m>0&&hs(x+u,v,9)>(m<.35?.3:.04))mark(x+u,Y+v,z,K('bone',m<.5?0:hs(u>>1,v>>1,3)>.6?1:0),MIo);}for(let u=-3;u<4;u++)for(let v=1;v<7;v++)if(hs(x+u,v,11)>.6+v*.05)mark(x+u,Y-v,z,K('bone',0),MIo);},
+  /* 13-14: roots that have got through, and what lies in the rock */
+  gnarl(x,z,s){const t=Math.max(14,high(x,z-5)),o=i=>(hs(s,i,1)-.5)*2,P=[[x+o(1)*7,t-1,z-4],[x+o(2)*8,t*.68,z],[x+o(3)*7,t*.32,z+.5],[x+o(4)*8,1.5,z+3],[x+o(5)*12,.2,z+9],[x+o(6)*14,0,z+15]];while(P.length>4&&MI.no.has(cellOf(P[P.length-1][0]|0,P[P.length-1][2]|0)))P.pop();tube(P,2.7,.9,AC(3),MIn);const m=P[1],q=s&1?1:-1;tube([m,[m[0]+q*6,t*.44,z],[m[0]+q*9,t*.2,z+1],[m[0]+q*13,.4,z+5]],1.7,.7,AC(3),MIn);tube([P[2],[P[2][0]-q*5,t*.18,z+1],[P[2][0]-q*9,.2,z+6]],1.4,.6,AC(3),MIn);},
+  ribs(x,z,s){const t=high(x,z-6),y=t>34?9:1,B=K('bone',0),n=t>34?5:4;for(let e=0;e<n*4.6+3;e++)for(let q=-2;q<3;q++)for(let d=-5;d<(e%4?1:2);d++)if(Math.abs(q)<(e%4?1.5:2.5))put(x+q,16+y+e,z-1+d,K('bone',e%4===0?2:q>0?0:1),MIo);
+    for(let i=0;i<n;i++)for(const f of[-1,1]){const P=[],w=[8,11,12,11,8][i+(5-n)],gone=(s>>i)%5===0&&f>0;for(let a=0;a<=(gone?1.1:2.5);a+=.25)P.push([x+f*(1.5+w*Math.sin(a*.92)),y+2+i*4.6+2.2-7*(1-Math.cos(a*.8)),z-1+2.4*Math.sin(a*1.1)]);tube(P,1.25,.8,B,MIo);}},
+  inwall(x,z,s){const t=high(x,z-6);[[-8,3],[1,13],[9,6],[-6,20]].slice(0,t>34?4:3).forEach(([a,y],i)=>skull(x+a,Math.min(y,t-9)+((s>>i)&1),z-2,(s>>i)%3-1));},
+  /* 15-16: whose webs these are, what is in them */
+  bigweb(x,z,s){const t=high(x,z-6),Y=Math.min(20,t-8),R=Math.min(15,Y+1);for(let k=0;k<9;k++){const a=k*.698+(hs(s,k,1)-.5)*.16,l=k%3?R:R+3;for(let q=0;q<l;q+=.6)if(Y+Math.sin(a)*q>0)put(x+Math.cos(a)*q,16+Y+Math.sin(a)*q,z,K('web',1),MIo);}for(let r=3.5;r<R;r+=3.7)for(let a=0;a<6.28;a+=.04){const q=r-Math.abs(Math.sin(a*4.5))*r*.16;if(hs(a*2|0,r|0,s&63)>.1)put(x+Math.cos(a)*q,16+Y+Math.sin(a)*q,z,K('web',0),MIo);}},
+  eggs(x,z,s,c,k){const Z=k?z:z+5,E=[[-4,-3,3.4],[5,-3,3.6],[-9,1,3],[0,2,4],[9,3,3.2],[-5,7,2.7],[4.5,8,2.4]];E.forEach(([a,d,r],i)=>{const open=i===[3,1,4,6][s%4];ball(x+a,r*1.25,Z+d,r,1.42,(t,q,e,D,m)=>open&&e>r*.55?null:[AC(e<-r*.8||q>r*.62?3:q<-r*.2&&q>-r*.7&&e>r*.3&&e<r*.95?6:t>.2?5:4),MIn]);if(open)for(let q=-r;q<=r;q++)for(let D=-r;D<=r;D++){const m=Math.hypot(q,D)/r;if(m<.62)put(x+a+q,16+r*1.8,Z+d+D,MI.C.dark,MIo);}});for(let a=-13;a<14;a++)if(hs(a,s&31,2)>.4)for(let d=0;d<3;d++)if(hs(a,d,s&15)>.5)put(x+a,16,Z+5+d,K('web',1),MIo);},
+  cocoon(x,z,s){const t=high(x,z-6),h=t>34?11.5:9,Y=h+3;for(let y=Y+h-1;y<t+1;y++)for(let q=0;q<2;q++)put(x+q,16+y,z+1-(y>t-4?t-y>1?1:3:0),K('web',1),MIo);for(let i=0;i<3;i++)for(let q=0;q<9;q++)put(x+(i-1)*q*.8,16+Y+h-2+q*.7,z-(q>>2),K('web',0),MIo);ball(x,Y,z+3,h,1,(a,q,e,d,m)=>{const w=5.4*Math.sqrt(1-(e/h)**2)*(e>h*.45?.78:1);if(Math.hypot(q,d*1.15)>w)return null;if(e<-h+3)return null;const b=(e*2+q*(e%7>3?1:-1)+80)%6;return[AC(b<1.2?3:-q*.42+d*.2+e*.06+hs(x+q,e,d)*1.5>1.7?5:q>2.6?3:4),MIn];});for(const q of[-2,2])for(let y=0;y<4;y++)for(let a=-1;a<2;a++)for(let d=-1;d<(y<2?3:2);d++)put(x+q+a*.9,16+Y-h-1+y,z+3+d,K('tub',y===0?9:a<0?7:8),MIo);},
+  /* 17-18: it is not rock */
+  press(x,z,s){const f=s&1?1:-1,t=high(x,z-6),Y=t>34?12:5,o=2.2;relief(x,z,Y-2,14,24,(u,v)=>{const m=palm(u*f*.86,(v-2)*.86);return m>0?1.2+Math.min(3.4,1.6+m*1.25):m>-o?1.2*(1+m/o):null;},null,5);},
+  pods(x,z,s,c,k){const Z=k?z:z+3;[[-6,0,2,3.8],[1,1,3,4.8],[8,0,1,3.2],[-2,9,-2,2.8],[6,12,-3,2.4]].slice(0,k?3:5).forEach(([a,y,d,r],i)=>ball(x+(k?a*.6:a),y,Z+(k?a:d),r,.9,(t,q,e,D,m)=>[AC(e>r*.42&&Math.hypot(q+1,D)<r*.5?(e>r*.62?1:0):t>.35?5:t>-.3?4:3),MIn]));},
+  vein(x,z,s,c,k){const f=k===1?1:k===2?-1:0,P=[[x-f*8,1,k?z:z-1]];let X=x-f*4,Z=k?z:z+2,a=k===1?0:k===2?3.14:1.57;for(let i=0;i<7;i++){const g=a+(hs(s,i,1)-.5)*1.9;X+=Math.cos(g)*6;Z+=Math.sin(g)*6;if(X<4||Z<4||X>LW-5||Z>LH-5||!FL[(Z|0)*LW+(X|0)]||MI.no.has(cellOf(X|0,Z|0)))break;P.push([X,-.4,Z]);}tube(P,1.7,.6,AC(3),MIn);if(P.length>4){const m=P[3];tube([m,[m[0]+5,-.4,m[2]+4],[m[0]+8,-.6,m[2]+9]],1.1,.5,AC(3),MIn);}},
+  /* 19-20: they were people once */
+  face(x,z,s){const t=high(x,z-6),Y=t>34?11:1,mo=[1,3.4,1.6][s%3],nar=8.2+(s%5)*.35,q=(u,v)=>Math.min(...[-1,1].map(f=>((u-f*3.7)/2.6)**2+((v-13.6-(s%2?0:f*.4))/2)**2)),m=(u,v)=>(u/(mo>3?2.3:3.4))**2+((v-5.2)/mo)**2;
+    relief(x,z,Y,9,24,(u,v)=>{const e=(u/(v<9?nar-1.6:nar))**2+((v-12)/12)**2;if(e>1)return null;let h=4.4*Math.sqrt(1-e)+.8;if(v>15.4&&v<18&&Math.abs(u)<7)h+=1.2;if(Math.abs(u)<1.5&&v>8&&v<16)h+=.7+(16-v)*.24;if(v>7.5&&v<10.5&&Math.abs(u)>3&&Math.abs(u)<6)h+=.6;if(q(u,v)<1)h-=2.8;if(m(u,v)<1)h-=2.6;else if(m(u,v)<1.7)h+=.5;return h;},(u,v)=>q(u,v)<.62||m(u,v)<.6,5);},
+  chain(x,z,s){for(let c=0;c<1+(s%2);c++){const X=x+(c?6:s%2?-5:0),t=high(X,z-5),e=6+hs(s,c,1)*(t>34?16:7);let y=t-5,i=0;for(;y>e;y-=4.4,i++)link(X,Math.round(y),z,i&1);if(c||s%3)for(let a=.9;a<5.9;a+=.1)for(let d=0;d<2;d++)put(X+Math.sin(a)*4.2,16+y+.5+Math.cos(a)*4.2,z+d,K('iron',a>3.1?3:2),MIo);}},
+  shackle(x,z,s,c,k){const Z=k?z-4:z+2,X=k?x:x;for(let i=0;i<5;i++){const a=Z+i*4,b=X+Math.sin(i*1.1+s%5)*2.4;for(let d=0;d<5;d++)for(let u=-2;u<3;u++){if(i&1?Math.abs(u)>0:Math.abs(u)+(d===0||d===4?1:0)>2||Math.abs(u)<2&&d>0&&d<4)continue;put(b+u,16+(i&1?1:0),a+d,K('iron',i&1?3:u<0?3:2),MIo);}}for(let a=.7;a<6;a+=.09)for(let y=0;y<3;y++)put(X+4+Math.cos(a)*4.6,16+y,Z+21+Math.sin(a)*3.8,K('iron',y===2?3:1),MIo);}};
+/* THE VEINS BEAT (17-18): a slow wave of light that goes out from every blister along the glowing joints. Only the blocks round it change, a few times a second, and only while you can see them */
+let knots=[],pt=0;function findKnots(){knots=[];if(TH!==8||MI.S.den)return;for(const e of MI.ex)if((e[0]==='pods'||e[0]==='press')&&MI.S.cell[e[3]]){const x=e[1],z=e[2],b=[clamp(x-22,0,LW-1),16,clamp(z-14,0,LH-1),clamp(x+22,0,LW-1),50,clamp(z+12,0,LH-1)],B=[];for(let by=b[1]>>4;by<=b[4]>>4&&by<LY>>4;by++)for(let bz=b[2]>>4;bz<=b[5]>>4;bz++)for(let bx=b[0]>>4;bx<=b[3]>>4;bx++){const id=MI.ids.get(bx+64*(bz+64*by)),m=id&&M[id];if(!m||!m.n||!m.n.length||W[ci(bx+(MI.ox>>4),by,bz+(MI.oz>>4))]!==id)continue;const V_=[];for(let i=0;i<4096;i++)if(m.n[i]===MIn&&m.c[i]>=50&&m.c[i]<53){const X=bx*16+(i&15)-x,Y=by*16+(i>>8)-26,Z=bz*16+(i>>4&15)-z,d=Math.hypot(X,Y,Z);if(d<24)V_.push(i,m.c[i]-50,d);}if(V_.length)B.push([id,V_]);}
+    if(B.length)knots.push({b:[MI.ox+b[0],b[1],MI.oz+b[2],MI.ox+b[3],b[4],MI.oz+b[5]],B,o:e[4]%7,at:proj(MI.ox+x,28,MI.oz+z)});}}
+MI.faceY=e=>16+(high(e[1],e[2]-6)>34?11:1)+13;/* where it is dark enough for eyes: out in the black, just past the rock */
+MI.eyes=()=>{const L=[];if(!MI.S.den)for(let z=24;z<LH-40;z+=16)for(let x=24;x<LW-24;x+=16){const d=DS[z*LW+x];if(d>=40&&d<=54)L.push([x+hs(x,z,51)*8-4|0,46+hs(x,z,52)*8|0,z]);}return L;};
+const pulse=MI.pulse=t=>{if(!knots.length||t-pt<150||!V3.ok||JOB)return;pt=t;for(const k of knots){const p=proj((k.b[0]+k.b[3])/2,28,(k.b[2]+k.b[5])/2);if(p[0]<cam.rx-30||p[0]>cam.rx+VW+30||p[1]<cam.ry-30||p[1]>cam.ry+VH+40)continue;const ids=[];for(const[id,L]of k.B){const c=M[id].c;let ch=false;for(let i=0;i<L.length;i+=3){const u=Math.sin(t*.0019+k.o-L[i+2]*.12),w=u>0?u*u*(2.6-L[i+2]*.075):0,q=50+clamp(Math.floor(L[i+1]*.6+w+BAY[L[i]&3|(L[i]>>8&3)<<2]*.6),0,2);if(c[L[i]]!==q){c[L[i]]=q;ch=true;}}if(ch)ids.push(id);}if(ids.length)V3.repaint(ids,k.b);}};
+
 /* ---------- all of a corner, then into blocks ---------- */
 const touch=(x,z,r)=>x+r>bx0&&x-r<bx1&&z+r>bz0&&z-r<bz1;
-function raster(){const S=MI.S;tops();ground();sides();gold();const T=(i,q)=>touch(i%MI.w*32+16,(i/MI.w|0)*32+16,q||24),E=S.entry[0]*32+16,cart_=MI.end!=null&&S.cell[MI.end-MI.w];
-  if((S.way||S.den)&&touch(E,544,90))mouth();if(cart_)drift();rails();if(cart_)cart();lava();for(const q of S.slabs)if(touch(q[0]*32+16,q[1]*32+16,20))slab(q);
-  if(S.up&&touch(E,S.entry[1]*32,36))wayUp();if(S.shaft&&touch(S.shaft[0]*32+16,S.shaft[1]*32+16,24))wayDown();if(S.crack&&T(S.crack.i,44))crack();
-  for(const i of S.lamps)if(S.cell[i]&&!S.cell[i+MI.w]&&T(i,36))lamp(i);for(const q of MI.more)if(S.cell[q[2]]&&touch(q[0],q[1],6))post(q[0],q[1]);for(const[i,v]of S.spikes)if(T(i))spikes(i,v);for(const i of S.pops)if(T(i))pops(i);for(const q of S.deco)if(touch(q[1]*2,q[2]*2,14))shroom(q[1]*2,q[2]*2,q[3]);
-  if(S.den)den();for(const r of S.rocks)if(touch(r.gx*32+16,r.gy*32+16,17))rock(r);if(S.lift&&touch(S.lift[0]*32+16,S.lift[1]*32+16,44))lift();}
-function blocks(ids){const X0=bx0>>4,X1=Math.ceil(bx1/16),Z0=bz0>>4,Z1=Math.ceil(bz1/16);
-  for(let by=0;by<LY>>4;by++)for(let bz=Z0;bz<Z1;bz++)for(let bx=X0;bx<X1;bx++){const k=bx+64*(bz+64*by),j=ci(bx+(MI.ox>>4),by,bz+(MI.oz>>4));let id=MI.ids.get(k),any=false,full=!by,m=id&&M[id],c=null,n=null;
-      for(let y=0;y<16;y++)for(let z=0;z<16;z++){let o=vi(bx*16,by*16+y,bz*16+z);for(let x=0;x<16;x++,o++){const v=V[o];if(!v){continue;}if(!any){any=true;c=new Uint8Array(4096);n=new Uint8Array(4096);}if(full&&(v&255)!==1&&!(v>>8===MIn&&(v&255)===1))full=false;c[y<<8|z<<4|x]=v&255;n[y<<8|z<<4|x]=v>>8;}}
-      if(!any){W[j]=0;continue;}if(full){W[j]=MI.blk;continue;}if(!id){id=model(null,{mat:'stone'});MI.ids.set(k,id);m=M[id];}m.c=c;m.n=n;W[j]=id;ids.push(id);}
-  return ids;}
+function*raster(){const S=MI.S;for(let z=Math.max(0,bz0-1);z<Math.min(LH,bz1+1);z++){topsRow(z);if((z&3)===3)yield;}yield;for(let z=bz0;z<bz1;z++){groundRow(z);yield;}for(let z=Math.max(1,bz0);z<Math.min(LH-1,bz1);z++){sidesRow(z);if((z&3)===3)yield;}yield*gold();yield;const T=(i,q)=>touch(i%MI.w*32+16,(i/MI.w|0)*32+16,q||24),E=S.entry[0]*32+16,cart_=MI.end!=null&&S.cell[MI.end-MI.w];
+  if((S.way||S.den)&&touch(E,544,90)){mouth();yield;}if(cart_){drift();yield;}for(const q of S.lanes){const dx=Math.sign(q.b[0]-q.a[0]),dz=Math.sign(q.b[1]-q.a[1]);cutting(q.a[0],q.a[1],-dx,-dz);yield;cutting(q.b[0],q.b[1],dx,dz);yield;}for(const i of S.plank)if(T(i,18)){planks(i);yield;}yield*rails();if(cart_){cart();yield;}yield*lava();yield*pits();for(const i of S.grates)if(T(i,18)){grate(i);yield;}for(const i of S.nests)if(T(i,18)){lair(i);yield;}for(const q of S.slabs)if(touch(q[0]*32+16,q[1]*32+16,20))slab(q);
+  yield;if(S.up&&touch(E,S.entry[1]*32,36)){wayUp();yield;}if(S.shaft&&touch(S.shaft[0]*32+16,S.shaft[1]*32+16,24)){wayDown();yield;}if(S.crack&&T(S.crack.i,44))crack();
+  for(const i of S.lamps)if(S.cell[i]&&!S.cell[i+MI.w]&&T(i,36)){lamp(i);yield;}for(const q of MI.more)if(S.cell[q[2]]&&touch(q[0],q[1],6)){post(q[0],q[1]);yield;}for(const[i,v]of S.spikes)if(T(i)){spikes(i,v);yield;}for(const i of S.pops)if(T(i)){pops(i);yield;}for(const q of S.deco)if(touch(q[1]*2,q[2]*2,14)){shroom(q[1]*2,q[2]*2,q[3]);yield;}
+  for(const e of MI.ex)if((e[3]<0||S.cell[e[3]])&&touch(e[1],e[2]+5,30)){XD[e[0]](e[1],e[2],e[4],e[5],e[6]);yield;}
+  if(S.den){den();yield;}for(const r of S.rocks)if(touch(r.gx*32+16,r.gy*32+16,17)){rock(r);yield;}if(S.lift&&touch(S.lift[0]*32+16,S.lift[1]*32+16,44))lift();}
+/* into blocks. OUT: null = straight into the world (a new level: nobody sees it yet), else a list for later, so a corner changes all at once */
+const BC=new Uint8Array(4096),BN=new Uint8Array(4096),V4=new Float64Array(V.buffer);   /* V4: four cubes at a look. Most of them are air */
+/* one block of it, into BC and BN. 0: only air, 1: nothing but black rock, 2: something to see */
+function cube(x0,y0,z0,low){let any=0,part=low?0:1;for(let z=0;z<16;z++){const r=vi(x0,y0,z0+z)>>2;for(let x=0;x<16;x++){const o=r+x*(LY>>2);for(let g=0;g<4;g++){if(V4[o+g]===0)continue;if(!any){any=1;BC.fill(0);BN.fill(0);}const i=(o+g)*4;let q=g<<10|z<<4|x;for(let k=0;k<4;k++,q+=256){const v=V[i+k];BC[q]=v;BN[q]=v>>8;if(v!==0&&(v&255)!==1)part=1;}}}}return any?1+part:0;}
+function*blocks(ids,OUT){const X0=bx0>>4,X1=Math.ceil(bx1/16),Z0=bz0>>4,Z1=Math.ceil(bz1/16);
+  for(let bz=Z0;bz<Z1;bz++)for(let bx=X0;bx<X1;bx++){for(let by=0;by<LY>>4;by++){const k=bx+64*(bz+64*by),j=ci(bx+(MI.ox>>4),by,bz+(MI.oz>>4));const u=cube(bx*16,by*16,bz*16,!by);
+      if(u<2){const w=u?MI.blk:0;if(OUT)OUT.push([j,w]);else W[j]=w;continue;}
+      let id=MI.ids.get(k);if(!id){id=MI.pool[MI.ids.size];if(!id)MI.pool.push(id=model(null,{mat:'stone'}));MI.ids.set(k,id);}ids.push(id);
+      if(OUT)OUT.push([j,id,BC.slice(),BN.slice()]);else{const m=M[id];if(m.c&&m.c.length===4096){m.c.set(BC);m.n.set(BN);}else{m.c=BC.slice();m.n=BN.slice();}W[j]=id;V3.pre(id);}}
+    if(bx&1)yield;}}
 function lampsOf(){const S=MI.S,L=[],P=(x,y,z,r,c)=>L.push([MI.ox+x,y,MI.oz+z,r,c||0]),c_=(g,o)=>g*32+16+(o||0);
   for(const i of S.lamps)if(S.cell[i]&&!S.cell[i+MI.w])P(c_(i%MI.w),44,c_(i/MI.w|0,20),104);for(const q of MI.more)if(S.cell[q[2]])P(q[0],44,q[1],104);if(S.lift)P(c_(S.lift[0]),48,c_(S.lift[1],22),104);if(S.up)P(c_(S.entry[0]),50,c_(S.entry[1],4),90);if(S.way)P(c_(S.entry[0]),40,544,130);
-  for(const p of S.pools)P(p[0]*2,26,p[1]*2,80+p[2]*9,2);if(S.crack)P(c_(S.crack.gx),34,c_(S.crack.gy,24),S.crack.open?90:60,1);for(const q of S.deco)P(q[1]*2,26,q[2]*2+3,56,4);if(S.den){for(const g of S.den.gems)P(c_(g[0]),36,c_(g[1],8),90,1);P(S.den.pip[0]*2,50,S.den.pip[1]*2+20,140,1);P(c_(S.entry[0]),30,520,110,2);}
+  for(const p of S.pools)P(p[0]*2,26,p[1]*2,80+p[2]*9,2);if(S.crack)P(c_(S.crack.gx),34,c_(S.crack.gy,24),S.crack.open?90:60,1);for(const q of S.deco)P(q[1]*2,26,q[2]*2+3,56,4);for(const e of MI.ex)if(e[0]==='caps'&&S.cell[e[3]])P(e[1],26,e[2]+(e[6]?3:8),44,TH===2?1:5);if(S.den){for(const g of S.den.gems)P(c_(g[0]),36,c_(g[1],8),90,1);P(S.den.pip[0]*2,50,S.den.pip[1]*2+20,140,1);P(c_(S.entry[0]),30,520,110,2);}
   MI.lights=L;}
-/* the game says what is there now. A new level: all of it. Otherwise only the squares that are different */
-MI.build=S=>{const O=MI.S,f=!O||O.key!==S.key;MI.C=TWN.J.col;for(const k of['vein','hurt'])S[k]=new Map(S[k]);S.lava=new Set(S.lava);MI.S=S;let R=[0,0,LW,LH];
+/* the game says what is there now. A new level: all of it. Otherwise only the squares that are different.
+   A LITTLE AT A TIME (23 Dec 2026): on a slow phone a whole level froze the game for almost 3 seconds. make() stops after every small piece, and HERE_.work(ms) goes on with it for that long and no longer:
+   w3more.js gives it 10 ms a picture behind the loader. HERE_.begin with another level throws a half built one away */
+let JOB=null;MI.whole=false;MI.pool=[];
+/* A WALL DUG OR A ROCK BROKEN GOES AT ONCE (23 Dec 2026: on a slow phone it stood there for up to a second, till its corner had been built anew). Its own cubes are taken out of the blocks that are there now and ground is laid where it
+   stood; make() does the rest a little later (the rock behind it, the shade along the walls). MI.off: what is gone here but not yet in MI.S. If the server says no after all, make() puts it back (MI.back) */
+MI.off=new Map();MI.back=[];
+const takeOut=(i,k)=>{const S=MI.S,w=MI.w,gx=i%w,gy=i/w|0,CH=K('chunk',0),GD=K('gold',0),W3_=K('w3',0),gem='eud'.includes(k)&&k?K(k,0):-1,ids=new Set(),was=new Map(),B=(bx,by,bz,mk)=>{const q=bx+64*(bz+64*by);if(was.has(q))return was.get(q);let r=null;if(bx>=0&&bz>=0&&bx<LW>>4&&bz<LH>>4){const j=ci(bx+(MI.ox>>4),by,bz+(MI.oz>>4)),id=W[j];if(id&&id!==MI.blk&&MI.ids.get(q)===id)r=M[id];
+      else if(id===MI.blk||mk){let n=MI.ids.get(q);if(!n){n=MI.pool[MI.ids.size];if(!n)MI.pool.push(n=model(null,{mat:'stone'}));MI.ids.set(q,n);}r=M[n];if(!r.c||r.c.length!==4096){r.c=new Uint8Array(4096);r.n=new Uint8Array(4096);}r.c.fill(id===MI.blk?1:0);r.n.fill(id===MI.blk?MIn:0);W[j]=n;}if(r)ids.add(MI.ids.get(q));}was.set(q,r);return r;};
+  const col=(x,z,all)=>{const bx=x>>4,bz=z>>4,lo=(z&15)<<4|x&15;for(let by=1;by<LY>>4;by++){const m=B(bx,by,bz);if(!m||!m.c)continue;let ch=0;for(let o=lo;o<4096;o+=256){const c=m.c[o];if(!c)continue;const n=m.n[o],t=k?n===MIr||n===MIo&&(c>=GD&&c<GD+3||gem>=0&&c>=gem&&c<gem+3):all?n!==MIo||c<W3_||c>W3_+6:n===MIn||c>=CH&&c<CH+4;if(t){m.c[o]=0;m.n[o]=0;ch=1;}}if(ch)ids.add(MI.ids.get(bx+64*(bz+64*by)));}
+    if(k)return;const m=B(bx,0,bz);if(m&&m.c&&m.c[lo|3840]===1){for(let y=11;y<15;y++){m.c[lo|y<<8]=20;m.n[lo|y<<8]=MIn;}const X=x-gx*32,Z=z-gy*32,s=j=>S.cell[j]&&!MI.off.has(j),d=Math.min(s(i-1)?X:18,s(i+1)?31-X:18,s(i-w)?Z:18,s(i+w)?31-Z:18);m.c[lo|3840]=6+floor0(x,z)+12+4*clamp(Math.round(d/3.6+(hs(x,84,z)-.5)*.7),0,5);m.n[lo|3840]=MIn;ids.add(MI.ids.get(bx+64*bz));}};
+  const x0=gx*32,z0=gy*32;for(let z=0;z<32;z++)for(let x=0;x<32;x++)col(x0+x,z0+z,1);
+  if(!k)for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){const j=i+dx+w*dz;if(S.cell[j]&&!MI.off.has(j))continue;/* what of it stuck out over the ground beside it, unless that is another wall's */const a0=dx?S.cell[j-w]:S.cell[j-1],a1=dx?S.cell[j+w]:S.cell[j+1];for(let t=0;t<11;t++)for(let u=0;u<32;u++){if(a0&&u<=t||a1&&31-u<=t)continue;col(dx?(dx>0?x0+32+t:x0-1-t):x0+u,dx?z0+u:(dz>0?z0+32+t:z0-1-t),0);}}
+  return ids;};
+HERE_.gone=(i,k)=>{if(!MI.whole||!V3.ok)return false;if(!k&&!MI.S.cell[i])return false;MI.off.set(i,k||'');knots=[];const ids=takeOut(i,k||''),x=MI.ox+i%MI.w*32,z=MI.oz+(i/MI.w|0)*32;V3.redo(ids);V3.patch([x-12,0,z-12,x+44,64,z+44,60],()=>V3.touch(false));return true;};
+function*make(S,O,f){let R=[0,0,LW,LH];
   if(!f){const D=[],d=(x,z,a,b)=>D.push([x-a,z-b,x+a,z+b]),cell=i=>d(i%MI.w*32+16,(i/MI.w|0)*32+16,40,40);let dug=false;for(let i=0;i<S.cell.length;i++)if(S.cell[i]!==O.cell[i]){const x=i%MI.w*32+16,z=(i/MI.w|0)*32+16;D.push([x-46,z-46,x+66,z+100]);dug=true;}
     for(const k of['vein','hurt'])for(const i of new Set([...S[k].keys(),...O[k].keys()]))if(S[k].get(i)!==O[k].get(i))cell(i);
     const key=r=>[r.gx,r.gy,r.k,r.st].join(),a=new Set(O.rocks.map(key)),b=new Set(S.rocks.map(key));for(const[L,o]of[[O.rocks,b],[S.rocks,a]])for(const r of L)if(!o.has(key(r)))d(r.gx*32+16,r.gy*32+16,17,17);
     const js_=JSON.stringify;if(js_(S.slabs)!==js_(O.slabs))for(const q of S.slabs)d(q[0]*32+16,q[1]*32+16,18,18);if(js_(S.crack)!==js_(O.crack)&&S.crack)cell(S.crack.i);if(js_(S.lamps)!==js_(O.lamps))for(const i of new Set([...S.lamps,...O.lamps]))cell(i);
-    if(!D.length)return;R=[Math.min(...D.map(q=>q[0])),Math.min(...D.map(q=>q[1])),Math.max(...D.map(q=>q[2])),Math.max(...D.map(q=>q[3]))];if(dug)shape();}
-  else{isles();shape();layRail();moreLamps();}
-  if(!MI.blk)MI.blk=W[ci(0,0,0)];bx0=clamp(R[0]>>4,0,LW>>4)*16;bx1=clamp(Math.ceil(R[2]/16),0,LW>>4)*16;const z0=clamp(R[1]>>4,0,LH>>4)*16,z1=clamp(Math.ceil(R[3]/16),0,LH>>4)*16,ids=[];if(bx1<=bx0||z1<=z0)return;
-  for(bz0=z0;bz0<z1;bz0+=BH){bz1=Math.min(z1,bz0+BH);raster();blocks(ids);}lampsOf();V3.redo(ids);
-  if(f){findLights();V3.touch(false);}else V3.patch([MI.ox+bx0,0,MI.oz+z0,MI.ox+bx1,64,MI.oz+z1,60],()=>{findLights();V3.touch(false);});};})();
+    for(const i of MI.back)cell(i);if(!D.length)return;R=[Math.min(...D.map(q=>q[0])),Math.min(...D.map(q=>q[1])),Math.max(...D.map(q=>q[2])),Math.max(...D.map(q=>q[3]))];if(dug)yield*shape();}
+  else{MI.ids.clear();knots=[];theme();isles();yield;yield*shape();layRail();yield;moreLamps();yield;layX();yield;}
+  MI.back=[];HU.fill(0);for(const[i,h]of S.hurt)HU[i]=h|0;cb=-1;
+  if(!MI.blk)MI.blk=W[ci(0,0,0)];bx0=clamp(R[0]>>4,0,LW>>4)*16;bx1=clamp(Math.ceil(R[2]/16),0,LW>>4)*16;const z0=clamp(R[1]>>4,0,LH>>4)*16,z1=clamp(Math.ceil(R[3]/16),0,LH>>4)*16,ids=[],OUT=f?null:[];if(bx1<=bx0||z1<=z0)return;
+  for(bz0=z0;bz0<z1;bz0+=BH){bz1=Math.min(z1,bz0+BH);yield*raster();yield;yield*blocks(ids,OUT);yield;}
+  if(f){paint();lampsOf();findKnots();yield;findLights();V3.touch(false);return;}
+  for(const[j,id,c,n]of OUT){W[j]=id;if(c){M[id].c=c;M[id].n=n;}}for(const[i,k]of MI.off)for(const id of takeOut(i,k))ids.push(id);/* (gone since this was begun) */lampsOf();findKnots();V3.redo(ids);V3.patch([MI.ox+bx0,0,MI.oz+z0,MI.ox+bx1,64,MI.oz+z1,60],()=>{findLights();V3.touch(false);});}
+HERE_.begin=S=>{if(JOB&&MI.whole&&MI.S.key===S.key)HERE_.work(1e9);/* (a small change that is not in yet: first that one) */const O=MI.S,f=!MI.whole||!O||O.key!==S.key;MI.C=TWN.J.col;for(const k of['vein','hurt'])S[k]=new Map(S[k]);for(const k of['pits','grates','plank','nests','lanes','no'])S[k]=S[k]||[];S.pits=new Set(S.pits);S.lava=new Set(S.lava);if(f)MI.whole=false;MI.back=f?[]:[...MI.off].filter(([i,k])=>k?S.rocks.some(r=>r.gx+MI.w*r.gy===i):S.cell[i]).map(q=>q[0]);MI.off.clear();MI.S=S;ox_=oy_=oz_=0;JOB=make(S,O,f);};
+HERE_.work=ms=>{const e=performance.now()+ms;while(JOB){if(JOB.next().done){JOB=null;MI.whole=true;break;}if(performance.now()>=e)return null;}return HERE_.told();};})();
 HERE_.build=()=>{const f=findLights;findLights=()=>{f();LIGHTS.push(...MI.lights);};me.x=MI.ox+368;me.z=MI.oz+480;me.y=16;me.hx=0;me.hz=-1;cabinsInit();};
-HERE_.game=S=>MI.build(S);
+/* back to the game: what of it moves there (minemood.js): [what, x, how high, z] of this level, and the colours of its rocks and walls, for what flies off them */
+HERE_.told=()=>{const hex=i=>'#'+PAL2[i].slice(0,3).map(v=>v.toString(16).padStart(2,'0')).join(''),L=[];for(const e of MI.ex)if(e[3]<0||MI.S.cell[e[3]]){if(e[0]==='pool')L.push(['drip',e[1],16,e[2]+(e[6]?0:9)]);if(e[0]==='face')L.push(['face',e[1],MI.faceY(e),e[2]+3]);}
+  return{at:L,eye:MI.eyes(),rock:[0,1,2,3].map(i=>hex(518+i)),wall:[47,46,45,44].map(i=>hex(i))};};/* all of it at once (the tests, and anybody in a hurry) */HERE_.game=S=>{HERE_.begin(S);return HERE_.work(1e9);};HERE_.pulse=t=>MI.pulse(t);

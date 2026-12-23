@@ -61,7 +61,7 @@ ARRIVE.stop={1:[399,1006,0,-1,60],south:[399,1006,0,-1,60],bus:[397,694,0,1,26],
 /* the bad bulb (the game's lampLit): steady, then it stutters, then it dies for a moment */
 const stLit=t=>{const p=t/1000%9,n=Math.floor(t/55),r=(v=>v-Math.floor(v))(Math.sin(n*91.7)*43758.5);return p<3?1:p<3.9?r>.45?1:0:p<6.4?1:p<6.75?0:p<7.1?r>.5?1:0:1;};
 function stDark(){if(ST_.dk)return ST_.dk;const m=M[ST_.on],id=model(null,{...m,gen:null}),q=M[id];q.c=m.c.slice();q.n=m.n;const g=q.c;let dim=0;for(let i=0;i<4096;i++)if(g[i]){const c=pal2At(m.n[i],g[i]);if(!(c[3]&F_EM)&&!dim&&c[0]>90)dim=g[i];}for(let i=0;i<4096;i++)if(g[i]&&pal2At(m.n[i],g[i])[3]&F_EM)g[i]=dim||g[i];return ST_.dk=id;}
-function stLamp(){const on=stLit(frame.t||0);if(on===ST_.was)return;const first=ST_.was===undefined;ST_.was=on;if(first&&on)return;const c=proj(488,70,728);if(c[0]<camX-140||c[0]>camX+VW+140||c[1]<camY-160||c[1]>camY+VH+160){if(on&&W[ST_.li]===ST_.on)return;}
+function stLamp(){if(!ST_.all)return;/* its lights are not counted yet: the place is still coming in */const on=stLit(frame.t||0);if(on===ST_.was)return;const first=ST_.was===undefined;ST_.was=on;if(first&&on)return;const c=proj(488,70,728);if(c[0]<camX-140||c[0]>camX+VW+140||c[1]<camY-160||c[1]>camY+VH+160){if(on&&W[ST_.li]===ST_.on)return;}
   V3.patch([480,16,720,496,96,736,112],()=>{W[ST_.li]=on?ST_.on:stDark();TWN.J.lights=ST_.all.filter(l=>on||l[0]!==488);refresh([ST_.li],1);});}
 
 /* the ghosts in the trees: they keep their distance, and are gone when you come near */

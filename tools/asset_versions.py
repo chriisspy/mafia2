@@ -3,6 +3,7 @@ download EVERYTHING again. Now each file has its own short fingerprint (from its
 again when that picture really changed. This writes the table into index.html (the line  const AV={...};) and bumps BUILD.
 RUN THIS BEFORE EVERY PUSH (it is safe to run any time):  python -I tools/asset_versions.py   (from the game folder)"""
 import os, re, json, time, hashlib
+import importlib.util as _iu; _s = _iu.spec_from_file_location('map256', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'map256.py')); _m = _iu.module_from_spec(_s); _s.loader.exec_module(_m); _m.main('.', quiet=True)   # the 3D places' ground pictures, half the size
 SKIP_DIRS = {'poses-src', 'gen', 'chars'}
 av = {}
 for root, dirs, files in os.walk('assets'):
@@ -17,6 +18,7 @@ p = 'index.html'; t = open(p, encoding='utf-8').read()
 line = 'const AV=' + json.dumps(av, separators=(',', ':'), sort_keys=True) + ';'
 t, n = re.subn(r'const AV=\{[^\n]*\};', lambda m: line, t); assert n == 1, n
 t, n = re.subn(r"const BUILD='\d+';", "const BUILD='%s';" % time.strftime('%m%d%H%M'), t); assert n == 1
+t, n = re.subn(r'icons\.js\?v=\w+', 'icons.js?v=' + hashlib.md5(open('icons.js', 'rb').read()).hexdigest()[:8], t); assert n == 1   # it is loaded by its own tag, before BUILD is known
 open(p, 'w', encoding='utf-8', newline='').write(t)
 open('version.txt', 'w').write(time.strftime('%m%d%H%M'))   # what phones check to see if there is a newer build
 print(len(av), 'files,', len(line) // 1024, 'KB of versions')

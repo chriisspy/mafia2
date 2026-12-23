@@ -47,7 +47,7 @@ function southLoad() {
   const side = ['mine.js', 'market.js'].map(f => addScript(f).then(() => { const fn = window[f.replace('.js', 'Load')]; return fn && fn(); }).catch(e => console.warn(e)));
   return Promise.all([...jobs, ...side]).then(southMasks);
 }
-function addScript(src) { return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = (/^lab\//.test(src) ? src : 'lab/' + src.split('/').pop()) + '?v=' + JSV; sc.onload = res; sc.onerror = () => rej(new Error('missing ' + src)); document.head.appendChild(sc); }); }
+/* addScript: index.html (23 Dec 2026: asks again when a file does not come) */
 
 /* walk masks (white = floor), made here so the furniture lists below are the only thing to edit */
 function maskCanvas(w, h, floor, blocks, base) {

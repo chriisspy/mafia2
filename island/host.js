@@ -42,7 +42,9 @@ const HOST=!window.HOSTQ?null:(()=>{
   /* what is under a finger: [x, z, how high] */
   H.touch=(sx,sy)=>{const h=cast(rayAt(Math.floor(sx+cam.rx),Math.floor(sy+cam.ry)));return[h.x,h.z,h.c?h.y+1:16];};
   /* how the light falls on somebody there: what to times red, green and blue by */
-  H.light=(x,y,z)=>{const U=Ucur;let sh=0;if(U.kd>.12)for(const[a,b]of[[-4,8],[4,8],[0,22]])sh+=occl(x+a,y+b,z,U.L[0],U.L[1],U.L[2],200)?1:0;const tn=sh>1?U.tone[0].map((v,i)=>v+(U.tone[2][i]-v)*.32):U.tone[2],wl=U.kd<.9?lightAt(x,y+10,z+1,1,1,0):0;
+  /* the ship's own lamps light the people aboard too (23 Dec) */
+  const shipLamp=(x,y,z)=>{let k=0;if(typeof VEH!=='undefined')for(const v of VEH){const g=v.glow;if(!g)continue;const t=Math.hypot(g[0]-x,g[1]-y,g[2]-z)/(g[3]%1024),w=t<.3?1:t<.58?.62:t<.9?.3:0;if(w>k)k=w;}return k;};
+  H.light=(x,y,z)=>{const U=Ucur;let sh=0;if(U.kd>.12)for(const[a,b]of[[-4,8],[4,8],[0,22]])sh+=occl(x+a,y+b,z,U.L[0],U.L[1],U.L[2],200)?1:0;const tn=sh>1?U.tone[0].map((v,i)=>v+(U.tone[2][i]-v)*.32):U.tone[2],wl=U.kd<.9?Math.max(lightAt(x,y+10,z+1,1,1,0),shipLamp(x,y+10,z)):0;
     return[0,1,2].map(i=>{const n=U.night[i]+(LM_[i]-U.night[i])*wl;return n+(tn[i]-n)*U.kd;});};
   /* HOW HIGH THE WORLD IS AT EACH DOT OF THE SCREEN, remembered (Chris, 23 Dec 2026: "a lot of frame lag in the town and south"). Along the line of sight through a dot everything lower than the first thing you
      see is hidden, everything higher is not. So a dot is looked up once, coming down from the sky, and then known for everybody who walks past it. SEE_ = tiles of 64 x 64 dots: [0] how high the first thing is, [1] how high the first block near it is (a square of 4 x 2 dots) */
@@ -96,7 +98,7 @@ const HOST=!window.HOSTQ?null:(()=>{
   H.seat=()=>seatIs(HERE==='lake'&&typeof lkNear==='function'&&lkNear()||seatNear());
   H.seatAt=(x,z)=>{for(const y of[1,2])for(const[a,b]of[[0,0],[0,6],[0,-6]]){const X=x+a>>4,Z=z+b>>4;if(inG(X,y,Z)&&SEATS.test(nameIn(ci(X,y,Z))))return seatIs({i:ci(X,y,Z),x:X,y,z:Z});}return null;};
   /* THE PARKVILLE BUS (w3bus.js): where it is, its door, whether you can get on; off it goes with you; back it comes. Solid, and in front of whoever is behind it (Chris, 23 Dec 2026: "i cant get on the bus. it just makes me walk on top of it") */
-  H.vk=(x,z)=>{let k='';for(const v of VEH)if(!v.ghost&&Math.hypot(v.x-x,v.z-z)<130)k+=v.x.toFixed(1)+v.m+',';return k;};
+  H.vk=(x,z)=>{let k='';for(const v of VEH)if(!v.ghost&&Math.hypot(v.x-x,v.z-z)<130)k+=v.x.toFixed(1)+v.m+(v.boat?v.a.toFixed(2)+v.y.toFixed(1)+v.z.toFixed(1):'')+',';return k;};
   H.bus=()=>{const b=BUS;if(!b||b.ghost)return null;const D=busDoor();return{x:b.x,z:b.z,door:D,open:!!b.open,on:!!b.open&&!b.ride&&b.s<B_WAIT-2.5,s:b.s};};
   H.bump=(x,z)=>{for(const v of VEH)if(!v.ghost&&inVeh(v,x,z,3)){const l=locOf(v,x,z),m=VMOD[v.m],a=m.hw+4.5-Math.abs(l[0]),b=m.hd+4.5-Math.abs(l[1]);return a<b?wldOf(v,(l[0]>0?1:-1)*(m.hw+4.5),l[1]):wldOf(v,l[0],(l[1]>0?1:-1)*(m.hd+4.5));}return null;};
   H.busHit=(x,z)=>!!BUS&&!BUS.ghost&&vehHides([BUS],x,17,z,-yaw.s*tilt.k,1,yaw.c*tilt.k);
@@ -106,6 +108,7 @@ const HOST=!window.HOSTQ?null:(()=>{
   /* its doors and its air, through the game's own sound */
   H.hear=(ctx,n,o)=>{const a=AC;AC=ctx;try{if(!SND.out){SND.out=ctx.createGain();SND.out.connect(ctx.destination);}unpack();return snd(n,o);}catch(e){return false;}finally{AC=a;}};H.sfx=null;
   busDoors=(b,o)=>{if(H.sfx)H.sfx(o?'bus_open':'bus_shut',{x:b.x,z:b.z});};busAir=b=>{if(H.sfx)H.sfx('bus_air',{x:b.x,z:b.z});};
+  H.sea=window.SEAH||null;
   H.world=[MX,MZ];H.WADE=WADE;H.wade=wadeFx;
   {const g=go;go=()=>{g();if(!G3)H.err='no 3D';H.ready=true;};}
   return H;})();

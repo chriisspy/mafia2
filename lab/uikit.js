@@ -22,10 +22,10 @@ ${W}>.mhead .wal:has(.coinN),${W}>.mhead .invWal,#phone#phone #fishBookN{backgro
 .ukI{flex:none;display:flex;margin-right:2px;filter:drop-shadow(0 3px 0 ${K})}.ukI img{image-rendering:pixelated}
 ${W}>h3:first-child{margin-top:12px}${W}>.mhead b{text-align:left}
 /* THE DARK BEHIND A WINDOW (his ask: "darken the background slightly when it shows the card, so it focuses on the card. Fade the background a bit darker and then fade back out when you cancel. Do this for any pop-up") */
-.ukDim{position:absolute;inset:0;z-index:8;background:#070512;opacity:0;transition:opacity .26s ease-out;pointer-events:none}:has(>.modal.on)>.ukDim:not(.w){opacity:.52}
-.ukDim.w{z-index:29}:has(>#winFx.on)>.ukDim.w{opacity:.9}#phone#phone #winFx{background:none}
+.ukDim{position:absolute;inset:0;z-index:8;background:#070512;opacity:0;transition:opacity .26s ease-out;pointer-events:none}.hasUp.hasUp>.ukDim:not(.w){opacity:.52}
+.ukDim.w{z-index:29}:is(.hasWinFx,#_x._x)>.ukDim.w{opacity:.9}#phone#phone #winFx{background:none}
 /* nothing of the walking screen shows over a window */
-#phone#phone:has(.modal.on:not(#menuModal)) :is(#menuBtn,#chatBtn,#lakeCoins,#hallBar,#pqBtn,#mapBtn){visibility:hidden}
+#phone#phone:is(.hasWin,#_x._x._x) :is(#menuBtn,#chatBtn,#lakeCoins,#hallBar,#pqBtn,#mapBtn){visibility:hidden}
 #phone#phone:not(.land) .modal.panel{max-height:calc(100% - 84px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}#phone#phone.game:not(.land) .modal.panel{max-height:calc(100% - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
 #phone#phone #collModal .mhead{row-gap:6px}#phone#phone #collModal .mhead b{font-size:18px;letter-spacing:0}#phone#phone #collModal .mhead .invWal{margin:0 0 0 auto;font-size:14px;gap:3px;padding:4px 6px 5px}
 #phone#phone .kpT .btn{min-height:40px;padding:4px 8px 8px}#phone#phone .dcard b{font-size:17px}
@@ -77,8 +77,8 @@ ${W}>h3:first-child{margin-top:12px}${W}>.mhead b{text-align:left}
 /* THE MAP */
 #phone#phone #tmapModal{--pc:#2f8f52}#phone#phone #tmapInfo{background:#2f2658;${card('#5a4b98')};padding:9px 11px}
 /* THE TALK BOX and everything that shares its look: notices, who won what, the counters, the clock ("the dialog box and whatever uses that box... even the time, even when someone wins something on the wheel, the gold counter, the crystal counter") */
-#phone#phone .cap span{border:6px solid transparent;border-image:${A('plate-gold')} 18 fill/6px stretch;border-radius:0;background:none;box-shadow:none;padding:6px 13px 9px;color:#fff;text-shadow:0 2px 0 ${K}}
-#phone#phone .cap span.bad{border-image-source:${A('plate-red')}}#phone#phone .cap span.good{border-image-source:${A('plate-green')}}
+#phone#phone .cap span{border:8px solid transparent;border-image:${A('plate-gold-2')} 24 fill/8px stretch;border-radius:0;background:none;box-shadow:none;padding:4px 11px 7px;color:#fff;text-shadow:0 2px 0 ${K}}
+#phone#phone .cap span.bad{border-image-source:${A('plate-red-2')}}#phone#phone .cap span.good{border-image-source:${A('plate-green-2')}}
 #phone#phone #townToast{border:6px solid transparent;border-image:${A('plate-gold')} 18 fill/6px stretch;border-radius:0;background:none;box-shadow:none;padding:1px 8px 4px;text-shadow:0 2px 0 ${K}}#phone#phone #townToast.bad{border-image-source:${A('plate-red')}}#phone#phone #townToast.good{border-image-source:${A('plate-green')}}#phone#phone #townToast.ynpill{color:#ffd25e}
 #phone#phone :is(#wheelPop,#casePop){border:6px solid transparent;border-image:${A('plate-gold')} 18 fill/6px stretch;border-radius:0;background:none;box-shadow:none;padding:2px 9px 5px 3px;gap:9px;text-shadow:0 2px 0 ${K}}#phone#phone :is(#wheelPop,#casePop) small{letter-spacing:2px;margin-bottom:2px}
 #phone#phone .lchip{border:6px solid transparent;border-image:${A('plate-steel')} 18 fill/6px stretch;border-radius:0;background:none;box-shadow:none;height:38px;min-width:38px;padding:0 5px 3px;box-sizing:border-box;justify-content:center;color:#ffe9a8;text-shadow:0 2px 0 ${K}}
@@ -115,9 +115,27 @@ ${W}>h3:first-child{margin-top:12px}${W}>.mhead b{text-align:left}
   const dims = () => { for (const m of document.querySelectorAll('.modal')) { const p = m.parentElement; if (p && !p.querySelector(':scope>.ukDim:not(.w)')) { const d = document.createElement('div'); d.className = 'ukDim'; p.prepend(d); } } }; dims(); setTimeout(dims, 1500); setInterval(dims, 5000);
   { const w = document.querySelector('#winFx'); if (w) { const d = document.createElement('div'); d.className = 'ukDim w'; w.before(d); } }
 
+  /* ---------- WHAT IS OPEN, AS CLASSES (23 Dec 2026) ----------
+     The styles used to ask the page itself: "is there an open window anywhere inside?" (:has). The browser then looked through the whole page again at every little change, a third of all the work on a phone.
+     Now the answer is written on #phone once, when a class changes. (In the styles :is(.hasX,#_x._x) weighs exactly what the :has it replaced did, so nothing else shifts) */
+  { const ph = document.querySelector('#phone'), hud = document.querySelector('#townHud'), hall = document.querySelector('#hallLine'), set = (e, c, on) => { if (e && e.classList.contains(c) !== on) e.classList.toggle(c, on); };
+    const Q = [['hasChat', '#chatBox.on'], ['hasModal', '.modal.on'], ['hasWin', '.modal.on:not(#menuModal)'], ['hasPq', '#pqBtn.on'], ['hasLoad', '#loader:not(.off)'], ['hasHbar', '#hbarT.on']];
+    const look = () => { for (const [c, q] of Q) set(ph, c, !!ph.querySelector(q)); for (const d of document.querySelectorAll('.ukDim')) { const p = d.parentElement; if (!p) continue; if (d.classList.contains('w')) set(p, 'hasWinFx', !!p.querySelector(':scope>#winFx.on')); else set(p, 'hasUp', !!p.querySelector(':scope>.modal.on')); } };
+    const words = () => { set(hud, 'hasHall', !!(hall && hall.firstChild)); set(ph, 'hasCap', [...document.querySelectorAll('.cap span')].some(e => e.firstChild)); };
+    new MutationObserver(look).observe(ph, {subtree: true, attributes: true, attributeFilter: ['class']});
+    const wo = new MutationObserver(words), seen = new Set(), watch = () => { for (const e of [hall, ...document.querySelectorAll('.cap')]) if (e && !seen.has(e)) { seen.add(e); wo.observe(e, {childList: true, subtree: true, characterData: true}); } look(); words(); };
+    watch(); setInterval(watch, 700); window.uiFlags = watch; }
+
   /* ---------- a little picture on each title plate ---------- */
   const ICON = {wheelModal: 'wheel', dailyModal: 'giftbig', shopModal: 'case', collModal: 'bag', fishModal: 'rod', joeModal: 'rod', fishBookModal: 'notes', questModal: 'note', tmapModal: 'map', playersModal: 'players', spyModal: 'notes', friendsModal: 'players'};
   for (const [id, n] of Object.entries(ICON)) { const b = document.querySelector('#' + id + '>.mhead>b'); if (b && typeof ic === 'function') b.insertAdjacentHTML('beforebegin', '<span class="ukI">' + ic(n, 2, 'solo') + '</span>'); }
+
+  /* ---------- the title makes room: a full purse never pushes the closing cross out of the window (Joe, the Blacksmith; small phones: the wheel) ---------- */
+  { const st = document.createElement('style'); st.textContent = '.mhead.two{flex-wrap:wrap;row-gap:6px}.mhead.two>b{order:1;flex:1 1 calc(100% - 110px)}.mhead.two>.btn{order:2}.mhead.two>:not(b):not(.btn):not(.ukI){order:3}.mhead>.btn{flex:none}'; document.head.appendChild(st);
+    const fit = h => { const b = h.querySelector(':scope>b'), x = [...h.querySelectorAll(':scope>.btn')].pop(); if (!b || !x || !h.clientWidth) return; const over = () => x.offsetLeft + x.offsetWidth > (x.offsetParent === h ? h.clientWidth : h.offsetLeft + h.offsetWidth) - 6;
+      h.classList.remove('two'); b.style.removeProperty('font-size'); for (const s of [19, 17, 15]) { if (!over()) return; b.style.setProperty('font-size', s + 'px', 'important'); } if (over()) { b.style.removeProperty('font-size'); h.classList.add('two'); } };
+    const ro = new ResizeObserver(L => new Set(L.map(e => e.target.closest('.mhead'))).forEach(h => h && fit(h))), seen = new WeakSet(), add = () => document.querySelectorAll('.modal>.mhead').forEach(h => { if (seen.has(h)) return; seen.add(h); ro.observe(h); for (const c of h.children) if (c.tagName !== 'B') ro.observe(c); });
+    add(); new MutationObserver(add).observe(document.querySelector('#phone'), {childList: true}); }
 
   /* ---------- light rays in blocks: they turn one small step at a time ---------- */
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -231,8 +249,8 @@ ${W}>h3:first-child{margin-top:12px}${W}>.mhead b{text-align:left}
 #phone.land.land{--dk:calc(var(--lb) + 4px);--sA:calc(var(--lb) + 14px);--uL:calc(10px + var(--sl));--uR:calc(9px + var(--sr))}
 #phone#phone :is(#playersBtn,#boardBtn,#invSideBtn,#townFold,#townFlip){display:none!important}
 #phone#phone #menuBtn{top:calc(16px + env(safe-area-inset-top))}#phone#phone #chatBtn{top:calc(73px + env(safe-area-inset-top))}#phone#phone #pqBtn#pqBtn{left:var(--uL);top:calc(130px + env(safe-area-inset-top))}
-#phone#phone #mapBtn#mapBtn{left:var(--uL);top:calc(130px + env(safe-area-inset-top));border:0;border-radius:0;box-shadow:none;background:var(--art-map) 0 0/48px 96px no-repeat}#phone#phone:has(#pqBtn.on) #mapBtn#mapBtn{top:calc(187px + env(safe-area-inset-top))}#phone#phone #mapBtn>*{display:none}
-#phone#phone.land #menuBtn{top:10px}#phone#phone.land #chatBtn{top:67px}#phone#phone.land #pqBtn#pqBtn,#phone#phone.land #mapBtn#mapBtn{top:124px}#phone#phone.land:has(#pqBtn.on) #mapBtn#mapBtn{top:181px}
+#phone#phone #mapBtn#mapBtn{left:var(--uL);top:calc(130px + env(safe-area-inset-top));border:0;border-radius:0;box-shadow:none;image-rendering:pixelated;background:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAgCAYAAAAbifjMAAABPklEQVR42u2UsUvDQBjFf3dkdWiR1qm0SodiCS7OgYLgX+Df0CE4dpWsHYND/gzHYEFwFkSC4mARKYIEh4Jdw8XB5rhgbRrsmDflvrv37su7xyca9Q4AUlopJaBUIgCs5TrdPxqU4TO9v04BIfZ2u5r8+nCjD6yqmfVszzIXt5cnetNxJwBctZrURjbzcURtZOO4k5yI9VeLplhGzuqmiCz614w8H0e6M7ODnMDz44v+9vwQzw/1zWYHpi/SNGcYvOVuvzg/LXyNnInBsI3nh2vJhSaeDQ7o9bs47oRg2Aag1+/mXsbE2hysy8CvHKw6sEk6LYDPjymH9nGpKD9Fdz8CSiUIlC5sCoFCqQQJiK/4nbJYckTmgVjEs7SkhmAbENVAqQZKNVC2M1BEo95BSivdabZKCSziGUol/58H36Wo2f+5p1gNAAAAAElFTkSuQmCC) 0 0/48px 96px no-repeat}#phone#phone:is(.hasPq,#_x._x) #mapBtn#mapBtn{top:calc(187px + env(safe-area-inset-top))}#phone#phone #mapBtn>*{display:none}
+#phone#phone.land #menuBtn{top:10px}#phone#phone.land #chatBtn{top:67px}#phone#phone.land #pqBtn#pqBtn,#phone#phone.land #mapBtn#mapBtn{top:124px}#phone#phone.land:is(.hasPq,#_x._x) #mapBtn#mapBtn{left:calc(var(--uL) + 57px);top:124px}
 #phone#phone #townHud#townHud .bottom{position:static;width:auto;max-height:none;padding:0;overflow:visible}
 #phone#phone #townHud#townHud .tpanel{display:none!important}
 ${ON} #townHud#townHud:not(.decorating) .tpanel{display:flex!important;flex-flow:row nowrap!important;justify-content:center;align-items:flex-end;gap:9px!important;position:absolute;left:0;right:0;bottom:var(--dk);width:auto;padding:0!important;pointer-events:none;background:none!important;border:0!important;box-shadow:none!important}
@@ -243,9 +261,9 @@ ${ON} #townHud#townHud:not(.decorating) .tpanel{display:flex!important;flex-flow
 #phone#phone #townHud#townHud .tpanel .thead{position:absolute;left:0;right:0;bottom:62px;display:flex;justify-content:center}#phone#phone #townHud#townHud .tpanel .thead.quiet,#phone#phone.land #townHud#townHud .tpanel .thead{display:none!important}
 #phone#phone #townHud#townHud.lake .tpanel #townMafia{display:none!important}
 /* a film between two black bars: nothing on top of it */
-#phone#phone:has(#hbarT.on) :is(#menuBtn,#chatBtn,#hudClock){visibility:hidden}
+#phone#phone:is(.hasHbar,#_x._x) :is(#menuBtn,#chatBtn,#hudClock,#fishBookBtn){visibility:hidden}
 /* the name of the place fades in under the mine's LEVEL line, not on it */
-#phone#phone #townHud:has(#hallLine:not(:empty)) .banner.banner{top:calc(96px + env(safe-area-inset-top))!important}#phone#phone.land #townHud:has(#hallLine:not(:empty)) .banner.banner{top:50px!important}
+#phone#phone #townHud:is(.hasHall,#_x._x) .banner.banner{top:calc(96px + env(safe-area-inset-top))!important}#phone#phone.land #townHud:is(.hasHall,#_x._x) .banner.banner{top:50px!important}
 /* the counters: one column under the clock, everywhere */
 #phone#phone #townHud #hallBar .lrow,#phone#phone #lakeCoins{position:absolute;right:var(--uR)!important;top:calc(51px + env(safe-area-inset-top))!important;display:flex;flex-direction:column;align-items:flex-end;gap:4px;z-index:6}#phone#phone.land #townHud #hallBar .lrow,#phone#phone.land #lakeCoins{top:51px!important}
 #phone#phone #townHud.hall #lakeCoins,#phone#phone #townHud.decorating #lakeCoins,#phone.ukBusy#phone #lakeCoins,#phone#phone #townHud:not(.lake) #lakeCoins .bt{display:none}
@@ -256,8 +274,10 @@ ${ON} #townHud#townHud:not(.decorating) .tpanel{display:flex!important;flex-flow
 /* the right thumb */
 #phone#phone :is(.rndBtn,#fishRodBtn,#pickBtn){right:calc(22px + var(--sr,0px))!important;bottom:var(--sA)!important}#phone#phone :is(#carBtn,#raceBtn,#jetBtn),#phone#phone#phone#phone .uk1{right:calc(22px + var(--sr,0px))!important;bottom:calc(var(--sA) + 92px)!important}#phone#phone#phone#phone .uk2{right:calc(22px + var(--sr,0px))!important;bottom:calc(var(--sA) + 184px)!important}
 #phone#phone.land #joy{bottom:calc(var(--lb) + 8px)!important}
+/* upright, the talk box sits clear above the stick (130 px tall), never touching it */
+#phone#phone:not(.land) #townHud #talkCap{bottom:calc(var(--joyb,120px) + 130px + 16px)}
 /* sideways the talk box takes the row's place */
-#phone#phone.land:has(.cap span:not(:empty)) #townHud#townHud .tpanel{visibility:hidden}
+#phone#phone.land:is(.hasCap,._x._x i) #townHud#townHud .tpanel{visibility:hidden}
 #phone#phone #chatPop{left:calc(var(--uL) + 56px);right:auto;max-width:min(300px,calc(100% - 180px));top:calc(73px + env(safe-area-inset-top))}#phone#phone.land #chatPop{top:67px}
 #phone#phone #pqBan{top:calc(112px + env(safe-area-inset-top))}#phone#phone.land #pqBan{top:52px}`;
   document.head.appendChild(hs);
@@ -267,8 +287,9 @@ ${ON} #townHud#townHud:not(.decorating) .tpanel{display:flex!important;flex-flow
     const go = q => () => { $('#menuModal').classList.remove('on'); const b = $(q); if (b) b.click(); }; $('#menuBoard').onclick = go('#boardBtn'); $('#menuPeople').onclick = go('#playersBtn');
     const mp = menuPaint; menuPaint = function () { const r = mp.apply(this, arguments), sh = q => { const b = $(q); return b && b.style.display !== 'none' ? '' : 'none'; }; $('#menuBoard').style.display = sh('#boardBtn'); $('#menuPeople').style.display = sh('#playersBtn'); return r; }; } }
   // who has which place under the right thumb: the first to show takes the lowest one that is free and keeps it until it goes
-  const slot = new Map(), QUICK = ['carBtn', 'raceBtn', 'jetBtn'];
+  const slot = new Map(), QUICK = ['carBtn', 'raceBtn', 'jetBtn'], live = $('#phone').getElementsByClassName('rndBtn'); let all = [], alN = -1, alT = 0;   /* (the list of round buttons is only made again when one was added, or once a second) */
   setInterval(() => { try { const m = typeof WL !== 'undefined' && WL.me, busy = !!(m && scene === scenes.town && window.hudBusy && hudBusy(m)); $('#phone').classList.toggle('ukBusy', busy);
-    const all = [...document.querySelectorAll('#phone .rndBtn,#fishRodBtn,#pickBtn,#carBtn,#raceBtn,#jetBtn')], up = all.filter(e => getComputedStyle(e).display !== 'none'); for (const e of slot.keys()) if (!up.includes(e)) { slot.delete(e); e.classList.remove('uk1', 'uk2'); }
+    if (live.length !== alN || performance.now() - alT > 1000) { alN = live.length; alT = performance.now(); all = [...document.querySelectorAll('#phone .rndBtn,#fishRodBtn,#pickBtn,#carBtn,#raceBtn,#jetBtn')]; }
+    const up = all.filter(e => getComputedStyle(e).display !== 'none'); for (const e of slot.keys()) if (!up.includes(e)) { slot.delete(e); e.classList.remove('uk1', 'uk2'); }
     for (const e of up) if (!slot.has(e)) { const used = [...slot.values()]; let k = QUICK.includes(e.id) || /Wheel$/.test(e.id) ? 1 : 0; while (used.includes(k)) k++; slot.set(e, k); e.classList.toggle('uk1', k === 1); e.classList.toggle('uk2', k > 1); } } catch (e) { console.error(e); } }, 100);
 })();

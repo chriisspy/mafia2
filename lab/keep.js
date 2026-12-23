@@ -52,7 +52,7 @@
 
   function paint() {
     const S = streak(), T = tasks(), sig = JSON.stringify([S, T, coins > 0]);
-    { const n = (dayCoins() ? 1 : 0) + (daySpin() ? 1 : 0) + ready(); $('#townDaily').classList.toggle('new', n > 0); $('#dailyDot').textContent = n || ''; }   // the red dot counts tasks ready to collect too
+    { const n = (dayCoins() ? 1 : 0) + (daySpin() ? 1 : 0) + ready(); $('#townDaily').classList.toggle('new', n > 0); const d = $('#dailyDot'), q = String(n || ''); if (d.textContent !== q) d.textContent = q; }   // the red dot counts tasks ready to collect too
     if (sig === paint.sig) return; paint.sig = sig;
     $('#kpCal').innerHTML = KEEP_STREAK.map((c, i) => { const d = i + 1, done = d < S.day || (d === S.day && S.got), now = d === S.day && !S.got;
       return `<div class="kpD${done ? ' done' : now ? ' now' : ' lock'}"><small>DAY ${d}</small><span class="pic">${done ? ic('check', 2, 'solo') : d === 7 ? ic('case', 2, 'solo') : ic('aCoin', 2, 'solo')}</span><b>${c}</b></div>`; }).join('');

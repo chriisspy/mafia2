@@ -71,8 +71,9 @@
 #tmapInfo p{margin:0 0 6px;font:600 14px 'Pixelify Sans';line-height:1.25}
 .tmI{display:flex;align-items:center;gap:8px;font:600 14px 'Pixelify Sans';padding:3px 0;border-top:2px solid #1b1532}
 .tmI span.t{flex:1;min-width:0}.tmC{display:inline-flex;align-items:center;gap:3px;color:#ffd25e;white-space:nowrap}
-#phone.land #tmapModal.on{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:10px}#phone.land #tmapModal .mhead{grid-column:1/-1}
-#phone.land #tmapIn{height:calc(100cqh - 90px)}#phone.land #tmapInfo{margin-top:0}`;
+/* a phone on its side: the whole map by its height (its width follows, so the names sit on their houses), in the middle; what you tapped comes up beside it */
+#phone.land #tmapModal.on{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:10px;max-height:calc(100% - 12px)!important}#phone.land #tmapModal.pk{grid-template-columns:auto minmax(0,1fr);width:min(600px,calc(100% - 28px - var(--sl) - var(--sr)))!important}#phone.land #tmapModal .mhead{grid-column:1/-1}
+#phone.land #tmapIn{justify-self:center}#phone.land #tmapCv{height:calc(100cqh - 122px);width:auto}#phone.land #tmapInfo{margin-top:0}`;
   document.head.appendChild(st);
 
   const ref = $('#beerModal'), d = document.createElement('div'); d.className = 'modal panel'; d.id = 'tmapModal';
@@ -84,6 +85,8 @@
   /* THE 3D WORLD FROM ABOVE: a photo of each place as it is now (mafia2-art/town3d/MAP-PHOTO.md says how it was taken). k = from the 3D world's spots to the photo's; box = where each thing is on the photo */
   const PHOTO = {town: {w: 1000, h: 1180, cut: 0, loc: -1, box: {tavern: [107, 682, 315, 868], casino: [670, 675, 878, 868], wheel: [450, 318, 553, 415], lake: [826, 236, 1000, 480], south: [440, 1092, 560, 1180]}},
     south: {w: 1000, h: 820, cut: 130, loc: 'south', box: {smithy: [128, 77, 371, 250], mine: [86, 500, 310, 784], market: [335, 291, 650, 538], race: [671, 384, 1000, 498], town: [470, 0, 530, 90]}}};
+  window.mapPhoto = k => { if (!window.W3D || W3D.dead || !W3D.places || !PHOTO[k]) return null; const P = PHOTO[k], src = 'assets/ui/map-' + k + '.webp', im = P.im || (P.im = new Image()); if (!im.src) im.src = src + '?v=' + (typeof av === 'function' ? av(src) : BUILD);
+    const q = () => W3D.places[P.loc === 'south' ? SOUTH : P.loc]; return {P, im, at: (x, y) => spot(P, x, y), from: (px, py) => q().from((px - 30.618) / 1.17345, (py + P.cut + 37.067) / .95451)}; };   /* (deliver.js) */
   const photo = () => window.W3D && !W3D.dead && W3D.places ? PHOTO[TM.which] : null, spot = (P, wx, wy) => { const q = W3D.places[P.loc === 'south' ? SOUTH : P.loc]; const [X, Z] = q.to(wx, wy); return [30.618 + X * 1.17345, -37.067 + Z * .95451 - P.cut]; };
   function paint() {
     const cv = $('#tmapCv'), x = cv.getContext('2d'), P = photo(); cv.style.imageRendering = P ? 'auto' : '';
@@ -108,14 +111,14 @@
     const at = youAt(), src = at && face(looksLike(0));
     if (at && src) { const [ux, uy] = pct(at[0], at[1]), im = document.createElement('img'); im.id = 'tmapYou'; im.src = src; im.alt = ''; im.style.left = clamp(ux, 4, 96) + '%'; im.style.top = clamp(uy, 5, 100) + '%'; box.appendChild(im); }
   }
-  function pick(k) { const p = TM.list.find(q => q.k === k), el = $('#tmapInfo'); TM.sel = k; sfx('click');
+  function pick(k) { const p = TM.list.find(q => q.k === k), el = $('#tmapInfo'); TM.sel = k; d.classList.add('pk'); sfx('click');
     $('#tmapIn').querySelectorAll('.tmP,.tmN').forEach(e => e.classList.toggle('sel', e.dataset.k === k));
     el.innerHTML = `<h4>${esc2(p.n)}</h4><p>${esc2(p.d)}</p>` + p.items.filter(i => i).map(([im, t, r]) => `<div class="tmI">${im || ''}<span class="t">${esc2(t)}</span>${r || ''}</div>`).join('');
     el.classList.add('on'); el.scrollTop = 0; }
   window.tmapOpen = () => { const m = WL.me; if (!m) return;
     TM.which = (typeof SOUTH !== 'undefined' && (m.loc === SOUTH || (typeof SMITHY !== 'undefined' && (m.loc === SMITHY || m.loc === MINE)))) && IMG['hall/south'] ? 'south' : 'town';
     document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on'));
-    $('#tmapT').textContent = TM.which === 'south' ? 'THE SOUTH' : 'THE TOWN'; TM.sel = null; $('#tmapInfo').classList.remove('on'); $('#tmapInfo').innerHTML = '';
+    $('#tmapT').textContent = TM.which === 'south' ? 'THE SOUTH' : 'THE TOWN'; TM.sel = null; d.classList.remove('pk'); $('#tmapInfo').classList.remove('on'); $('#tmapInfo').innerHTML = '';
     try { paint(); TM.list = PLACES[TM.which](); } catch (e) { console.error(e); TM.list = []; }
     d.classList.add('on'); layout(); sfx('click'); tick(); };
   /* (9 Dec) THE TIME ON THE MAP (his ask: "allow players to see the time when they open the map"): the game clock, daynight.js */
@@ -125,7 +128,7 @@
   { const hud = document.querySelector('#townHud'); if (hud) { hud.insertAdjacentHTML('beforeend', '<span id="hudClock"></span>');
       document.head.insertAdjacentHTML('beforeend', `<style>#hudClock{position:absolute;right:14px;top:calc(60px + env(safe-area-inset-top));z-index:6;pointer-events:none;font:700 22px 'Pixelify Sans';letter-spacing:1px;color:#fff;text-shadow:0 2px 0 #0f0b1e,2px 0 0 #0f0b1e,-2px 0 0 #0f0b1e,0 -2px 0 #0f0b1e}#hudClock.night{color:#9fb4ff}
 /* (23 Dec 2026, his note: "popping up before the game loads... i can even see it on the map screen") not while the loader is up, not under an open window */
-#phone:has(#loader:not(.off)) #hudClock,#phone:has(.modal.on) #hudClock{visibility:hidden}</style>`);
+#phone:is(.hasLoad,#_x._x) #hudClock,#phone.hasModal.hasModal #hudClock{visibility:hidden}</style>`);
       setInterval(() => { const el = $('#hudClock'); if (!el || !window.gameClock) return; const c = gameClock(); if (window.ukClock) ukClock(c); else if (el.textContent !== c.text) el.textContent = c.text; el.classList.toggle('night', c.night); }, 500); } }
   window.tmapShut = () => { d.classList.remove('on'); sfx('close'); };
   $('#tmapX').onclick = tmapShut;

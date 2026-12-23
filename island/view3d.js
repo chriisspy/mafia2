@@ -107,17 +107,37 @@ float keyOf(vec3 v){return uE.x*v.y+uE.y*toV(v.xz+.5).y;}
 ivec2 spot(int n,int f,ivec3 p){if(n>=1&&n<=4)return ivec2(n==1||n==4?p.x:p.z,2*(n==1?p.z:n==4?-1-p.z:n==3?p.x:-1-p.x)+(f==0?0:1))&63;return(f==0?p.xz:ivec2(f<3?p.x:p.z,191-p.y))&63;}
 int pack(uvec2 c,int f){return int(c.r)|f<<8|(int(c.g)&7)<<11|(int(c.g)>>3&1)<<14;}
 `;
+  /* OPEN SEA NEVER HAS TO BE KEPT (Chris, 23 Dec 2026: "whatever is on screen is whats loading"). The kept picture is only as big as the one island that is here. Past its edge there is nothing but deep water,
+     so what is there is worked out on the spot: gA = which bit of the sea, cA = how it looks. The sea can be as wide as you like and costs nothing */
+  const OPEN=PLC.sea?`
+uniform highp isampler2D uG2;uniform sampler2D uC2;uniform ivec4 uS2;uniform ivec2 uD2;uniform vec2 uMi;
+/* AN ISLAND THAT IS ONLY A PICTURE (Chris, 23 Dec 2026: "simple versions of the islands as the render"): uG2, uC2 = the picture of the other island on the screen, uS2 = where it lies and how big it is, uD2 = how far its world is from this one.
+   uMi: how much of each is out of the mist yet (0 to 1) */
+bool out_(ivec2 q,float m){if(m>=1.)return false;int x=q.x+uOrg.x&3,y=q.y+uOrg.y&3,a=x^y;return(float(((a&1)<<3)|((y&1)<<2)|((a&2))|((y&2)>>1))+.5)/16.>m;}
+bool in1(ivec2 q){return q.x>=0&&q.y>=0&&q.x<uGS.x&&q.y<uGS.y&&!out_(q,uMi.x);}
+bool in2(ivec2 q){ivec2 p=q-uS2.xy;return p.x>=0&&p.y>=0&&p.x<uS2.z&&p.y<uS2.w&&!out_(q,uMi.y);}
+/* which picture shows here: 1, 2 or none (0). Where both lie over each other the one that has more than deep water */
+int whc(ivec2 q){bool a=in1(q);if(uS2.z==0)return a?1:0;bool b=in2(q);if(a&&b)return texelFetch(uC,q,0).a<120./255.||(texelFetch(uG,q,0).w&255)!=0?1:2;return a?1:b?2:0;}
+ivec4 gA(ivec2 q){int k=whc(q);if(k==1)return texelFetch(uG,q,0);if(k==2){ivec4 g=texelFetch(uG2,q-uS2.xy,0);g.xz+=uD2;return g;}vec2 b=vec2(q+uOrg)+.5,w=frV(vec2(PV.x+(b.x-PV.x)/SX,PV.y+(b.y-PV.y+16.-MYf+uE.y*(MYf-16.))/uE.x));vec3 s=vec3(w.x,MYf,w.y)+fix(vec3(uR.y*uE.z,-1.,-uR.x*uE.z))*(MYf-SEA);return ivec4(int(floor(s.x)),int(SEA)-1,int(floor(s.z)),0);}
+`:`
+ivec4 gA(ivec2 q){return texelFetch(uG,clamp(q,ivec2(0),uGS-1),0);}
+`,OPENC=PLC.sea?`
+vec4 cA(ivec2 q){int k=whc(q);if(k==1)return texelFetch(uC,q,0);if(k==2)return texelFetch(uC2,q-uS2.xy,0);return vec4(mix(vec3(20.,70.,138.)*uNight,min(vec3(20.,70.,138.)*uTone[2],vec3(255.)),uKd),121.)/255.;}
+`:`
+vec4 cA(ivec2 q){return texelFetch(uC,clamp(q,ivec2(0),uGS-1),0);}
+`;
   const SEAW=PLC.sea?`
 /* THE DEEP SEAS IN 3D (23 Dec 2026, a test). Real waves: four of them run over each other, and every spot of sea on the screen looks up how high the water stands there. sea.js of the place has the very same sum (seaH), so the boat rides them */
 const vec4 WX=vec4(.0546,.0325,-.1053,.265),WZ=vec4(.0410,.1033,.1333,-.0656),WO=vec4(1.75,2.2,2.75,3.5),WA=vec4(2.6,1.55,.75,.36);
-uniform vec4 uBl;const vec3 NF=vec3(92.,126.,178.),DF_=vec3(238.,250.,255.);
+uniform vec4 uBl,uFg;uniform vec3 uLg;uniform float uRn;const vec3 NF=vec3(92.,126.,178.),DF_=vec3(238.,250.,255.);
 /* how high, and how steep each way */
-vec3 wv(vec2 p,float a){vec4 q=p.x*WX+p.y*WZ-uT*WO,s=sin(q),c=cos(q)*WA;float h=dot(s,WA),k=a*(1.+h*.14);return vec3(a*(h+h*h*.07),k*dot(c,WX),k*dot(c,WZ));}
+/* uRn: the whole sea runs past (the ride out: the big ship is under way and it is the water that moves) */
+vec3 wv(vec2 p,float a){p.y-=uRn;vec4 q=p.x*WX+p.y*WZ-uT*WO,s=sin(q),c=cos(q)*WA;float h=dot(s,WA),k=a*(1.+h*.14);return vec3(a*(h+h*h*.07),k*dot(c,WX),k*dot(c,WZ));}
 float am_(float dp){return smoothstep(3.,29.,dp);}
 vec3 sea_(ivec4 g,ivec2 q0,int e0,vec3 L,out vec3 W,out vec3 w){bool shal=e0>127;float dp=float(e0&127)*.25,A=am_(dp),k=.34+.66*uKd,a=0.;vec2 P0=vec2(g.x,g.z)+.5,d=vec2(uR.y,-uR.x)*uE.z;
-  w=wv(P0,A);w=wv(P0-d*w.x,A);w=wv(P0-d*w.x,A);w=wv(P0-d*w.x,A);vec2 P=P0-d*w.x;W=vec3(P.x,SEA+w.x,P.y);int x=int(floor(P.x)),z=int(floor(P.y));float X=float(g.x),Z=float(g.z);
+  w=wv(P0,A);w=wv(P0-d*w.x,A);w=wv(P0-d*w.x,A);w=wv(P0-d*w.x,A);vec2 P=P0-d*w.x;W=vec3(P.x,SEA+w.x,P.y);int x=int(floor(P.x)),z=int(floor(P.y-uRn));float X=float(g.x),Z=float(g.z);
   /* what lies under it (the colour of the deep, shade, things mirrored) sways along */
-  ivec2 q1=clamp(q0+ivec2(int(floor(w.y*9.+.5)),int(floor(w.x*uE.y+.5))),ivec2(0),uGS-1);vec4 s1=texelFetch(uC,q1,0);if(s1.a==0.)s1=texelFetch(uC,q0,0);vec3 r=s1.rgb*255.;
+  ivec2 q1=q0+ivec2(int(floor(w.y*9.+.5)),int(floor(w.x*uE.y+.5)));vec4 s1=cA(q1);if(s1.a==0.)s1=cA(q0);vec3 r=s1.rgb*255.;
   float n=hs(x>>2,z>>1,7),v=w.x*.12-(w.y*L.x+w.z*L.z)*2.+w.z*.8+(n-.5)*.14;
   /* the light on them, in five clean steps: the side that faces the sun goes pale and green, the back of a wave dark */
   vec3 T_=mix(uNight,uTone[2],uKd);r=v>.74?mix(r,vec3(104.,190.,214.)*T_,.6):v>.46?mix(r,vec3(60.,146.,196.)*T_,.55):v>.2?mix(r,vec3(42.,114.,178.)*T_,.5):v>-.16?r:v>-.5?r*vec3(.84,.87,.92):r*vec3(.7,.75,.84);
@@ -128,6 +148,10 @@ vec3 sea_(ivec4 g,ivec2 q0,int e0,vec3 L,out vec3 W,out vec3 w){bool shal=e0>127
   r=mix(r,fc,a);if(!shal&&v>.3){float s=uT/.46;int tk=int(s);if(hs(x>>1,z,tk&1023)>.985)r=mix(r,vec3(255.),.75*sin(fract(s)*3.1416)*(.35+.65*uKd));}
   /* the lantern on the boat shines on the waves round it */
   if(uKd<.9&&uBl.w>0.){vec3 l=uBl.xyz-W;float q=length(l),t=q/uBl.w+(float((x*3+z*5)&3)*.25-.37)*.14,b=(t<.34?.62:t<.62?.38:t<.95?.18:0.)*(1.-uKd)*clamp(.75+dot(normalize(vec3(-w.y,1.,-w.z)),l/q)*.5,.5,1.25);float gs_=hs(x>>1,z,int(uT*2.6)&511);r+=(r*vec3(1.5,1.45,1.15)+vec3(34.,30.,14.)-r)*b*.8;if(gs_>.84+t*.15)r=mix(r,vec3(255.,196.,104.),min(1.,b*(gs_>.94?1.7:.9)));}
+  /* a lagoon that glows from within (uLg = middle and size; Brinekin Deep, from his own picture): teal at the rim, violet in the middle, in clean rings that breathe */
+  if(uLg.z>0.){float q=length(P-uLg.xy)/uLg.z+w.x*.03+sin(uT*.7+P.x*.05)*.03+(float((x*3+z*5)&3)*.25-.37)*.1;if(q<1.12){float k_=q<.24?0.:q<.42?1.:q<.6?2.:q<.78?3.:4.;vec3 c_=k_==0.?vec3(200.,146.,246.):k_==1.?vec3(170.,152.,244.):k_==2.?vec3(134.,170.,240.):k_==3.?vec3(112.,192.,222.):vec3(110.,212.,196.);r=mix(r,c_*(v>.46?1.1:v>-.16?1.:.88)*mix(.86,1.,uKd),(q>1.?.3:.66)*(1.-a*.6));if(hs(x>>1,z,int(uT*1.7+hs(x>>1,z,3)*9.)&511)>.992)r=mix(r,vec3(250.,236.,255.),.8);}}
+  /* where the map ends: a bank of purple fog, in clean steps, that breathes (uFg = its sides) */
+  vec2 e_=min(P-uFg.xy,uFg.zw-P);float f_=min(e_.x,e_.y);if(f_<520.){float t=1.-f_/520.+sin(P.x*.021+uT*.31+sin(P.y*.017-uT*.2)*2.)*.09+sin(P.y*.033-uT*.27)*.05+(hs(x>>3,z>>2,5)-.5)*.07;t=clamp(floor(t*7.+(((x+z)&1)==0?.25:-.25))/6.,0.,1.);r=mix(r,mix(vec3(50.,42.,92.),vec3(158.,146.,198.),uKd)*(1.+.06*sin(P.x*.05+P.y*.03+uT*.4)),t);}
   return r;}
 `:'';
   const VS=`#version 300 es
@@ -220,14 +244,14 @@ void main(){ivec2 px=ivec2(gl_FragCoord.xy),b=px+uCam;ivec4 g=texelFetch(uG,px,0
   float ky=keyOf(vec3(g.xyz))+(low?(nc==5?10.:nc>2?44.:16.):6.);if(em!=1&&((px.x>0&&key(px+ivec2(-1,0))>ky)||(px.x<uSize.x-1&&key(px+ivec2(1,0))>ky)||(px.y>0&&key(px+ivec2(0,-1))>ky)||(px.y<uSize.y-1&&key(px+ivec2(0,1))>ky)))r*=vec3(.52,.48,.66);
   C=vec4(clamp(r,0.,255.)/255.,wt>0?float(1+int(min(dp,30.)*4.)+(wt>2?128:0))/255.:0.);}`;
   /* pass 3, onto the screen: the kept picture, the sea moving over it, your shadow, the ghost */
-  const F3=HEAD+`uniform isampler2D uG,uH;uniform sampler2D uC;uniform mediump sampler2DArray uX;uniform ivec2 uOrg,uGS;uniform vec3 uTone[4],uNight;uniform float uKd,uT;uniform vec2 uOm[${MAXO}];uniform int uHas;uniform ivec4 uMark;uniform vec3 uSq,uL;uniform vec4 uMe[16],uMl[32];uniform vec2 uMh[16];uniform int uMn;out vec4 C;${SEAW}
+  const F3=HEAD+`uniform isampler2D uG,uH;uniform sampler2D uC;uniform mediump sampler2DArray uX;uniform ivec2 uOrg,uGS;uniform vec3 uTone[4],uNight;uniform float uKd,uT;uniform vec2 uOm[${MAXO}];uniform int uHas;uniform ivec4 uMark;uniform vec3 uSq,uL;uniform vec4 uMe[16],uMl[32];uniform vec2 uMh[16];uniform int uMn;out vec4 C;${OPEN+OPENC+SEAW}
 bool occ(vec3 p,vec3 d,float m){int ax=1;ivec3 h;uvec2 c;return trace(p,d,.0,m,ax,h,c)&&dot(vec3(h)+.5-p,d)<m;}
 /* PEOPLE THROW REAL SHADOWS (Chris, 23 Dec 2026: "the players and NPCs also dont have shadows matching the scene"): a big round head on a small body, in the way of the sun by day and of the nearest lamps by night,
    so it lies the same way, as long and as dark, as the shadow of the post beside them, bends up a wall and stops where there is shade already. uMe: feet and half width, uMh: how tall and how far off the ground, uMl: two lamps each */
 bool egg(vec3 p,vec3 d,vec3 c,vec3 R){vec3 o=(p-c)/R,e=d/R;float a=dot(e,e),b=dot(o,e),k=b*b-a*(dot(o,o)-1.);return k>=0.&&sqrt(k)>b;}
 bool who(int i,vec3 Q,vec3 d){vec4 m=uMe[i];float h=uMh[i].x;vec3 f=m.xyz+vec3(0.,uMh[i].y,0.),c=f+vec3(0.,h*.5,0.)-Q;float t=dot(c,d);if(t<-h||dot(c,c)-t*t>h*h*.6+m.w*m.w)return false;
   return egg(Q,d,f+vec3(0.,h*.68,0.),vec3(m.w,h*.33,m.w*.9))||egg(Q,d,f+vec3(0.,h*.26,0.),vec3(m.w*.68,h*.36,m.w*.6));}
-void main(){ivec2 px=ivec2(int(gl_FragCoord.x),uSize.y-1-int(gl_FragCoord.y)),q0=clamp(px+uCam-uOrg,ivec2(0),uGS-1);ivec4 g=texelFetch(uG,q0,0);vec4 s0=texelFetch(uC,q0,0);vec3 r=s0.rgb*255.;int x=g.x,y=g.y,z=g.z,e0=int(s0.a*255.+.5);
+void main(){ivec2 px=ivec2(int(gl_FragCoord.x),uSize.y-1-int(gl_FragCoord.y)),q0=px+uCam-uOrg;ivec4 g=gA(q0);vec4 s0=cA(q0);vec3 r=s0.rgb*255.;int x=g.x,y=g.y,z=g.z,e0=int(s0.a*255.+.5);
   if(e0>0&&(g.w&255)==0){e0--;${PLC.sea?'vec3 W_,w_;r=sea_(g,q0,e0,uL,W_,w_);}else if(false){':''}bool shal=e0>127;float dp=float(e0&127)*.25,k=.34+.66*uKd,a=0.,X=float(x),Z=float(z);vec3 fc=vec3(238.*k*(.6+.4*uKd),250.*k*(.66+.34*uKd),255.*k);
     if(dp<=23.){if(dp<1.5+(1.+sin(uT*1.25+X*.045+Z*.07))*1.5)a=.92;else if(dp>3.5){float m=mod(dp-uT*3.1+sin((X+Z*.6)*.11+uT*.8)*1.8,9.);if(m<1.15){a=(1.-dp/23.)*.8;if(a<.36&&((x+z)&1)==1)a=0.;}}}
     r=mix(r,fc,a);if(!shal){float s=uT/.46;int tk=int(s);if(hs(x>>1,z,tk&1023)>.9965)r=mix(r,vec3(255.),.6*sin(fract(s)*3.1416)*(.3+.7*uKd));}}
@@ -253,26 +277,26 @@ void main(){ivec2 px=ivec2(int(gl_FragCoord.x),uSize.y-1-int(gl_FragCoord.y)),q0
   const VP=`#version 300 es
 precision highp float;layout(location=0) in vec4 aP;layout(location=1) in vec4 aC;layout(location=2) in vec2 aK;uniform vec2 uR;uniform vec3 uE;uniform float uWd;uniform ivec2 uCam,uSize;const vec2 PV=vec2(${PVX}.,${PVZ}.);out vec4 vC;flat out vec2 vK;
 void main(){vec2 p=aP.xz-PV;p=vec2(uR.x*p.x+uR.y*p.y,-uR.y*p.x+uR.x*p.y)+PV;vec2 s=floor(vec2(PV.x+(p.x-PV.x)*uWd,PV.y+uE.x*(p.y-PV.y)-uE.y*(aP.y-16.)-16.+${MY}.)+.5)-vec2(uCam);float k=mod(aP.w,2.)*.5;s+=k;gl_Position=vec4(s.x/float(uSize.x)*2.-1.,1.-s.y/float(uSize.y)*2.,0,1);gl_PointSize=aP.w;vC=aC;vK=vec2(uE.x*aP.y+uE.y*p.y+aK.x,aK.y);}`;
-  const FP=HEAD+`uniform isampler2D uG;uniform ivec2 uOrg,uGS;in vec4 vC;flat in vec2 vK;out vec4 C;void main(){ivec2 px=ivec2(int(gl_FragCoord.x),uSize.y-1-int(gl_FragCoord.y));if(vK.y>.5&&((px.x+px.y)&1)==1)discard;ivec4 g=texelFetch(uG,clamp(px+uCam-uOrg,ivec2(0),uGS-1),0);if(vK.x<keyOf(vec3(g.xyz)))discard;C=vC;}`;
+  const FP=HEAD+`uniform isampler2D uG;uniform sampler2D uC;uniform ivec2 uOrg,uGS;in vec4 vC;flat in vec2 vK;out vec4 C;${OPEN}void main(){ivec2 px=ivec2(int(gl_FragCoord.x),uSize.y-1-int(gl_FragCoord.y));if(vK.y>.5&&((px.x+px.y)&1)==1)discard;ivec4 g=gA(px+uCam-uOrg);if(vK.x<keyOf(vec3(g.xyz)))discard;C=vC;}`;
 
   /* things that drive (actors.js): a little model of tiny cubes turned any way it likes, drawn over the kept picture. It hides behind the world, throws a shadow on it,
      and at night its lamps light the road. So nothing has to be drawn again when a car goes by */
-  const FV=HEAD+`uniform isampler2D uG;uniform sampler2D uC;uniform ivec2 uOrg,uGS;uniform highp usampler3D uV;uniform highp usampler2D uQ;uniform vec3 uPos,uL,uTone[4],uNight;uniform vec2 uHd;uniform mat3 uM;uniform float uMine;uniform vec3 uPv;uniform ivec3 uS;uniform float uKd,uLmp,uBr,uJk;uniform int uRow,uPh,uNL,uPt;uniform vec2 uOf;uniform ivec2 uAt,uRg;uniform vec4 uLt[8];out vec4 C;${PLC.sea?'uniform float uT;'+SEAW:''}
+  const FV=HEAD+`uniform isampler2D uG;uniform sampler2D uC;uniform ivec2 uOrg,uGS;uniform highp usampler3D uV;uniform highp usampler2D uQ;uniform vec3 uPos,uL,uTone[4],uNight;uniform vec2 uHd;uniform mat3 uM;uniform float uMine;uniform vec3 uPv;uniform ivec3 uS;uniform float uKd,uLmp,uBr,uJk;uniform int uRow,uPh,uNL,uPt;uniform vec2 uOf;uniform ivec2 uAt,uRg;uniform vec4 uLt[8];out vec4 C;${OPEN+OPENC+(PLC.sea?'uniform float uT;'+SEAW:'')}
 const int BAY[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);
 vec3 dL(vec3 p){return uM*p;}
 vec3 pL(vec3 p){return uM*(p-uPos)+uPv;}
 bool vt(vec3 o,vec3 d,out float t,out int ax,out int col){d=fix(d);vec3 S=vec3(uS),iv=1./d,a=-o*iv,b=(S-o)*iv,lo=min(a,b),hi=max(a,b);t=max(max(lo.x,lo.y),max(lo.z,0.));float te=min(hi.x,min(hi.y,hi.z));ax=t==lo.x?0:t==lo.y?1:2;col=0;if(t>=te)return false;
   ivec3 st=ivec3(sign(d)),p=clamp(ivec3(floor(o+d*(t+1e-3))),ivec3(0),uS-1);vec3 tm=(vec3(p+max(st,0))-o)*iv,td=abs(iv);
-  for(int i=0;i<210;i++){col=int(texelFetch(uV,p,0).r);if(col!=0)return true;if(tm.x<tm.y&&tm.x<tm.z){t=tm.x;p.x+=st.x;tm.x+=td.x;ax=0;}else if(tm.y<tm.z){t=tm.y;p.y+=st.y;tm.y+=td.y;ax=1;}else{t=tm.z;p.z+=st.z;tm.z+=td.z;ax=2;}
+  for(int i=0;i<240;i++){col=int(texelFetch(uV,p,0).r);if(col!=0)return true;if(tm.x<tm.y&&tm.x<tm.z){t=tm.x;p.x+=st.x;tm.x+=td.x;ax=0;}else if(tm.y<tm.z){t=tm.y;p.y+=st.y;tm.y+=td.y;ax=1;}else{t=tm.z;p.z+=st.z;tm.z+=td.z;ax=2;}
     if(p.x<0||p.y<0||p.z<0||p.x>=uS.x||p.y>=uS.y||p.z>=uS.z)return false;}return false;}
 bool occ(vec3 p,vec3 d,float m){int ax=1;ivec3 h;uvec2 c;return trace(p,d,.0,m,ax,h,c)&&dot(vec3(h)+.5-p,d)<m;}
 vec3 orgOf(vec2 b){vec2 w=frV(vec2(PV.x+(b.x-PV.x)/SX,PV.y+(b.y-PV.y+16.-MYf+uE.y*(MYf-16.))/uE.x));return vec3(w.x,MYf,w.y);}
 float ky(vec3 p){return uE.x*p.y+uE.y*toV(p.xz).y;}
 /* uPt 0: what it does to the ground (shadow, lamps). 1: the thing itself, on a small picture of its own whose pixels are fixed to IT, not to the map */
-void main(){ivec2 b0=uPt==1?ivec2(gl_FragCoord.xy)-uAt+uRg:ivec2(int(gl_FragCoord.x),uSize.y-1-int(gl_FragCoord.y))+uCam;vec2 b=vec2(b0)+.5+(uPt==1?uOf:vec2(0.));ivec2 q0=clamp(ivec2(floor(b))-uOrg,ivec2(0),uGS-1);ivec4 g=texelFetch(uG,q0,0);vec3 r=texelFetch(uC,q0,0).rgb*255.;float kb=keyOf(vec3(g.xyz));if((g.w&255)==0)kb=min(kb,uE.x*16.+uE.y*toV(vec2(g.x,g.z)+.5).y);
+void main(){ivec2 b0=uPt==1?ivec2(gl_FragCoord.xy)-uAt+uRg:ivec2(int(gl_FragCoord.x),uSize.y-1-int(gl_FragCoord.y))+uCam;vec2 b=vec2(b0)+.5+(uPt==1?uOf:vec2(0.));ivec2 q0=ivec2(floor(b))-uOrg;ivec4 g=gA(q0);vec3 r=cA(q0).rgb*255.;float kb=keyOf(vec3(g.xyz));if((g.w&255)==0)kb=min(kb,uE.x*16.+uE.y*toV(vec2(g.x,g.z)+.5).y);
   vec3 d=fix(vec3(uR.y*uE.z,-1.,-uR.x*uE.z)),ld=dL(d),o=orgOf(b);float t=0.;int ax=0,c=0;bool on=uPt==1&&vt(pL(o),ld,t,ax,c);vec3 P=o+d*t;float ks=on?ky(P)+.6:-1e9,kn=-1e9;
 ${PLC.sea?`  /* the sea: what is under the water does not show, and it foams where it meets the boat. Its inside (flag 8) stays dry */
-  int se=int(texelFetch(uC,q0,0).a*255.+.5)-1;bool sea=se>=0&&(g.w&255)==0,drip=false;float A_=sea?am_(float(se&127)*.25):0.;
+  int se=int(cA(q0).a*255.+.5)-1;bool sea=se>=0&&(g.w&255)==0,drip=false;float A_=sea?am_(float(se&127)*.25):0.;
   if(on&&sea&&texelFetch(uQ,ivec2(c,uRow),0).a!=8u){float u_=P.y-SEA-wv(P.xz,A_).x;if(u_<0.)on=false;else if(u_<1.5+hs(int(floor(P.x)),int(floor(P.z)),int(uT*5.)&255)*1.3)drip=true;}if(!on)ks=-1e9;
 `:''}  if(uPt==1)for(int i=0;i<4;i++){vec3 o2=orgOf(b+vec2(i==0?-1.:i==1?1.:0.,i==2?-1.:i==3?1.:0.));float t2;int a2,c2;if(vt(pL(o2),ld,t2,a2,c2)){${PLC.sea?'vec3 p2=o2+d*t2;if(sea&&p2.y-SEA-wv(p2.xz,A_).x<0.&&texelFetch(uQ,ivec2(c2,uRow),0).a!=8u)continue;':''}float k2=ky(o2+d*t2);float kk=k2+.6;if(kk>kn)kn=kk;}}
   float B_=(float(BAY[(b0.x&3)+((b0.y&3)<<2)])/16.-.47);bool day=uKd>.12;
@@ -295,7 +319,13 @@ ${PLC.sea?`  /* on the waves: its shade, and its picture upside down */
     if(v>0.){vec3 lamp=uPos+vec3(uHd.y,0,uHd.x)*(float(uS.z)*.5+2.)+vec3(0,9,0),to=lamp-Q;float L=length(to);if(!occ(Q+fn,to/L,L-3.)){r+=(min(r/uNight*vec3(1.12,1.,.74),vec3(255.))-r)*v*(1.-uKd);ch=true;}}}}
   if(!ch)discard;C=vec4(clamp(r,0.,255.)/255.,1.);}`;
 
-  const prog=(v,f)=>{const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw new Error('shader: '+gl.getShaderInfoLog(h));gl.attachShader(p,h);}gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error('link: '+gl.getProgramInfoLog(p));
+  /* THE SHADERS ARE BUILT WHILE THE PAGE GOES ON (23 Dec 2026). The first time on a phone or a computer that takes the graphics chip up to a few seconds, and asking "are you done?" too soon made everything stand still, the loader too.
+     warm() hands them all over at once and asks only once they are ready; then(): the ones every place needs are done. The cars' two follow by themselves. Where the browser cannot do that it goes the old way */
+  const GLO={alpha:false,antialias:false,depth:false,powerPreference:'low-power'};let WM=null;
+  const make=(G,v,f)=>{const p=G.createProgram(),H=[];for(const[t,s]of[[G.VERTEX_SHADER,v],[G.FRAGMENT_SHADER,f]]){const h=G.createShader(t);G.shaderSource(h,s);G.compileShader(h);G.attachShader(p,h);H.push(h);}G.linkProgram(p);return{p,H};};
+  function warm(then){if(!WM){WM={m:new Map(),L:[]};try{const G=cv.getContext('webgl2',GLO),X=G&&G.getExtension('KHR_parallel_shader_compile');if(X){WM.G=G;WM.X=X;[[VS,F1],[VS,FH],[VS,F2],[VS,F3],[VP,FP],[VS,FV],[VS,FC]].forEach(([v,f],i)=>{const q=make(G,v,f);WM.m.set(f,q);if(i<5)WM.L.push(q.p);});}}catch(e){WM={m:new Map(),L:[]};}}
+    if(!then)return;const t0=performance.now(),look=()=>{const G=WM.G;if(!G||performance.now()-t0>15000||WM.L.every(p=>G.getProgramParameter(p,WM.X.COMPLETION_STATUS_KHR)))then();else setTimeout(look,15);};look();}
+  const prog=(v,f)=>{let q=WM&&WM.m.get(f);if(WM)WM.m.delete(f);if(!q||WM.G!==gl||!gl.isProgram(q.p))q=make(gl,v,f);const p=q.p;if(!gl.getProgramParameter(p,gl.LINK_STATUS)){for(const h of q.H)if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw new Error('shader: '+gl.getShaderInfoLog(h));throw new Error('link: '+gl.getProgramInfoLog(p));}
     const u={},n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const k=gl.getActiveUniform(p,i).name.replace('[0]','');u[k]=gl.getUniformLocation(p,k);}return{p,u};};
   const tex=(unit)=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);for(const k of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST);for(const k of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);return t;};
   let tM=null,PV_=null,tQ=null,P1,PH,P2,P3,PP,vao,pvao,pbuf,tW,tA,tP,tF,tX,tH,fH,hw=0,hh=0,live=null,front=null,backC=null,err='';const PD=new Float32Array(1300*10),WD=new Uint16Array(GX*GZ*GY*2),AB=new Uint8Array(256*16*2);
@@ -303,8 +333,8 @@ ${PLC.sea?`  /* on the waves: its shade, and its picture upside down */
   function mk(w,h){const c={w,h,ox:0,oy:0,key:'',U:null};c.G=tex(4);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA16I,w,h);c.L=tex(7);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h);
     for(const k of['G','L']){const f=c['f'+k]=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,c[k],0);}return c;}
   const kill=c=>{if(!c)return;gl.deleteTexture(c.G);gl.deleteTexture(c.L);gl.deleteFramebuffer(c.fG);gl.deleteFramebuffer(c.fL);};
-  function setup(){if(!gl)gl=cv.getContext('webgl2',{alpha:false,antialias:false,depth:false,powerPreference:'low-power'});if(!gl)throw new Error('no webgl2');
-      P1=prog(VS,F1);PH=prog(VS,FH);P2=prog(VS,F2);P3=prog(VS,F3);PP=prog(VP,FP);vao=gl.createVertexArray();gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);SLOT.fill(0);nsl=1;dirty=fieldDirty=true;live=front=backC=null;PC=scr=atl=top_=null;jobC=null;tH=null;hw=hh=0;PV_=null;MT.length=0;
+  function setup(){if(!gl)gl=cv.getContext('webgl2',GLO);if(!gl)throw new Error('no webgl2');
+      P1=prog(VS,F1);PH=prog(VS,FH);P2=prog(VS,F2);P3=prog(VS,F3);PP=prog(VP,FP);vao=gl.createVertexArray();gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);SLOT.fill(0);nsl=1;dirty=fieldDirty=true;live=front=backC=side=nil=tM2=tF2=null;PC=scr=atl=top_=null;jobC=null;tH=null;hw=hh=0;PV_=null;MT.length=0;
       tW=tex(0);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RG16UI,GX,(GZ+PZ)*GY);AR=MAXS/PER*16;tA=tex(1);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RG8UI,PER*256,AR);
       tP=tex(2);palIn();if(TOWN){tM=tex(11);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,MX,MZ+PZ*16,0,gl.RGBA,gl.UNSIGNED_BYTE,TMAP?new Uint8Array(TMAP.buffer):new Uint8Array(MX*(MZ+PZ*16)*4).fill(120));}
       tF=tex(3);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RG8UI,MX,MZ+PZ*16);fH=gl.createFramebuffer();
@@ -322,7 +352,7 @@ ${PLC.sea?`  /* on the waves: its shade, and its picture upside down */
       gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tW);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,GX,GZ*GY,gl.RG_INTEGER,gl.UNSIGNED_SHORT,WD);
       if(TOWN&&OUTW){const o=new Uint16Array(OUTW.length*2);for(let i=0;i<OUTW.length;i++)if(OUTW[i]){o[i*2]=up(OUTW[i]);o[i*2+1]=KIND[OUTW[i]];}gl.activeTexture(gl.TEXTURE0);gl.texSubImage2D(gl.TEXTURE_2D,0,0,GZ*GY,GX,PZ*GY,gl.RG_INTEGER,gl.UNSIGNED_SHORT,o);}}
     if(fieldDirty){fieldDirty=false;const a=new Uint8Array(MX*MZ*2);for(let i=0;i<MX*MZ;i++){a[i*2]=DF[i];a[i*2+1]=LD[i];}gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,tF);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,MX,MZ,gl.RG_INTEGER,gl.UNSIGNED_BYTE,a);if(TOWN&&OUTF)gl.texSubImage2D(gl.TEXTURE_2D,0,0,MZ,MX,PZ*16,gl.RG_INTEGER,gl.UNSIGNED_BYTE,OUTF);}}
-  const T_U={uW:0,uA:1,uP:2,uF:3,uG:4,uH:5,uX:6,uC:7,uMap:11};
+  const T_U={uW:0,uA:1,uP:2,uF:3,uG:4,uH:5,uX:6,uC:7,uMap:11,uG2:12,uC2:13};
   const use=(p,cx_,cy_,w,h)=>{gl.useProgram(p.p);for(const k in T_U)if(p.u[k])gl.uniform1i(p.u[k],T_U[k]);gl.uniform2f(p.u.uR,yaw.c,yaw.s);gl.uniform3f(p.u.uE,tilt.a,tilt.b,tilt.k);gl.uniform1f(p.u.uWd,tilt.s);gl.uniform2i(p.u.uCam,cx_,cy_);gl.uniform2i(p.u.uSize,w,h);if(p.u.uIn)gl.uniform1f(p.u.uIn,ROOM?1:0);const lc=ROOM&&ROOM.lamp||LAMP3;if(p.u.uLa)gl.uniform3f(p.u.uLa,lc[0],lc[1],lc[2]);if(p.u.uLb)gl.uniform3f(p.u.uLb,lc[3],lc[4],lc[5]);};
   const bind=(u,t)=>{gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(gl.TEXTURE_2D,t);};
   const list=(p,L)=>{const O=new Float32Array(MAXO*4);L.forEach((o,i)=>{O.set(o.slice(0,3),i*4);O[i*4+3]=up(o[3]);});gl.uniform1i(p.u.uN,L.length);gl.uniform4fv(p.u.uO,O);};
@@ -332,10 +362,17 @@ ${PLC.sea?`  /* on the waves: its shade, and its picture upside down */
     else{use(P2,c.ox,c.oy,c.w,c.h);gl.uniform3fv(P2.u.uL,U.L);gl.uniform3fv(P2.u.uTone,U.tone.flat());gl.uniform3fv(P2.u.uNight,U.night);gl.uniform1f(P2.u.uKd,U.kd);{const N=ROOM?PANES:[];gl.uniform1i(P2.u.uNW,N.length);const G_=ROOM&&window.GLASS3||[];gl.uniform1i(P2.u.uNG,G_.length);if(G_.length)gl.uniform2iv(P2.u.uGp,G_.flat());if(N.length){gl.uniform4fv(P2.u.uWn,N.flat());gl.uniform2fv(P2.u.uWs,paneSun(U.T));}}
       const mid=unproj(c.ox+x+w/2,c.oy+y+h/2,24),far=Math.hypot(w,h/tilt.a)/2+90,ls=U.kd<.9?LIGHTS.map(l=>[Math.hypot(l[0]-mid[0],l[2]-mid[1]),l]).filter(l=>l[0]<far+l[1][3]).sort((a,b)=>a[0]-a[1][3]*2-b[0]+b[1][3]*2).slice(0,MAXL).map(l=>LT4(l[1])):[];gl.uniform1i(P2.u.uNL,ls.length);if(ls.length)gl.uniform4fv(P2.u.uLt,ls.flat());}
     gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.SCISSOR_TEST);}
+  /* the other island's picture (side): kept from when its world was here, dx dz = how far that world lies from this one */
+  let side=null,tM2=null,tF2=null,born=-1e9;const sideOk=S=>side&&side.key&&S!==live&&side.ang===yaw.p+'|'+tilt.p+'|'+tilt.s;
+  function orgs(p,S){const u=p.u;gl.uniform2i(u.uOrg,S.ox,S.oy);gl.uniform2i(u.uGS,S.w,S.h);if(!PLC.sea)return;const on=sideOk(S);if(on){bind(12,side.G);bind(13,side.L);}if(u.uS2)gl.uniform4i(u.uS2,on?side.ox-S.ox:0,on?side.oy-S.oy:0,on?side.w:0,on?side.h:0);if(u.uD2)gl.uniform2i(u.uD2,on?side.dx:0,on?side.dz:0);
+    if(u.uMi){const t=performance.now();gl.uniform2f(u.uMi,S===front?clamp((t-born)/700,0,1):1,on?1:0);}}
   const lk=U=>U.T.toFixed(4)+(U.ind?'i':'');
   /* the whole island from here, a couple of tiles a frame, on the spare picture; then it is swapped in */
+  /* where the island is on the picture, with the shallows and the shadows round it (LANDB: where its land is, place-sea.js) */
+  const isleBox=()=>{const L=window.LANDB||[0,0,MX,MZ],m=150;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const x of[Math.max(0,L[0]-m),Math.min(MX,L[2]+m)])for(const z of[Math.max(0,L[1]-m),Math.min(MZ,L[3]+m)])for(const y of[SEA-1,Math.min(MY,(window.LANDH||100)+8)]){const p=proj(x,y,z);x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]);}
+    return[Math.floor(x0),Math.ceil(x1),Math.floor(y0),Math.ceil(y1)];},onScr=m=>{const E=isleBox();return E[1]>camX-m&&E[0]<camX+VW+m&&E[3]>camY-m&&E[2]<camY+VH+m;};let nil=null;
   const TL_=128;let jobC=null;
-  function whole(want,U,n){const E=camEdge(),w=Math.ceil(Math.max(E[1]-E[0]+VW,VW))+8,h=Math.ceil(Math.max(E[3]-E[2]+VH,VH))+8;
+  function whole(want,U,n){const E=PLC.sea?isleBox():camEdge(),w=PLC.sea?E[1]-E[0]:Math.ceil(Math.max(E[1]-E[0]+VW,VW))+8,h=PLC.sea?E[3]-E[2]:Math.ceil(Math.max(E[3]-E[2]+VH,VH))+8;
     if(!jobC||jobC.want!==want||jobC.w!==w||jobC.h!==h){if(!backC||backC.w!==w||backC.h!==h){kill(backC);backC=mk(w,h);}backC.key='';backC.ox=Math.floor(E[0])-4;backC.oy=Math.floor(E[2])-4;jobC={want,w,h,U,i:0,nx:Math.ceil(w/TL_),ny:Math.ceil(h/TL_)};
       /* only the light is another one (the clock went on): what is there has not moved, so that half is taken over in one go (Chris, 23 Dec 2026, the lag) */
       if(front&&front.key===want&&front.w===w&&front.h===h&&front.ox===backC.ox&&front.oy===backC.oy){gl.disable(gl.SCISSOR_TEST);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,front.fG);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,backC.fG);gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);jobC.i=jobC.nx*jobC.ny;}}
@@ -357,7 +394,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,uH-gl_FragCoord.y);ivec2 k=ivec2(floor((p
   function put(o,ax,ay,w,h,dx,dy){const H=VH*SC,x0=Math.max(0,dx),x1=Math.min(VW*SC,dx+w*SC),y0=Math.max(0,dy),y1=Math.min(H,dy+h*SC);if(x1<=x0||y1<=y0)return;gl.scissor(x0,H-y1,x1-x0,y1-y0);gl.uniform2f(PC.u.uDst,dx,dy);gl.uniform2i(PC.u.uAt,ax,ay);gl.drawArrays(gl.TRIANGLES,0,3);}
   let CARS_=[];
   function drive(S,U){CARS_=[];if(!(VEH.length||JUNK.length)||ROOM)return;
-    if(!PV_){PV_=prog(VS,FV);tQ=tex(9);const a=new Uint8Array(256*VPAL.length*4);VPAL.forEach((r,j)=>r.forEach((c,i)=>{if(c)a.set(c,(j*256+i)*4);}));gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8UI,256,VPAL.length,0,gl.RGBA_INTEGER,gl.UNSIGNED_BYTE,a);}
+    if(!PV_||PV_.np!==VPAL.length){if(!PV_)PV_=prog(VS,FV);if(tQ)gl.deleteTexture(tQ);tQ=tex(9);PV_.np=VPAL.length;const a=new Uint8Array(256*VPAL.length*4);VPAL.forEach((r,j)=>r.forEach((c,i)=>{if(c)a.set(c,(j*256+i)*4);}));gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8UI,256,VPAL.length,0,gl.RGBA_INTEGER,gl.UNSIGNED_BYTE,a);}
     const night=U.kd<.9,L=U.L,q=U.kd>.12?Math.min(3.2,1/Math.max(.1,L[1])):0;gl.enable(gl.SCISSOR_TEST);let used=false;
     for(const v of VEH.concat(JUNK).sort((a,b)=>toView(a.x,a.z)[1]-toView(b.x,b.z)[1])){const m=VMOD[v.m],hw=m.w/2,hd=m.d/2,R=v.R||rowsOf({a:step_(v.a,QA),pit:step_(v.pit||0,.008),rol:step_(v.rol||0,.008)}),pv=v.pv||[hw,0,hd];let bx0,by0,bx1,by1,x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const add=(x,y,z)=>{const p=proj(x,y,z);x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]);};
       if(v.R)for(const a of[-pv[0],m.w-pv[0]])for(const b of[-pv[1],m.h-pv[1]])for(const c of[-pv[2],m.d-pv[2]]){const x=v.x+a*R[0]+b*R[3]+c*R[6],y=v.y+a*R[1]+b*R[4]+c*R[7],z=v.z+a*R[2]+b*R[5]+c*R[8];add(x,y,z);}
@@ -367,7 +404,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,uH-gl_FragCoord.y);ivec2 k=ivec2(floor((p
       else if(q)for(const a of[-hw,hw])for(const c of[-hd,hd]){const p=CR(v,a,0,c);add(p[0]-L[0]*q*m.h,p[1],p[2]-L[2]*q*m.h);}
       if(v.lamp&&night)for(const a of[-60,60]){const p=CR(v,a,0,hd+130);add(p[0],p[1],p[2]);add(p[0],p[1]+30,p[2]);}
       const X0=Math.max(0,Math.floor(x0-camX)-2),X1=Math.min(VW,Math.ceil(x1-camX)+2),Y0=Math.max(0,Math.floor(y0-camY)-2),Y1=Math.min(VH,Math.ceil(y1-camY)+2);if(X1<=X0||Y1<=Y0)continue;
-      if(!used){used=true;gl.bindVertexArray(vao);use(PV_,camX,camY,VW,VH);gl.uniform1i(PV_.u.uV,8);gl.uniform1i(PV_.u.uQ,9);gl.uniform2i(PV_.u.uOrg,S.ox,S.oy);gl.uniform2i(PV_.u.uGS,S.w,S.h);gl.uniform3fv(PV_.u.uL,L);gl.uniform3fv(PV_.u.uTone,U.tone.flat());gl.uniform3fv(PV_.u.uNight,U.night);gl.uniform1f(PV_.u.uKd,U.kd);gl.uniform1i(PV_.u.uPt,0);if(PV_.u.uT){gl.uniform1f(PV_.u.uT,frame.t*.001%4096);gl.uniform4fv(PV_.u.uBl,window.BLAMP3||[0,0,0,0]);}bind(9,tQ);}
+      if(!used){used=true;gl.bindVertexArray(vao);use(PV_,camX,camY,VW,VH);gl.uniform1i(PV_.u.uV,8);gl.uniform1i(PV_.u.uQ,9);orgs(PV_,S);gl.uniform3fv(PV_.u.uL,L);gl.uniform3fv(PV_.u.uTone,U.tone.flat());gl.uniform3fv(PV_.u.uNight,U.night);gl.uniform1f(PV_.u.uKd,U.kd);gl.uniform1i(PV_.u.uPt,0);if(PV_.u.uT){gl.uniform1f(PV_.u.uT,frame.t*.001%4096);gl.uniform4fv(PV_.u.uBl,window.BLAMP3||[0,0,0,0]);gl.uniform1f(PV_.u.uRn,window.SEARUN||0);if(PV_.u.uLg)gl.uniform3fv(PV_.u.uLg,TWN&&TWN.J.lagoon||[0,0,0]);if(PV_.u.uFg)gl.uniform4fv(PV_.u.uFg,window.SEAF||[-1e6,-1e6,1e6,1e6]);}bind(9,tQ);}
       const ls=night?LIGHTS.filter(l=>Math.hypot(l[0]-v.x,l[2]-v.z)<l[3]+hd).slice(0,v.glow?7:8).map(LT4).concat(v.glow?[v.glow]:[]):[],A=proj(v.x,v.y,v.z),fx=A[0]-Math.floor(A[0]),fy=A[1]-Math.floor(A[1]),c={v,m,R,pv,ls,of:[fx,fy],rg:[Math.floor(bx0)-2,Math.floor(by0)-2]};c.w=Math.ceil(bx1)+3-c.rg[0];c.h=Math.ceil(by1)+3-c.rg[1];
       /* standing still it sits on the map's own grid; moving, it glides between the pixels */
       const mv=v.boat||v.R?!v.sl:Math.abs(v.sp||0)>1||v.shove||v===DRV&&Math.hypot(v.kx||0,v.kz||0)>1;v.gl=clamp((v.gl||0)+(mv?.12:-.06),0,1);c.k=v.gl;
@@ -380,11 +417,11 @@ void main(){vec2 p=vec2(gl_FragCoord.x,uH-gl_FragCoord.y);ivec2 k=ivec2(floor((p
     gl.disable(gl.SCISSOR_TEST);}
   function body({v,m,R,pv,ls}){const night=Ucur.kd<.9,vt_=volume(v.m);gl.activeTexture(gl.TEXTURE8);gl.bindTexture(gl.TEXTURE_3D,vt_);gl.uniform3f(PV_.u.uPos,v.x,v.y,v.z);gl.uniform2f(PV_.u.uHd,Math.cos(v.a),Math.sin(v.a));gl.uniformMatrix3fv(PV_.u.uM,true,R);gl.uniform3f(PV_.u.uPv,pv[0],pv[1],pv[2]);gl.uniform1f(PV_.u.uJk,v.R?1:0);gl.uniform3i(PV_.u.uS,m.w,m.h,m.d);gl.uniform1f(PV_.u.uLmp,v.lamp&&night?1:0);gl.uniform1f(PV_.u.uBr,v.brake?1:0);gl.uniform1f(PV_.u.uMine,v===DRV?1:0);gl.uniform1i(PV_.u.uRow,v.pal);gl.uniform1i(PV_.u.uPh,Math.floor(v.ph||0)&1);gl.uniform1i(PV_.u.uNL,ls.length);if(ls.length)gl.uniform4fv(PV_.u.uLt,ls.flat());}
   /* something small in the world changed while you were not building (a fence got smashed): only that bit of the kept picture is drawn again, with its shadow and its lamp light */
-  let pend=[],bad=false,soft=false,hurry=0,full_=false;
+  let pend=[],bad=false,soft=false,hurry=0,full_=false,turned=false,isle_=false;
   function patch(c,b,small){const U=c.Uo,q=!small&&U.kd>.12?Math.min(3.2,1/Math.max(.1,U.L[1])):0;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const R=U.kd<.9?b[6]||0:0;
     for(const x of[b[0]-R,b[3]+R])for(const y of[b[1],b[4]])for(const z of[b[2]-R,b[5]+R]){const h=Math.max(0,y-16)*q;for(const k of h?[0,h]:[0]){const p=proj(x-U.L[0]*k,k?16:y,z-U.L[2]*k);x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]);}}
     x0=Math.max(0,Math.floor(x0-c.ox)-3);y0=Math.max(0,Math.floor(y0-c.oy)-3);x1=Math.min(c.w,Math.ceil(x1-c.ox)+3);y1=Math.min(c.h,Math.ceil(y1-c.oy)+3);if(x1<=x0||y1<=y0)return;piece(c,0,x0,y0,x1-x0,y1-y0,U,[]);piece(c,1,x0,y0,x1-x0,y1-y0,U);}
-  function dots(n,S){if(!n)return;gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);use(PP,camX,camY,VW,VH);gl.uniform2i(PP.u.uOrg,S.ox,S.oy);gl.uniform2i(PP.u.uGS,S.w,S.h);gl.bindVertexArray(pvao);gl.bindBuffer(gl.ARRAY_BUFFER,pbuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,PD,0,n*10);gl.drawArrays(gl.POINTS,0,n);gl.bindVertexArray(null);gl.disable(gl.BLEND);}
+  function dots(n,S){if(!n)return;gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);use(PP,camX,camY,VW,VH);orgs(PP,S);gl.bindVertexArray(pvao);gl.bindBuffer(gl.ARRAY_BUFFER,pbuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,PD,0,n*10);gl.drawArrays(gl.POINTS,0,n);gl.bindVertexArray(null);gl.disable(gl.BLEND);}
   /* the light of a window hangs a little in front of the glass. For the shadows of people it comes out of the wall itself, so nobody can stand behind it and throw their shadow up the house
      (Chris, 23 Dec 2026: "walking up the the cabin makes the light get blocked. but the light is coming from the windows") */
   const OFFW=new WeakMap(),offWall=l=>{let r=OFFW.get(l);if(r&&r.v===LIGHTS)return r.l;const full=(a,b,n)=>{const X=l[0]+a*n,Z=l[2]+b*n;for(const[s,h]of[[0,0],[5,0],[-5,0],[0,-10],[5,-10],[-5,-10]])if(!vox((X+b*s)|0,(l[1]+h)|0,(Z+a*s)|0))return false;return true;};let best=0,bd=17;
@@ -398,15 +435,20 @@ void main(){vec2 p=vec2(gl_FragCoord.x,uH-gl_FragCoord.y);ivec2 k=ivec2(floor((p
     bind(0,tW);bind(1,tA);bind(2,tP);bind(3,tF);if(tM)bind(11,tM);gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D_ARRAY,tX);
     const U=Ucur,solid=objs.filter(o=>o[4]===0),see=objs.filter(o=>o[4]!==0),want=ver+'|'+yaw.p+'|'+tilt.p+'|'+tilt.s,u=lk(U);if(u!==lastU){lastU=u;steady=0;}else steady++;
     if(pend.length){if(!bad&&front&&front.key===w0){for(const b of pend)patch(front,b);front.key=want;}pend=[];}bad=false;if(flm.length){if(front&&front.key===want)for(const b of flm)patch(front,b,1);if(live)live.key='';flm=[];}
-    let S=null;const old=!front||Math.abs(front.T-U.T)>.02&&Math.abs(front.T-U.T)<.98;
-    if(mode==='play'&&!solid.length&&yaw.p===yaw.t&&tilt.p===tilt.t){/* it must also reach to every side of the screen: one made while the page was still opening was too small, and the ground smeared where it ended */
-      const fits=()=>front&&front.key===want&&front.ox<=camX&&front.oy<=camY&&front.ox+front.w>=camX+VW&&front.oy+front.h>=camY+VH,good=fits();if(good&&(front.U===u||(auto||RUN)&&!old))S=front;if(!good||front.U!==u)if(auto||steady>8)whole(want,U,good?1:hurry||(PARK||TOWN?4:2));full_=fits();if(fits()&&(front.U===u||(auto||RUN)&&Math.abs(front.T-U.T)<.02))S=front;}
+    /* an island that was there when the camera began to turn stays there while its new picture is made */
+    if(PLC.sea){if(yaw.p!==yaw.t||tilt.p!==tilt.t){if(isle_)turned=true;}else if(front&&front.key===want)turned=false;}
+    let S=null;if(PLC.sea&&!nil){nil=mk(1,1);nil.w=nil.h=0;}
+    if(PLC.sea&&!window.LANDB)S=nil;   /* (no island is here at all: nothing but water) */
+    else if(PLC.sea&&mode==='play'&&yaw.p===yaw.t&&tilt.p===tilt.t&&!solid.length&&(!onScr(4)||!turned&&(!front||front.key!==want))){/* nothing but water to be seen; or this island's picture is still being made: it comes out of the mist when it is done */S=nil;const on=onScr(4);if(hurry||onScr(400)){if(!front||front.key!==want||front.U!==u&&steady>8){const f0=front;whole(want,U,hurry||(on?5:3));if(front!==f0&&front.key===want){if(front.key!==f0?.key&&on)born=hurry||f0&&f0.w>1&&isle_?-1e9:performance.now();if(on)S=front;}}}full_=!!front&&front.key===want;}
+    const old=!front||Math.abs(front.T-U.T)>.02&&Math.abs(front.T-U.T)<.98;
+    if(!S&&mode==='play'&&!solid.length&&yaw.p===yaw.t&&tilt.p===tilt.t){/* it must also reach to every side of the screen: one made while the page was still opening was too small, and the ground smeared where it ended */
+      const fits=()=>front&&front.key===want&&(PLC.sea||front.ox<=camX&&front.oy<=camY&&front.ox+front.w>=camX+VW&&front.oy+front.h>=camY+VH),good=fits();if(good&&(front.U===u||(auto||RUN)&&!old))S=front;if(!good||front.U!==u)if(auto||steady>8)whole(want,U,good?1:hurry||(PARK||TOWN?4:2));full_=fits();if(fits()&&(front.U===u||(auto||RUN)&&Math.abs(front.T-U.T)<.02))S=front;}
     if(!S){if(!live||live.w!==VW||live.h!==VH){kill(live);live=mk(VW,VH);}const k=want+'|'+camX+'|'+camY+'|'+u;
       if(solid.length||live.key!==k){live.ox=camX;live.oy=camY;piece(live,0,0,0,VW,VH,U,solid);piece(live,1,0,0,VW,VH,U);live.key=solid.length?'':k;}S=live;}
     if(see.length){if(hw!==VW||hh!==VH){hw=VW;hh=VH;if(tH)gl.deleteTexture(tH);tH=tex(5);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA16I,VW,VH);gl.bindFramebuffer(gl.FRAMEBUFFER,fH);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tH,0);}
       bind(5,null);bind(4,null);gl.bindFramebuffer(gl.FRAMEBUFFER,fH);gl.viewport(0,0,VW,VH);gl.bindVertexArray(vao);gl.disable(gl.BLEND);use(PH,camX,camY,VW,VH);list(PH,see);gl.drawArrays(gl.TRIANGLES,0,3);}
     scr=flat_(scr,VW,VH);gl.bindFramebuffer(gl.FRAMEBUFFER,scr.f);gl.viewport(0,0,VW,VH);gl.disable(gl.BLEND);bind(4,S.G);bind(7,S.L);bind(5,see.length?tH:S.G);gl.bindVertexArray(vao);
-    use(P3,camX,camY,VW,VH);gl.uniform2i(P3.u.uOrg,S.ox,S.oy);gl.uniform2i(P3.u.uGS,S.w,S.h);gl.uniform3fv(P3.u.uTone,U.tone.flat());gl.uniform3fv(P3.u.uNight,U.night);gl.uniform1f(P3.u.uKd,U.kd);gl.uniform1f(P3.u.uT,t*.001%4096);if(P3.u.uBl)gl.uniform4fv(P3.u.uBl,window.BLAMP3||[0,0,0,0]);gl.uniform1i(P3.u.uHas,see.length);
+    use(P3,camX,camY,VW,VH);orgs(P3,S);gl.uniform3fv(P3.u.uTone,U.tone.flat());gl.uniform3fv(P3.u.uNight,U.night);gl.uniform1f(P3.u.uKd,U.kd);gl.uniform1f(P3.u.uT,t*.001%4096);if(P3.u.uBl){gl.uniform4fv(P3.u.uBl,window.BLAMP3||[0,0,0,0]);gl.uniform1f(P3.u.uRn,window.SEARUN||0);gl.uniform3fv(P3.u.uLg,TWN&&TWN.J.lagoon||[0,0,0]);gl.uniform4fv(P3.u.uFg,window.SEAF||[-1e6,-1e6,1e6,1e6]);}gl.uniform1i(P3.u.uHas,see.length);
     const Om=new Float32Array(MAXO*2);see.forEach((o,i)=>{Om[i*2]=o[4];Om[i*2+1]=o[5];});gl.uniform2fv(P3.u.uOm,Om);gl.uniform4i(P3.u.uMark,mark?mark[0]:0,mark?mark[1]*16-1:0,mark?mark[2]:0,mark?1:0);gl.uniform3f(P3.u.uSq,mark?mark[3]:1,mark?mark[4]:0,mark&&mark[5]?1:0);{let k=0;for(const p of BODY)if(!p.off&&!p.so&&k<16){const q=proj(p.x,p.y,p.z);if(q[0]<camX-90||q[0]>camX+VW+90||q[1]<camY-70||q[1]>camY+VH+110)continue;ME4.set([p.x,p.y,p.z,p.sr||8.5],k*4);ME2[k*2]=p.sh||29;ME2[k*2+1]=p.up||0;
         if(U.kd<.9){const n=LIGHTS.map(l=>[Math.hypot(l[0]-p.x,l[1]-p.y-14,l[2]-p.z)/l[3],l]).filter(l=>l[0]<.95).sort((a,b)=>a[0]-b[0]).slice(0,5).filter(l=>seen(l[1],p));for(let i=0;i<2;i++)ME8.set(n[i]?LT4(offWall(n[i][1])):[0,0,0,0],k*8+i*4);}k++;}
       gl.uniform1i(P3.u.uMn,k);gl.uniform4fv(P3.u.uMe,ME4);gl.uniform2fv(P3.u.uMh,ME2);gl.uniform4fv(P3.u.uMl,ME8);gl.uniform3fv(P3.u.uL,U.L);}gl.drawArrays(gl.TRIANGLES,0,3);
@@ -422,8 +464,20 @@ void main(){vec2 p=vec2(gl_FragCoord.x,uH-gl_FragCoord.y);ivec2 k=ivec2(floor((p
     if(CARS_.length){if(!PC)PC=prog(VS,FC);gl.viewport(0,0,VW*SC,VH*SC);gl.useProgram(PC.p||PC);gl.bindVertexArray(vao);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.SCISSOR_TEST);gl.uniform1i(PC.u.uA,10);gl.uniform1f(PC.u.uSC,SC);gl.uniform1f(PC.u.uH,VH*SC);gl.uniform1i(PC.u.uFl,0);bind(10,atl.t);
       const sx=Math.round((cam.rx-camX)*SC),sy=Math.round((cam.ry-camY)*SC);for(const c of CARS_)put(atl,c.at[0],c.at[1],c.w,c.h,Math.round((c.rg[0]+c.of[0]*c.k-cam.rx)*SC)+sx,Math.round((c.rg[1]+c.of[1]*c.k-cam.ry)*SC)+sy);
       if(over){/* this one is stored bottom up */bind(10,top_.t);gl.uniform1i(PC.u.uFl,VH);put(top_,0,0,VW,VH,0,0);}gl.disable(gl.SCISSOR_TEST);gl.disable(gl.BLEND);}
-    draw.kept=S===front;}
-  return{init,draw,cv,flame,pal(){if(ok){gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,tP);palIn();dirty=true;}},redo(ids){if(ok)for(const id of ids)if(SLOT[id])send(id,SLOT[id]);},
+    draw.kept=S===front;isle_=!!PLC.sea&&S!==nil&&onScr(4);}
+  /* THE NEXT ISLAND COMES IN WHILE YOU SAIL (place-sea.js), a little of it every frame, on spare sheets: its shapes (pre), its ground (strip) and where its shores are (shoal). flip: now it is the one that is here, and the
+     last one stays as a picture. X Y: how far that picture moves; dx dz: how far its world lies from the new one */
+  const spare=()=>{if(tM2)return;tM2=tex(11);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,MX,MZ+PZ*16);tF2=tex(3);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RG8UI,MX,MZ+PZ*16);{const o=new Uint8Array(MX*PZ*16*2);for(let i=0;i<o.length;i+=2)o[i]=250;gl.texSubImage2D(gl.TEXTURE_2D,0,0,MZ,MX,PZ*16,gl.RG_INTEGER,gl.UNSIGNED_BYTE,o);}bind(3,tF);bind(11,tM);};
+  const pre=id=>{if(ok){if(SLOT[id])send(id,SLOT[id]);else if(nsl<MAXS)up(id);}};
+  const strip=(y,h,a)=>{if(!ok)return;spare();bind(11,tM2);gl.texSubImage2D(gl.TEXTURE_2D,0,0,y,MX,h,gl.RGBA,gl.UNSIGNED_BYTE,a);bind(11,tM);};
+  const shoal=(y,h,a)=>{if(!ok)return;spare();bind(3,tF2);gl.texSubImage2D(gl.TEXTURE_2D,0,0,y,MX,h,gl.RG_INTEGER,gl.UNSIGNED_BYTE,a);bind(3,tF);};
+  function flip(keep,X,Y,dx,dz){if(!ok)return;[tM,tM2]=[tM2,tM];[tF,tF2]=[tF2,tF];gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,tP);palIn();dirty=true;fieldDirty=false;pend=[];flm=[];jobC=null;full_=turned=isle_=false;if(live)live.key='';if(backC)backC.key='';
+    const good=keep&&front&&front.key===ver+'|'+yaw.p+'|'+tilt.p+'|'+tilt.s,o=side;if(good){side=front;side.ox+=Math.round(X);side.oy+=Math.round(Y);side.dx=dx;side.dz=dz;side.ang=yaw.p+'|'+tilt.p+'|'+tilt.s;side.T=front.T;front=o;if(front){front.key='';front.ang='';}}else{if(front)front.key='';if(side)side.key='';}}
+  /* is that picture still the right one: the camera has not turned, and it is about the same time of day */
+  const sideGood=()=>!!side&&!!side.key&&side.ang===yaw.p+'|'+tilt.p+'|'+tilt.s&&(d=>d<.03||d>.97)(Math.abs((side.T||0)-Ucur.T));
+  /* another island took the place of the last one: its shapes, its colours, its ground */
+  function anew(){if(side)side.key='';if(!ok)return;SLOT.fill(0);nsl=1;dirty=fieldDirty=true;pend=[];flm=[];jobC=null;gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,tP);palIn();gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,tM);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,MX,MZ+PZ*16,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(TMAP.buffer));if(front)front.key='';if(backC)backC.key='';if(live)live.key='';full_=false;}
+  return{init,warm,draw,cv,flame,anew,onScr,pre,strip,shoal,flip,sideGood,noSide(){if(side)side.key='';},get done(){return !!front&&front.key===ver+'|'+yaw.p+'|'+tilt.p+'|'+tilt.s&&!dirty;},pal(){if(ok){gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,tP);palIn();dirty=true;}},redo(ids){if(ok)for(const id of ids)if(SLOT[id])send(id,SLOT[id]);},
     /* only the colours of some blocks changed, not where anything is (the wheel turning): that corner is drawn again and nothing else. touch() made the whole town new, 40 times a second */
     repaint(ids,box){if(!ok)return;for(const id of ids)if(SLOT[id])send(id,SLOT[id]);flm.push(box);if(jobC)(jobC.late||(jobC.late=new Set())).add(box);},touch(shore){dirty=true;if(!soft)bad=true;if(shore!==false)fieldDirty=true;},patch(box,f){soft=true;try{f();}finally{soft=false;}dirty=true;pend.push(box);},revol,free(m){if(MT[m]&&ok)gl.deleteTexture(MT[m]);MT[m]=null;},set hurry(n){hurry=n;},get full(){return full_;},get kept(){return draw.kept;},get front(){return front&&[front.ox,front.oy,front.w,front.h];},get ver(){return ver+(dirty?1:0);},get ok(){return ok;},get err(){return err;}};
 })();

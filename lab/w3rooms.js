@@ -22,8 +22,10 @@ if (window.W3D) (() => {
     dn=e(-yaw.s,yaw.c),upw=e(yaw.s,-yaw.c),side=d=>{let m=0;for(const k of[-80,-40,0,40,80]){const t=Math.max(-upw,Math.min(dn,k));m=Math.max(m,e(d*yaw.c,d*yaw.s,mx-yaw.s*t,mz+yaw.c*t));}return m;},
     v=proj(me.x,me.y,me.z),x=v[0]-r[0],y=v[1]-r[1],put=(a,b,lo,hi)=>{const p=b-hi,q=a-lo;return q>p?(p+q)/2:Math.max(q,Math.min(p,0));};
     return[r[0]+put(x-side(-1)*tilt.s,x+side(1)*tilt.s,vw*B[5],vw*(1-B[5])),r[1]+put(y-upw*tilt.a-B[4]*tilt.b,y+dn*tilt.a,vh*B[6],vh*B[7])];};}`;
+  /* on a turned phone the round buttons lie over the foot of the picture: the room ends above them, or you come in at the door hidden behind them (23 Dec 2026). Measured now and then, not every picture */
+  const LO = {t: 0, h: 0, v: .98}, low = h => { const n = performance.now(); if (LO.h !== h || n - LO.t > 1000) { const e = document.querySelector('#townShop'), r = e && e.offsetParent && e.getBoundingClientRect(), k = cv.getBoundingClientRect(); LO.t = n; LO.h = h; if (r && r.height && k.height) LO.v = Math.max(.6, Math.min(.98, (r.top - 6 - k.top) / k.height)); } return LO.v; };
   const roomCam = () => { const l = locOf(), p = P[l], f = on3(l); if (!p || !p.room || !f) return; const h = cv.clientHeight || 800;
-    if (!f.camR) { f.camR = 1; f.el.contentWindow.eval(CAM); } const n = [...p.room, .05, LAND ? .02 : 96 / h, LAND ? .98 : .64], was = f.H.room; f.H.room = n; if (!was) { const g = p.to(WL.me.x, WL.me.y); f.H.put(g[0], g[1]); f.H.snap(); } };
+    if (!f.camR) { f.camR = 1; f.el.contentWindow.eval(CAM); } const n = [...p.room, .05, LAND ? .02 : 96 / h, LAND ? low(h) : .64], was = f.H.room; f.H.room = n; if (!was) { const g = p.to(WL.me.x, WL.me.y); f.H.put(g[0], g[1]); f.H.snap(); } };
   { const tk = W3D.take; W3D.take = function () { try { roomCam(); } catch (e) { console.warn('w3 room', e); } return tk.apply(this, arguments); }; }
 
 
