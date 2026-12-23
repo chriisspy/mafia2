@@ -135,9 +135,9 @@ const ahead=(b,x,z,r,far)=>{const l=locOf(b,x,z),m=VMOD[b.m];return Math.abs(l[0
 /* ---------- talking ----------
    The same plate as the subtitles in the game. A tap anywhere says the rest of the line, or goes to the next one */
 let TALK=null;const talkEl=document.createElement('div');talkEl.id='talkCap';
-function say(who,L,end){TALK={who,L,i:0,end,n:0,t:0};me.walk=false;joy.on=0;joy.x=joy.y=0;nub.style.transform='';sayDraw();}
+function say(who,L,end){audio();TALK={who,L,i:0,end,n:0,t:0};me.walk=false;joy.on=0;joy.x=joy.y=0;nub.style.transform='';sayDraw();}
 function sayDraw(){const K=TALK;talkEl.textContent='';if(!K)return;const s=document.createElement('span'),a=document.createTextNode(K.L[K.i].slice(0,K.n)),b=document.createElement('i');b.textContent=K.L[K.i].slice(K.n);s.append(a,b);talkEl.appendChild(s);}
-function sayStep(dt){const K=TALK;if(!K)return;const l=K.L[K.i];if(K.n<l.length){K.t+=dt;while(K.t>.03&&K.n<l.length){K.t-=.03;K.n++;if(AC&&K.n%3===1&&/\w/.test(l[K.n-1]))/* the talking blip stays (his call) */tone('square',250+(l.charCodeAt(K.n-1)*7)%60,240,.03,.018);}sayDraw();}}
+function sayStep(dt){const K=TALK;if(!K)return;const l=K.L[K.i];if(K.n<l.length){K.t+=dt;while(K.t>.03&&K.n<l.length){K.t-=.03;K.n++;if(K.n%2===0&&l[K.n-1]!==' ')talkTick();}sayDraw();}}
 function sayNext(){const K=TALK;if(!K)return;if(K.n<K.L[K.i].length){K.n=K.L[K.i].length;sayDraw();return;}if(++K.i<K.L.length){K.n=0;K.t=0;sayDraw();return;}TALK=null;K.who&&(K.who.done=performance.now());sayDraw();if(K.end)K.end();}
 addEventListener('pointerdown',e=>{if(!TALK||e.target.closest&&e.target.closest('.top,#deal'))return;e.stopPropagation();e.preventDefault();audio();sayNext();},true);
 addEventListener('keydown',e=>{if(TALK&&(e.key==='Enter'||e.key===' '||e.key==='e')&&!e.repeat){e.stopImmediatePropagation();e.preventDefault();sayNext();}else if(!TALK&&e.key==='e'&&!e.repeat&&ACT_)ACT_.go();},true);
@@ -149,7 +149,7 @@ const ACT_ICO={car:['..........','..KKKKKK..','.KLWLLLBK.','.KLLLLBBK.','KKKKKKK
   talk:['.KKKKKKKK.','KWWWWWWWWK','KWWWWWWWWK','KWBBWWBBWK','KWBBWWBBWK','KWWWWWWWWK','KSSSSSSSSK','.KKSSKKKK.','..KSK.....','..KK......'],
   out:['KKKKKK....','KOOOOK.K..','KOOOOK.KK.','KOOOKKKKEK','KOOOKEEEEE','KOOYKEEEEE','KOOOKKKKEK','KOOOOK.KK.','KoooooK.K.','KKKKKK....']};
 ACT_ICO.out=['KKKKKK.....'.slice(0,10),'KOOOOKKK..','KOOOOKFEK.','KOOKKKKEEK','KOOKFFFEEK','KOYKEEEEEK','KOOKKKKEEK','KOOOOKEEK.','KooooKKK..','KKKKKK....'];
-function actTick(){let a=null;if(!TALK&&!CUT&&!TRIP&&mode==='play'){if(DRV)a={ic:'out',go:getOut};else{for(const f of ACTS){if(ROOM&&!f.room)continue;a=f();if(a)break;}
+function actTick(){let a=null;if(!TALK&&!CUT&&!TRIP&&mode==='play'){if(DRV)a=DRV.boat?DRV.out():{ic:'out',go:getOut};else{for(const f of ACTS){if(ROOM&&!f.room)continue;a=f();if(a)break;}
       if(!a&&!ROOM){let bd=15,b=null;for(const v of VEH)if(v.car&&!v.lane){const l=locOf(v,me.x,me.z),m=VMOD[v.m],d=Math.hypot(Math.max(0,Math.abs(l[0])-m.hw),Math.max(0,Math.abs(l[1])-m.hd));if(d<bd){bd=d;b=v;}}if(b)a={ic:'car',go:()=>getIn(b)};}}}
   const k=a?a.ic:'';if(k!==actTick.k){actTick.k=k;actB.classList.toggle('on',!!a);if(a){const x=actC.getContext('2d');x.clearRect(0,0,10,10);rows(x,ACT_ICO[k],UP_,0,0);}}ACT_=a;}
 const ACTS=[];actB.onclick=()=>{audio();if(ACT_)ACT_.go();};

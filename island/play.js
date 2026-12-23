@@ -113,10 +113,10 @@ function tryMove(nx,nz){if(FLO.box.length&&footBox(nx,nz)&&!footBox(me.x,me.z))r
 function drawPeople(t,rx,ry){const L=BODY.filter(p=>{let s=p.spr&&!p.off&&!(ROOM&&p!==me);if(s&&p!==me&&G3){const q=proj(p.x,p.y,p.z);s=q[0]>rx-30&&q[0]<rx+VW+30&&q[1]>ry-10&&q[1]<ry+VH+50;}p.cv.style.visibility=s?'':'hidden';return s;}).sort((a,b)=>toView(a.x,a.z)[1]-toView(b.x,b.z)[1]);L.forEach((p,i)=>{if(L.length>1&&p.zi!==i)p.cv.style.zIndex=p.zi=i;drawBody(p,t,rx,ry);});}
 function drawBody(p,t,rx,ry){const fc=facing(p),fr=p.fr&&p.spr[p.fr]?p.fr:p.walk?'walk_'+fc+'_'+(Math.floor(t/(p===BODY[0]?68:85))%8):fc,s=p.spr[fr]||p.spr[fc],PW=p.cv.width,PH=p.cv.height,P=proj(p.x,p.y,p.z),bob=0,VN=ROOM?[]:VEH.filter(v=>Math.hypot(v.x-p.x,v.z-p.z)<(v.car?70:110)),vk=VN.map(v=>v.x.toFixed(1)+v.z.toFixed(1)+v.a.toFixed(3)+v.m).join(),me=p,sunk=p.y===WADE?Math.round((SEA-WADE)*tilt.b):0,key=[fr,p.x.toFixed(1),p.y,p.z.toFixed(1),yaw.p,tilt.p,tilt.s,V3.ver,Ucur.T.toFixed(3),vk].join();
   if(sunk&&G3&&!blk())wadeFx(p,p.x,p.z);
-  if(key!==p.k){p.k=key;const D=p.im.data,U=Ucur,ix=(PW-s.w)>>1,iy=PH-s.h-bob,so=(a,b)=>occl(me.x+a,me.y+b,me.z,U.L[0],U.L[1],U.L[2],200)||VN.length&&vehHides(VN,me.x+a,me.y+b,me.z,U.L[0],U.L[1],U.L[2])?1:0,sh=U.kd>.12&&so(-4,8)+so(4,8)+so(0,22)>1,tn=sh?U.tone[0].map((v,i)=>v+(U.tone[2][i]-v)*(me.desk||me.soft?.8:.32)):U.tone[2],wl=U.kd<.9?Math.max(me.desk?.72:0,lightAt(me.x,me.y+10,me.z+1,1,1,0)):0,tx_=-yaw.s*tilt.k,tz=yaw.c*tilt.k,bx=Math.round(P[0]),by=Math.round(P[1]);D.fill(0);
+  if(key!==p.k){p.k=key;const D=p.im.data,U=Ucur,ix=(PW-s.w)>>1,iy=PH-s.h-bob,so=(a,b)=>occl(me.x+a,me.y+b,me.z,U.L[0],U.L[1],U.L[2],200)||VN.length&&vehHides(VN,me.x+a,me.y+b,me.z,U.L[0],U.L[1],U.L[2])?1:0,sh=U.kd>.12&&so(-4,8)+so(4,8)+so(0,22)>1,tn=sh?U.tone[0].map((v,i)=>v+(U.tone[2][i]-v)*(me.desk||me.soft?.8:.32)):U.tone[2],wl=U.kd<.9?Math.max(me.desk?.72:me.ride===2?.55:0,lightAt(me.x,me.y+10,me.z+1,1,1,0)):0,tx_=-yaw.s*tilt.k,tz=yaw.c*tilt.k,bx=Math.round(P[0]),by=Math.round(P[1]);D.fill(0);
     /* a pixel of you is hidden if any cube stands between it and the camera: then only a faint checker of it shows */
     for(let j=0;j<s.h;j++)for(let i=0;i<s.w;i++){const q=(j*s.w+i)<<2;if(s.d[q+3]<128)continue;const px=ix+i,py=iy+j;if(py<0)continue;const o=(py*PW+px)<<2,h=(s.h-1-j)/tilt.b+.6,r_=(px-(PW>>1))/tilt.s;
-      const X_=me.x+yaw.c*r_+tx_*2.5,Y_=me.y+h+2.5,Z_=me.z+yaw.s*r_+tz*2.5;if(rayHit(X_,Y_,Z_,tx_,1,tz)===2||VN.length&&vehHides(VN,X_,Y_,Z_,tx_,1,tz)){if(!me.desk&&(bx+px+by+py)&1){D[o]=24;D[o+1]=28;D[o+2]=72;D[o+3]=214;}continue;}
+      const X_=me.x+yaw.c*r_+tx_*2.5,Y_=me.y+h+2.5,Z_=me.z+yaw.s*r_+tz*2.5;if(rayHit(X_,Y_,Z_,tx_,1,tz)===2||VN.length&&vehHides(VN,X_,Y_,Z_,tx_,1,tz)){if(!me.desk&&!me.ride&&(bx+px+by+py)&1){D[o]=24;D[o+1]=28;D[o+2]=72;D[o+3]=214;}continue;}
       const r=s.d[q],g=s.d[q+1],b=s.d[q+2];let nr=r*U.night[0],ng=g*U.night[1],nb=b*U.night[2];if(wl>0){nr+=(r*LM_[0]-nr)*wl;ng+=(g*LM_[1]-ng)*wl;nb+=(b*LM_[2]-nb)*wl;}
       D[o]=nr+(r*tn[0]-nr)*U.kd;D[o+1]=ng+(g*tn[1]-ng)*U.kd;D[o+2]=nb+(b*tn[2]-nb)*U.kd;D[o+3]=s.h-1-j<sunk?90:255;}
     p.cx.putImageData(p.im,0,0);}
@@ -141,7 +141,7 @@ function drawPlayer(t,rx,ry){if(!sprReady)return;const s=SPR_ME[me.dir],PW=pc.wi
 const cam={x:{p:0,v:0},y:{p:0,v:0},mode:'follow',ax:0,ay:0,lx:0,ly:0,kick:{p:0,v:0},zs:1,rx:0,ry:0};
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 function spring(s,target,om,dt){const d=s.p-target,a=(s.v+om*d)*dt,e=Math.exp(-om*dt);s.p=target+(d+a)*e;s.v=(s.v-om*a)*e;}
-function camHome(){const v=proj(me.x,me.y,me.z);if(ROOM){const b=roomBounds(),fit=(a,c,n,p)=>c-a<=n*1.12?(a+c-n)/2:clamp(p,a-8,c+8-n);return[fit(b[0],b[1],vw,v[0]-vw/2),fit(b[2],b[3],vh*.96,v[1]-vh*.5)];}return[v[0]+cam.lx-vw/2,v[1]-12+cam.ly-vh*.45];}
+function camHome(){const v=proj(me.x,me.cy??me.y,me.z);if(ROOM){const b=roomBounds(),fit=(a,c,n,p)=>c-a<=n*1.12?(a+c-n)/2:clamp(p,a-8,c+8-n);return[fit(b[0],b[1],vw,v[0]-vw/2),fit(b[2],b[3],vh*.96,v[1]-vh*.5)];}return[v[0]+cam.lx-vw/2,v[1]-12+cam.ly-vh*.45];}
 function camSnap(){const E=G3?camEdge():[0,Math.max(0,BW-VW),0,Math.max(0,BH-VH)],h=camHome();cam.x.p=clamp(h[0],E[0],E[1]);cam.y.p=clamp(h[1],E[2],E[3]);cam.x.v=cam.y.v=0;}
 const turned=()=>G3;
 /* how far the camera may go: the edges of the island's square of sea, as it lies from here (turned, the corners stick out further) */

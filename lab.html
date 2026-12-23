@@ -1423,7 +1423,7 @@ const SFX={
   step_stone(){tone(105,.055,{type:'triangle',vol:.14,to:62});hiss(.022,{vol:.06,bp:1200});},   /* lower than the wood step: a dull, heavy tap */
   step_snow(){hiss(.2,{vol:.11,lp:1300,att:.045});},   /* just the muffled press (his call, 13 Nov: no rubbery band, no grains) */
   step_wood(){tone(150,.06,{type:'triangle',vol:.1,to:95});hiss(.03,{vol:.03,lp:600});},
-  type(){tone(760,.02,{vol:.035});},
+  type(){tone(760,.024,{vol:.06});},   /* the subtitles' tick (23 Dec 2026: a touch louder, he could not hear it). island/sound.js talkTick is the same one: change both */
   sit(){tone(120,.12,{type:'triangle',vol:.2,to:70});hiss(.08,{vol:.08,lp:500});},
   door(){tone(180,.24,{type:'sawtooth',vol:.045,to:320,vib:[18,26]});tone(110,.1,{type:'triangle',vol:.26,to:60,at:.27});hiss(.06,{vol:.12,lp:700,at:.27});},
   flap(){tone(420,.07,{type:'triangle',vol:.1,to:640});},
@@ -1654,7 +1654,7 @@ const hidden=s=>s.rar==='secret'&&!OWNED.has(s.id);   /* a secret thing is not l
 const OWNED=new Set(SKINS.filter(s=>s.rar==='common').map(s=>s.id).concat('r_classic')); // what this player has unlocked: the common outfits to start, the rest come from the Mafia case
 const ROLE_SPR={mafia:'mafia',doctor:'doctor',jester:'jester',detective:'detective'};
 const IMG={};
-const BUILD='12231550'; // changes every push, so phones never show an old picture from their cache
+const BUILD='12231625'; // changes every push, so phones never show an old picture from their cache
 document.getElementById('buildTag').textContent='v'+BUILD;
 const JSV=/^(localhost|127\.)/.test(location.hostname)?'l'+Date.now():BUILD;   /* the game's own code: on his own computer it is always the newest, never an old copy the browser kept */
 /* (27 Nov 2026, his report: "sometimes when i join a world it goes black") whatever breaks is written, small, after the version number, so a screenshot of the corner says what it was */

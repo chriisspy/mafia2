@@ -35,6 +35,9 @@ function gameStep(n,o){const f=STEPS[n.slice(5)];if(!AC||!f)return false;o=o||{}
   try{if(!feetOut){feetOut=AC.createGain();feetOut.gain.value=.5;feetOut.connect(AC.destination);}const t=AC.currentTime;
     f((a,b,dur,vol)=>{const s=AC.createOscillator(),g=AC.createGain();s.type='triangle';s.frequency.setValueAtTime(a,t);s.frequency.exponentialRampToValueAtTime(b,t+dur);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol*v,t+.006);g.gain.exponentialRampToValueAtTime(.0008*v,t+dur);s.connect(g);g.connect(feetOut);s.start(t);s.stop(t+dur+.02);},
       (dur,vol,type,hz,att)=>{const s=AC.createBufferSource(),g=AC.createGain(),q=AC.createBiquadFilter();s.buffer=noiseBuf;q.type=type;q.frequency.value=hz;if(att){g.gain.setValueAtTime(.0008*v,t);g.gain.linearRampToValueAtTime(vol*v,t+att);}else g.gain.setValueAtTime(vol*v,t);g.gain.exponentialRampToValueAtTime(.0008*v,t+dur);s.connect(q);q.connect(g);g.connect(feetOut);s.start(t,Math.random()*.5,dur+.02);});}catch(e){}return true;}
+/* the subtitles' tick: the game's own (SFX.type in index.html), same recipe and loudness */
+function talkTick(){if(!AC||AC.state!=='running')return;try{if(!feetOut){feetOut=AC.createGain();feetOut.gain.value=.5;feetOut.connect(AC.destination);}const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();
+  o.type='square';o.frequency.value=760;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.06,t+.006);g.gain.exponentialRampToValueAtTime(.0008,t+.024);o.connect(g);g.connect(feetOut);o.start(t);o.stop(t+.044);}catch(e){}}
 /* what they are walking on */
 const GROUND={},nm=id=>(ITEMS[ITEM_OF[id]]||ITEMS[ITEM_OF[baseOf(id)]]||{}).n||'';function groundOf(p){if(p.y===WADE)return'wade';const x=Math.floor(p.x)>>4,z=Math.floor(p.z)>>4;let y=Math.max(0,Math.round(p.y)-1>>4),id=at(x,y,z);const top=at(x,y+1,z);if(top&&/carpet|rug/i.test(nm(top)))id=top;if(!id)return'grass';if(GROUND[id])return GROUND[id];const n=nm(id),m=(M[id]||{}).mat;
   return GROUND[id]=/carpet|rug/i.test(n)?'wood':/snow/i.test(n)?'snow':m==='wood'?'wood':m==='earth'||m==='leaf'?'grass':'stone';}
@@ -63,4 +66,4 @@ let airT=0;function airStep(dt){if(!AC||(airT-=dt)>0)return;airT=.2;try{const n=
   set(airLoop('day',44),day*loopVol('day'));set(airLoop('night',22),(PLC.in?0:1-day)*chirp(n)*loopVol('night'));
   /* a watering can near you; on an island, the sea */
   let w=0,p_=null;if(typeof FOLK!=='undefined')for(const p of FOLK)if(p.pour&&!p.off&&!ROOM){const d=Math.hypot(p.x-ears().x,p.z-ears().z);w=Math.max(w,(1-d/200)**1.5||0);}const C_=airLoop('can',6);if(C_)C_.g.gain.setTargetAtTime(w*loopVol('can'),n,w?.09:.16);
-  if(!LAND&&!TOWN){const W_=airLoop('water',7);if(W_){W_.g.gain.setTargetAtTime(loopVol('water')*(1+.5*Math.sin(n*.55))*(inn?.4:1),n,.6);W_.q.frequency.setTargetAtTime(inn?500:1500,n,.3);}}}catch(e){}}
+  if(!LAND&&!TOWN||PLC.sea){const W_=airLoop('water',7);if(W_){W_.g.gain.setTargetAtTime(loopVol('water')*(1+.5*Math.sin(n*.55))*(inn?.4:1),n,.6);W_.q.frequency.setTargetAtTime(inn?500:1500,n,.3);}}}catch(e){}}
