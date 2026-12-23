@@ -142,15 +142,17 @@ function fgDrawFog(t, vis) { const W = cam.lw, H = cam.lh, Z = fgNz(), N = Z.N, 
   let rx = 0, ry = 0, rc = 1, rs = 0, ra = 1, rb = 1, up = 0, swA = 0; if (R) { rx = R.x - cx; ry = R.y - cy; rc = Math.cos(R.a); rs = Math.sin(R.a); ra = R.ra * R.s; rb = R.rb * R.s; up = R.up * R.s; swA = .16 * Math.sin(tt * .37) + .07 * Math.sin(tt * .61 + 1); }
   const lit = Lp && R ? (FG.c ? .5 + .5 * FG.c.lit : 1) : 0, lpx = Lp ? Lp[0] - cx : 0, lpy = Lp ? Lp[1] - cy : 0, lR = R ? (R.rb * 1.6 + 50) * Math.min(1.6, R.s) : 1;
   const gls = FG.gl.map(q => { const k = Math.sin(Math.min(1, q.t / q.l) * Math.PI) * (q.t % .16 < .08 ? 1 : .55); return [q.x - cx, q.y - cy, q.r, k]; }).filter(q => q[3] > 0), fl = (FG.flash || 0) * 3;
-  const aox = cx + Math.round(tt * 3), aoy = cy + Math.round(tt * .8), bt = tt * 9, bt2 = tt * 2.2, md = v => ((v % N) + N) % N;
+  const aox = cx + Math.round(tt * 3), aoy = cy + Math.round(tt * .8), bt = tt * 9, bt2 = tt * 2.2, M = N - 1, md = v => v & M;   // (N is 256: a mask does what a remainder did. 23 Dec 2026: the same sum for every dot, told in fewer steps, for the lag)
   const CA = FG.ca && FG.ca.length === W ? FG.ca : (FG.ca = new Int32Array(W)), CB = FG.cb && FG.cb.length === W ? FG.cb : (FG.cb = new Int32Array(W));   // (each column's place in the two fields, once a frame)
+  const CE = FG.ce && FG.ce.length === W + 1 ? FG.ce : (FG.ce = new Int32Array(W + 1)), ngl = gls.length, DP = 68;
   for (let x = 0; x < W; x++) { CA[x] = md(x + aox); CB[x] = md(Math.round((x + cx) * .7 + bt)); }
+  for (let x = -1; x < W; x++) CE[x + 1] = md(Math.round((x + cx) * 1.9 - bt * .5));
   if (R) { const P = FG_RP; P.length = 0; const c = Math.cos(R.a), sn = Math.sin(R.a);   // the ring's sure-clear middle (a plain ellipse well inside the rim): its pixels are skipped
     for (let i = 0; i < 32; i++) { const th = i / 32 * TAU2, ga = Math.cos(th) * ra * .66, gb = Math.sin(th) * rb * .66, gx = c * ga - sn * gb, gy = (sn * ga + c * gb) * .55, l = Math.hypot(gx, gy) || 1; P.push([rx + gx, ry + gy - Math.max(0, -gy / l) * up * .66]); }
     fgSpans(P, H, FG_LO, FG_HI); }
   // (worked out once a 2 x 2 block: how deep in the fog, its billows, its light; then each of the four pixels takes its own place in the 4 x 4 order: crisp)
   for (let y = -(cy & 1); y < H; y += 2) { const wy = cy + y, y0 = Math.max(0, y); let xw = -1e9, xe = 1e9; const yc = Math.min(H - 1, y + 1), skA = R && FG_HI[y0] > FG_LO[y0] && FG_HI[yc] > FG_LO[yc] ? Math.ceil(Math.max(FG_LO[y0], FG_LO[yc])) : 1e9, skB = R ? Math.floor(Math.min(FG_HI[y0], FG_HI[yc])) - 1 : -1;   // (blocks on the sea's own grid: they never swim)
-    if (sides) { xw = fgXw(wy, tt) - cx; xe = fgXe(wy, tt) - cx; } const RA = md(y + aoy) * N, RB = md(Math.round((y + cy) * .7 + bt2)) * N;
+    if (sides) { xw = fgXw(wy, tt) - cx; xe = fgXe(wy, tt) - cx; } const RA = md(y + aoy) * N, RB = md(Math.round((y + cy) * .7 + bt2)) * N, RE = md(Math.round((y + cy) * 1.9 - bt2)) * N, B0 = ((cy + y) & 3) << 2, B1 = ((cy + y + 1) & 3) << 2, rw = y * W, whole = y >= 0 && y + 1 < H;
     for (let x = -(cx & 1); x < W; x += 2) { if (x >= skA && x + 1 <= skB) continue; const xi = x < 0 ? 0 : x; let d = ys[xi] - y; if (sides) { const dw = x - xw, de = xe - x; if (dw < d) d = dw; if (de < d) d = de; } if (d < -40) continue;
       let sx = x, sy = y, near = 0;
       if (R) { const dx = x + .5 - rx, dy = y + .5 - ry, dist = Math.sqrt(dx * dx + dy * dy) + .001, gy = dy / .55, al = (dx * rc + gy * rs) / ra, ac = (-dx * rs + gy * rc) / rb; let q = Math.sqrt(al * al + ac * ac);
@@ -158,11 +160,14 @@ function fgDrawFog(t, vis) { const W = cam.lw, H = cam.lh, Z = fgNz(), N = Z.N, 
         const dr = dist * (1 - 1 / Math.max(q, .01)); if (dr < -40) continue; if (dr < d) d = dr;
         const w = 1 - Math.min(1, Math.abs(dr) / 60); if (w > 0) { const th = (swA + .22 * Math.sin(Math.atan2(dy, dx) * 5 + tt * .45 + dist * .02)) * w; sx -= dy * th; sy += dx * th; near = w; } }   // (the rim turns to and fro, a different way every few puffs along it: it curls)
       let ia, ib; if (near) { ia = md(Math.round(sy) + aoy) * N + md(Math.round(sx) + aox); ib = md(Math.round((sy + cy) * .7 + bt2)) * N + md(Math.round((sx + cx) * .7 + bt)); } else { ia = RA + md(x + aox); ib = RB + CB[xi]; }
-      const nb = NB[ib], n = NA[ia] * .55 + nb * .45, ne = NB[md(Math.round((sy + cy) * 1.9 - bt2)) * N + md(Math.round((sx + cx) * 1.9 - bt * .5))], f = d / EDGE * 1.5 - .45 + (n - .5) * 1.7 + (ne - .5) * 1.1; if (f <= 0) continue;   // (the edge: big and small puffs, dithered below)
+      const nb = NB[ib], n = NA[ia] * .55 + nb * .45, deep = d > DP;
+      let f = 2; if (!deep) { const ne = NB[near ? md(Math.round((sy + cy) * 1.9 - bt2)) * N + md(Math.round((sx + cx) * 1.9 - bt * .5)) : RE + CE[x + 1]]; f = d / EDGE * 1.5 - .45 + (n - .5) * 1.7 + (ne - .5) * 1.1; if (f <= 0) continue; }   // (the edge: big and small puffs, dithered below)
       let tone = n * 5.4 - 1.1 + nb * nb * 3.2 - Math.min(1, d / 90) * .6;   // (the billows' tops lighter: puffs, not a wash)
       if (lit) { const lxd = x - lpx, lyd = (y - lpy) * 1.3, ld = Math.sqrt(lxd * lxd + lyd * lyd); if (ld < lR) tone += 2.4 * lit * (1 - ld / lR); tone += near * lit * 1.1; }
-      for (let gi = 0; gi < gls.length; gi++) { const G = gls[gi], ex = x - G[0], ey = y - G[1], e2 = ex * ex + ey * ey; if (e2 < G[2] * G[2]) tone += 3.2 * G[3] * (1 - Math.sqrt(e2) / G[2]); }
+      for (let gi = 0; gi < ngl; gi++) { const G = gls[gi], ex = x - G[0], ey = y - G[1], e2 = ex * ex + ey * ey; if (e2 < G[2] * G[2]) tone += 3.2 * G[3] * (1 - Math.sqrt(e2) / G[2]); }
       tone += fl - .45;
+      if (f >= 1 && whole && x >= 0 && x + 1 < W) { const c0 = (cx + x) & 3, c1 = (cx + x + 1) & 3, o = rw + x; let k = Math.floor(tone + FG_B4[B0 + c0] / 16 * .9); U[o] = FG_PW[k < 0 ? 0 : k > 8 ? 8 : k];   // (deep in it: all four dots of the block show)
+        k = Math.floor(tone + FG_B4[B0 + c1] / 16 * .9); U[o + 1] = FG_PW[k < 0 ? 0 : k > 8 ? 8 : k]; k = Math.floor(tone + FG_B4[B1 + c0] / 16 * .9); U[o + W] = FG_PW[k < 0 ? 0 : k > 8 ? 8 : k]; k = Math.floor(tone + FG_B4[B1 + c1] / 16 * .9); U[o + W + 1] = FG_PW[k < 0 ? 0 : k > 8 ? 8 : k]; continue; }
       for (let py = y0; py < y + 2 && py < H; py++) { const br = ((cy + py) & 3) << 2, row = py * W; for (let px = xi; px < x + 2 && px < W; px++) { const b = FG_B4[br + ((cx + px) & 3)] / 16; if (f <= b) continue;
           let k = Math.floor(tone + b * .9); if (k < 0) k = 0; else if (k > 8) k = 8; U[row + px] = FG_PW[k]; } } } }
   g.putImageData(FG.id, 0, 0); const sm = lx.imageSmoothingEnabled; lx.imageSmoothingEnabled = false; lx.globalAlpha = vis; lx.drawImage(FG.F, 0, 0); lx.globalAlpha = 1; lx.imageSmoothingEnabled = sm; }

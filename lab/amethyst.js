@@ -305,8 +305,9 @@ AMH.frame = (m, people, dt, t, H) => {
   if (!AM.camOk || Math.hypot(fx - AM.cx, fy - AM.cy) > 700) { AM.cx = fx; AM.cy = fy; AM.camOk = true; }
   const ck = Math.min(1, dt * (T ? 2.5 : 9)); AM.cx += (fx - AM.cx) * ck; AM.cy += (fy - AM.cy) * ck;
   amView(AM.cx + (AM.shx || 0), AM.cy + (AM.shy || 0));
+  const under = typeof seaUnder === 'function' ? seaUnder : f => f(); under(() => {   // (the water and the ground are mixed small and blown up once: sea.js seaUnder)
   if (typeof seaWater === 'function' && typeof OC !== 'undefined' && OC.J && IMG['sea/water']) seaWater(t, 0); else { lx.fillStyle = '#123a6e'; lx.fillRect(0, 0, cam.lw, cam.lh); }
-  { const sx = Math.max(0, cam.x), sy = Math.max(0, cam.y), sw = Math.min(AM_W, cam.x + cam.lw) - sx, sh = Math.min(AM_H, cam.y + cam.lh) - sy; if (sw > 0 && sh > 0) lx.drawImage(AM.G, sx, sy, sw, sh, sx - cam.x, sy - cam.y, sw, sh); }   // only the part on the screen
+  { const sx = Math.max(0, cam.x), sy = Math.max(0, cam.y), sw = Math.min(AM_W, cam.x + cam.lw) - sx, sh = Math.min(AM_H, cam.y + cam.lh) - sy; if (sw > 0 && sh > 0) lx.drawImage(AM.G, sx, sy, sw, sh, sx - cam.x, sy - cam.y, sw, sh); } });   // only the part on the screen
   amPrints(people, dt); amRings(dt);
   if (WL.sel && WL.sel.loc === m.loc) { const q = Math.floor(t / 200) % 2; lx.strokeStyle = q ? '#ffd25e' : '#fff2a8'; lx.lineWidth = 1; lx.beginPath(); lx.ellipse(X(WL.sel.x) + .5, Y(WL.sel.y) + .5, 9 + q, 3 + q * .5, 0, 0, 7); lx.stroke(); }
   if (T && T.fade < 1) for (const p of people) if (p.e === m) p.alpha = Math.max(0, T.fade);   // (into the dark of the cave mouth)

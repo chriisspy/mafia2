@@ -317,22 +317,37 @@ function krSegs(P, out) { out.length = 0; for (let i = 0; i < P.length - 1; i++)
 const KR_K8 = {line: 0, dark: 1, mid: 2, light: 3, spot: 4, spotL: 5, belly: 6, bellyL: 7, suck: 8};
 function krDisc(im, C, k, r, cx, cy, g) { r = Math.max(1, Math.min(16, Math.round(r))); const D = 2 * r + 3; (g || lx).drawImage(im, k * C, (r - 1) * C, D, D, Math.round(cx) - r - 1, Math.round(cy) - r - 1, D, D); }
 const krHash = n => (((n * 2654435761) >>> 0) % 1000) / 1000;
-function krDrawRun(run, alpha) { const im = IMG['kr/segs']; if (!im || !run.length) return; const C = KRA.J.segs.cell, tt = performance.now() / 1000; if (alpha != null) lx.globalAlpha = alpha;
-  for (const q of run) krDisc(im, C, 0, q.r, X(q.x), Y(q.y - q.z));
-  for (const q of run) krDisc(im, C, 1, q.r, X(q.x), Y(q.y - q.z));
-  for (const q of run) if (q.r >= 1.6) krDisc(im, C, 2, q.r * .8, X(q.x) - q.r * .08, Y(q.y - q.z) - q.r * .2);
-  for (const q of run) if (q.r >= 2.5) krDisc(im, C, 3, q.r * .4, X(q.x) - q.r * .24, Y(q.y - q.z) - q.r * .5);
-  for (const q of run) { if (q.r < 3) continue; const n = Math.floor(q.s / 9), h = krHash(n); if (h > .42 || (q.s % 9) > 4) continue;   // the green blotches
-    const ox = (krHash(n + 77) - .5) * q.r * .9, oy = (krHash(n + 31) - .6) * q.r * .5, rr = q.r * (.22 + .18 * krHash(n + 5)); krDisc(im, C, oy < -q.r * .25 ? 5 : 4, rr, X(q.x) + ox, Y(q.y - q.z) + oy); }
-  for (const q of run) { const dot = q.n[0] * KR_V[0] + q.n[1] * KR_V[1] + q.n[2] * KR_V[2]; if (dot < .18 || q.r < 2) continue;
-    const ox = q.n[0] * q.r * .34, oy = (q.n[1] * .55 - q.n[2]) * q.r * .34; krDisc(im, C, 6, q.r * .62, X(q.x) + ox, Y(q.y - q.z) + oy); }
-  for (const q of run) { const dot = q.n[0] * KR_V[0] + q.n[1] * KR_V[1] + q.n[2] * KR_V[2]; if (dot < .3 || q.r < 3) continue;
-    const ox = q.n[0] * q.r * .3, oy = (q.n[1] * .55 - q.n[2]) * q.r * .3 - q.r * .12; krDisc(im, C, 7, q.r * .3, X(q.x) + ox, Y(q.y - q.z) + oy); }
-  for (const q of run) { const dot = q.n[0] * KR_V[0] + q.n[1] * KR_V[1] + q.n[2] * KR_V[2]; if (dot < .3 || q.r < 3) continue; const per = Math.max(3.5, q.r * 1.2); if ((q.s % per) > 1.3) continue;   // a row of suckers
-    const ox = q.n[0] * q.r * .5, oy = (q.n[1] * .55 - q.n[2]) * q.r * .5; krDisc(im, C, 8, Math.max(1, q.r * .3), X(q.x) + ox, Y(q.y - q.z) + oy); }
-  lx.fillStyle = '#ffffff'; for (const q of run) { if (q.r < 4) continue; const per = Math.max(6, q.r * 2.2); if ((q.s % per) > 1.5) continue; if (Math.sin(tt * 3 + q.s * .3) < -.6) continue;   // the wet glints, catching the light
-    const gx = Math.round(X(q.x) - q.r * .32), gy = Math.round(Y(q.y - q.z) - q.r * .62); lx.fillRect(gx, gy, q.r >= 8 ? 2 : 1, 1); }
-  lx.globalAlpha = 1; }
+/* (23 Dec 2026, the lag at the Deep Seas) AN ARM IS FILLED IN, NOT STAMPED. It was about 1,500 little pictures laid on the big canvas one at a time, every picture of the fight,
+   and the part under the water went five times through ONE scratch picture (the chip copies it each time: 4 ms). Every disc is flat colour, so its rows are written
+   straight into one small picture for the run, in the same order, and that is laid down once: dot for dot the same arm.
+   KR_ROWS: each kind and size of disc as rows (down, from, how many, colour), read off segs.png once. krTile: a small canvas a run, taken in turn. */
+const KR_ROWS = {}, KR_TILE = {L: [], i: 0};
+function krRowsMake(im, C) { const c = mk(im.width, im.height), g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(im, 0, 0); const u = new Uint32Array(g.getImageData(0, 0, c.width, c.height).data.buffer), W = c.width, T = [];
+  for (let k = 0; k <= 8; k++) for (let r = 1; r <= 16; r++) { const D = 2 * r + 3, L = []; for (let y = 0; y < D; y++) for (let x = 0; x < D;) { const o = ((r - 1) * C + y) * W + k * C, v = u[o + x]; if (!(v >>> 24)) { x++; continue; } let e = x + 1; while (e < D && u[o + e] === v) e++; L.push(y, x, e - x, v); x = e; } T[k * 17 + r] = L; }
+  KR_ROWS.T = T; KR_ROWS.of = im; }
+function krTile(w, h) { const T = KR_TILE, i = T.i = (T.i + 1) % 28; let q = T.L[i]; if (!q || q.w < w || q.h < h) { const W = Math.max(q ? q.w : 0, Math.ceil(w / 64) * 64), H = Math.max(q ? q.h : 0, Math.ceil(h / 64) * 64), c = mk(W, H), id = new ImageData(W, H); q = T.L[i] = {c, g: c.getContext('2d'), id, u: new Uint32Array(id.data.buffer), w: W, h: H}; }
+  for (let y = 0; y < h; y++) q.u.fill(0, y * q.w, y * q.w + w); return q; }
+// one disc into a tile (w x h of it, its top left at x0, y0 on the screen): the same rounding as krDisc
+function krFill(Q, w, h, x0, y0, k, r, cx, cy) { r = Math.max(1, Math.min(16, Math.round(r))); const L = KR_ROWS.T[k * 17 + r], ox = Math.round(cx) - r - 1 - x0, oy = Math.round(cy) - r - 1 - y0, U = Q.u;
+  for (let i = 0; i < L.length; i += 4) { const y = oy + L[i]; if (y < 0 || y >= h) continue; let a = ox + L[i + 1], b = a + L[i + 2]; if (a < 0) a = 0; if (b > w) b = w; const v = L[i + 3], o = y * Q.w; for (let x = a; x < b; x++) U[o + x] = v; } }
+function krDrawRun(run) { const im = IMG['kr/segs']; if (!im || !run.length) return; if (KR_ROWS.of !== im) krRowsMake(im, KRA.J.segs.cell);
+  const tt = performance.now() / 1000; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const q of run) { const x = q._x = X(q.x), y = q._y = Y(q.y - q.z), e = Math.min(16, q.r) + 4; q._d = q.n[0] * KR_V[0] + q.n[1] * KR_V[1] + q.n[2] * KR_V[2]; if (x - e < x0) x0 = x - e; if (x + e > x1) x1 = x + e; if (y - e < y0) y0 = y - e; if (y + e > y1) y1 = y + e; }
+  x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(cam.lw, Math.ceil(x1)); y1 = Math.min(cam.lh, Math.ceil(y1)); const w = x1 - x0, h = y1 - y0; if (w <= 0 || h <= 0) return;
+  const Q = krTile(w, h), disc = (k, r, cx, cy) => krFill(Q, w, h, x0, y0, k, r, cx, cy);
+  for (const q of run) disc(0, q.r, q._x, q._y);
+  for (const q of run) disc(1, q.r, q._x, q._y);
+  for (const q of run) if (q.r >= 1.6) disc(2, q.r * .8, q._x - q.r * .08, q._y - q.r * .2);
+  for (const q of run) if (q.r >= 2.5) disc(3, q.r * .4, q._x - q.r * .24, q._y - q.r * .5);
+  for (const q of run) { if (q.r < 3) continue; const n = Math.floor(q.s / 9), hh = krHash(n); if (hh > .42 || (q.s % 9) > 4) continue;   // the green blotches
+    const ox = (krHash(n + 77) - .5) * q.r * .9, oy = (krHash(n + 31) - .6) * q.r * .5, rr = q.r * (.22 + .18 * krHash(n + 5)); disc(oy < -q.r * .25 ? 5 : 4, rr, q._x + ox, q._y + oy); }
+  for (const q of run) { if (q._d < .18 || q.r < 2) continue; disc(6, q.r * .62, q._x + q.n[0] * q.r * .34, q._y + (q.n[1] * .55 - q.n[2]) * q.r * .34); }
+  for (const q of run) { if (q._d < .3 || q.r < 3) continue; disc(7, q.r * .3, q._x + q.n[0] * q.r * .3, q._y + ((q.n[1] * .55 - q.n[2]) * q.r * .3 - q.r * .12)); }
+  for (const q of run) { if (q._d < .3 || q.r < 3) continue; const per = Math.max(3.5, q.r * 1.2); if ((q.s % per) > 1.3) continue;   // a row of suckers
+    disc(8, Math.max(1, q.r * .3), q._x + q.n[0] * q.r * .5, q._y + (q.n[1] * .55 - q.n[2]) * q.r * .5); }
+  for (const q of run) { if (q.r < 4) continue; const per = Math.max(6, q.r * 2.2); if ((q.s % per) > 1.5) continue; if (Math.sin(tt * 3 + q.s * .3) < -.6) continue;   // the wet glints, catching the light
+    const gx = Math.round(q._x - q.r * .32) - x0, gy = Math.round(q._y - q.r * .62) - y0; if (gy < 0 || gy >= h) continue; for (let k = 0; k < (q.r >= 8 ? 2 : 1); k++) if (gx + k >= 0 && gx + k < w) Q.u[gy * Q.w + gx + k] = 0xffffffff; }
+  Q.g.putImageData(Q.id, 0, 0, 0, 0, w, h); lx.drawImage(Q.c, 0, 0, w, h, x0, y0, w, h); }
 const KR_SEG = [];
 function krArmObjs(out, A, B, V, P) { const S = krSegs(P, KR_SEG.length ? (KR_SEG.length = 0, KR_SEG) : KR_SEG), runs = []; let cur = null;
   for (const q of S) { const f = krFront(q, B, V); if (!cur || cur.f !== f) { cur = {f, q: []}; runs.push(cur); } cur.q.push(q); }
@@ -343,7 +358,7 @@ function krArmObjs(out, A, B, V, P) { const S = krSegs(P, KR_SEG.length ? (KR_SE
     out.push({img: SEA_BLANK, x: 0, y: 0, base: B ? (R.f ? base + .6 : base - .6) : A.by, after() {
       if (wr) krWaterIn(wr, true, ph); if (sub) krArmSub(run, sub, P);   // the far half of its foam collar; the arm carried on down under the water
       if (wr) { const wx = X(wr.x), wy = Y(wr.y), rr = Math.ceil(wr.r) + 3; lx.save(); lx.beginPath(); lx.rect(0, 0, cam.lw, cam.lh); lx.rect(Math.round(wx - rr * 2.4), Math.round(wy) + 1, Math.round(rr * 4.8), rr + 2); lx.clip('evenodd'); }
-      const up = KR_UP; up.length = 0; for (const q of run) if (q.z >= 0) up.push(q); krDrawRun(up, null); if (A.hurt > 0) krFlashRun(up, A.hurt); if (wr) { lx.restore(); krWaterIn(wr, false, ph); } }}); }); }
+      const up = KR_UP; up.length = 0; for (const q of run) if (q.z >= 0) up.push(q); krDrawRun(up); if (A.hurt > 0) krFlashRun(up, A.hurt); if (wr) { lx.restore(); krWaterIn(wr, false, ph); } }}); }); }
 const KR_UP = [];
 // the water where an arm goes in: the far half of a foam collar behind it, the near half in front of it (what is under the surface: krArmSub)
 function krWaterIn(w, back, ph) { const cx = X(w.x), cy = Y(w.y), r = w.r + 3, tt = performance.now() + ph * 1000; krFoamRing(cx, cy, r, tt, back); }
@@ -377,15 +392,18 @@ function krSub(im, sx, sy, sw, sh, dx, dy, wl, R, a, col, wave) { if (a <= 0) re
   g.globalCompositeOperation = 'source-over';
   lx.globalAlpha = a; lx.drawImage(S.c, 0, 0, sw, sh, Math.round(dx), Math.round(dy), sw, sh); lx.globalAlpha = 1; }
 // an arm's segments under the water: its own discs (no navy line, no blotches, no suckers: less of it the deeper), carried on from the root, faded the same way
-function krArmSub(run, w, P) { const S = krScr(192, 112), g = S.g, im = IMG['kr/segs'], C = KRA.J.segs.cell, ox = Math.round(X(w.x)) - 96, wl = Math.round(Y(w.y)), oy = wl - 30, R = 12; let n = 0;
-  g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, 192, 112); const E = KR_EXT; E.length = 0;
+/* (23 Dec) worked out in a strip of its own, only the R + 2 rows that show: the discs filled in, the deep's tint a row at a time, the dither (krMask's own sum) */
+function krArmSub(run, w, P) { const im = IMG['kr/segs']; if (!im) return; if (KR_ROWS.of !== im) krRowsMake(im, KRA.J.segs.cell);
+  const W = 192, R = 12, H = R + 2, ox = Math.round(X(w.x)) - 96, oy = Math.round(Y(w.y)) + 1; if (ox >= cam.lw || ox + W <= 0 || oy >= cam.lh || oy + H <= 0) return; const E = KR_EXT; E.length = 0; let n = 0;
   if (P && P.length > 1) { const a = P[0], b = P[1], dl = Math.hypot(a.x - b.x, (a.y - b.y) / .55, a.z - b.z) || 1, st = Math.max(1.5, a.r * .5) / dl;   // carried on past its root, the same way, down into the deep
     for (let k = 1; k <= 14; k++) E.push({x: a.x + (a.x - b.x) * st * k, y: a.y + (a.y - b.y) * st * k, z: a.z + (a.z - b.z) * st * k, r: a.r}); }
-  for (const L of [run, E]) for (const q of L) if (q.z < 1) { krDisc(im, C, 1, q.r, X(q.x) - ox, Y(q.y - q.z) - oy, g); n++; } if (!n) return;
-  for (const L of [run, E]) for (const q of L) if (q.z < 1 && q.r >= 2) krDisc(im, C, 2, q.r * .78, X(q.x) - ox - q.r * .08, Y(q.y - q.z) - oy - q.r * .2, g);
-  g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(46,92,150,.32)'; g.fillRect(0, 0, 192, 112); g.setTransform(1, 0, 0, 1, 0, 31); g.fillStyle = krDeepGrad(g, R); g.fillRect(0, 0, 192, R + 2); g.setTransform(1, 0, 0, 1, 0, 0);
-  g.globalCompositeOperation = 'destination-in'; g.drawImage(krMask(R, 192), 0, 31); g.globalCompositeOperation = 'source-over';
-  lx.globalAlpha = .85; lx.drawImage(S.c, ox, oy); lx.globalAlpha = 1; }
+  const Q = krTile(W, H); for (const L of [run, E]) for (const q of L) if (q.z < 1) { krFill(Q, W, H, ox, oy, 1, q.r, X(q.x), Y(q.y - q.z)); n++; } if (!n) return;
+  for (const L of [run, E]) for (const q of L) if (q.z < 1 && q.r >= 2) krFill(Q, W, H, ox, oy, 2, q.r * .78, X(q.x) - q.r * .08, Y(q.y - q.z) - q.r * .2);
+  let M = KR_ROWS.sub; if (!M || M.of !== im) { const B4 = typeof SEA_BAY !== 'undefined' ? SEA_BAY : [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], cs = [KR_ROWS.T[17 + 8][3], KR_ROWS.T[34 + 8][3]]; M = KR_ROWS.sub = {of: im, a: cs[0], c: [], on: []};   // (each row's two tones, and which of every four dots show)
+    for (let y = 0; y < H; y++) { const g = .7 * Math.min(1, (y + .5) / R), mix = c => { let o = 255; const D = [8, 22, 56], T = [46, 92, 150], ch = []; for (let k = 0; k < 3; k++) { const v = c >>> (8 * k) & 255; ch.push(Math.round((v * .68 + T[k] * .32) * (1 - g) + D[k] * g)); } return ((o << 24) | (ch[2] << 16) | (ch[1] << 8) | ch[0]) >>> 0; };
+      M.c.push(cs.map(mix)); M.on.push([0, 1, 2, 3].map(x => y < 2 || B4[(y % 4) * 4 + x] < 16 * Math.pow(Math.max(0, 1 - y / R), .9))); } }
+  for (let y = 0; y < H; y++) { const [c1, c2] = M.c[y], on = M.on[y], o = y * Q.w; for (let x = 0; x < W; x++) { const v = Q.u[o + x]; if (v) Q.u[o + x] = !on[x & 3] ? 0 : v === M.a ? c1 : c2; } }
+  Q.g.putImageData(Q.id, 0, 0, 0, 0, W, H); lx.globalAlpha = .85; lx.drawImage(Q.c, 0, 0, W, H, ox, oy, W, H); lx.globalAlpha = 1; }
 
 /* ---------- particles: spray, ink, splinters, rain is drawn without them (capped) ---------- */
 function krPart(k, x, y, z, vx, vy, vz, l, c) { if (KRA.parts.length >= KRN.partsCap) return; KRA.parts.push({k, x, y, z, vx, vy, vz, t: 0, l, c}); }

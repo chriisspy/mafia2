@@ -130,52 +130,59 @@
      night=true lays the same faded bands under everything with no sun shadow to sit in, softer still and fainter. It fades in as the sun goes down.
      The game's own round black shadow is never drawn in these places, and nothing that flies has a night shadow. */
   const BANDS={};
+  /* (23 Dec, the lag at the Deep Seas) A SHADOW LAYER IS ONLY LAID WHERE THERE IS A SHADOW: the box round everything put on it. It was the whole screen, softened five to
+     twelve times and laid down again at the phone's full sharpness, for one small shadow under your feet. */
+  const BX=[0,0,0,0],bx0=()=>{BX[0]=BX[1]=1e9;BX[2]=BX[3]=-1e9;},bxAdd=(x,y,w,h)=>{if(x<BX[0])BX[0]=x;if(y<BX[1])BX[1]=y;if(x+w>BX[2])BX[2]=x+w;if(y+h>BX[3])BX[3]=y+h;};
+  const bxBox=e=>{if(DN.wide)return[0,0,cam.lw,cam.lh];/* (a test: the old whole screen) */const x=Math.max(0,Math.floor(BX[0])-e),y=Math.max(0,Math.floor(BX[1])-e),w=Math.min(cam.lw,Math.ceil(BX[2])+e)-x,h=Math.min(cam.lh,Math.ceil(BX[3])+e)-y;return w>0&&h>0?[x,y,w,h]:null;};
   function contacts(people,occ,objs,keep,s,night){
     const k0=cam.hi?Math.min(S,2):1,tw=cam.lw*k0,th=cam.lh*k0;if(cl.width!==tw||cl.height!==th){cl.width=tw;cl.height=th;}clx.setTransform(1,0,0,1,0,0);clx.globalCompositeOperation='source-over';clx.globalAlpha=1;clx.clearRect(0,0,tw,th);clx.setTransform(k0,0,0,k0,0,0);clx.imageSmoothingEnabled=false;
-    const F=[1,1,1,.8,.6,.42,.28,.16,.08];   /* row by row, from 2 rows above the foot (under the thing) down to 6 below it */
-    const band=(x,y,w)=>{w=Math.round(w);let c=BANDS[w];if(!c){c=BANDS[w]=mk(w+12,F.length);const q=c.getContext('2d');q.fillStyle=CCOL;for(let i=0;i<F.length;i++){q.globalAlpha=F[i];const g=i>3?i-3:0;q.fillRect(5-g,i,w+2+g*2,1);}}clx.drawImage(c,x-6,y-2);};
-    const put=(im,wx,wy,gl,wall)=>{if(!im||!im.width)return;const B=baseOf(im),gr=wall?B.wide:Math.min(B.bot,Math.round(gl-wy));if(!wall&&B.lie){if(night){const e=lieOf(im,0,.3125,3),qx=X(wx),qy=Y(wy);if(qx<cam.lw+20&&qx+im.width>-20&&qy<cam.lh+8&&qy+im.height>-8)clx.drawImage(e.c,qx-e.ox,qy+1);}return;}if(gr<3||!B.L||B.L[gr]<0)return;
+    bx0();const F=[1,1,1,.8,.6,.42,.28,.16,.08];   /* row by row, from 2 rows above the foot (under the thing) down to 6 below it */
+    const band=(x,y,w)=>{w=Math.round(w);let c=BANDS[w];if(!c){c=BANDS[w]=mk(w+12,F.length);const q=c.getContext('2d');q.fillStyle=CCOL;for(let i=0;i<F.length;i++){q.globalAlpha=F[i];const g=i>3?i-3:0;q.fillRect(5-g,i,w+2+g*2,1);}}clx.drawImage(c,x-6,y-2);bxAdd(x-6,y-2,c.width,c.height);};
+    const put=(im,wx,wy,gl,wall)=>{if(!im||!im.width)return;const B=baseOf(im),gr=wall?B.wide:Math.min(B.bot,Math.round(gl-wy));if(!wall&&B.lie){if(night){const e=lieOf(im,0,.3125,3),qx=X(wx),qy=Y(wy);if(qx<cam.lw+20&&qx+im.width>-20&&qy<cam.lh+8&&qy+im.height>-8){clx.drawImage(e.c,qx-e.ox,qy+1);bxAdd(qx-e.ox,qy+1,e.c.width,e.c.height);}}return;}if(gr<3||!B.L||B.L[gr]<0)return;
       const px=X(wx),py=Y(wy)+gr;if(px>cam.lw+20||px+im.width<-20||py<-8||py>cam.lh+8)return;
       let l=B.L[gr],r=B.R[gr];for(let y=gr-1;y>=gr-3&&y>=0;y--)if(B.L[y]>=0){l=Math.min(l,B.L[y]);r=Math.max(r,B.R[y]);}band(px+l,py,r-l+1);};
     for(const o of objs||[]){if(!o||!o.img||o.flat||!(o.base>o.y+3))continue;put(o.img,o.x,o.y,o.base,o.prof||o.ci!=null||(o.img.width>=60&&o.fw==null));}
     for(const o of occ||[]){if(o.base>1e8)continue;put(dayImg('prop/'+o.k),o.x,o.y,o.base);}
     for(const p of people){if((!night&&!p.sunSh)||keep.has(p)||FLY[p.name]||p.pose==='dead'||(p.alpha??1)<.5)continue;const D=STACK[p.name],set=SP[p.name];if(!set||!set.front||(D&&!D.ground))continue;
       const w=Math.round((D?D.s*(D.px===1?1:2):set.front.w)*.5);band(XP(p.x)-w/2,YP(p.y)-1,w);}
+    const Q=bxBox(3);if(!Q)return;const[qx,qy,qw,qh]=Q;
     clx.setTransform(1,0,0,1,0,0);clx.globalAlpha=1;if(!night){clx.globalCompositeOperation='destination-in';clx.drawImage(sl,0,0);clx.globalCompositeOperation='source-over';}   /* only where the long shadow is */
     if(cb.width!==cam.lw||cb.height!==cam.lh){cb.width=cam.lw;cb.height=cam.lh;}cbx.globalCompositeOperation='source-over';cbx.globalAlpha=1;cbx.clearRect(0,0,cb.width,cb.height);
-    cbx.globalCompositeOperation='lighter';cbx.imageSmoothingEnabled=true;for(const[dx,dy,w]of night?[[0,0,.2],[1,0,.12],[-1,0,.12],[0,1,.12],[0,-1,.12],[2,0,.06],[-2,0,.06],[0,2,.06],[1,1,.05],[-1,1,.05],[1,-1,.05],[-1,-1,.05]]:[[0,0,.4],[1,0,.15],[-1,0,.15],[0,1,.15],[0,-1,.15]]){cbx.globalAlpha=w;cbx.drawImage(cl,dx,dy,cam.lw,cam.lh);}cbx.globalAlpha=1;
-    lx.save();lx.globalAlpha=night?.34*(1-(s?Math.min(1,s.a/.44):0)):.3*Math.min(1,s.a/.44);lx.drawImage(cb,0,0,cam.lw,cam.lh);lx.restore();}
+    cbx.globalCompositeOperation='lighter';cbx.imageSmoothingEnabled=true;for(const[dx,dy,w]of night?[[0,0,.2],[1,0,.12],[-1,0,.12],[0,1,.12],[0,-1,.12],[2,0,.06],[-2,0,.06],[0,2,.06],[1,1,.05],[-1,1,.05],[1,-1,.05],[-1,-1,.05]]:[[0,0,.4],[1,0,.15],[-1,0,.15],[0,1,.15],[0,-1,.15]]){cbx.globalAlpha=w;cbx.drawImage(cl,qx*k0,qy*k0,qw*k0,qh*k0,qx+dx,qy+dy,qw,qh);}cbx.globalAlpha=1;
+    lx.save();lx.globalAlpha=night?.34*(1-(s?Math.min(1,s.a/.44):0)):.3*Math.min(1,s.a/.44);lx.drawImage(cb,qx,qy,qw,qh,qx,qy,qw,qh);lx.restore();}
   /* (10 Dec: ships and boats had a sun shadow on the Deep Ocean for a few hours; his call the same day: "remove the ships shadows". Gone.) */
   const RIM=new WeakMap();
   function shadows(people,occ,objs,s){
     /* ONE layer for every shadow (his note, 9 Dec: two shadows that meet become one, never a darker patch). In smooth-follow mode the layer is at the screen's sharpness, so a person's shadow sits on the same screen pixel as their feet */
     BUD.n=3;const k0=cam.hi?Math.min(S,2):1,tw=cam.lw*k0,th=cam.lh*k0;   /* (17 Dec) was S: four times the painting on a phone, for a layer that is shrunk to art size straight after */if(sl.width!==tw||sl.height!==th){sl.width=tw;sl.height=th;}slx.setTransform(1,0,0,1,0,0);slx.clearRect(0,0,tw,th);slx.setTransform(k0,0,0,k0,0,0);slx.imageSmoothingEnabled=false;
+    bx0();const lay=(c,x,y)=>{slx.drawImage(c,x,y);bxAdd(x,y,c.width,c.height);};
     const put=(im,wx,wy,gl,wall)=>{if(!im||!im.width)return;const B=baseOf(im),gr=wall?B.wide:Math.min(B.bot,Math.round(gl-wy));if(gr<3)return;
-      if(!wall&&B.lie){const e=lieOf(im,s.sx,s.sy,Math.max(4,Math.min(14,Math.round(B.th*.7)))),px=X(wx),py=Y(wy);if(px>cam.lw+60||px+im.width<-60||py>cam.lh+20||py+im.height<-20)return;slx.drawImage(e.c,px-e.ox,py);return;}
+      if(!wall&&B.lie){const e=lieOf(im,s.sx,s.sy,Math.max(4,Math.min(14,Math.round(B.th*.7)))),px=X(wx),py=Y(wy);if(px>cam.lw+60||px+im.width<-60||py>cam.lh+20||py+im.height<-20)return;lay(e.c,px-e.ox,py);return;}
       const k=gr>70?.5:gr>40?.75:1,sx=Math.round(s.sx*k*16)/16,sy=Math.round(s.sy*k*16)/16;   /* tall things throw a shorter shadow, or a hut's would cross the whole square */
       const px=X(wx),py=Y(wy)+gr;if(px>cam.lw+140||px+im.width<-140||py<-(im.height*Math.abs(sy)+48)||py>cam.lh+90)return;   /* (11 Dec, his catch: "the shadows flicker on and off sometimes" as you walk) a thing whose foot had just gone off the top of the screen lost its whole shadow at once, though the shadow still reached down into view: now it stays until the shadow itself has left */
-      const e=shadowOf(im,gr,sx,sy,false);slx.drawImage(e.c,px-e.ox,py-1);
+      const e=shadowOf(im,gr,sx,sy,false);lay(e.c,px-e.ox,py-1);
       /* a building is a box, not a flat board: the same shadow again from the middle and the back of its floor, so it hugs the side the sun is not on
          and never leaves a bare wedge between the wall and the shadow */
       if(!wall&&B.L){let mw=0;for(let y=gr;y>gr-6&&y>=0;y--)if(B.L[y]>=0)mw=Math.max(mw,B.R[y]-B.L[y]+1);   /* (his note: "the shadow under the bush without any gap") a round-bottomed thing: the shadow starts a little way UNDER it, so no ground shows between the two */
-        if(mw>=8&&gr>8)for(const d of mw>=14?[2,4]:[2])slx.drawImage(e.c,px-e.ox,py-1-d);}
-      if(wall){const dep=Math.min(22,Math.round(gr*.16));for(let d=4;d<=dep;d+=4)slx.drawImage(e.c,px-e.ox,py-1-d);}};
+        if(mw>=8&&gr>8)for(const d of mw>=14?[2,4]:[2])lay(e.c,px-e.ox,py-1-d);}
+      if(wall){const dep=Math.min(22,Math.round(gr*.16));for(let d=4;d<=dep;d+=4)lay(e.c,px-e.ox,py-1-d);}};
     for(const o of objs||[]){if(!o||!o.img||o.flat||!(o.base>o.y+3))continue;   /* a thing sorted at its own top edge lies flat on the ground (a rug, a puddle, a mark): no shadow */
       put(o.img,o.x,o.y,o.base,o.prof||o.ci!=null||(o.img.width>=60&&o.fw==null));}   /* buildings and huts: from the foot of the wall */
     for(const o of occ||[]){if(o.base>1e8)continue;put(dayImg('prop/'+o.k),o.x,o.y,o.base);}
-    for(const p of people){let g=null;try{g=personImg(p);}catch(e){}if(!g)continue;const hov=g.hov||0,q=v=>Math.round(v*S)/S;if(g.lie){const e=stackLie(g.sk[0],g.sk[1],g.sk[2],g.sk[3],s.sx,s.sy,g.lie)||lieOf(g.im,s.sx,s.sy,g.lie);slx.drawImage(e.c,XP(p.x)-g.ax-e.ox,YP(p.y)-g.top);p.sunSh=true;continue;}
+    for(const p of people){let g=null;try{g=personImg(p);}catch(e){}if(!g)continue;const hov=g.hov||0,q=v=>Math.round(v*S)/S;if(g.lie){const e=stackLie(g.sk[0],g.sk[1],g.sk[2],g.sk[3],s.sx,s.sy,g.lie)||lieOf(g.im,s.sx,s.sy,g.lie);lay(e.c,XP(p.x)-g.ax-e.ox,YP(p.y)-g.top);p.sunSh=true;continue;}
       const gr=botOf(g.im,STACK[p.name]?null:SP[p.name]),e=shadowOf(g.im,gr,s.sx,s.sy,g.flip);if(gr<3)continue;
-      slx.drawImage(e.c,XP(p.x)-g.ax-e.ox+q(s.sx*hov),YP(p.y)-(g.top!=null?g.top:g.im.height)+gr-(g.top!=null?1:0)+q(s.sy*hov));   /* from the lowest solid row: the feet, not the picture's edge */p.sunSh=true;}   /* their sun shadow replaces the round one under the feet (two would overlap) */
+      lay(e.c,XP(p.x)-g.ax-e.ox+q(s.sx*hov),YP(p.y)-(g.top!=null?g.top:g.im.height)+gr-(g.top!=null?1:0)+q(s.sy*hov));   /* from the lowest solid row: the feet, not the picture's edge */p.sunSh=true;}   /* their sun shadow replaces the round one under the feet (two would overlap) */
     /* (17 Dec) on the ship a shadow stays on her deck: what would fall past her hull onto the water is cut away */
     for(const o of DN.deck||[]){let R=RIM.get(o.img);const G=48;if(!R){R=mk(o.img.width+G*2,o.img.height+G*2);const q=R.getContext('2d');q.fillRect(0,0,R.width,R.height);q.globalCompositeOperation='destination-out';q.drawImage(o.img,G,G);RIM.set(o.img,R);}
       slx.globalCompositeOperation='destination-out';slx.drawImage(R,X(o.x)-G,Y(o.y)-G);slx.globalCompositeOperation='source-over';}
     /* SOFT EDGES (his note, 9 Dec: "a little less harsh edged"): the layer is laid down five times, one art pixel apart, a fifth each, so every edge
        fades over a couple of art pixels. Done at art size, so the soft steps are still whole pixels of the one grid. */
+    const Q=bxBox(3);if(!Q)return;const[qx,qy,qw,qh]=Q;
     if(sb.width!==cam.lw||sb.height!==cam.lh){sb.width=cam.lw;sb.height=cam.lh;}sbx.globalCompositeOperation='source-over';sbx.clearRect(0,0,sb.width,sb.height);
-    sbx.globalCompositeOperation='lighter';sbx.imageSmoothingEnabled=true;for(const[dx,dy,w]of[[0,0,.68],[1,0,.08],[-1,0,.08],[0,1,.08],[0,-1,.08]]){sbx.globalAlpha=w;sbx.drawImage(sl,dx,dy,cam.lw,cam.lh);}   /* (his note: "SLIGHTLY less hard", not blurry) mostly the sharp shape, with a faint one-pixel fringe */sbx.globalAlpha=1;
+    sbx.globalCompositeOperation='lighter';sbx.imageSmoothingEnabled=true;for(const[dx,dy,w]of[[0,0,.68],[1,0,.08],[-1,0,.08],[0,1,.08],[0,-1,.08]]){sbx.globalAlpha=w;sbx.drawImage(sl,qx*k0,qy*k0,qw*k0,qh*k0,qx+dx,qy+dy,qw,qh);}   /* (his note: "SLIGHTLY less hard", not blurry) mostly the sharp shape, with a faint one-pixel fringe */sbx.globalAlpha=1;
     /* laid ON the ground (not multiplied into it): a multiplied purple all but vanished on the dark green grass and was vivid on snow, so a hut's shadow
        looked as if it only began where the snow did (his "there's a gap"). This way it is the same strength on grass, stone and snow. */
-    lx.save();lx.globalAlpha=s.a*.8;lx.drawImage(sb,0,0,cam.lw,cam.lh);lx.restore();}
+    lx.save();lx.globalAlpha=s.a*.8;lx.drawImage(sb,qx,qy,qw,qh,qx,qy,qw,qh);lx.restore();}
 
   /* ---- the wash, with the lights cut out of it ---- */
   const ll=mk(1,1),llx=ll.getContext('2d');

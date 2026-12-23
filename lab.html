@@ -1655,7 +1655,7 @@ const hidden=s=>s.rar==='secret'&&!OWNED.has(s.id);   /* a secret thing is not l
 const OWNED=new Set(SKINS.filter(s=>s.rar==='common').map(s=>s.id).concat('r_classic')); // what this player has unlocked: the common outfits to start, the rest come from the Mafia case
 const ROLE_SPR={mafia:'mafia',doctor:'doctor',jester:'jester',detective:'detective'};
 const IMG={};
-const BUILD='12231426'; // changes every push, so phones never show an old picture from their cache
+const BUILD='12231449'; // changes every push, so phones never show an old picture from their cache
 document.getElementById('buildTag').textContent='v'+BUILD;
 const JSV=/^(localhost|127\.)/.test(location.hostname)?'l'+Date.now():BUILD;   /* the game's own code: on his own computer it is always the newest, never an old copy the browser kept */
 /* (27 Nov 2026, his report: "sometimes when i join a world it goes black") whatever breaks is written, small, after the version number, so a screenshot of the corner says what it was */
@@ -1756,9 +1756,10 @@ function shadow(fx,fy,rx,ry,a){lx.globalAlpha=a;lx.fillStyle='#000';
     lx.drawImage(c,fx-c.width/2,fy-c.height/2);}
   lx.globalAlpha=1;}
 const SX=wx=>(wx-cam.x)*S, SY=wy=>(wy-cam.y)*S;
-function present(){if(window.W3D&&W3D.on){W3D.show();return;}ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=false;ctx.fillStyle=cam.void;ctx.fillRect(0,0,W,H);const k=cam.hi?1:S;
+function present(){if(window.W3D&&W3D.on){W3D.show();return;}ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=false;const k=cam.hi?1:S;
   const L=typeof drunkL==='function'&&scene===scenes.town?drunkL():0,q=performance.now()/1000,px=k===1?S:1;   /* drunk (18 Nov): sway + double vision, in whole art pixels */
   const A=L?1.6+L*.9:0,sx=L?Math.round(Math.sin(q*1.1)*A)*S:0,sy=L?Math.round(Math.sin(q*.83)*A*.45)*S:0,x0=-Math.round((cam.fx||0)*S)+sx,y0=-Math.round((cam.fy||0)*S)+sy;
+  if(!(cam.img&&cam.img.sea&&x0<=0&&y0<=0&&x0+lo.width*k>=W&&y0+lo.height*k>=H)){ctx.fillStyle=cam.void;ctx.fillRect(0,0,W,H);}   /* (the sea fills the whole screen: nothing of this would show) */
   ctx.drawImage(lo,x0,y0,lo.width*k,lo.height*k);
   if(L){ctx.globalAlpha=Math.min(.5,.3+.04*L);ctx.drawImage(lo,x0+Math.round(Math.sin(q*.9+1)*(2+L*1.3)+2+L)*S,y0+Math.round(Math.cos(q*.7)*(1+L*.5))*S,lo.width*k,lo.height*k);ctx.globalAlpha=1;}}   /* double vision */
 const VOTE_WASH='rgba(6,14,72,.4)';
@@ -1791,8 +1792,10 @@ function glowOn(c,x,y,r,col,a){if(r<=0||a<=0)return;
   const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${col},${a})`);g.addColorStop(1,`rgba(${col},0)`);c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);}
 /* a batch of glows put on with one blend. In smooth-follow mode they are painted on a small art-size layer first and laid on in ONE go:
    dozens of blended stamps at full screen sharpness every frame is what would make a phone stutter */
-const lb=mk(1,1),lbx=lb.getContext('2d');
+/* (23 Dec: six of them, taken in turn. One layer used again and again in the same picture makes the chip stop and copy it each time) */
+const LBS=[];let lbn=0;
 function glowBatch(op,inner,fn){if(!cam.hi){lx.save();lx.globalCompositeOperation=op;fn(lx);lx.restore();return;}
+  lbn=(lbn+1)%6;const lb=LBS[lbn]||(LBS[lbn]=mk(1,1)),lbx=lb._x||(lb._x=lb.getContext('2d'));
   if(lb.width!==cam.lw||lb.height!==cam.lh){lb.width=cam.lw;lb.height=cam.lh;}
   lbx.globalCompositeOperation='source-over';lbx.clearRect(0,0,lb.width,lb.height);lbx.globalCompositeOperation=inner;fn(lbx);
   lx.save();lx.globalCompositeOperation=op;lx.drawImage(lb,0,0);lx.restore();}

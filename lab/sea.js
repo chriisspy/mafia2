@@ -500,11 +500,21 @@ function seaView(cx, cy, z) {   // z: 1 = the game's own zoom; under 1 = pulled 
   cam.x = Math.floor(x); cam.y = Math.floor(y); cam.fx = x - cam.x; cam.fy = y - cam.y;
   lx.setTransform(hi ? S : 1, 0, 0, hi ? S : 1, 0, 0); lx.imageSmoothingEnabled = false; lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over';
 }
-const SEA_IMG = {width: SEA_W, height: SEA_H};
+const SEA_IMG = {width: SEA_W, height: SEA_H, sea: 1};   // (sea: the water covers the whole screen, index.html present())
+/* (23 Dec 2026, his ask: "now do the same for the deep seas", the lag) THE WATER IS MIXED SMALL. Every picture painted the sea over about 14 times at the phone's full
+   sharpness: the water twice, the swell twice, its depth, the shore ... All of it sits on whole art pixels, so it is laid together on a canvas with ONE dot an art pixel
+   (a 16th of the dots on a phone) and that is blown up once: the same dots on the screen. Two canvases, taken in turn: one that was just drawn from is never painted on again
+   straight away (the chip has to copy it). */
+const SEA_UN = {c: [], i: 0, on: false};
+function seaUnder(draw) { if (SEA_UN.on || !cam.hi || SEA_UN.off || lx.canvas !== lo) return draw();
+  const i = SEA_UN.i ^= 1, x = SEA_UN.c[i] || (SEA_UN.c[i] = mk(1, 1).getContext('2d', {alpha: false})), c = x.canvas, L = lx; if (c.width !== cam.lw || c.height !== cam.lh) { c.width = cam.lw; c.height = cam.lh; }
+  x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.imageSmoothingEnabled = false; lx = x; SEA_UN.on = true;
+  try { draw(); } finally { lx = L; SEA_UN.on = false; } lx.globalAlpha = 1; lx.drawImage(c, 0, 0); }
 /* THE WATER (v2): the painted deep-ocean tile (assets/sea/water.png: 8 frames of 128 x 80, tools/make_sea.py water), laid edge to edge over the screen,
    each frame melting into the next the way the lake's ripple does (fishing.js): never a tick. Nothing here is drawn by code but the tiling itself.
    `run` slides it down the screen (the ride out: the sea going past the ship). */
-function seaWater(t, run) {
+function seaWater(t, run) { return seaUnder(() => seaWaterOn(t, run)); }
+function seaWaterOn(t, run) {
   const im = IMG['sea/water'], Wt = OC.J.water, TW = Wt.w, TH = Wt.h, fr = t / 260, a = Math.floor(fr) % Wt.n, b = (a + 1) % Wt.n, k = fr % 1, oy = ((Math.floor(run) % TH) + TH) % TH;
   lx.fillStyle = '#123a6e'; lx.fillRect(0, 0, cam.lw, cam.lh); if (!im) return;
   for (let pass = 0; pass < 2; pass++) { const f = pass ? b : a; if (pass) lx.globalAlpha = k;
@@ -1094,8 +1104,8 @@ function seaSky(dt, t, cut) { const F = seaFxEnsure(), T = Date.now() / 1000, R 
     lx.globalAlpha = 1; } }
 // the grade over the whole picture: warm on a bright day, grey and dark when it is rough; and the lightning
 function seaGrade(dt) { const G = OC.G || 0, R = OC.R || 0;
-  lx.fillStyle = 'rgba(255,236,190,' + (.05 * (1 - G)).toFixed(3) + ')'; lx.fillRect(0, 0, cam.lw, cam.lh);
-  if (G > .02) { lx.fillStyle = 'rgba(22,34,58,' + (G * .3).toFixed(3) + ')'; lx.fillRect(0, 0, cam.lw, cam.lh); }
+  /* (23 Dec) the warm tint and the grey over it, worked out as ONE see-through colour and laid on once (two whole screens of paint before) */
+  { const w = .05 * (1 - G), g = G > .02 ? G * .3 : 0, a = g + w * (1 - g), m = (p, q) => Math.round((q * g + p * w * (1 - g)) / (a || 1)); if (a > .001) { lx.fillStyle = `rgba(${m(255, 22)},${m(236, 34)},${m(190, 58)},${a.toFixed(3)})`; lx.fillRect(0, 0, cam.lw, cam.lh); } }
   if (R > .7 && !OC.cut && Math.random() < dt * .1 * (R - .65) / .35) { OC.flash = .22; setTimeout(() => sfx('sea_thunder'), 500 + Math.random() * 1600); }
   if (OC.flash > 0) { OC.flash -= dt; const f = OC.flash; lx.fillStyle = f > .16 || (f > .06 && f < .1) ? 'rgba(235,242,255,.26)' : 'rgba(235,242,255,.1)'; lx.fillRect(0, 0, cam.lw, cam.lh); } }
 
@@ -1248,10 +1258,11 @@ SEH.frame = (m, people, dt, t, H) => {
   { const R = OC.R || 0, B = OC.boat; OC.kick = Math.max(0, (OC.kick || 0) - dt * 4);   // (2 Dec) the camera rides the swell a little with you (never more than a couple of pixels), and jolts when a wave slams the bow
     const sw = (OC.sail || OC.dock) && !cut ? seaSwellH(B.x, B.y, t, true) * (.7 + R * 1.1) + Math.sin(t * .013) * OC.kick * .6 : 0; OC.csw = (OC.csw || 0) + (sw - (OC.csw || 0)) * Math.min(1, dt * 4);
     seaView(OC.cx + (OC.shx || 0) + Math.sin(t * .0007) * R * .8, OC.cy + (OC.shy || 0) + OC.csw, zoom); }
+  seaUnder(() => {   // (all the water and the islands' ground: see seaUnder)
   seaWater(t, cut ? cut.run || 0 : 0); seaSwellDraw(t, cut ? cut.run || 0 : 0); seaDepthDraw(cut ? cut.run || 0 : 0); seaLive(dt, t, cut);
   for (const k in OC.J.isles) { const I = OC.J.isles[k], d = Math.hypot(m.x - I.cx, m.y - I.cy); if (d < 700) isleArt(I); const A = OC.isle[k];   // an island's ground: only once it is in, only when it is on the screen
     if (A && A.ok && !A.lapDone && d < 900) seaShoreStep(I, A);   // (its lapping shore: one picture of it a frame until all are made)
-    if (A && A.ok && I.x < cam.x + cam.lw && I.y < cam.y + cam.lh && I.x + I.w > cam.x && I.y + I.h > cam.y) { lx.drawImage(A.img, I.x - cam.x, I.y - cam.y); seaShoreDraw(I, A, t); } }
+    if (A && A.ok && I.x < cam.x + cam.lw && I.y < cam.y + cam.lh && I.x + I.w > cam.x && I.y + I.h > cam.y) { lx.drawImage(A.img, I.x - cam.x, I.y - cam.y); seaShoreDraw(I, A, t); } } });
   const sway = cut ? Math.round(cutPitch(cut)) : clamp(Math.round(seaSwellH(s.x + s.w / 2, s.y + s.h / 2, t, true) * (.8 + (OC.R || 0) * .8)), -1, 2);   // the swell under her (2 Dec: the real one, seaSwellH): the ship, and everyone on her, rise and fall together (under way she pitches, cutPitch)
   seaFoam(dt); if (cut) cutBow(t); else { seaShark(m, dt, t, OC.mode); seaSlam(dt, t); }
   if (host && fz) try { host.drawWater(t); } catch (e) {}
