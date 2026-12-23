@@ -311,7 +311,7 @@ void main(){ivec2 b0=uPt==1?ivec2(gl_FragCoord.xy)-uAt+uRg:ivec2(int(gl_FragCoor
       /* only the light is another one (the clock went on): what is there has not moved, so that half is taken over in one go (Chris, 23 Dec 2026, the lag) */
       if(front&&front.key===want&&front.w===w&&front.h===h&&front.ox===backC.ox&&front.oy===backC.oy){gl.disable(gl.SCISSOR_TEST);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,front.fG);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,backC.fG);gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);jobC.i=jobC.nx*jobC.ny;}}
     const j=jobC,N=j.nx*j.ny;while(n-->0&&j.i<N*2){const k=j.i%N,x=k%j.nx*TL_,y=(k/j.nx|0)*TL_;piece(backC,j.i<N?0:1,x,y,Math.min(TL_,w-x),Math.min(TL_,h-y),j.U,[]);j.i++;}
-    if(j.i>=N*2){backC.key=want;backC.Uo=j.U;backC.U=lk(j.U);backC.T=j.U.T;const f=front;front=backC;backC=f;jobC=null;}}
+    if(j.i>=N*2){backC.key=want;backC.Uo=j.U;backC.U=lk(j.U);backC.T=j.U.T;const f=front,late=j.late;front=backC;backC=f;jobC=null;if(late)for(const b of late)patch(front,b,1);}}
 
   /* ---------- things that drive ---------- */
   const MT=[],CR=(v,x,y,z)=>{const c=Math.cos(v.a),s=Math.sin(v.a);return[v.x+x*c+z*s,v.y+y,v.z-x*s+z*c];};
@@ -371,7 +371,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,uH-gl_FragCoord.y);ivec2 k=ivec2(floor((p
     if(pend.length){if(!bad&&front&&front.key===w0){for(const b of pend)patch(front,b);front.key=want;}pend=[];}bad=false;if(flm.length){if(front&&front.key===want)for(const b of flm)patch(front,b,1);if(live)live.key='';flm=[];}
     let S=null;const old=!front||Math.abs(front.T-U.T)>.02&&Math.abs(front.T-U.T)<.98;
     if(mode==='play'&&!solid.length&&yaw.p===yaw.t&&tilt.p===tilt.t){/* it must also reach to every side of the screen: one made while the page was still opening was too small, and the ground smeared where it ended */
-      const fits=()=>front&&front.key===want&&front.ox<=camX&&front.oy<=camY&&front.ox+front.w>=camX+VW&&front.oy+front.h>=camY+VH,good=fits();if(good&&(front.U===u||(auto||RUN)&&!old))S=front;if(!good||front.U!==u)if(auto||steady>8)whole(want,U,good?1:hurry||(PARK?4:2));full_=fits();if(fits()&&(front.U===u||(auto||RUN)&&Math.abs(front.T-U.T)<.02))S=front;}
+      const fits=()=>front&&front.key===want&&front.ox<=camX&&front.oy<=camY&&front.ox+front.w>=camX+VW&&front.oy+front.h>=camY+VH,good=fits();if(good&&(front.U===u||(auto||RUN)&&!old))S=front;if(!good||front.U!==u)if(auto||steady>8)whole(want,U,good?1:hurry||(PARK||TOWN?4:2));full_=fits();if(fits()&&(front.U===u||(auto||RUN)&&Math.abs(front.T-U.T)<.02))S=front;}
     if(!S){if(!live||live.w!==VW||live.h!==VH){kill(live);live=mk(VW,VH);}const k=want+'|'+camX+'|'+camY+'|'+u;
       if(solid.length||live.key!==k){live.ox=camX;live.oy=camY;piece(live,0,0,0,VW,VH,U,solid);piece(live,1,0,0,VW,VH,U);live.key=solid.length?'':k;}S=live;}
     if(see.length){if(hw!==VW||hh!==VH){hw=VW;hh=VH;if(tH)gl.deleteTexture(tH);tH=tex(5);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA16I,VW,VH);gl.bindFramebuffer(gl.FRAMEBUFFER,fH);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tH,0);}
@@ -392,5 +392,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,uH-gl_FragCoord.y);ivec2 k=ivec2(floor((p
       const sx=Math.round((cam.rx-camX)*SC),sy=Math.round((cam.ry-camY)*SC);for(const c of CARS_)put(atl,c.at[0],c.at[1],c.w,c.h,Math.round((c.rg[0]+c.of[0]*c.k-cam.rx)*SC)+sx,Math.round((c.rg[1]+c.of[1]*c.k-cam.ry)*SC)+sy);
       if(over){/* this one is stored bottom up */bind(10,top_.t);gl.uniform1i(PC.u.uFl,VH);put(top_,0,0,VW,VH,0,0);}gl.disable(gl.SCISSOR_TEST);gl.disable(gl.BLEND);}
     draw.kept=S===front;}
-  return{init,draw,cv,flame,pal(){if(ok){gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,tP);palIn();dirty=true;}},redo(ids){if(ok)for(const id of ids)if(SLOT[id])send(id,SLOT[id]);},touch(shore){dirty=true;if(!soft)bad=true;if(shore!==false)fieldDirty=true;},patch(box,f){soft=true;try{f();}finally{soft=false;}dirty=true;pend.push(box);},revol,free(m){if(MT[m]&&ok)gl.deleteTexture(MT[m]);MT[m]=null;},set hurry(n){hurry=n;},get full(){return full_;},get kept(){return draw.kept;},get front(){return front&&[front.ox,front.oy,front.w,front.h];},get ver(){return ver+(dirty?1:0);},get ok(){return ok;},get err(){return err;}};
+  return{init,draw,cv,flame,pal(){if(ok){gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,tP);palIn();dirty=true;}},redo(ids){if(ok)for(const id of ids)if(SLOT[id])send(id,SLOT[id]);},
+    /* only the colours of some blocks changed, not where anything is (the wheel turning): that corner is drawn again and nothing else. touch() made the whole town new, 40 times a second */
+    repaint(ids,box){if(!ok)return;for(const id of ids)if(SLOT[id])send(id,SLOT[id]);flm.push(box);if(jobC)(jobC.late||(jobC.late=new Set())).add(box);},touch(shore){dirty=true;if(!soft)bad=true;if(shore!==false)fieldDirty=true;},patch(box,f){soft=true;try{f();}finally{soft=false;}dirty=true;pend.push(box);},revol,free(m){if(MT[m]&&ok)gl.deleteTexture(MT[m]);MT[m]=null;},set hurry(n){hurry=n;},get full(){return full_;},get kept(){return draw.kept;},get front(){return front&&[front.ox,front.oy,front.w,front.h];},get ver(){return ver+(dirty?1:0);},get ok(){return ok;},get err(){return err;}};
 })();

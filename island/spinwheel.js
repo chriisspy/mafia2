@@ -32,7 +32,7 @@ const WHEEL3=TOWN&&!FAR?(()=>{
   const old=buildTown;buildTown=function(){old.apply(this,arguments);init();
     /* the bench on the grass south of the square, where the game's own people sit (npcs.js BENCH) */
     if(!W[ci(21,1,36)]&&!W[ci(22,1,36)])place(IT('Bench'),21,1,36,0);};
-  const turn=a=>{if(!B)return;const k=((Math.round(a/TAU*N)%N)+N)%N;if(k===last||Math.abs(me.x-CX_)>330||Math.abs(me.z-CZ_)>420)return;paint(k);V3.redo(ids);V3.patch(box,()=>V3.touch(false));};
+  const turn=a=>{if(!B)return;const k=((Math.round(a/TAU*N)%N)+N)%N;if(k===last||Math.abs(me.x-CX_)>330||Math.abs(me.z-CZ_)>420)return;paint(k);V3.repaint(ids,box);};
   return{turn,at:[CX_,HY,CZ_],colours(L){S=L.map(q=>[q[0],PAIR[q[1]]?q[1]:'#e9b25a']);last=-1;}};})():null;
 if(WHEEL3&&!window.HOSTQ){let a=0;addEventListener('load',()=>{(function go_(){a+=.12/60;if(typeof ROOM==='undefined'||!ROOM)try{WHEEL3.turn(a);}catch(e){}requestAnimationFrame(go_);})();});}
 
