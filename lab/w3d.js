@@ -61,6 +61,7 @@ window.W3D = (() => {
     H.bodies = casts(P, H, m);
     if (W3.camFix) W3.camFix(f);
     if (P.before) P.before(f, m); const jx = cx - m.x, jy = cy - m.y;
+    { const q = WL.fading ? 10 : 0; if (f.hy !== q) H.hurry(f.hy = q); }   /* back in a place where the light has changed since: the new picture is made behind the fade */
     H.tick(performance.now());
     const p = H.pic(); R.pic = p; let q3 = null; { const q = q3 = P.shake ? P.shake(performance.now()) : WL.shake > 0 ? [Math.sin(performance.now() * .09) * 8 * WL.shake, 0] : null; if (q) { p.x += Math.round(q[0]) * p.s; p.y += Math.round(q[1]) * p.s; } } R.S = S = p.s; R.z = p.z; cam.hi = true; cam.img = img; cam.lw = Math.ceil(W / S); cam.lh = Math.ceil(H1() / S); cam.void = '#07060f'; cam.fx = cam.fy = 0;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; R.n = (R.n || 0) + 1; R.fast = W3.fast && !P.glow && !(typeof drunkL === 'function' && drunkL() > 0); R.shown = performance.now();
