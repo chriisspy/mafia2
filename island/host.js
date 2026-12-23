@@ -56,7 +56,7 @@ const HOST=!window.HOSTQ?null:(()=>{
   /* is there any block at all near the line through this little square of 4 x 2 dots? */
   const nearAt=(px,py,X,Y,Z,tx,tz)=>{const q=seeT(px,py)[1],i=(py&63)>>1<<4|(px&63)>>2;if(q[i]===-99)q[i]=downTo(X,Y,Z,tx,tz,true);return Y<=q[i]?1:0;};
   /* which dots of a picture w x h are behind something. Its foot is at (ax, ay) in it and stands at x, y, z. null = none of them */
-  H.hide=(x,y,z,w,h,ax,ay)=>{const tx=-yaw.s*tilt.k,tz=yaw.c*tilt.k,VN=ROOM?[]:VEH.filter(v=>!v.ghost&&Math.hypot(v.x-x,v.z-z)<130),one=(i,j)=>{const r=(i-ax)/tilt.s,d=ay-j,up=d>0?d/tilt.b+.6:.6,f=d<0?-d/tilt.a:0;const X_=x+yaw.c*r-yaw.s*f+tx*2.5,Y_=y+up+2.5,Z_=z+yaw.s*r+yaw.c*f+tz*2.5;return VN.length&&vehHides(VN,X_,Y_,Z_,tx,1,tz)?2:rayHit(X_,Y_,Z_,tx,1,tz);};
+  H.hide=(x,y,z,w,h,ax,ay)=>{const tx=-yaw.s*tilt.k,tz=yaw.c*tilt.k,VN=ROOM?[]:VEH.filter(v=>!v.ghost&&Math.hypot(v.x-x,v.z-z)<130),one=(i,j)=>{const r=(i-ax)/tilt.s,d=ay-j,up=d>0?d/tilt.b+.6:.6,f=d<0?-d/tilt.a:0;const X_=x+yaw.c*r-yaw.s*f+tx*2.5,Y_=y+up+2.5,Z_=z+yaw.s*r+yaw.c*f+tz*2.5;if(Y_<0)return 1;/* down a hole, under all there is */return VN.length&&vehHides(VN,X_,Y_,Z_,tx,1,tz)?2:rayHit(X_,Y_,Z_,tx,1,tz);};
     if(still()){const O=proj(x,y,z),px=Math.floor(O[0]-ax),py=Math.floor(O[1]-ay),a0=px>>2,b0=py>>1,cw=(px+w-1>>2)-a0+2,ch=(py+h-1>>1)-b0+4,N=new Uint8Array(cw*ch);let m=null,any=false;
       const at_=(i,j,F)=>{const d=ay-j,Y_=y+(d>0?d/tilt.b+.6:.6)+2.5,f=d<0?-d/tilt.a:0,r=(i-ax)/tilt.s;return F(px+i,py+j,x-yaw.s*f+tx*2.5+yaw.c*r,Y_,z+yaw.c*f+tz*2.5+yaw.s*r,tx,tz);};
       for(let b=0;b<ch;b++)for(let a=0;a<cw;a++)if(at_((a0+a)*4-px,(b0+b-1)*2-py,nearAt)){N[b*cw+a]=1;any=true;}

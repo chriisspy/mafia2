@@ -8,7 +8,7 @@ const LAND=PARK||/[?&]house=/.test(location.search);   /* a street, not an islan
 const PLACE_={south:{road:1},forest:{road:1,dark:1,lamp:[.5,.92,1.4,0,8,40]},cave:{in:1,dark:1},tavern:{in:1,dark:1},casino:{in:1,dark:1},smithy:{in:1,dark:1},shack:{in:1,dark:1},hutdown:{in:1,dark:1},hutup:{in:1,dark:1},evildown:{in:1,dark:1,lamp:[1.2,.95,.71,0,0,0]},evilup:{in:1,dark:1,lamp:[1.2,.95,.71,0,0,0]},stop:{road:2,dark:1},bus:{in:1,dark:1},
   grave:{road:2,dark:1,lamp:[1,1.06,.68,0,4,2]},crypt:{in:1,dark:1},ossuary:{in:1,dark:1,lamp:[.8,1.16,.8,0,11,4]},temple:{dark:1,lamp:[.6,.98,1.36,0,8,30]},throne:{in:1,dark:1,lamp:[.86,1.02,1.2,0,4,14]},mine:{in:1,dark:1},lake:{},cabin:{in:1}},HERE_={};
 const TOWN=/[?&]town=/.test(location.search),FAR=(n=>PLACE_[n]?n:'')((location.search.match(/[?&]town=([a-z]+)/)||[])[1]),PLC=PLACE_[FAR]||{},SOUTH=FAR==='south',FORE=FAR==='forest',INCAVE=FAR==='cave',DARK=!!PLC.dark,LAMP3=PLC.lamp||[1.16,.95,.66,0,0,0],RUN=PARK||TOWN;   /* RUN: the clock goes round by itself there, at the game's own speed, so the bus can come on the hour */
-const B=16,GX=PARK?91:LAND?40:TOWN?50:28,GY=TOWN?10:12,GZ=PARK?62:LAND?34:TOWN?78:26,MX=GX*B,MY=GY*B,MZ=GZ*B,BW=MX,BH=MZ+MY,SEA=10;
+const B=16,GX=PARK?91:LAND?40:TOWN?50:28,GY=TOWN?10:12,GZ=PARK?62:LAND?34:TOWN?78:26,MX=GX*B,MY=GY*B,MZ=GZ*B,BW=MX,BH=MZ+MY,SEA=FAR==='mine'?0:10;   /* the mine: no water, so its ladder holes can go all the way down */
 const PZ=TOWN?66:0;let OUTW=null,OUTF=null;   /* what lies round the town, for ever: blocks, and how far its water is from land (town.js) */
 const W=new Uint16Array(GX*GY*GZ),OBJ=new Int32Array(GX*GY*GZ);
 const ci=(x,y,z)=>x+GX*(z+GZ*y),inG=(x,y,z)=>x>=0&&y>=0&&z>=0&&x<GX&&y<GY&&z<GZ;

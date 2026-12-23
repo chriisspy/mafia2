@@ -535,7 +535,7 @@ function mineBake() {
 const mineSpawn = () => MN.lv === 1 || MN.den ? [MN.entry[0] * CS + 8, (MGH - 2) * CS + (in3() ? 14 : 6), 'back'] : [MN.entry[0] * CS + 8, MN.entry[1] * CS + 9, 'front'];
 function mineHead() { wlHead('The Mine', 'Tap a rock or a wall to dig'); $('#hallLine').innerHTML = 'LEVEL ' + MN.lv + '<span id="mineHp" style="display:inline-flex;gap:2px;margin-left:8px;vertical-align:-1px"></span>'; mineHearts(); }
 MNH.from = () => { mineGeo(1); mineFill(''); mineBake(); return mineSpawn(); };
-MNH.enter = () => { LIFT.ride = null; mineHeal(); goldChip.sig = ''; goldChip(); mineHead(); mineStock(1); };   // your hearts are full again every time you walk in
+MNH.enter = () => { LIFT.ride = null; climbClear(); CLB.off = false; mineHeal(); goldChip.sig = ''; goldChip(); mineHead(); mineStock(1); };   // your hearts are full again every time you walk in
 /* ask the server what is in this level; the screen stays dark until it answers */
 function mineStock(lv, then) {
   const xf = $('#xfade'); let done = false; MN.busy = true;
@@ -548,10 +548,54 @@ function mineStock(lv, then) {
 function mineTo(lv, viaShaft) {   // down the shaft, or back up the ladder
   const m = WL.me; if (MN.busy || WL.fading || !m) return;
   if (lv > MN.lv && GOLD.pick < mNeed(lv)) { if (performance.now() - MN.said > 1500) { MN.said = performance.now(); const pn = MR.picks[mNeed(lv)].name.toLowerCase(); wlSay(`You need a${/^[aeiou]/.test(pn) ? 'n' : ''} ${pn} to go deeper.`, 'bad'); } return; }
+  if (in3() && !W3D.dead) { climbGo(lv); return; }   // the 3D mine: you climb
   MN.busy = true; WL.fading = true; DIG.on = null; sfx('door'); const xf = $('#xfade'); xf.classList.add('on');
   setTimeout(() => { const up = lv < MN.lv; mineGeo(lv); mineFill(''); mineBake(); m.path = []; m.todo = null; m.walk = false;
     let sp = mineSpawn(); if (up && MN.shaft) { const [sx, sy] = MN.shaft, n = [[0, 1], [1, 0], [-1, 0], [0, -1]].map(([a, b]) => [sx + a, sy + b]).find(([a, b]) => isFloor(a, b)); if (n) sp = [n[0] * CS + 8, n[1] * CS + 9, 'front']; }
     m.x = sp[0]; m.y = sp[1]; m.dir = sp[2]; mineHead(); netMove(); WL.fading = false; mineStock(lv); }, 240);
+}
+/* THE LADDERS IN 3D (23 Dec 2026, his ask: "make walking up to the ladder have an animation of going down the ladder and the player gets darker"): you hop on, climb, and it gets dark round you before the screen does.
+   On the other level you come climbing out of the dark and step off. h3c = how high over the floor you are, dk3 = how much light is left on you (w3d.js draws both). off = just got off: let go of the stick first */
+const CLB = {on: null, off: false}, CLB_DN = 40, CLB_UP = 30;
+const ladAt = down => down ? [MN.shaft[0] * CS + 8, MN.shaft[1] * CS + 6.8] : [MN.entry[0] * CS + 8, MN.entry[1] * CS - .3];
+function climbClear() { const m = WL.me; CLB.on = null; if (m) m.h3c = m.dk3 = null; }
+function climbSet(hole, k) {   // k = 0 on the floor, 1 gone into the dark
+  const m = WL.me, s = clamp(k + Math.sin(k * Math.PI * 8) / (Math.PI * 8) * .8, 0, 1); m.h3c = (hole ? -CLB_DN : CLB_UP) * s; m.dk3 = 1 - .96 * clamp((k - .08) / .72, 0, 1);
+}
+function climbGo(lv) {
+  const m = WL.me, down = lv > MN.lv, a = ladAt(down); MN.busy = true; DIG.on = null; m.path = []; m.todo = null;
+  CLB.on = {lv, down, hole: down, ph: 0, t: 0, a: [m.x, m.y], b: a, T: clamp(Math.hypot(a[0] - m.x, a[1] - m.y) / 75, .14, .4), rung: 0};
+}
+function climbTick(dt) {
+  if (CLB.off && !JOY.on) CLB.off = false; const R = CLB.on, m = WL.me; if (!R) return; if (!m || m.loc !== MINE) { climbClear(); return; }
+  R.t += Math.min(dt, .05); let k = clamp(R.t / R.T, 0, 1); m.walk = m.moving = R.ph !== 2; m.path = []; m.todo = null;
+  if (R.ph === 0 || R.ph === 4) {   // on to the ladder, or off it
+    m.x = R.a[0] + (R.b[0] - R.a[0]) * k; m.y = R.a[1] + (R.b[1] - R.a[1]) * k; const dx = R.b[0] - R.a[0], dy = R.b[1] - R.a[1]; m.dir = Math.abs(dx) > Math.abs(dy) ? dx < 0 ? 'left' : 'right' : dy < 0 ? 'back' : 'front';
+    m.h3c = R.hole ? Math.sin(k * Math.PI) * 6 : 0; if (k < 1) return;
+    if (R.ph === 0) { R.ph = 1; R.t = 0; R.T = .95; } else { m.dir = 'front'; m.walk = m.moving = false; climbClear(); CLB.off = true; MN.busy = false; netMove(); }
+    return;
+  }
+  if (R.ph === 2) { [m.x, m.y] = ladAt(!R.down); m.dir = 'back'; climbSet(R.hole, 1); return; }   // in the dark, till the level is there
+  m.dir = 'back'; [m.x, m.y] = R.b; climbSet(R.hole, R.ph === 1 ? k : 1 - k); const n = Math.floor(k * 4); if (n !== R.rung) { R.rung = n; if (k < 1) sfx('rung'); }
+  if (R.ph === 1) { if (k > .62 && !R.dark) { R.dark = true; WL.fading = true; $('#xfade').classList.add('on'); } if (k >= 1) climbSwap(R); }
+  else if (k >= 1) { R.ph = 4; R.t = 0; R.a = R.b; R.b = climbOff(R); R.T = clamp(Math.hypot(R.b[0] - R.a[0], R.b[1] - R.a[1]) / 75, .14, .4); }
+}
+function climbSwap(R) {
+  R.ph = 2; mineGeo(R.lv); mineFill(''); mineBake(); R.hole = !R.down; if (R.hole && !MN.shaft) R.hole = false; climbSet(R.hole, 1); [WL.me.x, WL.me.y] = ladAt(R.hole); mineHead(); netMove(); WL.fading = false;
+  mineStock(R.lv, () => { if (CLB.on !== R) return; const m = WL.me; if (!m || m.loc !== MINE || MN.lv !== R.lv) { climbClear(); return; } MN.busy = true; R.ph = 3; R.t = 0; R.T = .85; R.rung = 0; R.b = ladAt(R.hole); [m.x, m.y] = R.b; m.dir = 'back'; climbSet(R.hole, 1); });
+}
+function climbOff(R) {   // where you step off to
+  if (R.hole) { const [sx, sy] = MN.shaft, n = [[0, 1], [1, 0], [-1, 0], [0, -1]].map(([a, b]) => [sx + a, sy + b]).find(([a, b]) => isFloor(a, b) && !rockAt(a, b)); if (n) return [n[0] * CS + 8, n[1] * CS + 9]; }
+  return mineSpawn().slice(0, 2);
+}
+SFX.rung = () => { tone(150, .05, {type: 'triangle', vol: .09, to: 92}); hiss(.02, {vol: .035, bp: 900}); };
+/* is the stick pushed at a ladder you stand by? r = how near its edge counts. The level it goes to, or 0. Near and pushed is enough: before, you had to be stopped dead right in front of it, and sliding along the edge never counted */
+function ladPush(m, J, r) {
+  const p = Math.hypot(J.x, J.y); if (p < .25) return 0;
+  if (MN.shaft) { const dx = MN.shaft[0] * CS + 8 - m.x, dy = MN.shaft[1] * CS + 9 - m.y, ax = Math.abs(dx) - 9, ay = Math.abs(dy) - 8;
+    if (ay >= ax ? ay <= r && Math.abs(dx) <= 11 && Math.sign(dy) * J.y / p > .5 : ax <= r && Math.abs(dy) <= 10 && Math.sign(dx) * J.x / p > .5) return MN.lv + 1; }
+  if (MN.lv > 1 && !MN.den && Math.abs(m.x - MN.entry[0] * CS - 8) <= 10 && m.y <= MN.entry[1] * CS + 5 + r && m.y > MN.entry[1] * CS - 6 && J.y / p < -.5) return MN.lv - 1;
+  return 0;
 }
 function mineLeave() { DIG.on = null; wlDoor(SOUTH); }
 
@@ -578,8 +622,8 @@ MNH.tap = (e, m, x, y) => {
   if (MN.den && Math.abs(x - PIP_AT[0]) < 16 && y > PIP_AT[1] - 40 && y < PIP_AT[1] + 8) { wlGo(m, PIP_STAND[0], PIP_STAND[1], pipTalk); return true; }
   { const C = MN.crack; if (C && C.open && Math.abs(x - (C.gx * CS + 8)) < 9 && y > C.gy * CS - 8 && y < C.gy * CS + 18) { DIG.on = null; wlGo(m, C.gx * CS + 8, (C.gy + 1) * CS + 5, denGo); return true; } }
   if ((MN.lv === 1 || MN.den) && y > (MGH - 2) * CS + 4 && Math.abs(x - (MN.entry[0] * CS + 8)) < 16) { DIG.on = null; wlGo(m, MN.entry[0] * CS + 8, MGH * CS - 3, MN.den ? denLeave : mineLeave); return true; }
-  if (MN.shaft && Math.abs(x - (MN.shaft[0] * CS + 8)) < 10 && y > MN.shaft[1] * CS - 6 && y < MN.shaft[1] * CS + 17) { const [sx, sy] = MN.shaft; DIG.on = null; mineWalk(m, [[sx * CS + 8, sy * CS + CS + 4], [sx * CS + CS + 6, sy * CS + 10], [sx * CS - 6, sy * CS + 10], [sx * CS + 8, sy * CS - 4]], () => mineTo(MN.lv + 1)); return true; }
-  if (MN.lv > 1 && Math.abs(x - (MN.entry[0] * CS + 8)) < 8 && y > MN.entry[1] * CS - 30 && y < MN.entry[1] * CS + 4) { DIG.on = null; wlGo(m, MN.entry[0] * CS + 8, MN.entry[1] * CS + 4, () => mineTo(MN.lv - 1)); return true; }
+  if (MN.shaft && Math.abs(x - (MN.shaft[0] * CS + 8)) < 12 && y > MN.shaft[1] * CS - 8 && y < MN.shaft[1] * CS + 17) { const [sx, sy] = MN.shaft; DIG.on = null; mineWalk(m, [[sx * CS + 8, sy * CS + CS + 4], [sx * CS + CS + 6, sy * CS + 10], [sx * CS - 6, sy * CS + 10], [sx * CS + 8, sy * CS - 4], [sx * CS + 1, sy * CS + CS + 5], [sx * CS + 15, sy * CS + CS + 5], [sx * CS + CS + 6, sy * CS + 5], [sx * CS - 6, sy * CS + 5]], () => mineTo(MN.lv + 1)); return true; }
+  if (MN.lv > 1 && Math.abs(x - (MN.entry[0] * CS + 8)) < 11 && y > MN.entry[1] * CS - 30 && y < MN.entry[1] * CS + 5) { DIG.on = null; const X0 = MN.entry[0] * CS, Y0 = MN.entry[1] * CS; mineWalk(m, [[X0 + 8, Y0 + 5], [X0 + 8, Y0 + 8], [X0 + 8, Y0 + 11]], () => mineTo(MN.lv - 1)); return true; }
   const r = MN.rocks.find(r => Math.abs(x - (r.gx * CS + 8)) < 11 && y > r.gy * CS - 12 && y < r.gy * CS + 17); if (r) T = {r, gx: r.gx, gy: r.gy};
   if (!T) for (let gy = Math.min(MGH - 1, Math.floor(y / CS) + (in3() ? 0 : 2)); gy >= Math.floor(y / CS); gy--) if (gx >= 0 && gx < MGW && MN.cell[mci(gx, gy)] && y >= gy * CS - (wallH(gx, gy) - 1)) { if (mineable(gx, gy)) T = {w: mci(gx, gy), gx, gy}; break; }   // the wall block drawn over that spot
   if (!T) { DIG.on = null; return false; }
@@ -596,9 +640,8 @@ MNH.joy = (m, J) => {
   if ((MN.lv === 1 || MN.den) && J.y > .5 && m.y > MGH * CS - 9) { if (MN.den) denLeave(); else mineLeave(); return true; }
   const gx = Math.floor((m.x + dx * 12) / CS), gy = Math.floor((m.y - 3 + dy * 10) / CS);
   if (dy < 0 && liftAt(gx, gy) && !m.walk) { liftOpen(); return true; }   // walked into the elevator
-  if (MN.shaft && MN.shaft[0] === gx && MN.shaft[1] === gy && !m.walk) { mineTo(MN.lv + 1); return true; }
+  { const to = ladPush(m, J, 3); if (CLB.off) { if (!ladPush(m, J, 16)) CLB.off = false; } else if (to) { mineTo(to); if (MN.busy) return true; } }   // walked up to a ladder
   if (MN.crack && MN.crack.open && dy < 0 && gx === MN.crack.gx && gy === MN.crack.gy && !m.walk) { denGo(); return true; }   // into the hole in level 12's wall
-  if (MN.lv > 1 && dy < 0 && gx === MN.entry[0] && gy === MN.entry[1] - 1 && !m.walk) { mineTo(MN.lv - 1); return true; }
   if (DIG.on) { if (m.walk && !PICK.held && !DIG.on.air) DIG.on = null; return true; }
   const T = !m.walk && Math.max(Math.abs(J.x), Math.abs(J.y)) > .6 ? tgtOf(gx, gy) : null;   // pushing into a rock or a wall: dig it
   if (!T) { MN.pushT = now; return true; }
@@ -739,14 +782,14 @@ function swingPose(m, d) {
 
 /* ---------- every frame ---------- */
 MNH.frame = (m, people, dt, t, H, img) => {
-  const M = MN; if (M.dirty) { mineBake(); hallGrid(MNH); }
+  const M = MN; climbTick(dt); if (M.dirty) { mineBake(); hallGrid(MNH); }
   const d = DIG.on, sw = d ? swingPose(m, d) : null, sh = M.shake > 0 ? M.shake * 14 : 0, shx = sh ? Math.round(Math.sin(t * .09) * sh) : 0, shy = sh ? Math.round(Math.cos(t * .11) * sh * .6) : 0;
   const tp = $('#townHud #hallBar'), br = tp && tp.getBoundingClientRect(), cr = cv.getBoundingClientRect();
   view(M.bg, m.x + shx, m.y - 8 + shy, 190, {hi: true, void: '#07060f', loose: br && br.height ? clamp((br.top - cr.top + 6) / cr.height, .6, 1) : .85});
   /* (25 Nov, his ask) an outfit with its own swing (mine<tier>_right_<n>, PixelLab) swings the pickaxe itself: no separate pickaxe drawn over it */
   const swingStep = k => k < .46 ? (k < .23 ? 1 : 2) : k < HIT_AT ? 3 : k < .74 ? (k < (HIT_AT + .74) / 2 ? 4 : 5) : Math.min(8, 6 + Math.floor((k - .74) / .26 * 3));
   let own = false;
-  const mine = people.filter(p => p.e === m).map(p => { if (!sw) return p; const S0 = SP[p.name], has = d => S0 && S0.poses && S0.poses[`mine${GOLD.pick}_${d}_0`], sd = has(sw.face) ? sw.face : sw.side > 0 ? 'right' : 'left';
+  const mine = people.filter(p => p.e === m).map(p => { if (CLB.on) return {...p, x: m.x, y: m.y, dir: m.dir, walk: m.walk}; if (!sw) return p; const S0 = SP[p.name], has = d => S0 && S0.poses && S0.poses[`mine${GOLD.pick}_${d}_0`], sd = has(sw.face) ? sw.face : sw.side > 0 ? 'right' : 'left';
     if (has(sd)) { own = true; return {...p, dir: sd, pose: 'mine', tier: GOLD.pick, step: swingStep(sw.k), walk: false}; }
     return {...p, x: p.x + sw.ox, y: p.y + sw.oy, lift: (p.lift || 0) + sw.lift, walk: false}; });   // every level is your own cave: only you are in it
   const objs = M.wobj.map(o => { const dm = o.i != null && M.wdmg.get(o.i); return dm && dm.shake > 0 ? {...o, x: o.x + Math.round(Math.sin(dm.shake * 70) * 1.2)} : o; });
@@ -905,6 +948,7 @@ const HEART = [pxIcon(HEART_ROWS, {K: '#1a1430', R: '#ff4a5a', W: '#ffd0d6'}), p
 function mineHearts() { const el = $('#mineHp'), g = typeof schnOn === 'function' && schnOn(), key = MN.hp + (g ? 'g' : ''); if (!el || el.dataset.n === key) return; el.dataset.n = key; let s = ''; for (let i = 0; i < MR.hearts; i++) s += iconImg(HEART[i < MN.hp ? (g ? 2 : 0) : 1], 2); el.innerHTML = s; }
 function mineHeal() { MN.hp = MR.hearts; MN.inv = 0; MN.flash = 0; MN.out = false; }
 function mineHurt(hx, hy, kind) {
+  if (CLB.on) return;   // nothing hits you on a ladder
   const M = MN, m = WL.me; if (M.inv > 0 || M.out || !m) return;
   if (!(typeof schnUsed === 'function' && schnUsed())) M.hp = Math.max(0, M.hp - 1);   // (28 Nov) a schnitzel takes this hit: no heart lost, and the hearts are red again
   M.inv = HZ.inv; M.flash = .3; M.shake = .25; sfx(kind === 'lava' ? 'mburn' : 'mhurt'); DIG.on = null; PICK.held = false; m.path = []; m.todo = null; m.walk = false;
