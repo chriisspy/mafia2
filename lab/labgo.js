@@ -16,6 +16,8 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
   const S3 = fn => { const f = async () => { if (!await until(seaIn)) throw new Error('The sea did not load. Try again.'); return fn(); }; return f; };   // (an entry that needs the sea)
   const sea = (n, k) => S3(L(n, k));
 
+  const give = (k, n) => async () => { if (!window.LABBANK) throw new Error('Not loaded yet. Try again.'); await LABBANK.give(k, n); };   // (24 Dec 2026, his ask) labsrv.js: the lab's own bank
+
   /* ---------- the list ---------- */
   const mineLv = n => [String(n), () => QLAB.mine(n, false)];
   const GROUPS = [
@@ -39,12 +41,16 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
     ['GRAVE QUEST', () => YNLAB.steps.filter(s => s.length > 1 && !/^Start over/.test(s[0])).map(s => [s[0].replace(/\s+/, ' '), () => YNLAB.run(s)])],
     ['PIP QUEST', () => QLAB.groups.filter(g => g[0] === 'QUEST STEP' || g[0] === 'PLACES' || g[0] === 'CUTSCENES').flatMap(g => g[1].map(([n, fn, s]) => [g[0] === 'QUEST STEP' ? 'Set: ' + n : n, fn, 0, g[0] === 'QUEST STEP']))],
     ['MAFIA GAME', [['Home', () => go('home')], ['Lobby', () => go('lobby')], ['Talk', () => go('talk')], ['Vote', () => go('vote')], ['Cabin', () => go('cabin')], ['Night', () => go('night')], ['You die', () => go('mydeath')], ['Ghost', () => go('ghost')], ['Poses', () => go('poses')], ['Night films', () => $('#labFilms').click()], ['Change your role', () => { $('#roleBtn').click(); toast('You are: ' + $('#roleBtn').textContent); }, 0, true]]],
+    ['GIVE ME', [
+      ['Everything', give('all'), 2, true], ['+10,000 coins', give('coins', 10000), 0, true], ['+1,000,000 coins', give('coins', 1000000), 0, true], ['+50 crystals', give('cry', 50), 0, true], ['+1,000 gold chunks', give('gold', 1000), 0, true],
+      ['Best pickaxe', give('pick'), 0, true], ['All rods + bait', give('rods'), 0, true], ['Axe, wood, stone, iron', give('mats'), 0, true], ['Biggest backpack', give('bag'), 0, true], ['All pets', give('pets'), 0, true], ['All trails + powers', give('shop'), 0, true],
+      ['All furniture', give('decor'), 0, true], ['All race car parts', give('race'), 0, true], ['Free cases + spin', give('cases'), 0, true], ['All outfits on or off', () => $('#collAll').click(), 0, true],
+      ['Start with nothing', give('none'), 2, true]]],
     ['SETUP', [
       ['Morning', () => day(.33)], ['Midday', () => day(.5)], ['Sunset', () => day(.76)], ['Night', () => day(.95)], ['Real time', () => day(null)], ['Creepy man', () => { DN.hold = .95; DN.creep(); }],
       ['Calm sea', () => { seaRough(0); toast('Calm sea'); }], ['Stormy sea', () => { seaRough(1); toast('Stormy sea'); }], ['Normal weather', () => { seaRough(null); toast('Normal weather'); }], ['Normal camera', () => $('#camCard [data-k=day]').click()], ['Mafia Original', () => $('#camCard [data-k=orig]').click()],
-      ['+500 coins', () => $('#labCoins').click()], ['All rods + crystals', () => SEALABDO('Deep rods + crystals')], ['Unlock everything', () => $('#collAll').click()], ['Change the weather', () => $('#rainBtn').click()], ['Clear the ticks', () => { S.done = {}; save(); toast('Ticks cleared'); }], ['Reset all quests', resetAll]].map(q => [...q, 0, true])]];
+      ['Change the weather', () => $('#rainBtn').click()], ['Clear the ticks', () => { S.done = {}; save(); toast('Ticks cleared'); }], ['Reset all quests', resetAll]].map(q => [...q, 0, true])]];
   const day = f => { DN.hold = f; const r = $('#dnRange'); if (r && f != null) r.value = Math.round(f * 1000); toast(f == null ? 'Real time' : 'Time set'); };
-  const SEALABDO = n => { const b = [...document.querySelectorAll('#seaLabModal .btn')].find(b => b.textContent === n); if (b) b.click(); };
   function resetAll() { try { QLAB.reset(); seaLab('reset'); krakenLab('reset'); reefLab('reset'); deepLab('reset'); fogLab('reset'); pirateLab('reset'); nextLab('ynreset'); toast('All quests reset'); } catch (e) { console.error(e); toast(e.message); } }
 
   /* a page of its own (the island builder) over the game, the strip still under it */
@@ -61,7 +67,8 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
   const still = () => scene !== scenes.town || (WL.me && !WL.fading && !quiet(() => MN.busy) && (!window.W3D || !W3D.cur || W3D.cur.ok));
   async function settle(ms) { const t0 = performance.now(); let t1 = 0; for (;;) { const n = performance.now(); if (still()) { t1 = t1 || n; if (n - t1 >= ms) return; } else t1 = 0; if (n - t0 > 15000) return; await nap(50); } }
   const LATE = /\|(10c|19|22|23) |Gravedigger, below/;
-  async function run(I) { if (going) return; going = true; shut(); shutPage(); const off = ldHold({full: true, after: 0, max: 30000}); let on = true; const free = () => { if (on) { on = false; off(); } };
+  async function run(I) { if (going) return; if (I.group === 'GIVE ME') { try { await I.item[1](); toast(I.item[0] + ' ✓'); } catch (e) { toast(e.message); } return; }   /* (the card stays open: he may want more) */
+    going = true; shut(); shutPage(); const off = ldHold({full: true, after: 0, max: 30000}); let on = true; const free = () => { if (on) { on = false; off(); } };
     try { const I0 = I.item; if (I0[3]) { free(); await I0[1](); return; }   // (a switch: nothing to go to)
       S.at = I.id; S.done[I.id] = 1; save(); strip();
       await until(() => window.QLAB && window.YNLAB && window.W3D !== undefined && typeof seaRough !== 'undefined');

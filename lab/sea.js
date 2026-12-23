@@ -320,8 +320,18 @@ function seaShipBump(B, V) { if (B.lock || OC.cut || OC.dock) return; const nv =
     if (o.pl || !o.foe || !nv || typeof PQ === 'undefined' || B !== PQ.ship || typeof nvS !== 'function' || nvS() < 8 || H.kind === 'isla') continue;
     const ram = !!(window.peteHas && peteHas('ram')), k = vin - SEA_RAM.v, K = NAV.kinds[NV.kind] || NAV.kinds.sloop;   // A FIGHT IN HER: both hulls take a little
     NV.hp = Math.max(1, NV.hp - Math.min(SEA_RAM.cap, 2 + k * SEA_RAM.me) * (ram ? SEA_RAM.ramMe : 1)); if (vin > 60 && typeof nrHit === 'function') try { nrHit(B, {x: cx, y: cy, heavy: vin > 110}, false); } catch (e) {}
-    H.hp -= Math.min(SEA_RAM.cap * 1.5, 2 + k * SEA_RAM.him) * (ram ? SEA_RAM.ramHim : 1); H.flash = .2; if (NV.encT < K.min + .5) H.hp = Math.max(1, H.hp);   // (never all sunk under the server's shortest fight, as with a ball)
+    H.hp -= Math.min(SEA_RAM.cap * 1.5, 2 + k * SEA_RAM.him) * (ram ? SEA_RAM.ramHim : 1); H.flash = .2;
     if (H.hp <= 0 && typeof nvSinkHim === 'function') nvSinkHim(H); } }
+/* BACKING OUT (24 Dec 2026, Chris: "I got my ship stuck in between a jetty and the shore, and it would just keep constantly trying to dock me ... maybe there's a reverse that we can add"):
+   lying slow with no room to come round, the stick pulled away behind her is astern: she backs straight out, her stern where you pull. As soon as there is room for a whole turn she swings round and sails on */
+function seaCramped(B, V, on) { const x = B.x + Math.cos(B.a) * (on || 0), y = B.y + Math.sin(B.a) * (on || 0); for (const a of [0, .5, -.5, 1.1, -1.1, 1.8, -1.8, 2.5, -2.5]) if (seaBoatHits(x, y, B.a + a, V)) return true; return false; }
+/* and the last way out: over three seconds of pulling some other way than her nose and she is still on the same spot: carried to the nearest open water (seaUnstick) */
+function seaStuck(B, V, want, dt) { const Q = B.stk; if (want == null || Math.abs(angd(want, B.a)) < .3 || !Q || Math.hypot(B.x - Q.x, B.y - Q.y) > 9) { B.stk = {x: B.x, y: B.y, t: 0}; return; } Q.t += dt; if (Q.t < 3.2) return; B.stk = null;
+  for (let r = 12; r < 260; r += 10) { let b = null, bd = 9; for (let i = 0; i < 20; i++) { const a = i / 20 * TAU2, q = {x: B.x + Math.cos(a) * r, y: B.y + Math.sin(a) * r, a: B.a}, d = Math.abs(angd(a, want)); if (d < bd && !seaCramped(q, V)) { b = q; bd = d; } } if (b) { B.us = {...b, t: performance.now() + 4000, force: 1}; B.rev = false; OC.tgt = null; return; } } }
+function seaAstern(B, V, want, hand, dt) { const now = performance.now(), off = want == null ? 0 : Math.abs(angd(want, B.a));
+  if (B.rev) { B.revT = (B.revT || 0) - dt; if (want == null || !hand || off < 1.5 || (B.revT <= 0 && (B.revT = .15) && !seaCramped(B, V) && !seaCramped(B, V, V.big ? 26 : 34))) B.rev = false; }
+  else if (hand && off > 1.9 && B.v < 34 && now > (B.revNo || 0) && seaCramped(B, V)) { B.rev = true; B.revT = .4; }
+  return B.rev; }
 function boatStep(m, dt) {
   const B = OC.boat, V = ves(B), J0 = JOY.on && JOY.m > .18 ? JOY : null, J = J0 && window.W3D ? W3D.stick(J0) : J0; let want = null, thr = 0;
   if (!B.lock && seaUnstick(B, V, dt)) { m.x = B.x; m.y = B.y; m.walk = false; m.path = []; m.todo = null; OC.tgt = null; seaTrail(B, dt); return; }   // (2 Dec) on land: eased back out first
@@ -337,20 +347,22 @@ function boatStep(m, dt) {
     if (hd != null) { let wx = Math.cos(hd), wy = Math.sin(hd); const lim = 1 - 2 * ek, d = wx * E.nx + wy * E.ny;
       if (d > lim) { wx += E.nx * (lim - d); wy += E.ny * (lim - d); if (Math.hypot(wx, wy) < .25) { let tx = -E.ny, ty = E.nx; if (tx * Math.cos(B.a) + ty * Math.sin(B.a) < 0) { tx = -tx; ty = -ty; } wx += tx * .4; wy += ty * .4; }   // (straight at it: round the way she already leans)
         if (want != null) want = Math.atan2(wy, wx); else glide = Math.atan2(wy, wx); } } }
-  let vt = 0;
-  if (want != null) { const da = angd(want, B.a), turn = V.turn * (.4 + .6 * Math.min(1, Math.abs(B.v) / 55));   // a boat only turns well once it is moving
+  let vt = 0; seaStuck(B, V, J ? want : null, dt); const rev = seaAstern(B, V, want, !!J, dt);
+  if (rev) { const turn = V.turn * .5; B.av += (clamp(angd(want, B.a + Math.PI) * 2.6, -turn, turn) - B.av) * Math.min(1, dt * 6); vt = -Math.min(V.vmax * .36, 48) * thr; }
+  else if (want != null) { const da = angd(want, B.a), turn = V.turn * (.4 + .6 * Math.min(1, Math.abs(B.v) / 55));   // a boat only turns well once it is moving
     B.av += (clamp(da * 4.5, -turn, turn) - B.av) * Math.min(1, dt * 7); vt = V.vmax * thr * Math.max(.3, Math.cos(da)) * (1 - .3 * ek); }   // hard over: it slows into the turn
   else if (glide != null) { const turn = V.turn * .7 * (.4 + .6 * Math.min(1, Math.abs(B.v) / 55)); B.av += (clamp(angd(glide, B.a) * 2.5, -turn, turn) - B.av) * Math.min(1, dt * 4); }
   else B.av += (0 - B.av) * Math.min(1, dt * 5);
   const a0 = B.a, x0 = B.x, y0 = B.y, tr = seaTurn(B, V, B.av * dt); if (tr < 1) B.av *= tr ? .7 : -.2;   // (2 Dec) a turn against a jetty eases her off it, never swings her into it
-  if (want != null && tr < 1 && Math.abs(angd(want, B.a)) > .6) { const bk = Math.min(V.vmax * .14, 20) * dt; seaSlide(B, V, -Math.cos(B.a) * bk, -Math.sin(B.a) * bk); }   // (nose in a corner and the stick saying turn round: she backs off a little as she comes round, the way a boat would)
-  B.v += (vt - B.v) * (1 - Math.exp(-dt * (vt > B.v ? V.acc : V.coast * (want != null ? 2.2 : 1))));   // ease up to speed; glide on when the stick is let go
+  if (want != null && !rev && tr < 1 && Math.abs(angd(want, B.a)) > .6) { const bk = Math.min(V.vmax * .14, 20) * dt; seaSlide(B, V, -Math.cos(B.a) * bk, -Math.sin(B.a) * bk); }   // (nose in a corner and the stick saying turn round: she backs off a little as she comes round, the way a boat would)
+  B.v += (vt - B.v) * (1 - Math.exp(-dt * (rev ? 1.8 : vt > B.v ? V.acc : V.coast * (want != null ? 2.2 : 1))));   // ease up to speed; glide on when the stick is let go
   if (E) { const out = Math.cos(B.a) * E.nx + Math.sin(B.a) * E.ny; if (out > 0) B.v *= 1 - Math.min(1, dt * 1.4 * ek * out); }   // (into the fog: she loses way)
   if (Math.abs(B.v) < .6 && !vt) B.v = 0;
   const c = Math.cos(B.a), s = Math.sin(B.a), pr = seaSlide(B, V, c * B.v * dt, s * B.v * dt);
   if (pr < .999 && B.v > 0) { const lose = 1 - pr, now = performance.now();   // ALONG A SHORE: she slides on, losing way the more square on she meets it; head on, a bump
     if (lose > .7 && B.v > 45 && !(now < (B.bumpT || 0))) { B.bumpT = now + 700; sfx('sea_bump'); seaSpray(B.x + c * (V.bow - 1), B.y + s * (V.bow - 1) * SEA_LSQ); B.v *= .35; }
     B.v *= 1 - Math.min(1, dt * 7) * lose; if (lose > .85) OC.tgt = null; }
+  else if (pr < .5 && B.v < 0) { B.v *= 1 - Math.min(1, dt * 7); if ((B.revB = (B.revB || 0) + dt) > .35) { B.revB = 0; B.rev = false; B.revNo = performance.now() + 1400; } } else if (B.rev) B.revB = 0;   // (something behind her too: she tries to come round instead)
   if (ek > .82) { const p = (ek - .82) / .18 * 34 * dt; seaSlide(B, V, -E.nx * p, -E.ny * p); }   // (deep in it: drawn gently back out)
   seaShipBump(B, V);   // (7 Dec) other ships are solid
   { const Wg = B.wg;   // WEDGED: the stick (or a tap) pushing, the land in the way, and over .4 s she has got nowhere (net: a jiggle on the spot is nowhere too)
@@ -391,7 +403,11 @@ function seaAutoLand3(B, V, steer, dt) { const now = performance.now(); if (now 
   if (OC.auto != null && !B.lock && !seaBusy()) { const i = OC.auto, q = OC.moors[i], d = q ? Math.hypot(q.x - B.x, q.y - B.y) : 1e9, D = V.big ? SEA_AL3.big : SEA_AL3.boat;   /* you tapped a landing: once she is near and heads for it she comes in like any other time; and when the jetty itself has stopped her (the tap was over then, and she lay against it for good) she goes round to it */
     if (!OC.tgt && d >= D * 1.3) OC.auto = null; else if (!OC.tgt || (d < D && Math.abs(angd(Math.atan2(q.y - B.y, q.x - B.x), B.a)) < SEA_AL3.turn)) { OC.auto = null; seaLand(i); return; } }
   if (B.lock || OC.auto != null || seaBusy()) { OC.alT = 0; return; }
+  if (B.rev) { OC.alArm = false; OC.alT = OC.alClr = OC.alPush = 0; return; }   /* (backing out is never coming in) */
   const h = seaHeads(B, V); if (!h) { OC.alT = 0; OC.alClr = (OC.alClr || 0) + dt; if (OC.alClr >= SEA_AL.arm) OC.alArm = true; return; } OC.alClr = 0; if (Math.hypot(B.x - (OC.alX || 0), B.y - (OC.alY || 0)) > 4) { OC.alX = B.x; OC.alY = B.y; OC.alPush = 0; }   /* (held on one spot: a boat pushed against a shore keeps 30 px a second on her log and goes nowhere) */
+  /* (24 Dec 2026) and only if that is where you are steering. She lay with her bow at the shore, he pulled the stick the other way to get out, and it tied her up again, over and over */
+  if (steer) { const j = JOY.on && JOY.m > .18 && W3D.cur && W3D.cur.H ? W3D.cur.H.turn(JOY.x, JOY.y) : OC.tgt ? [OC.tgt[0] - B.x, OC.tgt[1] - B.y] : null, F = h.moor >= 0 ? OC.moors[h.moor].foot || [OC.moors[h.moor].x, OC.moors[h.moor].y] : h.shore, fx = F[0] - B.x, fy = F[1] - B.y;
+    if (j && j[0] * fx + j[1] * fy < .45 * Math.hypot(...j) * Math.hypot(fx, fy)) { OC.alT = 0; OC.alPush = 0; return; } }
   if (!OC.alArm && steer && now > (OC.alNo || 0)) { OC.alPush = (OC.alPush || 0) + dt; if (OC.alPush > .8) OC.alArm = true; } else OC.alPush = 0;   /* (you got in and push straight back at the shore: that means out again) */
   if (!OC.alArm || !(steer || B.v > 3)) { OC.alT = 0; return; }
   OC.alT = (OC.alT || 0) + dt; if (OC.alT < SEA_AL3.hold) return; OC.alT = 0; if (h.moor >= 0) seaLand(h.moor); else seaLandFree(h.shore); if (!OC.dock) { OC.alArm = false; OC.alNo = now + 5000; } }   // (not allowed ashore there yet: said once, not over and over)
@@ -910,7 +926,7 @@ function seaSurf(m, dt) {
    in the sand's own colours, fading out in three steps over SAND_LIFE ms, at most 300.
    window.sandPrints(people, test): people = the scene's people (as drawScene takes them); test(x, y) = 1 sand, 2 dirt, 0 / false none.
    Call it after the ground is drawn and before drawScene. A print is kept for the place it was made in (WL.me.loc). ---------- */
-const SAND_COL = {1: {d: '#9c6a38', m: '#bf8b52', l: '#fff0c4'}, 2: {d: '#5a3a1f', m: '#77502f', l: '#c79a62'}}, SANDI = {}, SANDF = [], SANDK = new Map(), SAND_LIFE = 3600;
+const SAND_COL = {1: {d: '#9c6a38', m: '#bf8b52', l: '#fff0c4'}, 2: {d: '#5a3a1f', m: '#77502f', l: '#c79a62'}}, SANDI = {}, SANDF = [], SANDK = new Map(), SAND_LIFE = 7000;
 function sandImg(k, dir, side) { const key = k + dir + side; if (SANDI[key]) return SANDI[key]; const C = SAND_COL[k] || SAND_COL[1], H = FOOT_PAT.length, W = FOOT_PAT[0].length;
   const rot = dir === 'front' ? 2 : dir === 'right' ? 1 : dir === 'left' ? 3 : 0, cw = rot % 2 ? H : W, ch = rot % 2 ? W : H, c = mk(cw, ch), x = c.getContext('2d');
   for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) { const q = FOOT_PAT[y][side > 0 ? W - 1 - i : i]; if (q === '.') continue; x.fillStyle = C[q];
@@ -920,11 +936,13 @@ window.sandPrints = function sandPrints(people, test) {
   const now = performance.now(), loc = WL.me ? WL.me.loc : null;
   for (const p of people) { if (!p || !p.walk || p.pose || (p.alpha ?? 1) < .4 || p.seaW || (typeof FLY !== 'undefined' && FLY[p.name]) || (STACK[p.name] && !STACK[p.name].walk)) continue;
     const key = p.e || p.name + (p.phase || ''), set = SP[p.name], cyc = set && set.poses && set.poses.walk_front_0 ? 380 : 150, st = Math.floor(((p.t ?? now) + (p.phase || 0)) / cyc);
-    const L = SANDK.get(key), x = Math.round(p.x), y = Math.round(p.y); if (L && L.st === st) continue; SANDK.set(key, {st}); if (!L) continue;
+    const L = SANDK.get(key), x = Math.round(p.x), y = Math.round(p.y); if (L && L.st === st) continue; SANDK.set(key, {st, x: p.x, y: p.y}); if (!L) continue;
+    const gx = p.x - L.x, gy = p.y - L.y, gd = Math.hypot(gx, gy); if (window.W3D && W3D.on && (gd < 2 || gd > 60)) continue;
     let k = 0; try { k = +test(x, y) || 0; } catch (e) {} if (!k) continue; const up = p.dir === 'front' || p.dir === 'back', side = st % 2 ? 1 : -1;
-    SANDF.push({x: x + (up ? side * 2 : 0), y: y + (up ? 0 : side * 2), dir: p.dir || 'front', side, t: now, k: k === 2 ? 2 : 1, loc}); }
+    SANDF.push(window.W3D && W3D.on ? {x: p.x - gy / gd * side * 2.6, y: p.y + gx / gd * side * 2.6, a: Math.atan2(gy, gx), dir: p.dir, side, t: now, k: k === 2 ? 2 : 1, loc} : {x: x + (up ? side * 2 : 0), y: y + (up ? 0 : side * 2), dir: p.dir || 'front', side, t: now, k: k === 2 ? 2 : 1, loc}); }
   while (SANDF.length && now - SANDF[0].t > SAND_LIFE) SANDF.shift(); if (SANDF.length > 300) SANDF.splice(0, SANDF.length - 300);
   const d3 = window.W3D && W3D.on; for (const f of SANDF) { if (f.loc !== loc) continue; if (d3) { if (f.h3 === undefined) f.h3 = W3D.hid(f.x, f.y); if (f.h3) continue; W3D.at(f.x, f.y); } const sx = X(f.x), sy = Y(f.y); if (sx < -6 || sy < -6 || sx > cam.lw + 6 || sy > cam.lh + 6) continue;
+    if (d3 && f.a !== undefined) { const u = (now - f.t) / SAND_LIFE; W3D.print(sx, sy, f.a, f.side, f.k, u < .5 ? 1 : Math.ceil((1 - u) * 10) / 5); continue; }
     const im = sandImg(f.k, f.dir, f.side), a = 1 - (now - f.t) / SAND_LIFE; lx.globalAlpha = a > .66 ? .9 : a > .33 ? .6 : .3; lx.drawImage(im, sx - (im.width >> 1), sy - (im.height >> 1)); }
   lx.globalAlpha = 1; };
 

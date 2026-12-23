@@ -196,5 +196,6 @@
     $('#cxShop').dataset.h = ''; redo(); });
   mode('cases');
   window.cxOpen = cat => { if (cat) CX.cat = cat; CX.how = false; openShop(); mode('cry'); };   // open the Shop on the crystal side (cat: pets, pow, ride, ent, style, cab)
+  window.cxLabAll = () => { const o = {}; for (const k in DEF) for (const id in DEF[k]) o[k + '_' + id] = 1; return o; };   // (labsrv.js: everything the crystal shop sells)
   window.cxLab = (trail, nc) => { CX.lab = true; for (const k in DEF) for (const id in DEF[k]) CX.own[k + '_' + id] = 1; CX.trail = trail || null; CX.nc = nc || null; $('#cxShop').dataset.h = ''; paint(); };   // the lab: try them without buying
 })();

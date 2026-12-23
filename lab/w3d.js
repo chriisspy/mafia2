@@ -26,12 +26,17 @@ window.W3D = (() => {
   W3.places = PL; W3.pace = l => !W3.dead && PL[l] && PL[l].pace || 1; W3.big = l => W3.pace(l) !== 1;
 
   /* ---------- the frames: one for each place you were in lately ---------- */
-  const KEEP = 2, box = document.createElement('div');
+  let KEEP = 2; const box = document.createElement('div');
   box.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;overflow:hidden;z-index:0;left:0;top:0;width:100%;height:100%'; box.setAttribute('aria-hidden', 'true');
   const fit = f => { const w = cv.clientWidth, h = cv.clientHeight; if (f.w === w && f.h === h && f.d === DPR) return; f.w = w; f.h = h; f.d = DPR; f.el.style.width = w + 'px'; f.el.style.height = h + 'px'; try { Object.assign(f.el.contentWindow, {HOSTDPR: DPR, HOSTW: w, HOSTH: h}); f.el.contentWindow.dispatchEvent(new Event('resize')); } catch (e) {} };
   /* on the first screen, before you have picked a world: the big files of the 3D town come in quietly, so its door opens at once (23 Dec 2026) */
   W3.fetchTown = () => { if (W3.dead || /^(localhost|127\.)/.test(location.hostname) && !/[?&]ft\b/.test(location.search)) return null; const q = '?v=' + JSV, g = u => fetch(u).then(r => r.arrayBuffer()).catch(() => {});
     return Promise.all(['town.png', 'town-map.png', 'town-parts.png', 'town.json', 'tex.png', 'cabins.json', 'ship3d.png', 'me.png', 'me.json', 'agent.png', 'agent.json', ...'core more house smart furnish render view3d town play inside actors wreck park folk free cabins south life fish use decor3d projects3d looks3d cabins3d homes places spinwheel fire doors host ui camset'.split(' ').map(n => n + '.js')].map(n => g('island/' + n + q))); };
+  /* a place is put away: the memory of its picture goes back at once (24 Dec 2026: with the town coming in behind Blight's ending an iPhone held three of them, and took the picture away from the one you were in) */
+  const drop = W3.drop = f => { f.gone = true; f.ok = false; try { if (f.H && f.H.drop) f.H.drop(); } catch (e) {} f.el.remove(); if (W3.F[f.t] === f) delete W3.F[f.t]; };
+  /* THE PHONE TOOK THE PICTURE AWAY (Chris, 24 Dec 2026: "this part of the quest just went black and froze"): short of memory, or the game lay in the background. The place comes in again behind the loader while the story waits.
+     Every other place goes first, there is no room for them. Three times in a minute: this phone cannot do it, the flat pictures take over */
+  const lost = []; function again(f) { const t = performance.now(); lost.push(t); while (t - lost[0] > 60000) lost.shift(); console.warn('w3d', f.t, 'lost', lost.length); for (const o of Object.values(W3.F)) if (o !== f && o.t !== f.t) drop(o); drop(f); KEEP = 1; if (lost.length > 3) { W3.dead = true; if (window.flatsBack) flatsBack(); return; } frame(f.t).again = true; }
   function frame(t) {
     let f = W3.F[t]; if (f) { f.used = performance.now(); return f; }
     f = W3.F[t] = {t, el: document.createElement('iframe'), H: null, ok: false, bad: false, used: performance.now()};
@@ -42,7 +47,7 @@ window.W3D = (() => {
       if (H && H.ready) { try { if (!f.H) { f.H = H; f.w = 0; fit(f); H.time(gameClock().f); if (W3.camFix) W3.camFix(f, true); H.hurry(10); } for (let i = 0; i < 3; i++) H.tick(performance.now()); } catch (e) { console.warn('w3d', t, e); } if (H.n > 8 && !H.busy) { f.t1 = f.t1 || performance.now(); if (H.full || performance.now() - f.t1 > 2500) { H.hurry(0); clearInterval(iv); f.ok = true; f.tl = Math.round(performance.now() - f.t1); ok(f); } } return; }
       if (performance.now() - t0 > 25000 || !H && w && w.HOSTFAIL) { clearInterval(iv); f.bad = true; no(new Error('offline')); } }, 60); });
     f.p.catch(() => {});
-    const L = Object.values(W3.F).sort((a, b) => b.used - a.used); for (const o of L.slice(KEEP)) if (o !== f && o !== W3.cur && (o.ok || o.bad || L.length > KEEP + 1)) { o.gone = true; o.el.remove(); delete W3.F[o.t]; }   /* (one that is still on its way is kept a little longer: somebody may be at its door) */
+    const L = Object.values(W3.F).sort((a, b) => b.used - a.used); for (const o of L.slice(KEEP)) if (o !== f && o !== W3.cur && (o.ok || o.bad || L.length > KEEP + 1)) drop(o);   /* (one that is still on its way is kept a little longer: somebody may be at its door) */
     return f; }
   const placeOf = loc => W3.dead ? null : PL[loc] || null;
   W3.ready = loc => { const P = placeOf(loc); if (!P) return null; const f = frame(P.t); return f.ok ? null : f.p.catch(e => { console.warn('w3d', P.t, e); }); };
@@ -58,7 +63,7 @@ window.W3D = (() => {
   setInterval(() => { if (bare && performance.now() - R.shown > 400) under(null); }, 400);
   /* the picture at art size, for whoever is behind something in a place that is copied. At most once a frame */
   let low = null, lowN = -1; const lowPic = () => { const P = R.pic, w = Math.round(P.w / P.s), h = Math.round(P.h / P.s); if (lowN === R.n) return low; lowN = R.n; if (!low || low.width !== w || low.height !== h) low = mk(w, h); const x = low.getContext('2d'); x.imageSmoothingEnabled = false; x.globalCompositeOperation = 'copy'; x.drawImage(P.c, 0, 0, w, h); return low; };
-  { const fr = scenes.town.frame; scenes.town.frame = function (dt, t) { inTown = true; W3.dt = dt; try { return fr.apply(this, arguments); } finally { inTown = false; W3.end(); } }; }
+  { const fr = scenes.town.frame; scenes.town.frame = function (dt, t) { if (R.hold && R.hf && R.hf.again && !R.hf.ok) dt = 0; inTown = true; W3.dt = dt; try { return fr.call(this, dt, t); } finally { inTown = false; W3.end(); } }; }
   /* the loader waits for the place you are in, never for one you have left */
   const letGo = () => { if (R.hold) R.hold(); R.hold = R.hf = null; };
   setInterval(() => { if (R.hold) { const m = WL.me, P = m && placeOf(m.loc); if (!P || scene !== scenes.town || W3.F[P.t] !== R.hf) letGo(); } }, 200);
@@ -66,6 +71,7 @@ window.W3D = (() => {
   W3.take = (img, cx, cy, o) => { const m = WL.me; if (!inTown || !m || scene !== scenes.town || W3.on) return false; const P = placeOf(m.loc); if (!P) return false;
     const f = frame(P.t); if (f.bad) { if (m.loc !== SEA && !f.told && !W3.dead) { f.told = 1; ldFail(() => { f.el.remove(); if (W3.F[P.t] === f) delete W3.F[P.t]; }, () => {}); } return false; }   /* (a file never came: Try again. The sea asks for itself: w3sea.js) */
     if (!f.ok) { if (R.hf !== f) letGo(); if (!R.hold) { R.hf = f; R.hold = ldHold({full: true, after: 0}); f.p.catch(() => {}).then(() => { if (R.hf === f) letGo(); }); } return false; }
+    if (f.H.lost && !f.gone) { again(f); return W3.take(img, cx, cy, o); }
     const H = f.H; W3.cur = f; f.used = performance.now(); fit(f); R.P = P; R.H = H; W3.on = true;
     if (P.wait && P.wait(f, m)) { W3.on = false; return false; } const g = P.to(m.x, m.y); H.put(g[0], g[1]); if (P.gy) H.me.y = P.gy(m.x, m.y, m); H.time(gameClock().f);
     H.bodies = casts(P, H, m);
@@ -93,6 +99,19 @@ window.W3D = (() => {
   /* what is drawn next belongs at this spot */
   W3.at = (x, y, h) => { const p = look(x, y, h), ix = Math.floor(p[0]), iy = Math.floor(p[1]); cam.x = x - ix; cam.y = y - iy; base(p[0] - ix, p[1] - iy); return p; };
   /* is this spot behind something? */
+  /* A FOOTPRINT PRESSED INTO THE GROUND (24 Dec 2026, Chris: "make them match and not be like 2D and flat. We need them to actually be imprinted into the ground"): a sole and a heel, turned the way the foot went and laid flat for this
+     camera. It has no colour of its own, only shade and light on the ground that is there: the wall next to the sun is dark, the one across from it and the lip that was pushed up catch the light. By night there is hardly any light in it.
+     a = which way the foot went (on the map), side = -1 or 1, m = what ground (1 sand, 2 dirt, 3 black sand, 4 ash). Call at(x, y) first and give X(x), Y(y) */
+  { const PC = new Map(), DK = ['', '70,36,12', '34,18,6', '0,0,0', '14,8,28'], LT = ['', '255,238,200', '226,190,142', '196,186,240', '190,180,216'], N = 21, M_ = 10;
+    const foot = (u, v) => { const s = u / 1.95, w = (v - 1.7) / 3.05, h = u / 1.6, q = (v + 3.2) / 1.75; return s * s + w * w < 1 || h * h + q * q < 1 ? 1 : Math.abs(u - .3) < 1.05 && v > -2.4 && v < 0 ? 2 : 0; };
+    W3.print = (sx, sy, a, side, m, al) => { const H = R.H; if (!H || !H.sky) return; const o = H.at(0, 16, 0), ex = H.at(16, 16, 0), ez = H.at(0, 16, 16), [L, kd] = H.sky(), qa = Math.round(a / Math.PI * 12), qs = Math.round(Math.atan2(L[2], L[0]) / Math.PI * 8), qk = Math.round(kd * 4);
+      const b = [ex[0] - o[0], ez[0] - o[0], ex[1] - o[1], ez[1] - o[1]].map(v => Math.round(v * 4) / 64), key = b + '|' + qa + '|' + side + '|' + qs + '|' + qk + '|' + m; let c = PC.get(key);
+      if (!c) { if (PC.size > 500) PC.clear(); c = mk(N, N); PC.set(key, c); const x = c.getContext('2d'), det = b[0] * b[3] - b[1] * b[2] || 1, ca = Math.cos(qa * Math.PI / 12), sa = Math.sin(qa * Math.PI / 12), lx_ = Math.cos(qs * Math.PI / 8), lz = Math.sin(qs * Math.PI / 8), day = qk / 4;
+        const at = (wx, wz) => foot((-wx * sa + wz * ca) * side, wx * ca + wz * sa);
+        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const px = i - M_, py = j - M_, wx = (px * b[3] - py * b[1]) / det, wz = (py * b[0] - px * b[2]) / det, k = at(wx, wz); let d = 0, l = 0;
+          if (k) { const nr = at(wx + lx_ * 1.25, wz + lz * 1.25), fr = at(wx - lx_ * 1.25, wz - lz * 1.25); if (!nr) d = .62; else if (!fr) l = .42; else d = k === 2 ? .22 : .4; if (l && day < .5) { d = .26; l = 0; } } else if (at(wx - lx_ * 1.2, wz - lz * 1.2) === 1) l = .34 * (.15 + .85 * day);
+          if (d) x.fillStyle = `rgba(${DK[m]},${d * (.7 + .3 * day)})`; else if (l > .02) x.fillStyle = `rgba(${LT[m]},${l})`; else continue; x.fillRect(i, j, 1, 1); } }
+      lx.globalAlpha = al; lx.drawImage(c, sx - M_, sy - M_); }; }
   W3.hid = (x, y, h) => { const q = R.P.to(x, y), m = R.H.hide(q[0], h, q[1], 1, 1, 0, 0); return !!(m && m[0]); };
   /* what is drawn next covers the whole screen, or is already counted from its corner */
   W3.whole = () => { cam.x = cam.y = 0; base(0, 0); };
@@ -239,6 +258,8 @@ if (window.W3D) { const W3 = W3D, SP_ = 84; let tr = null; const mid = (a, b, k)
 if (window.W3D) { const NM = {day: 'Everyday', orig: 'Mafia Original', own: 'My own'}, LO = .36, HI = 1.04, D = [-.41105, .55065], $1 = s => document.querySelector(s);
   const load = (key, d) => { let q = {yaw: D[0], tilt: D[1], z: 0, own: null, ...d}; try { const s = JSON.parse(LABSTORE.getItem(key)); if (s && NM[s.k]) q = {...q, ...s}; } catch (e) {} if (!Array.isArray(q.own) || !q.own.every(isFinite)) q.own = q.k === 'own' ? [q.yaw, q.tilt] : null; q.key = key; q.n = 0; return q; };
   /* the mines have a camera of their own, Mafia Original until you pick another down there (Chris, 23 Dec 2026: "lets make the default view when entering the mines the mafia original camera"). c: the one for the place you are in */
+  /* a boss fight is always seen the Mafia Original way, whatever your own camera is, and so are the end of Blight's story on his jetty and his workshop (Chris, 24 Dec 2026: "When in a boss fight, it should go to Mafia original camera view. So you can see a bit more"); your own comes back when it is over */
+  const BOSS3 = /^(crabpit|bldock|blpit|ossuary|rotw)$/, boss = W3D.boss = f => !!f && (BOSS3.test(f.t) || /^(grave|crypt)$/.test(f.t) && !!(window.digDbg && digDbg.on) || f.t === 'seaship' && (typeof KRA === 'object' && !!KRA.A && KRA.A.ph !== 'W' || typeof SMG === 'object' && !!SMG.duel)), tag = (f, a) => a.n + (boss(f) ? 'b' : '');
   const all = load('m2_cam', {k: 'day'}), mine = load('m2_cam_mine', {k: 'orig', z: all.z, own: all.own}), of = f => f && f.t === 'mine' ? mine : all; let c = all;
   const st = document.createElement('style'); st.textContent = `#camCard{position:absolute;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:60;padding:12px 13px 14px;display:none;background:#1d1a36;border:3px solid #110f22;box-shadow:inset 0 3px 0 #2c2950}
 #camCard.on{display:block}#camCard .h{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;font-size:18px}#camCard .o{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:7px}#camCard .o .btn{padding:11px 2px 13px;font-size:14px;min-width:0;white-space:nowrap}
@@ -248,11 +269,11 @@ if (window.W3D) { const NM = {day: 'Everyday', orig: 'Mafia Original', own: 'My 
   const el = document.createElement('div'); el.id = 'camCard'; el.innerHTML = `<div class="h"><b>CAMERA</b><button class="btn">${ic('cross', 2, 'solo')}</button></div><div class="o">${Object.keys(NM).map(k => `<button class="btn" data-k="${k}">${NM[k]}</button>`).join('')}</div><label>Turn<input type="range" min="-180" max="180"></label><label>Height<input type="range" min="0" max="100"></label><label>Zoom<input type="range" min="-1" max="2"></label>`; $1('#phone').append(el);
   const row = document.createElement('button'); row.className = 'btn mrow'; row.id = 'menuCam'; row.innerHTML = 'Camera<b></b>'; $1('#menuSnd').after(row);
   const [iT, iH, iZ] = el.querySelectorAll('input');
-  const now = (a = c) => a.k === 'orig' ? null : a.k === 'own' && a.own ? a.own : D, put = (f, snap) => { if (f && f.H && f.H.cam) { const a = of(f), q = now(a) || D; f.H.cam(a.k, q[0], q[1], a.z, snap); f.cam3 = a.n; } };
+  const now = (a = c) => a.k === 'orig' ? null : a.k === 'own' && a.own ? a.own : D, put = (f, snap) => { if (f && f.H && f.H.cam) { const a = of(f), k = boss(f) ? 'orig' : a.k, q = now(a) || D; f.H.cam(k, q[0], q[1], a.z, snap); f.cam3 = tag(f, a); } };
   const show = () => { row.querySelector('b').textContent = c.k === 'orig' ? 'Original' : NM[c.k]; for (const b of el.querySelectorAll('[data-k]')) b.classList.toggle('on', b.dataset.k === c.k); const q = now() || [0, .733]; iT.value = Math.round(q[0] * 180 / Math.PI); iH.value = Math.round((q[1] - LO) / (HI - LO) * 100); iZ.value = c.z; };
   const save = () => { c.n++; const q = now() || D; try { LABSTORE.setItem(c.key, JSON.stringify({k: c.k, yaw: q[0], tilt: q[1], z: c.z, own: c.own})); } catch (e) {} put(W3D.cur); show(); };
   /* a place you come into is in your camera from its very first picture (Chris, 23 Dec 2026: "going into a new area/scene in mafia original makes the camera start at the angle then moves") */
-  let shown = null; W3D.camFix = (f, fresh) => { if (fresh) { put(f, true); return; } if (f !== shown) { shown = f; c = of(f); put(f, true); show(); } else if (f.cam3 !== c.n) put(f); };
+  let shown = null; W3D.camFix = (f, fresh) => { if (fresh) { put(f, true); return; } if (f !== shown) { shown = f; c = of(f); put(f, true); show(); } else if (f.cam3 !== tag(f, c)) put(f); };
   for (const b of el.querySelectorAll('[data-k]')) b.onclick = () => { sfx('click'); c.k = b.dataset.k; if (c.k === 'own' && !c.own) c.own = [...D]; save(); };
   iT.oninput = iH.oninput = () => { c.k = 'own'; c.own = [iT.value * Math.PI / 180, LO + (HI - LO) * iH.value / 100]; save(); }; iZ.oninput = () => { c.z = +iZ.value; save(); };
   const open = on => { el.classList.toggle('on', on); if (on) show(); }; el.querySelector('.h .btn').onclick = () => { sfx('close'); open(false); };

@@ -239,14 +239,14 @@ if (window.ROOM3 && typeof BL !== 'undefined') window.BL3 = (() => {
   /* THE CAMERA, shot by shot, as the flat fight has it: how much of the ground has to fit (wide, high, in dots), where it looks and how high. It eases inside a shot and jumps between them */
   /* the next place is fetched while they talk, so that the cut to it waits for nothing */
   const soon = ph => { const l = ph === 'tf' && BL.say ? PT : ph === 'fall' && BL.sub === 4 ? DK : ph === 'end' && BL.sub === 7 && BL.from ? BL.from.loc : 0; if (l && C.soon !== l + ph) { C.soon = l + ph; if (W3D.ready) W3D.ready(l); } if (ph === 'duel' || ph === 'mon') C.soon = ''; };
-  const C = {x: 240, y: 240, h: 22, n: 0, k: '', z: ''}, FIT = {duel: [176, 200], pit: [236, 236], close: [150, 170], endg: [150, 170], end: [372, 230]};
+  const C = {x: 240, y: 240, h: 22, n: 0, k: '', z: ''}, FIT = {duel: [176, 200], pit: [236, 236], close: [190, 200], endg: [150, 170], end: [372, 230]};
   const both = (m, x, y, k, wide) => { const v = W3Q.turnd(x - m.x, y - m.y), d = Math.abs(v[0]) * k1() || 1, hw = cam.lw / 2, lo = 1 - (hw - wide) / d, hi = (hw - 20) / d; k = lo <= hi ? clamp(k, lo, hi) : (lo + hi) / 2; k = clamp(k, 0, 1); return [lerp(m.x, x, k), lerp(m.y, y, k)]; };
   function look(ph, m, dt) { const f = R.page(loc()), w = f.el.contentWindow, H = f.H, B = BL.B, M = BL.M, big = M && !M.gone, F = FLO[loc()]; let s, p, up = 14, ck = 4;
     if (BL.part === 2) { if (ph === 'fall' && BL.closeS && B) { s = 'close'; p = [B.x + 6, B.y]; up = 18 - (B.dy || 0) * .85; } else if (ph === 'pin') { s = 'end'; const K = BL.K, KO = BL.KO, L = [M, K, KO, m].filter(Boolean); p = [L.reduce((a, q) => a + q.x, 0) / L.length, L.reduce((a, q) => a + q.y, 0) / L.length]; up = 40; ck = 2.2; }
       else { s = 'pit'; const k = ph === 'fall' ? .7 : ph === 'drop' ? .55 : .4; p = both(m, M.x, M.y, k, 62); up = LAND ? 46 : 30; } }
     else if (ph === 'end') { s = BL.endShot === 2 ? 'end' : 'endg'; p = BL.endShot === 2 ? [240, 356] : [240, 420]; up = BL.endShot === 2 ? 26 : 10; }
     else { s = 'duel'; const F_ = ph === 'crash' && BLH.fl; if (F_ && B) { p = both(F_, B.x, B.y, .4, 24); up = 12; } else if (big) { p = both(m, M.x, M.y, .5, 62); up = 44 + Math.min(60, M.lift || 0); } else p = B ? both(m, B.x, B.y, .42, 26) : [m.x, m.y]; }
-    if (BL.say && s !== 'close') up -= LAND ? 6 : 28;   /* (the words lie over the lower half: everybody a little higher) */
+    if (BL.say && s !== 'close') up -= LAND ? 6 : 10;   /* (the words lie low: everybody a little higher) */
     soon(ph);
     const [fw, fh] = FIT[s], key = s + '|' + W + '|' + cv.height + '|' + f.cam3; let cut = C.k !== s || !BL.cam; C.k = s;
     if (!w.BLZ) w.eval(OWN); if (C.z !== key || f.blz !== key || w.BLZ() !== f.blz0) { C.z = f.blz = key; w.BLZ(Math.max(1, Math.floor(Math.min(W / fw, cv.height / fh))), s === 'duel'); f.blz0 = w.BLZ(); cut = true; }

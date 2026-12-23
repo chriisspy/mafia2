@@ -34,16 +34,18 @@ const FS={ph:'idle',t:0,held:false,press:false,fw:[0,0],pow:0,pdir:1,tg:null,bob
    the real ponds and lakes 49 or more, so 24 lies well between them. A pond somebody digs goes by the same rule. */
 const FS_BIG=24,WATER={N:GX*4,H:GZ*4,id:new Uint8Array(GX*GZ*16),sm:new Uint8Array(GX*GZ*16),list:[],edge:0,old:1,n:0};
 const wetAt=(x,z)=>{if(!inG(x>>4,0,z>>4))return!TOWN&&!LAND;if(at(x>>4,1,z>>4))return false;return groundAt(x,z,18)<=SEA;};
-function fsMeasure(){const{N,H,id}=WATER,w=new Uint8Array(N*H),st=[];WATER.old=0;WATER.n++;WATER.list=[];WATER.edge=0;id.fill(0);WATER.sm.fill(0);
-  for(let j=0;j<H;j++)for(let i=0;i<N;i++)w[j*N+i]=wetAt(i*4+2,j*4+2)?1:0;
-  for(let p=0;p<N*H;p++){if(w[p]!==1)continue;const L=[p];let e=0;w[p]=2;st.push(p);while(st.length){const q=st.pop(),x=q%N,z=q/N|0;if(!x||!z||x===N-1||z===H-1)e=1;
+function fsMeasure(){for(const _ of fsSteps());}
+/* (24 Dec 2026, Chris: "when on the seas look like they they stutter. There's like a frame jump") at sea every new island was measured in one go in the very frame it came in, 60 ms on a phone. There it is done a few rows at a time (place-sea.js, bring) */
+function*fsSteps(){const{N,H,id}=WATER,w=new Uint8Array(N*H),st=[];WATER.old=0;WATER.n++;WATER.list=[];WATER.edge=0;id.fill(0);WATER.sm.fill(0);
+  for(let j=0;j<H;j++){for(let i=0;i<N;i++)w[j*N+i]=wetAt(i*4+2,j*4+2)?1:0;if(j%8===7)yield;}
+  for(let p=0;p<N*H;p++){if(p%8192===8191)yield;if(w[p]!==1)continue;const L=[p];let e=0;w[p]=2;st.push(p);while(st.length){const q=st.pop(),x=q%N,z=q/N|0;if(!x||!z||x===N-1||z===H-1)e=1;
       if(x&&w[q-1]===1){w[q-1]=2;st.push(q-1);L.push(q-1);}if(x<N-1&&w[q+1]===1){w[q+1]=2;st.push(q+1);L.push(q+1);}if(z&&w[q-N]===1){w[q-N]=2;st.push(q-N);L.push(q-N);}if(z<H-1&&w[q+N]===1){w[q+N]=2;st.push(q+N);L.push(q+N);}}
     const big=L.length/16>=FS_BIG&&WATER.list.filter(b=>b.id).length<250,k=big?WATER.list.filter(b=>b.id).length+1:0;WATER.list.push({id:k,blocks:L.length/16,at:[(p%N)>>2,p/N>>2]});if(k){for(const q of L)id[q]=k;if(e)WATER.edge=k;}else if(!e&&L.length>7&&!(HERE==='1'&&p%N>168))for(const q of L)for(const r of[0,1,-1,N,-N])if(q+r>=0&&q+r<N*H)WATER.sm[q+r]=1;}
   FS.shad=[];if(ROD)fsOff();}
 /* which big water this spot is in: 0 = none. Round the island the sea simply goes on */
 function waterId(x,z){const i=x>>2,j=z>>2;if(i<0||j<0||i>=WATER.N||j>=WATER.H)return!TOWN&&!LAND&&x>-200&&z>-200&&x<MX+200&&z<MZ+200?WATER.edge:0;return WATER.id[j*WATER.N+i];}
 /* a small pond: you can wade in it. Not the bits of the town's lake the ship cuts off (x over 672), nor anything indoors */
-pondAt=(x,z)=>{if(PLC.in||ROOM||HERE==='temple')return 0;if(WATER.old)fsMeasure();const i=x>>2,j=z>>2;return i<0||j<0||i>=WATER.N||j>=WATER.H?0:WATER.sm[j*WATER.N+i];};
+pondAt=(x,z)=>{if(PLC.in||ROOM||HERE==='temple')return 0;if(WATER.wait)return 0;if(WATER.old)fsMeasure();const i=x>>2,j=z>>2;return i<0||j<0||i>=WATER.N||j>=WATER.H?0:WATER.sm[j*WATER.N+i];};
 const fsWet=(x,z,b)=>{const i=waterId(x,z);return i>0&&(!b||i===b);};
 {const lf=landField;landField=function(){lf();WATER.old=1;FLO.m.clear();};}
 
@@ -129,7 +131,7 @@ function fsSplash(x,z){FS.spl.push({x,z,t:0});fsSfx('splash');}
 const fsWay=f=>f==='right'?[yaw.c,yaw.s]:f==='left'?[-yaw.c,-yaw.s]:f==='front'?[-yaw.s,yaw.c]:[yaw.s,-yaw.c];
 /* how far the water lies open from a spot, that way */
 function fsOpen(x,z,ux,uz,b,max){let d=0;while(d<max&&fsWet(x+ux*(d+4),z+uz*(d+4),b))d+=4;return d;}
-function waterNear(pref){if(ROOM||me.off||me.y>44)return null;if(WATER.old)fsMeasure();
+function waterNear(pref){if(ROOM||me.off||me.y>44||WATER.wait)return null;if(WATER.old)fsMeasure();
   for(const far of[44,28])for(const f of[pref,facing(me),'back','right','left','front']){if(!f)continue;const[ux,uz]=fsWay(f),reach=f==='right'||f==='left'?40:34;
     for(let d=6;d<=reach;d+=3){const x=me.x+ux*(d+5),z=me.z+uz*(d+5),b=waterId(x,z);if(!b||!fsWet(me.x+ux*d,me.z+uz*d,b))continue;
       if([0,.3,-.3,.6,-.6].some(a=>fsOpen(x,z,ux*Math.cos(a)-uz*Math.sin(a),uz*Math.cos(a)+ux*Math.sin(a),b,far)>=far))return{x,z,ux,uz,face:f,body:b};break;}}
@@ -269,7 +271,7 @@ function fsTick(dt,t){const F=FS;F.t+=dt;F.dip=Math.max(0,F.dip-dt*5);const pres
       const kind=F.land.kind;F.land=null;fsPh('card');fsCard(kind,Math.round(K.min+(K.max-K.min)*(pct*pct*.6+pct*.4)));}}}
 /* every frame, before the picture is drawn. true = your legs are busy */
 function fsStep(dt,jx,jz,busy){const F=FS,t=F.fr=frame.t||0;if(mode!=='play'||ROOM||TRIP){if(ROD)fsOff();if(mode==='build')WATER.old=1;F.show=0;return false;}
-  F.show=1;if(WATER.old)fsMeasure();
+  F.show=1;if(WATER.old&&!WATER.wait)fsMeasure();
   if(ROD&&(busy||!fsFree()||Math.hypot(jx,jz)>.45||Math.hypot(me.x-F.X,me.z-F.Z)>6||Math.abs(me.y-F.Y)>4))fsOff();
   fsSwim(dt);if(!ROD)return false;fsTick(dt,t);F.dtl=dt;
   const fight=F.ph==='fight',jerk=fight&&F.held&&(F.burst>0||F.ten>.84)?(Math.floor(t/45)%2?1:-1):0;me.hx=F.u[0];me.hz=F.u[1];me.walk=false;fsStand(jerk);   /* a hard pull yanks you about */

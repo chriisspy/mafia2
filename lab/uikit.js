@@ -276,6 +276,9 @@ ${ON} #townHud#townHud:not(.decorating) .tpanel{display:flex!important;flex-flow
 #phone#phone.land #joy{bottom:calc(var(--lb) + 8px)!important}
 /* upright, the talk box sits clear above the stick (130 px tall), never touching it */
 #phone#phone:not(.land) #townHud #talkCap{bottom:calc(var(--joyb,120px) + 130px + 16px)}
+/* in a film there is no stick: the words sit low, right on top of the lower black bar, so they never lie over the people (24 Dec 2026, his phone test: "the subtitles were blocking too much of the screen ... move it down") */
+#phone#phone:not(.land):is(.hasHbar,.jwCut,.pqCut,.krCut,.smCut,.bossCut) #townHud #talkCap{bottom:calc(13% + 12px);z-index:21}
+#phone#phone.land:is(.hasHbar,.jwCut,.pqCut,.krCut,.smCut,.bossCut) #townHud #talkCap{bottom:calc(var(--lb) + 6px);z-index:21}
 /* sideways the talk box takes the row's place */
 #phone#phone.land:is(.hasCap,._x._x i) #townHud#townHud .tpanel{visibility:hidden}
 #phone#phone #chatPop{left:calc(var(--uL) + 56px);right:auto;max-width:min(300px,calc(100% - 180px));top:calc(73px + env(safe-area-inset-top))}#phone#phone.land #chatPop{top:67px}

@@ -22,6 +22,7 @@
   const labSave = () => { try { LABSTORE.setItem('m2lab_inv', JSON.stringify(LABI)); } catch (e) {} };
   const I = {iu: 0, tab: 'bag', badges: [], ang: 0, to: null, drag: null, raf: 0, sig: '', pop: null};
   if (isLab() && LABI.iu != null) I.iu = LABI.iu | 0;
+  window.invLabIu = v => { if (isLab() && v != null && v !== I.iu) { I.iu = LABI.iu = v; labSave(); I.sig = ''; } return I.iu; };   // (labsrv.js: how big the lab's backpack is, asked or set)
   { const wa = walletApply; walletApply = function (w) { wa(w); const was = I.iu; if (!(isLab() && LABI.iu != null)) I.iu = Math.max(0, Math.min(R.UPG.length, ((w && w.kit && w.kit.iu) | 0))); I.sig = '';
       if (I.iu > was && I.seen && typeof fresh === 'function') fresh(R.START + R.STEP * was); I.seen = 1; }; }   /* (7 Dec) the upgrade landed (even if the answer was lost on the way): the new slots light up */
 

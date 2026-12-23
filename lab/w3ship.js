@@ -185,6 +185,28 @@ if (window.DECK3) (() => {
   const fx = () => { const w = D3.page(); if (!w || !w.FLEET || !w.FLEET.fx) return null; if (W.w !== w) { W.w = w; W.fx = w.FLEET.fx; W.parts = w.eval('parts'); } return W.fx; }, at = (x, y) => SEA3F.to(x, y);
   /* one block of our own: where, how fast, falls (g), for how long, colour, size, glowing */
   const bit = (x, y, z, vx, vy, vz, g, l, c, s, em) => { if (!fx() || W.parts.length > 290) return; const q = at(x, y); W.parts.push({x: q[0], y: 10 + z, z: q[1], vx, vy: vz, vz: vy, g, l, f: .1, c, s, bias: 14, ...(em ? {em: 1} : {})}); };
+  /* ---------- WHAT HE CARRIED ----------
+     Chris, 24 Dec 2026: "I got the other pirate ship to no health, but they didn't sink. And they didn't leave any rewards. So let's make them drop coins, make them drop loot, etc."
+     It is thrown up where he goes under, comes down in the water around and floats. Near enough to your ship it comes aboard by itself; what is still out there after LT_LIFE s does too, so nothing can be lost
+     (the server has paid already: naval.js nvPaid). The number over your head grows with every coin; the crate says what was in it */
+  const LT = {L: [], sum: 0, on: false, r: null}, LT_LIFE = 34, LT_N = {sloop: 8, pair: 6, brig: 13};
+  function drop(H, last) { if (!fx()) return; if (!LT.on) { LT.on = true; LT.sum = 0; LT.r = null; } const n = LT_N[NV.kind] || 8, pay = Math.round((NV.pay || 0) / (NV.kind === 'pair' ? 2 : 1)), N = pay > 0 ? n : 0, a0 = Math.random() * TAU2;
+    for (let i = 0; i < N + (last || !N ? 1 : 0); i++) { const crate = i === N; let x = H.x, y = H.y; for (let k = 0; k < 8; k++) { const a = a0 + i * 2.4 + k * .8, r = crate ? 16 : 26 + Math.sqrt(i / N) * 46, X = H.x + Math.cos(a) * r, Y = H.y + Math.sin(a) * r; if (!seaSolid(X, Y)) { x = X; y = Y; break; } }
+      const p = nvOn(H, rnd(-8, 8), rnd(-26, 26), 0); LT.L.push({k: 'boat', k3: crate ? 'lcrate' : 'lcoin', x: p[0], y: p[1], a: Math.random() * TAU2, v: 0, pl: 1, s3: {dry: true, sunk: 0}, p0: [p[0], p[1]], p1: [x, y], t: -i * .06, T: .85 + Math.random() * .25, st: 'up', age: 0, val: crate ? 0 : i === N - 1 ? pay - Math.floor(pay / N) * (N - 1) : Math.floor(pay / N)}); } }
+  /* the server's word on it. false: nothing of it floats (you had already left): naval.js says it in one go */
+  function prize(r) { if (!LT.on) return false; LT.r = r; return true; }
+  /* you went ashore or home before it was all in: said in one go */
+  function left() { if (!LT.on) return; const s = LT.L.reduce((n, q) => n + q.val, 0), c = LT.L.some(q => q.k3 === 'lcrate'); LT.L.length = 0; LT.on = false; if (s) { sfx('coin'); headSay(WL.me, `${ic('coin', 2)} <b>+${LT.sum + s}</b>`, {t: 2.4, cls: 'res'}); } if (c && LT.r) setTimeout(crateSay, s ? 1700 : 0); }
+  function crateSay() { const r = LT.r, c = r && r.crate; if (!c) return; if (c.full) { if (window.invFull) invFull(); return; } sfx('sea_chest'); headSay(WL.me, c.wood ? `${window.matIcon ? matIcon('wood') : ''} <b>+${c.wood}</b>` : `${nvImg(NV_PLATE, 2)} <b>+${c.iron}</b>`, {t: 2.4, cls: 'res'}); }
+  let dinged = 0; function lootTick(m, dt, t) { if (!LT.on) return; const B = OC.sail ? OC.boat : null, V = B && ves(B), to = () => B ? SEA3F.seat(B) : [m.x, m.y, SEA3F.up(m.x, m.y)];
+    for (let i = LT.L.length - 1; i >= 0; i--) { const q = LT.L[i], crate = q.k3 === 'lcrate'; q.t += dt; q.age += dt; if (q.t < 0) continue; if (!crate) q.a += dt * (q.st === 'float' ? 2.4 : 11);
+      if (q.st === 'up') { const u = Math.min(1, q.t / q.T); q.x = lerp(q.p0[0], q.p1[0], u); q.y = lerp(q.p0[1], q.p1[1], u); q.s3 = {dry: true, sunk: -Math.sin(u * Math.PI) * 58 + (1 - u) * 6}; if (u >= 1) { q.st = 'float'; q.t = 0; q.s3 = null; B3.splash(q.x, q.y, crate ? 10 : 4); if (crate) sfx('sea_splash'); } }
+      else if (q.st === 'float') { q.x += NV.wind.x * .12 * dt; q.y += NV.wind.y * .12 * dt; if (!crate && Math.random() < dt * .9) B3.glow(q.x + rnd(-4, 4), q.y + rnd(-4, 4), rnd(2, 12), [255, 250, 220], 1, dt);
+        const near = B ? nvOnHull(B, V, q.x, q.y, q.t > 1.4 ? 58 : 20) : Math.hypot(q.x - m.x, q.y - m.y) < 40; if (q.t > .35 && (near || q.age > LT_LIFE) && (!crate || LT.r)) { q.st = 'go'; q.t = 0; q.p0 = [q.x, q.y]; q.T = Math.min(.95, .42 + Math.hypot(q.x - m.x, q.y - m.y) / 420); B3.splash(q.x, q.y, 3); } }
+      else { const u = Math.min(1, q.t / q.T), e = u * u * (3 - 2 * u), g = to(), w = SEA3F.wave(q.p0[0], q.p0[1]) - 6, h = lerp(w, (g[2] || 14) + 12, e) + Math.sin(u * Math.PI) * 26; q.x = lerp(q.p0[0], g[0], e); q.y = lerp(q.p0[1], g[1], e); q.s3 = {dry: true, sunk: -(h - 10 + (crate ? 6 : 3))};
+        if (u >= 1) { LT.L.splice(i, 1); if (crate) crateSay(); else { LT.sum += q.val; if (t - dinged > 60) { dinged = t; sfx('coin'); } headSay(WL.me, `${ic('coin', 2)} <b>+${LT.sum}</b>`, {t: 2, cls: 'res'}); } continue; } }
+      if (Math.hypot(q.x - m.x, q.y - m.y) < 620) SEA3F.boat(q); }
+    if (!LT.L.length && !NV.foes.some(F => F.sink && !F.sink.loot)) LT.on = false; }
   const B3 = {bit,
     smoke(x, y, z, ux, uy, n, dark) { const f = fx(); if (!f) return; const q = at(x, y), L = Math.hypot(ux, uy); f.smoke(q[0], 10 + z, q[1], n, !!dark, L > .5 ? [ux * 46, uy * 46] : undefined); },
     fire(x, y, z, n) { const f = fx(); if (!f) return; const q = at(x, y); f.fire(q[0], 10 + z, q[1], n || 1); },
@@ -200,7 +222,7 @@ if (window.DECK3) (() => {
       else if (k === 'rip') for (let i = 0; i < 9; i++) bit(x + rnd(-6, 6), y + rnd(-6, 6), z + rnd(0, 14), rnd(-26, 26), rnd(-26, 26), rnd(6, 30), 50, rnd(.7, 1.2), pick([[245, 238, 219], [216, 204, 174], [195, 181, 148]]), 2);
       else if (k === 'plank') { if (FLOT.length < 34) FLOT.push({x, y, vx: vx * .3, vy: vy * .3, l: l + 4, n: 1 + (Math.random() * 4 | 0), a: Math.random() * 3.1, c: pick([[150, 98, 58], [112, 72, 50], [196, 140, 86]])}); } },
     /* the balls, the planks that float, his marks: every frame */
-    tick(m, dt, t) { if (!fx()) return; for (let i = FLOT.length - 1; i >= 0; i--) { const q = FLOT[i]; if ((q.l -= dt) < 0 || Math.hypot(q.x - m.x, q.y - m.y) > 700) { FLOT.splice(i, 1); continue; } const e = Math.exp(-dt * .5); q.vx *= e; q.vy *= e; q.x += q.vx * dt; q.y += q.vy * dt; const z = SEA3F.wave(q.x, q.y) - 9 - (q.l < 1 ? (1 - q.l) * 4 : 0); for (let k = 0; k < q.n; k++) B3.dot(q.x + Math.cos(q.a) * k * 2, q.y + Math.sin(q.a) * k * 2, z, q.c, 2, dt); }
+    tick(m, dt, t) { if (!fx()) return; lootTick(m, dt, t); for (let i = FLOT.length - 1; i >= 0; i--) { const q = FLOT[i]; if ((q.l -= dt) < 0 || Math.hypot(q.x - m.x, q.y - m.y) > 700) { FLOT.splice(i, 1); continue; } const e = Math.exp(-dt * .5); q.vx *= e; q.vy *= e; q.x += q.vx * dt; q.y += q.vy * dt; const z = SEA3F.wave(q.x, q.y) - 9 - (q.l < 1 ? (1 - q.l) * 4 : 0); for (let k = 0; k < q.n; k++) B3.dot(q.x + Math.cos(q.a) * k * 2, q.y + Math.sin(q.a) * k * 2, z, q.c, 2, dt); }
       for (const b of NV.balls) { const u = b.t / b.T, up = v => b.z0 * (1 - v) + NF.arc * 4 * v * (1 - v);
         if (b.chain) { const c = Math.cos(b.spin || 0) * 4, s = Math.sin(b.spin || 0) * 4; for (const k of [-1, 1]) B3.dot(b.x + c * k, b.y + s * k, b.z || b.z0, [34, 32, 48], 3, dt); for (const k of [-.5, 0, .5]) B3.dot(b.x + c * k, b.y + s * k, b.z || b.z0, [120, 118, 140], 1, dt); }
         else for (const [o, c, s] of [[0, [34, 32, 48], 3], [.012, [90, 88, 110], 2], [.03, [176, 178, 194], 1]]) B3.dot(b.x - b.vx * o, b.y - b.vy * o, up(clamp(u - o / b.T, 0, 1)), c, s, dt); }
@@ -228,7 +250,8 @@ if (window.DECK3) (() => {
         lx.globalAlpha = 1; NV.drawMs = (NV.drawMs || 0) + performance.now() - t0; }}); },
     /* a bar under a ship: under her whole hull, however she lies */
     bar(B, f) { const V = ves(B), c = Math.cos(B.a), s = Math.sin(B.a), o = B3.p(B.x, B.y), y = Math.max(...[[V.bow, 0], [-V.stern, 0], [V.bow * .6, V.hw], [V.bow * .6, -V.hw], [-V.stern * .8, V.hw], [-V.stern * .8, -V.hw]].map(q => B3.p(B.x + c * q[0] - s * q[1], B.y + s * q[0] + c * q[1])[1])); W3D.at(B.x, B.y, 10); f(B.x, B.y + Math.max(14, y - o[1] + 9)); },
-    clear() { FLOT.length = 0; }};
+    clear() { FLOT.length = 0; LT.L.length = 0; LT.on = false; },
+    drop, prize, left, get loot() { return LT; }};
   D3.sea = B3;
   /* the block ships are bigger and stand closer than the drawn ones did: how far a ball goes, how near they fight. What hurts and what pays is as it was */
   const g0 = D3.guns; D3.guns = J => { g0(J); Object.assign(NF, {ballV: 225, ballT: .8, arc: 15, range: 190, hisRange: 182, keepOut: 96}); Object.assign(NK.sloop, {duelV: 98, keep: 108}); Object.assign(NK.brig, {duelV: 80, keep: 122});

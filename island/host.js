@@ -34,6 +34,8 @@ const HOST=!window.HOSTQ?null:(()=>{
     for(const min of[6,3])for(let r=6;r<=90;r+=3)for(let k=0;k<24;k++){const x=x0+Math.cos(k*Math.PI/12)*r,z=z0+Math.sin(k*Math.PI/12)*r;if(x<4||z<4||x>MX-5||z>MZ-5)continue;const y=groundAt(x,z,y0>SEA?y0:18);if(y<=SEA||y0>SEA&&y-y0>14||!may(x,z)||solidW(x|0,y+10,z|0)||solidW(x|0,y+22,z|0)||roomAt(x,z,y)<min)continue;return[x,z,y];}
     return null;});
   /* the stick on the screen, turned to the world */
+  /* where the sun stands (x, up, z) and how much of a day it is (0 night, 1 day) */
+  H.sky=()=>[Ucur.L,Ucur.kd];
   H.turn=(jx,jz)=>[yaw.c*jx-yaw.s*jz,yaw.s*jx+yaw.c*jz];
   H.lean=(jx,jz)=>{H.lead=1;me.dx=jx;me.dz=jz;cam.mode='follow';camBack();};
   /* a spot in the world on the screen, and how near it is to you */
@@ -84,10 +86,10 @@ const HOST=!window.HOSTQ?null:(()=>{
     for(let n=0;n<q.length;n++){const k=q[n],i=k%gw,j=(k/gw)|0,[X,Z]=C(i,j);for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const I=i+a,J=j+b,e=J*gw+I;if(I<0||J<0||I>=gw||J>=gh||G[e])continue;const[X1,Z1]=C(I,J);me.x=X;me.z=Z;me.y=Y[k];if(!tryMove((X+X1)/2,(Z+Z1)/2)||!tryMove(X1,Z1))continue;G[e]=1;Y[e]=me.y;q.push(e);}}
     [me.x,me.y,me.z]=o;return G;};
   H.pic=()=>({c:gcv,X:cam.rx-camX,Y:cam.ry-camY,x:Math.round((cam.rx-camX)*SC),y:Math.round((cam.ry-camY)*SC),w:VW*SC,h:VH*SC,s:SC,z:cam.zs});
-  for(const[k,f]of Object.entries({me:()=>me,yaw:()=>yaw.p,tilt:()=>tilt.p,cv:()=>cv,busy:()=>!!job,full:()=>V3.full}))Object.defineProperty(H,k,{get:f});
+  for(const[k,f]of Object.entries({me:()=>me,yaw:()=>yaw.p,tilt:()=>tilt.p,cv:()=>cv,busy:()=>!!job,full:()=>V3.full,lost:()=>V3.lost}))Object.defineProperty(H,k,{get:f});
   /* snap: at once, for a place you have only just come into. Otherwise it glides there */
   /* behind the loader the whole picture is made at once, so the first steps in a place are not slow */
-  H.hurry=n=>{V3.hurry=n;};
+  H.hurry=n=>{V3.hurry=n;};H.drop=()=>V3.drop();
   H.cam=(k,y,t,z,snap)=>{if(k==='orig')ORIG=true;HOME.k=k;[HOME.yaw,HOME.tilt]=k==='day'?[D_YAW,D_TILT]:k==='orig'?[0,O_TILT]:[y,t];HOME.z=z||0;ZOOM0=ZB+HOME.z;camBack();if(zoomAt()!==ZOOM0)setZoom(ZOOM0-zoomAt());if(snap&&G3){if(cam.zt){zoomTo(cam.zt);cam.zt=0;}cam.zs=1;yaw.p=yaw.t=HOME.yaw;tilt.p=tilt.t=HOME.tilt;yaw.v=tilt.v=0;setView(yaw.p,tilt.p);camSnap();}};
   /* the door to another place: where it is, how far in you go, and a way to open it. hut = one of the ten cabins */
   H.door=(to,hut)=>{const near=()=>HUTS.slice().sort((a,b)=>Math.hypot(a.wx-me.x,a.wz-me.z)-Math.hypot(b.wx-me.x,b.wz-me.z))[0],D=hut>=0?null:DOR.L.find(d=>d.to===to),C=hut>=0?HUTS.find(h=>h.i===hut):D&&D.hut?near():null;

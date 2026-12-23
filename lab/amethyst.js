@@ -169,7 +169,7 @@ function amLife(m, dt, t) {
     if (g.t > .08 && g.t < .22) { lx.fillRect(px - 1, py, 3, 1); lx.fillRect(px, py - 1, 1, 3); if (g.t > .12 && g.t < .18) { lx.fillStyle = '#eabcff'; lx.fillRect(px - 2, py, 1, 1); lx.fillRect(px + 2, py, 1, 1); lx.fillRect(px, py - 2, 1, 1); lx.fillRect(px, py + 2, 1, 1); } } else lx.fillRect(px, py, 1, 1); }
 }
 /* the footprints (the snow's in index.html, made local here): a print each 12 px a foot travels, left and right in turn; on sand they last longest */
-const AM_FPC = {1: {d: 'rgba(0,0,0,.62)', m: 'rgba(0,0,0,.42)', l: 'rgba(200,190,240,.34)'}, 2: {d: 'rgba(16,8,0,.58)', m: 'rgba(16,8,0,.38)', l: 'rgba(140,170,100,.26)'}, 3: {d: 'rgba(26,20,40,.5)', m: 'rgba(26,20,40,.32)'}}, AM_FPL = [0, 2600, 2000, 1600];
+const AM_FPC = {1: {d: 'rgba(0,0,0,.62)', m: 'rgba(0,0,0,.42)', l: 'rgba(200,190,240,.34)'}, 2: {d: 'rgba(16,8,0,.58)', m: 'rgba(16,8,0,.38)', l: 'rgba(140,170,100,.26)'}, 3: {d: 'rgba(26,20,40,.5)', m: 'rgba(26,20,40,.32)'}}, AM_FPL = [0, 6500, 5000, 3600];
 function amFoot(dir, side, mt) { const k = dir + side + mt; if (AML.fp[k]) return AML.fp[k]; const C = AM_FPC[mt], P = FOOT_PAT, H = P.length, W = P[0].length;
   const rot = dir === 'front' ? 2 : dir === 'right' ? 1 : dir === 'left' ? 3 : 0, c = mk(rot % 2 ? H : W, rot % 2 ? W : H), x = c.getContext('2d');
   for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) { const ch = P[y][side > 0 ? W - 1 - i : i]; if (ch === '.' || !C[ch]) continue; x.fillStyle = C[ch];
@@ -177,12 +177,14 @@ function amFoot(dir, side, mt) { const k = dir + side + mt; if (AML.fp[k]) retur
   return AML.fp[k] = c; }
 function amPrints(people, dt) { if (!AM.mat) return; const now = performance.now(), P = AML.prints;
   for (const p of people) { if (p.pose || (p.alpha ?? 1) < .4 || FLY[p.name] || (STACK[p.name] && !STACK[p.name].walk)) continue; const key = p.e || p.name, L = AML.pk.get(key), x = p.x, y = p.y;
-    if (!L) { AML.pk.set(key, {x, y, d: 0, n: 0}); continue; } const dd = Math.hypot(x - L.x, y - L.y); L.x = x; L.y = y; if (dd > 30 || !p.walk) { L.d = 0; continue; }
-    L.d += dd; if (L.d < 12) continue; L.d = 0; L.n++; const xi = Math.round(x), yi = Math.round(y); if (xi < 0 || yi < 0 || xi >= AM_W || yi >= AM_H) continue;
+    if (!L) { AML.pk.set(key, {x, y, d: 0, n: 0, px: x, py: y}); continue; } const dd = Math.hypot(x - L.x, y - L.y); L.x = x; L.y = y; if (dd > 30 || !p.walk) { L.d = 0; continue; }
+    L.d += dd; if (L.d < 12) continue; L.d = 0; L.n++; const gx = x - L.px, gy = y - L.py, gd = Math.hypot(gx, gy); L.px = x; L.py = y; const xi = Math.round(x), yi = Math.round(y); if (xi < 0 || yi < 0 || xi >= AM_W || yi >= AM_H) continue;
     const mt = AM.mat[yi * AM_W + xi]; if (!mt) continue; const up = p.dir === 'front' || p.dir === 'back', side = L.n % 2 ? 1 : -1;
+    if (window.W3D && W3D.on) { if (gd > 2 && gd < 60) P.push({x: x - gy / gd * side * 2.6, y: y + gx / gd * side * 2.6, a: Math.atan2(gy, gx), dir: p.dir, side, mt, t: now}); if (P.length > 160) P.shift(); continue; }
     P.push({x: xi + (up ? side * 2 : 0), y: yi + (up ? 0 : side * 2), dir: p.dir, side, mt, t: now}); if (P.length > 160) P.shift(); }
-  while (P.length && now - P[0].t > 2600) P.shift(); const d3 = window.W3D && W3D.on;
+  while (P.length && now - P[0].t > 6500) P.shift(); const d3 = window.W3D && W3D.on;
   for (const f of P) { const k = (now - f.t) / AM_FPL[f.mt]; if (k >= 1) continue; if (d3) { if (f.h3 === undefined) f.h3 = amHid3(f.x, f.y); if (f.h3) continue; W3D.at(f.x, f.y); } const xx = X(f.x), yy = Y(f.y); if (xx < -8 || yy < -8 || xx > cam.lw + 8 || yy > cam.lh + 8) continue;
+    if (d3 && f.a !== undefined) { W3D.print(xx, yy, f.a, f.side, f.mt === 1 ? 3 : f.mt === 2 ? 2 : 4, k < .5 ? 1 : Math.ceil((1 - k) * 10) / 5); continue; }
     const im = amFoot(f.dir, f.side, f.mt); lx.globalAlpha = 1 - k * k; lx.drawImage(im, xx - (im.width >> 1), yy - (im.height >> 1)); }
   lx.globalAlpha = 1; }
 

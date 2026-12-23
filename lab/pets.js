@@ -115,5 +115,5 @@
   window.petFrame = id => (PETS[id] ? frame(id, 0, 0) : null);   // its picture from the front (loot.js: the Baby Kraken's YOU GOT card)
   setInterval(() => { if (P.egg && !eggLeft() && !P.eggTold) { P.eggTold = 1; tell(); } else if (eggLeft()) P.eggTold = 0; }, 5000);   // the egg just became ready to hatch
   window.eggLab = ago => { P.egg = ago == null ? null : {t: Date.now() - ago}; petsPaint(); };   // the lab: an egg found `ago` ms ago
-  window.petsLab = (id, own) => { P.own = own || {alien: 1, chicken: 1, golem: 1, dragon: 1, kraken: 1}; P.id = id || null; warm(P.id); petsPaint(); if (typeof netMove === 'function') netMove(); };   // the lab: try a pet without buying it
+  window.petsLab = (id, own) => { P.own = own || {alien: 1, chicken: 1, golem: 1, dragon: 1, kraken: 1}; P.id = id || null; warm(P.id); petsPaint(); if (typeof netMove === 'function') netMove(); if (window.LABBANK && LABBANK.on) LABBANK.edit(w => { w.pets = Object.assign({}, P.own); if (P.id) w.pet = P.id; else delete w.pet; }); };   // the lab: try a pet without buying it
 })();

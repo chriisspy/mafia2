@@ -21,7 +21,7 @@
    THE SERVER: functions/naval.js (navIron, navPart, navHunt, navSink). In the lab on this computer navLocal stands in (localStorage m2lab_naval).
    PICTURES: tools/make_naval.py -> assets/naval/ (refit.png, guns.png, sloop.png, brig.png, naval.json). THE LAB: the Sea menu, "Naval: ..." */
 const NAV = {hullWood: 60, plates: 8, ironGold: 30, ironCoins: 200, guns: 4, gunCoins: 2500, huntGap: 150000,
-  kinds: {sloop: {coins: 600, min: 90, crate: .35}, pair: {coins: 900, min: 120, crate: .5}, brig: {coins: 1200, min: 135, crate: 1}}, crateWood: [8, 14], crateIron: 1};   // shown / stood in for only: functions/naval.js is what counts
+  kinds: {sloop: {coins: 600, min: 12, crate: .35}, pair: {coins: 900, min: 24, crate: .5}, brig: {coins: 1200, min: 20, crate: 1}}, crateWood: [8, 14], crateIron: 1, crateSmall: [4, 7]};   // shown / stood in for only: functions/naval.js is what counts
 /* THE FIGHT (all here, on this phone): your reload s | ball speed px/s, flight s, how high it arcs (px) | a hit on him | raking hits (along his length or
    yours) times this | her hull | his marks warn you this long | a chaser's speed after your little boat | spawn: s after you come out (first), then s apart |
    a chaser turns back this near the big ship / an island | a duel ends if you get this near the big ship | he gives up after s | your guns' reach (the aim
@@ -61,10 +61,11 @@ function navLocal(op, d) { const W = NVL, bad = m => { throw new Error(m); }, s 
       else bad('No such part.');
       if (W.h && W.i && (W.g | 0) >= NAV.guns) { PQL.s = 8; pqSave(); pqSet(8); } }
     nvSave(); return Object.assign(out(), {got}); }
-  if (op === 'navHunt') { if (s < 7) bad('Not yet.'); if (Date.now() - (+W.hn || 0) < NAV.huntGap) bad('Not yet.'); W.hn = W.ht = Date.now(); W.hy = (d.kind && NAV.kinds[d.kind] && s >= 8) ? d.kind : nvPickKind(s); nvSave(); return {t: W.ht, k: W.hy}; }   // (d.kind: the lab's menu only)
-  if (op === 'navSink') { if (s < 8) bad('Not yet.'); if (!W.ht) bad('No hunter.'); const K = NAV.kinds[W.hy] || NAV.kinds.sloop; if (Date.now() - W.ht < K.min * 1000) bad('Too quick.'); W.ht = 0; W.hk = (W.hk | 0) + 1; coins += K.coins; paintCoins(); let crate = null;
-    if (Math.random() < K.crate) { const big = W.hy === 'brig'; if (Math.random() < .5) { const n = (NAV.crateWood[0] + Math.floor(Math.random() * (NAV.crateWood[1] - NAV.crateWood[0] + 1))) * (big ? 2 : 1); if (window.invFits && !invFits({wood: n})) crate = {wood: n, full: 1}; else { nvWoodSet(nvWood() + n); crate = {wood: n}; } } else { const n = NAV.crateIron * (big ? 2 : 1); if (window.invFits && !invFits({iron: n})) crate = {iron: n, full: 1}; else { W.iron = (W.iron | 0) + n; crate = {iron: n}; } } }   // (4 Dec) the backpack (inv.js): a crate that does not fit floats away
-    nvSave(); return {got: K.coins, crate, wood: nvWood(), iron: W.iron | 0}; }
+  if (op === 'navHunt') { if (s < 7) bad('Not yet.'); if (Date.now() - (+W.hn || 0) < NAV.huntGap) bad('Not yet.'); W.hn = W.ht = Date.now(); W.hy = (d.kind && NAV.kinds[d.kind] && s >= 8) ? d.kind : nvPickKind(s); nvSave(); return {t: W.ht, k: W.hy, pay: NAV.kinds[W.hy].coins}; }   // (d.kind: the lab's menu only)
+  if (op === 'navSink') { if (s < 8) bad('Not yet.'); if (!W.ht) bad('No hunter.'); const K = NAV.kinds[W.hy] || NAV.kinds.sloop; if (Date.now() - W.ht < K.min * 1000) bad('Too quick.'); W.ht = 0; W.hk = (W.hk | 0) + 1; const pay = W.hy === 'pair' && d.n === 1 ? K.coins / 2 : K.coins; coins += pay; paintCoins(); let crate = null;
+    if (Math.random() < K.crate) { const big = W.hy === 'brig'; if (Math.random() < .5) { const n = (NAV.crateWood[0] + Math.floor(Math.random() * (NAV.crateWood[1] - NAV.crateWood[0] + 1))) * (big ? 2 : 1); if (window.invFits && !invFits({wood: n})) crate = {wood: n, full: 1}; else { nvWoodSet(nvWood() + n); crate = {wood: n}; } } else { const n = NAV.crateIron * (big ? 2 : 1); if (window.invFits && !invFits({iron: n})) crate = {iron: n, full: 1}; else { W.iron = (W.iron | 0) + n; crate = {iron: n}; } } }
+    else { const n = NAV.crateSmall[0] + Math.floor(Math.random() * (NAV.crateSmall[1] - NAV.crateSmall[0] + 1)); if (window.invFits && !invFits({wood: n})) crate = {wood: n, full: 1}; else { nvWoodSet(nvWood() + n); crate = {wood: n}; } }   // (4 Dec) the backpack (inv.js): a crate that does not fit floats away
+    nvSave(); return {got: pay, crate, wood: nvWood(), iron: W.iron | 0}; }
   if (op === 'navDmg') { if (s < 8) bad('Not yet.'); const now = Date.now(); if (!W.hn || now - W.hn > 20 * 60000) bad('No fight.'); if (W.hd === W.hn) bad('Already.');
     W.dm = nrClamp(Object.assign({}, W.dm || {}), d.dm || {}, Math.min(NR.cap[W.hy] || 4, 1 + Math.floor((now - W.hn) / 1000 / NR.per)), W.g | 0); W.hd = W.hn; nvSave(); return {dm: W.dm}; }
   if (op === 'navFix') { if (s < 8) bad('Not yet.'); const dm = W.dm || {}, k = d.spot; if (typeof k !== 'string' || !NR_KEY.test(k) || !dm[k]) bad('Nothing to fix.'); if (k[0] === 'h' && dm['f' + k[1]]) bad('Put the fire out first.');
@@ -192,7 +193,7 @@ function navTick(m, dt, t) {
   if (NV.kick > 0) { NV.kick = Math.max(0, NV.kick - dt * 4); OC.shx = Math.round((Math.random() * 2 - 1) * NV.kick * 3); OC.shy = Math.round((Math.random() * 2 - 1) * NV.kick * 3); if (!NV.kick) OC.shx = OC.shy = 0; }
   // spawning: a clock of this phone's own, then the server's say (it also says what comes)
   if (s >= 8 && !NV.foes.length && !NV.ask && !NV.sinkMe && !NV.deck && NV.artOk) { if (!NV.next) NV.next = now + nvRnd(NF.first[0], NF.first[1]) * 1000;
-    if (now >= NV.next && nvSailHer() && !seaBusy() && nvFar(OC.boat)) { NV.ask = true; nvOp('navHunt').then(r => { NV.ask = false; nvSpawn(r && r.k); }, () => { NV.ask = false; NV.next = performance.now() + 30000; }); } }
+    if (now >= NV.next && nvSailHer() && !seaBusy() && nvFar(OC.boat)) { NV.ask = true; nvOp('navHunt').then(r => { NV.ask = false; nvSpawn(r && r.k, r); }, () => { NV.ask = false; NV.next = performance.now() + 30000; }); } }
   // your shots, queued a little apart (a ripple down her side)
   for (let i = NV.shots.length - 1; i >= 0; i--) { const S = NV.shots[i]; S.at -= dt; if (S.at <= 0) { NV.shots.splice(i, 1); nvShot(S.sd, S.j, S.th); } }
   if (NV.foes.length) NV.encT += dt;
@@ -313,7 +314,7 @@ function nvBallsTick(dt) {
   for (const M of NV.marks) M.t += dt;
   for (let i = NV.hits.length - 1; i >= 0; i--) { NV.hits[i].t += dt; if (NV.hits[i].t > .32) NV.hits.splice(i, 1); } }
 function nvHitHim(H, b) { const rake = nvAlong(H, PQ.ship.x, PQ.ship.y), dmg = NF.dmg * (rake ? NF.rake : 1), K = NAV.kinds[NV.kind] || NAV.kinds.sloop, was = H.hp / H.hp0;
-  H.hp -= dmg; if (NV.encT < K.min + .5) H.hp = Math.max(1, H.hp);   // (never all sunk under the server's shortest fight: he holds on at a sliver)
+  H.hp -= dmg;   // (24 Dec 2026, Chris: "I got the other pirate ship to no health, but they didn't sink": he used to hold on at a sliver until the server's shortest fight was over. Now he goes down there and then, and it is nvPaid that waits)
   H.flash = .2; nvSplinters(b.x, b.y, 8, rake ? 14 : 9); if (nv3()) DECK3.sea.jolt(H, nvSide(H, b.x, b.y), .05); NV.hits.push({x: b.x, y: b.y, z: 8, t: 0, big: rake}); sfx(rake ? 'nv_crack' : 'nv_hit'); if (window.bossFx) bossFx.hit(rake ? 'big' : 'small', b.x, b.y, {shake: false});
   const L = nvLocal(H, b.x, b.y); if (H.spots.length < 3) H.spots.push([clamp(L[0], -VES[H.k].hw * .6, VES[H.k].hw * .6), clamp(L[1], -VES[H.k].stern * .7, VES[H.k].bow * .7)]); else H.spots[Math.floor(Math.random() * 3)] = [L[0] * .6, L[1] * .8];
   const k = H.hp / H.hp0; if (rake || (was >= .6 && k < .6) || (was >= .25 && k < .25)) { NV.stop = Math.max(NV.stop, .07); NV.kick = Math.max(NV.kick, .5); }
@@ -329,7 +330,7 @@ function nvLand(b) { if (NV.sinkMe || !OC.sail) { nvSplash(b.x, b.y, true); retu
   nvSplash(b.x, b.y, true); }
 
 /* ---------- THE HUNTERS ---------- */
-function nvSpawn(kind) { const m = WL.me, T = OC.sail ? OC.boat : m; if (!T || m.loc !== SEA) return; kind = NAV.kinds[kind] ? kind : 'sloop'; NV.kind = kind; NV.encT = 0; NV.sunk = 0; NV.fled = false; NV.hp = nrMax(); NV.dmN = 0; NV.spots.length = 0;
+function nvSpawn(kind, r) { const m = WL.me, T = OC.sail ? OC.boat : m; if (!T || m.loc !== SEA) return; kind = NAV.kinds[kind] ? kind : 'sloop'; NV.kind = kind; NV.huntT = performance.now(); NV.pay = r && r.pay != null ? r.pay | 0 : NAV.kinds[kind].coins; NV.paid = false; NV.prize = null; NV.encT = 0; NV.sunk = 0; NV.fled = false; NV.hp = nrMax(); NV.dmN = 0; NV.spots.length = 0;
   const K = kind === 'brig' ? NK.brig : NK.sloop, V = VES[K.k]; let x, y;
   const FE = SEA_EDGE + 130, ed = [[T.x - SEA_EDGE, FE, T.y], [SEA_W - SEA_EDGE - T.x, SEA_W - FE, T.y], [T.y - SEA_EDGE, T.x, FE], [SEA_H - SEA_EDGE - T.y, T.x, SEA_H - FE]].sort((a, b) => a[0] - b[0])[0];   // (2 Dec: the deeper fog: they come out of its thick part)
   if (ed[0] < 600) { x = ed[1] + (ed[1] === T.x ? nvRnd(-120, 120) : 0); y = ed[2] + (ed[2] === T.y ? nvRnd(-120, 120) : 0); }   // the map's edge is near: out of its fog
@@ -361,10 +362,11 @@ function nvSteer(H, tx, ty, vmax, dt, faceA) { if (seaUnstick(H, VES[H.k], dt)) 
         H.det = {x: H.x + Math.cos(ang) * 220, y: H.y + Math.sin(ang) * 220, t: performance.now() + 3000}; } } } } }   // (held fast: eased off)
 function nvFoesTick(m, dt, t) { const T = OC.sail ? OC.boat : m;
   for (let i = NV.foes.length - 1; i >= 0; i--) { const H = NV.foes[i]; nvFoeTick(H, T, m, dt, t); if (H.gone) NV.foes.splice(i, 1); }
-  if (!NV.foes.length && NV.kind) { const won = NV.sunk > 0 && !NV.fled; NV.kind = null; nrSend(); NV.fled = false; if (won) nvPaid(); NV.next = performance.now() + nvRnd(NF.spawn[0], NF.spawn[1]) * 1000; } }
+  if (!NV.foes.length && NV.kind) { const won = NV.sunk > 0; if (won && !NV.paid) nvPaid(); NV.kind = null; nrSend(); NV.fled = false; NV.next = performance.now() + nvRnd(NF.spawn[0], NF.spawn[1]) * 1000; } }
 function nvFoeTick(H, T, m, dt, t) { const K = NK[H.kind], V = VES[H.k]; H.age += dt; H.flash = Math.max(0, H.flash - dt); const k = H.hp / H.hp0;
   if (H.sink) { const S = H.sink; S.t += dt; H.v *= 1 - dt * .8; H.x += Math.cos(H.a) * H.v * dt; H.y += Math.sin(H.a) * H.v * dt; S.st = (S.st || 0) - dt;   // SINKING: she heels over, smokes, settles; rings, then a last burst
     if (S.st <= 0) { S.st = .16; const p = nvOn(H, nvRnd(-V.hw, V.hw), nvRnd(-V.stern, V.bow), 0); seaStamp('ring', p[0], p[1], 0, 0, .6); if (S.t < 3.2) { const q = nvOn(H, nvRnd(-8, 8), nvRnd(-20, 20), 18 - S.t * 5); nvSmoke(q[0], q[1], Math.max(2, q[2]), 0, -.3, 1, true); nvFire(q[0], q[1], Math.max(2, q[2])); } }
+    if (S.t > 1.7 && !S.loot) { S.loot = 1; if (nv3()) DECK3.sea.drop(H, NV.foes.every(F => F.sink)); if (NV.foes.every(F => F.sink) && !NV.fled && !NV.paid) nvPaid(); }   // WHAT HE CARRIED comes up where he goes down (w3ship.js: coins and a crate)
     if (S.t > 2.6 && !S.burst) { S.burst = 1; nvSplash(H.x, H.y, true); for (let n = 0; n < 4; n++) { const p = nvOn(H, nvRnd(-V.hw, V.hw), nvRnd(-V.stern * .6, V.bow * .6), 0); nvPart('col', p[0], p[1], 0, 0, 0, .7, 26); } }
     if (S.t > (SEA3D ? 5.6 : 4.6)) H.gone = true; return; }
   if (H.fog > 0) H.fog -= dt;
@@ -392,8 +394,7 @@ function nvFoeTick(H, T, m, dt, t) { const K = NK[H.kind], V = VES[H.k]; H.age +
   // HIS GUNS: when you are off his side and in reach. A heavy volley is warned of: smoke along his side and a drum first
   if (H.wind > 0) { H.wind -= dt; if (Math.random() < dt * 14) { const g = NV.J[H.kind].guns, G = g[Math.floor(Math.random() * g.length)], sd = nvSide(H, T.x, T.y), p = nvOn(H, sd * G.x, G.y, G.z); nvSmoke(p[0], p[1], p[2], 0, -.2, 1); nvPart('glow', p[0], p[1], p[2], 0, 0, .25); }
     if (H.wind <= 0) nvVolley(H, T, 'heavy'); return; }
-  const held = H.hp <= 1 && NV.encT < (NAV.kinds[NV.kind] || NAV.kinds.sloop).min + .5;   // (23 Dec 2026) beaten, and only afloat because the shortest fight is not over yet (nvHitHim): few hands left at his guns, or a won fight was lost to a ship that could not sink
-  H.fire -= dt * (held ? .33 : 1); const abeam = Math.abs(Math.cos(Math.atan2(T.y - H.y, T.x - H.x) - H.a)) < .5;
+  H.fire -= dt; const abeam = Math.abs(Math.cos(Math.atan2(T.y - H.y, T.x - H.x) - H.a)) < .5;
   if (H.fire <= 0 && d < (duel ? NF.hisRange : 175) && (abeam || !duel) && OC.sail && !NV.sinkMe && H.mode !== 'limp' && !nvInFog(H)) { const r = Math.random();
     if (duel && r < .22) { H.wind = 1.15; H.fire = K.gap * 1.4 + Math.random() * 1.2; sfx('nv_drum'); }
     else if (duel && r < .42 && NV.slow <= 0) { nvVolley(H, T, 'chain'); H.fire = K.gap + Math.random() * 1.2; }
@@ -411,9 +412,11 @@ function nvVolley(H, T, type) { const K = NK[H.kind], sd = nvSide(H, T.x, T.y), 
     const mk = {x, y, t: 0, T: NF.warn, kind: type}; NV.marks.push(mk); NV.balls.push({x: p[0], y: p[1], z0: p[2], vx: (x - p[0]) / NF.warn, vy: (y - p[1]) / NF.warn, t: 0, T: NF.warn, mine: false, mk, from: H, dmg: type === 'chain' ? 3 : K.dmg + (type === 'heavy' ? 2 : 0), chain: type === 'chain', heavy: type === 'heavy'});
     nvSmoke(p[0], p[1], p[2], 0, -.3, 3); nvPart('flash', p[0], p[1], p[2], 0, 0, .09); }
   sfx('nv_far'); if (type === 'heavy') setTimeout(() => sfx('nv_far'), 90); setTimeout(() => sfx(type === 'chain' ? 'nv_chain' : 'nv_whizz'), 250); }
-function nvPaid() { nvOp('navSink').then(r => { if (!r) return; nvTake(r); const m = WL.me; if (r.got | 0) { sfx('coin'); headSay(m, `${ic('coin', 2)} <b>+${r.got | 0}</b>`, {t: 2.4, cls: 'res'}); }   /* (4 Dec) 0 = the day's hunter limit (functions/naval.js NAV_DAY): nothing said */
+/* (24 Dec 2026) the server pays no sooner than NAV.kinds.min after he came: this waits for that, never he. In the 3D sea the prize floats: the coins and the crate say what they are worth as you take them in (w3ship.js, loot) */
+function nvPaid() { const K = NAV.kinds[NV.kind] || NAV.kinds.sloop, w = (NV.huntT || 0) + K.min * 1000 + 700 - performance.now(); NV.paid = true; NV.sankN = NV.sunk;   /* (one of a pair sunk, the other got away or you did: half) */ if (w > 0) setTimeout(nvPaid1, w); else nvPaid1(); }
+function nvPaid1() { nvOp('navSink', {n: NV.sankN}).then(r => { if (!r) return; nvTake(r); const m = WL.me; if (nv3() && DECK3.sea.prize(r)) return; if (r.got | 0) { sfx('coin'); headSay(m, `${ic('coin', 2)} <b>+${r.got | 0}</b>`, {t: 2.4, cls: 'res'}); }   /* (4 Dec) 0 = the day's hunter limit (functions/naval.js NAV_DAY): nothing said */
     if (r.crate && r.crate.full) setTimeout(() => { if (window.invFull) invFull(); }, 1700);   /* (4 Dec) the backpack had no room: the crate floated away */
-    else if (r.crate) setTimeout(() => { sfx('sea_chest'); headSay(WL.me, r.crate.wood ? `${window.matIcon ? matIcon('wood') : ''} <b>+${r.crate.wood}</b>` : `${nvImg(NV_PLATE, 2)} <b>+${r.crate.iron}</b>`, {t: 2.4, cls: 'res'}); }, 1700); }, e => { if (!/Not yet/.test(e.message)) wlSay(e.message, 'bad'); }); }
+    else if (r.crate) setTimeout(() => { sfx('sea_chest'); headSay(WL.me, r.crate.wood ? `${window.matIcon ? matIcon('wood') : ''} <b>+${r.crate.wood}</b>` : `${nvImg(NV_PLATE, 2)} <b>+${r.crate.iron}</b>`, {t: 2.4, cls: 'res'}); }, 1700); }, e => { if (nv3()) DECK3.sea.prize({}); if (!/Not yet/.test(e.message)) wlSay(e.message, 'bad'); }); }
 
 /* ---------- SUNK: your boat (one ball), or her (her hull gone) ---------- */
 function nvSinkMeStart(kind) { if (NV.sinkMe) return; if (kind === 'ship' && window.bossFx && bossFx.sting) bossFx.sting('lose'); const B = OC.boat; NV.sinkMe = {t: 0, kind, x: B.x, y: B.y}; B.v = 0; B.av = 0; OC.tgt = null; OC.auto = null; sfx('sea_splash'); NV.kick = 1; }
@@ -421,7 +424,7 @@ function nvSinkMeTick(m, dt) { const S = NV.sinkMe; if (!S) return; S.t += dt; c
   S.st = (S.st || 0) - dt; if (S.st <= 0 && S.t < 1.2) { S.st = .12; seaStamp('ring', S.x + nvRnd(-12, 12), S.y + nvRnd(-6, 6), 0, 0, .5); if (Math.random() < .5) nvPart('chip', S.x, S.y, 3, nvRnd(-30, 30), nvRnd(-10, 10), .6, 30); }
   if (nv3() && B) { B.s3 = {sunk: Math.min(26, Math.pow(S.t, 1.6) * 4), heel: Math.min(.35, S.t * .12)}; if (Math.random() < dt * 14) { const p = nvOn(B, nvRnd(-18, 18), nvRnd(-44, 44), 0); DECK3.sea.splash(p[0], p[1], 4); } }   // (she fills, leans over and settles)
   if (S.t > (SEA3D ? 1.9 : 1.2) && !S.fade) { S.fade = true; const xf = $('#xfade'); xf.classList.add('on'); setTimeout(() => { nvWake(m, S); setTimeout(() => xf.classList.remove('on'), 80); }, 280); } }
-function nvWake(m, S) { NV.sinkMe = null; if (OC.boat) OC.boat.s3 = null; if (nv3()) DECK3.sea.clear(); nrSend(); NV.deck = null; nvClear(); NV.kind = null; if (m.loc !== SEA) return;
+function nvWake(m, S) { NV.sinkMe = null; if (NV.kind && NV.sunk > 0 && !NV.paid) nvPaid(); if (OC.boat) OC.boat.s3 = null; if (nv3()) DECK3.sea.clear(); nrSend(); NV.deck = null; nvClear(); NV.kind = null; if (m.loc !== SEA) return;
   OC.sail = false; OC.hop = OC.dock = null; OC.tgt = null; OC.auto = null; seaMoorBoat(0, OC.mine); if (S.kind === 'ship' && PQ.ship) seaMoorBoat(PQ.moor.cove, PQ.ship); OC.boat = OC.mine;   // your boat back at the ship's gangway; her back at her berth
   m.x = SEH.spawn[0]; m.y = SEH.spawn[1]; m.dir = 'front'; m.path = []; m.todo = null; m.walk = false; OC.camOk = false; OC.daze = 2.4; OC.lp = null; NV.next = performance.now() + nvRnd(NF.spawn[0], NF.spawn[1]) * 1000; netMove(); }
 
@@ -525,7 +528,7 @@ function nvButtons(m) { const modal = !!NV_MODAL[0], ok = !modal && !OC.cut && !
   if (fire) { const rl = NV.reload > 0, v = rl ? (1 - NV.reload / NF.reload).toFixed(2) : '1'; if (f.dataset.rlb !== String(rl)) { f.dataset.rlb = String(rl); if (!rl) { f.classList.add('go'); setTimeout(() => f.classList.remove('go'), 140); } } if (f.classList.contains('rl') !== rl) f.classList.toggle('rl', rl); if (f.dataset.rl !== v) { f.dataset.rl = v; f.style.setProperty('--rl', v); } }
   let ref = false; if (ok && nvS() === 7 && PQ.ship && !OC.sail && !(typeof FISH !== 'undefined' && FISH.on)) { const q = OC.moors[PQ.ship.at]; ref = !!q && Math.hypot(m.x - q.foot[0], m.y - q.foot[1]) < 26; } const rb = $('#navRefit'); rndShow(rb, ref); if (ref) { const j = $('#joy'); if (j && j.style.bottom) { const v = (parseFloat(j.style.bottom) + 23 + 92) + 'px'; if (rb.style.bottom !== v) rb.style.bottom = v; } } }   // (portrait: rndShow puts it at the stick's height; it goes one button higher. Landscape: the CSS below)
 // (23 Dec 2026) the last of them was already going down as you left the sea (another page, the ride home): won all the same
-function nvLeft() { if (!NV.kind || !(NV.sunk > 0) || NV.fled || NV.foes.some(H => !H.sink)) return; NV.kind = null; nrSend(); nvClear(); nvPaid(); }
+function nvLeft() { if (window.DECK3 && DECK3.sea && DECK3.sea.left) DECK3.sea.left(); if (!NV.kind || !(NV.sunk > 0)) return; const paid = NV.paid; if (!paid) nvPaid(); NV.kind = null; nrSend(); nvClear(); }
 setInterval(() => { const L = WL.me && WL.me.loc; if (scene !== scenes.town || L !== SEA) nvLeft(); if (scene !== scenes.town || L !== SEA) for (const id of ['#navFire', '#navRefit', '#navWheel', '#navFix']) { const b = $(id); if (b && b.classList.contains('on')) b.classList.remove('on'); }
   if (scene !== scenes.town || (L !== SEA && !(typeof AMETHYST !== 'undefined' && L === AMETHYST))) { const b = $('#navLoot'); if (b && b.classList.contains('on')) b.classList.remove('on'); } }, 400);
 

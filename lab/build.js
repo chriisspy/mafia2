@@ -26,7 +26,7 @@
   for (const k in ITEM_SZ) itemArt(k);
   window.itemIcon = (k, sc) => { const s = ITEM_SZ[k]; sc = sc || 2; return `<img src="${itemSrc(k)}" alt="" style="width:${s[0] * sc}px;height:${s[1] * sc}px;image-rendering:pixelated;vertical-align:${-Math.round(s[1] * sc / 4)}px">`; };
   const img = (k, sc) => { if (ITEM_SZ[k]) return itemIcon(k, sc); const c = ICON[k]; return `<img src="${c.toDataURL()}" alt="" style="width:${c.width * (sc || 2)}px;height:${c.height * (sc || 2)}px;image-rendering:pixelated;vertical-align:-3px">`; };
-  window.matIcon = img; window.matHave = () => ({stone: M.stone, wood: M.wood});
+  window.matIcon = img; window.matHave = () => ({stone: M.stone, wood: M.wood, axe: M.axe});
 
   // the wallet says what you carry and which of your trees are down
   { const wa = walletApply; walletApply = function (w) { wa(w); if (M.lab) return; const k = (w && w.kit) || {}; M.stone = k.stone | 0; M.wood = k.wood | 0; M.axe = !!k.axe;

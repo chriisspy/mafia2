@@ -40,7 +40,14 @@ function born(k,j,T,row,wid,guns,like){VMOD.push({w:j.w,h:j.h,d:j.d,T,hw:Math.ma
     guns:guns.map(g=>[g[0]-j.w/2,g[1],g[2]-j.d/2,g[3]]),lamp:j.lamps[0]?[j.lamps[0][0]-j.w/2,j.lamps[0][1],j.lamps[0][2]-j.d/2,110,j.hue||0]:null});}
 async function load(){SHEET_=await fetch('island/ships.json?v='+VER_).then(r=>r.json());
   for(const k of FIRST_){const j=SHEET_[k],c=await cubes(k,j);born(k,j,c.T,c.row,c.wid,j.guns);}
-  kinds=KIND_;if(window.FLEET)FLEET.ready=true;}
+  loot_();kinds=KIND_;if(window.FLEET)FLEET.ready=true;}
+/* WHAT A BEATEN SHIP LEAVES FLOATING (24 Dec 2026, Chris: "make them drop coins, make them drop loot"): a coin on its edge that turns, a crate with iron corners. They ride the waves like any boat (w3ship.js, loot) */
+function loot_(){const row=[null,[122,61,18,0],[184,116,30,0],[224,160,44,0],[255,201,61,0],[255,219,107,7],[255,242,168,7],[62,39,49,0],[115,62,57,0],[150,98,58,0],[184,111,80,0],[214,150,98,0],[90,105,136,0],[139,155,180,0],[192,203,220,0]];VPAL.push(row);const pal=VPAL.length-1,
+  S_=(k,m,o)=>{KIND_[k]={k,m,pal,rim:[],hs:[],guns:[],lamp:null,hp:1,v:1,acc:1,coast:1,turn:1,seat:[0,4,0],pose:'',cy:8,ro:1.6,stiff:9,w:4,bow:5,stern:5,...o};};
+  S_('lcoin',volOf(13,13,3,6,1,put=>{for(let y=0;y<13;y++)for(let x=0;x<13;x++){const r=Math.hypot(x-6,y-6);if(r>6.4)continue;for(let z=0;z<3;z++)put(x,y,z,z===1?(r>5.3?2:3):r>5.3?(y>x?5:3):r>4.3?2:Math.abs(x-6)<=1&&Math.abs(y-6)<=3||Math.abs(y-6)>1&&Math.abs(y-6)<=3&&Math.abs(x-6)<=2?6:4);}}),{low:3,L:4,R:4});
+  S_('lcrate',volOf(16,14,16,8,8,put=>{for(let y=0;y<14;y++)for(let z=0;z<16;z++)for(let x=0;x<16;x++){const ex=x===0||x===15,ey=y===0||y===13,ez=z===0||z===15;if(!(ex||ey||ez))continue;
+    const a=ez?x:z,b=ey?z:y,n=ey?15:13,A=ey?x:a,edge=(x<2||x>13)+(y<2||y>11)+(z<2||z>13)>=2,corner=(x<3||x>12)&&(y<3||y>10)&&(z<3||z>12);
+    put(x,y,z,corner?((x+y+z)%5===0?14:y>6?13:12):edge?(y>11?11:y<2?8:10):!ey&&Math.abs(A-2-(b-2)*11/9)<1.2?11:(b%4===0)?7:((A*3+b*7)%11===0?8:b%4===3?10:9));}}),{low:6,L:7,R:7,w:8,bow:8,stern:8});}
 function reck_(k){const j=SHEET_.reck,q=RECK_.exec(k)||['','i','4','rhs',''],T=RAW_.T.slice(),lay=p=>{const L=RAW_.parts[p];if(L)for(let i=0;i<L.length;i+=3)T.fill(L[i+2],L[i],L[i]+L[i+1]);};
   if(q[1]!=='i')lay(q[1]);for(let i=1;i<=+q[2];i++)lay(i);if(q[3].includes('x'))lay('x');for(const f of q[3])if(f!=='x'&&!(f==='s'&&q[3].includes('x')))lay(f);
   born(k,j,T,q[4]?dye_(RAW_.row):RAW_.row,RAW_.wid,j.guns.slice(0,+q[2]),'blight');}

@@ -62,9 +62,11 @@ window.SEA3F = typeof SEA3D === 'undefined' || !SEA3D || !window.W3D ? null : ((
 
   /* ---------- where the camera looks, when that is not simply at you ---------- */
   function focus(m, C, fz) { let c = null; S3.zoom = 0; const D = OC.dock;
-    if (C) { const S = OC.cutS || OC.ship, a = ease(ramp(C.t, 0, 2.6)), b = ease(ramp(C.t, CUT_T - 3, CUT_T - .8)), x = S.x + S.w / 2; if (b < 1) c = [lerp(x, m.x, b), lerp(lerp(S.y - 190, S.y + S.h * .42, a), m.y, b), 18]; S3.zoom = b < .35 ? -1 : 0; }
+    if (C) { const S = OC.cutS || OC.ship, a = ease(ramp(C.t, 0, 2.6)), b = ease(ramp(C.t, CUT_T - 3, CUT_T - .8)), x = S.x + S.w / 2; if (b < 1) c = [lerp(x, m.x, b), lerp(lerp(S.y - 190, S.y + S.h * .42, a), m.y, b), 18]; S3.zoom = b < .35 ? -1 : 1; }
     else if (D && D.film) { const k = Math.min(1, D.t / .8), B = OC.boat; c = [lerp(B.x, (B.x + D.q.foot[0]) / 2, k), lerp(B.y, (B.y + D.q.foot[1]) / 2, k), 16]; S3.zoom = ves(B).big ? 0 : 1; }
-    else if (sailing() && ves(OC.boat).big) S3.zoom = -1;
+    /* (24 Dec 2026, his call: "zoom it in a little for the big ship and the small boat, but for the pirate ship make it slightly zoomed out") */
+    else if (sailing()) S3.zoom = ves(OC.boat).big ? -1 : 1;
+    else { const S = OC.ship; if (S && m.x > S.x - 12 && m.x < S.x + S.w + 12 && m.y > S.y - 12 && m.y < S.y + S.h + 12) S3.zoom = 1; }
     if (!C && window.seaCam) try { const q = seaCam(m.x, m.y, m); if (q && (Math.abs(q[0] - m.x) > .5 || Math.abs(q[1] - m.y) > .5)) c = [q[0], q[1], q[2] == null ? 16 : q[2]]; } catch (e) {}
     const F = typeof FISH !== 'undefined' && FISH.on ? FISH : null; if (fz && F) { const B = F.ph === 'charge' && F.tg ? F.tg : F.ph === 'fly' && F.bob ? [F.bob.x1, F.bob.y1] : F.hook ? [F.hook.x, F.hook.y] : F.bob ? [F.bob.x, F.bob.y] : null; if (B) c = [m.x + (B[0] - m.x) * .5, m.y + (B[1] - m.y) * .5, 14]; }
     /* it glides there, and glides back to you */

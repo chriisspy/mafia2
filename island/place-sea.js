@@ -3,9 +3,11 @@
    Nothing pays or costs anything here, and the game itself does not use any of it. */
 (()=>{
 /* how high the water stands here, right now: the very same sum as wv() in view3d.js */
-const WX=[.0546,.0325,-.1053,.265],WZ=[.0410,.1033,.1333,-.0656],WO=[1.75,2.2,2.75,3.5],WA=[2.6,1.55,.75,.36],now=()=>(frame.t||0)*.001%4096;
+const WX=[.0497,.0171,-.0962,.241],WZ=[.0402,.0893,.1180,-.0911],WO=[1.68,2.0,2.62,3.4],WA=[2.45,1.55,.8,.36],now=()=>(frame.t||0)*.001%4096;
 const calm=(x,z)=>{x|=0;z|=0;const d=x<0||z<0||x>=MX||z>=MZ?125:Math.min(254,DF[z*MX+x])*.5,k=clamp((Math.min(30,d)-3)/26,0,1);return k*k*(3-2*k);};
-const seaH=(x,z)=>{const t=now(),zr=z-(window.SEARUN||0);let h=0;for(let i=0;i<4;i++)h+=WA[i]*Math.sin(x*WX[i]+zr*WZ[i]-t*WO[i]);return calm(x,z)*(h+h*h*.07);};
+/* q: something that floats on the water and hardly moves (a dot of foam): how the rows bend there is worked out once and kept on it */
+const seaH=(x,z,q)=>{const t=now(),S=Math.sin,px=x+ORG[0],pz=z+ORG[1]-(window.SEARUN||0);let g=q&&q.G;if(!g||t-g[4]>1||t<g[4]){g=[24*S(pz*.0113+t*.06+1.9*S(px*.0047+.6)),20*S(px*.0091-t*.05+1.7*S(pz*.0061+2.1)),.72+.42*S(px*.0153-pz*.0067-t*.11+1.6*S(pz*.0103+t*.07)),.8+.45*S(px*.0079+pz*.0171+t*.09+1.4*S(px*.0127)),t];if(q)q.G=g;}
+  const X=px+g[0],Z=pz+g[1],h=WA[0]*g[2]*S(X*WX[0]+Z*WZ[0]-t*WO[0])+WA[1]*g[3]*S(X*WX[1]+Z*WZ[1]-t*WO[1])+WA[2]*S(X*WX[2]+Z*WZ[2]-t*WO[2])+WA[3]*S(X*WX[3]+Z*WZ[3]-t*WO[3]);return calm(x,z)*(h+h*h*.07);};
 
 /* what the maker of an island says about it: start = where you stand first, boat = where the boat lies, box = what nobody climbs */
 HERE_.build=()=>{const J=TWN.J,s=J.start||[402,640];if(J.boat&&B)[B.x,B.z]=J.boat;if(J.box)FLO.box.push(...J.box);me.x=s[0];me.z=s[1];me.y=groundAt(s[0],s[1],24);me.hx=0;me.hz=1;reshapeAll();cabinsInit();setTimeout(landBox);};
@@ -21,7 +23,7 @@ for(const[k,n,x,y,w,h]of[['','Coconut Cay',3502,965,446,390],['rock','Gull Rock'
   const cx=(x+w/2)*FAR_+PAD_,cy=(y+h/2)*FAR_+PAD_,ox=k?(800-w)>>1:180,oz=k?(1248-h)>>1:420;ISL['sea'+k]={k:'sea'+k,n,w,h,ox,oz,org:[Math.round(cx-w/2)-ox,Math.round(cy-h/2)-oz],at:[cx,cy]};}
 let NOW=ISL[FAR],SIDE=null,busy=0;const ORG=NOW.org.slice(),GOT=new Map(),HAVE=new Map(),HOSTED=!!window.HOSTQ;
 /* (in the real game the fog begins where the game's own hands turn you back: sea.js, SEA_NUDGE) */
-const FOG_=HOSTED?280:0,edges=()=>{window.SEAF=[FOG_-ORG[0],FOG_-ORG[1],MAPW-FOG_-ORG[0],MAPH-FOG_-ORG[1]];};edges();
+const FOG_=HOSTED?280:0,edges=()=>{window.SEAORG=[ORG[0],ORG[1]];window.SEAF=[FOG_-ORG[0],FOG_-ORG[1],MAPW-FOG_-ORG[0],MAPH-FOG_-ORG[1]];};edges();
 /* where its land is, for the kept picture */
 function landBox(){let a=1e9,b=1e9,c=-1,d=-1;for(let z=0;z<MZ;z+=2)for(let x=0;x<MX;x+=2)if(!DF[z*MX+x]){if(x<a)a=x;if(x>c)c=x;if(z<b)b=z;if(z>d)d=z;}window.LANDB=c<0?[380,600,420,640]:[a,b,c+2,d+2];let y=GY-1;for(;y>0;y--){let any=false;for(let i=y*GX*GZ;i<(y+1)*GX*GZ;i++)if(W[i]){any=true;break;}if(any)break;}window.LANDH=(y+1)*16;}
 /* fetch one. Asked for a good while before you see it. Its pictures are opened by the browser on the side (createImageBitmap), so nothing stops for it */
@@ -33,30 +35,32 @@ function drop(k){const d=HAVE.get(k);if(d)for(const b of[d[1],d[2]])if(b.close)b
 /* ---------- AN ISLAND COMES IN WHILE YOU SAIL (Chris, 23 Dec 2026: "simple versions of the islands as the render ... would this help fps and lag?") ----------
    Nothing ever waits for it: it is made ready a little at a time, a few thousandths of a second in every picture, while the one before is still there and whole. Then they change places in one go.
    The one before stays on the screen as a picture (view3d.js, side) for as long as you can still see it. Two sets of shapes and of sheets are used by turns, so an hour of sailing takes no more room than two islands */
-const POOLS=[null,[]];let turn_=0,JOB=null,RAW=null,ROWC=null;const NW=new Uint16Array(W.length),ND=new Uint8Array(MX*MZ),NL=new Uint8Array(MX*MZ);let NG=null;
+const POOLS=[null,[]];let turn_=0,JOB=null,RAW=null,ROWC=null,SHF=null;const NW=new Uint16Array(W.length),ND=new Uint8Array(MX*MZ),NL=new Uint8Array(MX*MZ);let NG=null;
 /* rows y to y+h of a picture */
 function rowsAt(im,y,h){if(!ROWC)ROWC=document.createElement('canvas').getContext('2d',{willReadFrequently:true});const c=ROWC.canvas;if(c.width!==im.width||c.height<h){c.width=im.width;c.height=Math.max(h,64);}ROWC.clearRect(0,0,im.width,h);ROWC.drawImage(im,0,y,im.width,h,0,0,im.width,h);return ROWC.getImageData(0,0,im.width,h).data;}
 function*bring(k,[J,A,G]){
   /* its shapes and where they go */
-  const n3=A.width*A.height*3;if(!RAW||RAW.length<n3)RAW=new Uint8Array(n3);const b=RAW;let o=0;for(let y=0;y<A.height;y+=32){const h=Math.min(32,A.height-y),d=rowsAt(A,y,h),e=A.width*h*4;for(let i=0;i<e;i+=4){b[o++]=d[i];b[o++]=d[i+1];b[o++]=d[i+2];}yield;}
+  const n3=A.width*A.height*3;if(!RAW||RAW.length<n3)RAW=new Uint8Array(n3);const b=RAW;let o=0;for(let y=0;y<A.height;y+=16){const h=Math.min(16,A.height-y),d=rowsAt(A,y,h),e=A.width*h*4;for(let i=0;i<e;i+=4){b[o++]=d[i];b[o++]=d[i+1];b[o++]=d[i+2];}yield;}
   const cells=GX*GY*GZ+GX*PZ,q0=J.n*4096,bank=q0+cells*2,pal=[];{const c0=bank+J.n;for(const kk of[1,0,2])for(let i=0;i<256;i++){const q=c0+(kk*256+i)*4;pal.push([b[q],b[q+1],b[q+2],b[q+3]]);}while(pal.length<1024)pal.push([0,0,0,0]);}
   if(!POOLS[0]){POOLS[0]=[];for(let i=1;i<M.length;i++)if(M[i].tw)POOLS[0].push(i);}const P=POOLS[turn_^1];
-  for(let i=0;i<J.n;i++){let id=P[i];if(id===undefined){id=model(null,{mat:'wood'});P.push(id);M[id].tw=2;}const m=M[id];if(!m.c||m.c.length!==4096){m.c=new Uint8Array(4096);m.n=new Uint8Array(4096);}const c=m.c,n=m.n,q=BOXN[b[bank+i]];c.set(b.subarray(i*4096,i*4096+4096));for(let v=0;v<4096;v++)n[v]=c[v]?q:0;V3.pre(id);if(i%16===15)yield;}
+  for(let i=0;i<J.n;i++){let id=P[i];if(id===undefined){id=model(null,{mat:'wood'});P.push(id);M[id].tw=2;}const m=M[id];if(!m.c||m.c.length!==4096){m.c=new Uint8Array(4096);m.n=new Uint8Array(4096);}const c=m.c,n=m.n,q=BOXN[b[bank+i]];c.set(b.subarray(i*4096,i*4096+4096));for(let v=0;v<4096;v++)n[v]=c[v]?q:0;V3.pre(id);if(i%6===5)yield;}
   NW.fill(0);let top=0;for(let i=0;i<NW.length;i++){const v=b[q0+i*2]|b[q0+i*2+1]<<8;if(v){NW[i]=P[v-1];top=i;}}yield;
   /* where its land is, and how far every spot of water is from it (and of land from the water) */
-  ND.fill(250);NL.fill(0);let a0=1e9,b0=1e9,a1=-1,b1=-1;for(let z=0;z<GZ;z++){for(let x=0;x<GX;x++){const id=NW[ci(x,0,z)];if(!id)continue;const c=M[id].c;for(let w=0;w<16;w++)for(let u=0;u<16;u++)if(c[(SEA&15)<<8|w<<4|u]){const X=x*16+u,Z=z*16+w,i=Z*MX+X;ND[i]=0;NL[i]=250;if(X<a0)a0=X;if(X>a1)a1=X;if(Z<b0)b0=Z;if(Z>b1)b1=Z;}}if(z%6===5)yield;}
+  ND.fill(250);NL.fill(0);let a0=1e9,b0=1e9,a1=-1,b1=-1;for(let z=0;z<GZ;z++){for(let x=0;x<GX;x++){const id=NW[ci(x,0,z)];if(!id)continue;const c=M[id].c;for(let w=0;w<16;w++)for(let u=0;u<16;u++)if(c[(SEA&15)<<8|w<<4|u]){const X=x*16+u,Z=z*16+w,i=Z*MX+X;ND[i]=0;NL[i]=250;if(X<a0)a0=X;if(X>a1)a1=X;if(Z<b0)b0=Z;if(Z>b1)b1=Z;}}if(z%3===2)yield;}
   const empty=a1<0;if(!empty){const X0=Math.max(1,a0-127),X1=Math.min(MX-1,a1+128),Z0=Math.max(1,b0-127),Z1=Math.min(MZ-1,b1+128);
-    for(let z=Z0;z<Z1;z++){for(let i=z*MX+X0,e=z*MX+X1;i<e;i++){if(ND[i])ND[i]=Math.min(ND[i],ND[i-1]+2,ND[i-MX]+2,ND[i-MX-1]+3,ND[i-MX+1]+3);else NL[i]=Math.min(NL[i],NL[i-1]+2,NL[i-MX]+2,NL[i-MX-1]+3,NL[i-MX+1]+3);}if(z%24===0)yield;}
-    for(let z=Z1-1;z>=Z0;z--){for(let e=z*MX+X0,i=z*MX+X1-1;i>=e;i--){if(ND[i])ND[i]=Math.min(ND[i],ND[i+1]+2,ND[i+MX]+2,ND[i+MX+1]+3,ND[i+MX-1]+3);else NL[i]=Math.min(NL[i],NL[i+1]+2,NL[i+MX]+2,NL[i+MX+1]+3,NL[i+MX-1]+3);}if(z%24===0)yield;}}
+    for(let z=Z0;z<Z1;z++){for(let i=z*MX+X0,e=z*MX+X1;i<e;i++){if(ND[i])ND[i]=Math.min(ND[i],ND[i-1]+2,ND[i-MX]+2,ND[i-MX-1]+3,ND[i-MX+1]+3);else NL[i]=Math.min(NL[i],NL[i-1]+2,NL[i-MX]+2,NL[i-MX-1]+3,NL[i-MX+1]+3);}if(z%10===0)yield;}
+    for(let z=Z1-1;z>=Z0;z--){for(let e=z*MX+X0,i=z*MX+X1-1;i>=e;i--){if(ND[i])ND[i]=Math.min(ND[i],ND[i+1]+2,ND[i+MX]+2,ND[i+MX+1]+3,ND[i+MX-1]+3);else NL[i]=Math.min(NL[i],NL[i+1]+2,NL[i+MX]+2,NL[i+MX+1]+3,NL[i+MX-1]+3);}if(z%10===0)yield;}}
   /* the ground's own colours, and the shores, onto the spare sheets */
   if(!NG)NG=new Uint8ClampedArray(TMAP.length);
-  for(let z=0;z<MZ;z+=32){const h=Math.min(32,MZ-z),d=rowsAt(G,z,h).subarray(0,MX*h*4);NG.set(d,z*MX*4);V3.strip(z,h,new Uint8Array(NG.buffer,z*MX*4,MX*h*4));const f=new Uint8Array(MX*h*2);for(let i=0,j=z*MX;i<f.length;i+=2,j++){f[i]=ND[j];f[i+1]=NL[j];}V3.shoal(z,h,f);yield;}
+  for(let z=0;z<MZ;z+=16){const h=Math.min(16,MZ-z),d=rowsAt(G,z,h).subarray(0,MX*h*4);NG.set(d,z*MX*4);V3.strip(z,h,new Uint8Array(NG.buffer,z*MX*4,MX*h*4));if(!SHF)SHF=new Uint8Array(MX*16*2);const f=SHF.length===MX*h*2?SHF:new Uint8Array(MX*h*2);for(let i=0,j=z*MX;i<f.length;i+=2,j++){f[i]=ND[j];f[i+1]=NL[j];}V3.shoal(z,h,f);yield;}
   /* the picture of the last one has to be whole before it can stay behind */
   for(let i=0;i<240&&!V3.done&&V3.onScr(4)&&!busy;i++)yield'wait';
   /* and now they change places */
   const O=ISL[k],dx=ORG[0]-O.org[0],dz=ORG[1]-O.org[1],p0=proj(0,16,0),p1=proj(dx,16,dz),g0=TMAP;W.set(NW);OBJ.fill(0);COV.clear();DF.set(ND);LD.set(NL);TMAP=NG;NG=g0;PAL2=pal.concat(PAL2.slice(1024));TWN={J,ids:null,bl:null,bank:null,Q:TWN.Q};turn_^=1;
-  FLO.m.clear();FLO.box.length=0;if(J.box)FLO.box.push(...J.box);if(typeof WATER!=='undefined')WATER.old=true;window.LANDB=empty?[380,600,420,640]:[a0&~1,b0&~1,(a1&~1)+2,(b1&~1)+2];window.LANDH=((top/(GX*GZ)|0)+1)*16;
-  const was=NOW;NOW=O;ORG[0]=O.org[0];ORG[1]=O.org[1];edges();shift(dx,dz);findLights();V3.flip(!busy,p1[0]-p0[0],p1[1]-p0[1],dx,dz);SIDE=was;drop(k);}
+  FLO.m.clear();FLO.box.length=0;if(J.box)FLO.box.push(...J.box);if(typeof WATER!=='undefined'){WATER.old=true;WATER.wait=1;}window.LANDB=empty?[380,600,420,640]:[a0&~1,b0&~1,(a1&~1)+2,(b1&~1)+2];window.LANDH=((top/(GX*GZ)|0)+1)*16;
+  const was=NOW;NOW=O;ORG[0]=O.org[0];ORG[1]=O.org[1];edges();shift(dx,dz);findLights();V3.flip(!busy,p1[0]-p0[0],p1[1]-p0[1],dx,dz);SIDE=was;drop(k);
+  /* which of its ponds you can wade in: a few rows at a time, there is no hurry (fish.js) */
+  if(typeof WATER!=='undefined'){yield;yield*fsSteps();WATER.wait=0;}}
 const good=o=>o===NOW||o===SIDE&&V3.sideGood();
 /* ms = how long it may take of this picture */
 function work(ms){const t=performance.now();while(JOB){const q=JOB.g.next();if(q.done){JOB=null;return;}if(q.value==='wait'||performance.now()-t>ms)return;}}
@@ -137,18 +141,18 @@ function crew(){const b=aboard();if(!b){window.BLAMP3=null;for(const v of VEH)if
 /* ---------- white water: a trail that spreads, and spray off the nose ---------- */
 const TR=[];let RUNV=0;
 const spray=(x,z,n,b)=>{const kx=b?b.kx||0:0,kz=b?b.kz||0:0;for(let k=0;k<n;k++){const a=Math.random()*6.283,r=8+Math.random()*24;parts.push({x,y:SEA+seaH(x,z)+2,z,vx:Math.cos(a)*r+kx*.35,vy:26+Math.random()*34,vz:Math.sin(a)*r+kz*.35,g:170,l:.4+Math.random()*.25,f:.12,c:Math.random()<.5?[178,220,240]:[240,250,255],s:Math.random()<.3?2:1,bias:8});}};
-function wake(b,dt){const S=b.S,sp=Math.hypot(b.kx||0,b.kz||0);if(sp<=14)return;const cs=Math.cos(b.a),sn=Math.sin(b.a),big=S.motor?1:1.5;b.left=(b.left||0)+sp*dt;const st=S.motor?3.2:2.6;let n=0;while(b.left>st&&n++<6){b.left-=st;const k=Math.min(1,sp/(S.motor?S.v:95));
+function wake(b,dt){const S0=b.S,sp=Math.hypot(b.kx||0,b.kz||0);if(sp<=14)return;const S=b.sp<-6?{...S0,bow:12-S0.stern,stern:-S0.bow,back:1}:S0;/* (backing: the white water is at her other end) */const cs=Math.cos(b.a),sn=Math.sin(b.a),big=S.motor?1:1.5;b.left=(b.left||0)+sp*dt;const st=S.motor?3.2:2.6;let n=0;while(b.left>st&&n++<6){b.left-=st;const k=Math.min(1,sp/(S.motor?S.v:95));
       /* the churn behind her */
       for(let i=0;i<4;i++){const p=wldOf(b,(Math.random()-.5)*(S.w*.7+k*8),-S.stern-Math.random()*4);TR.push({x:p[0],z:p[1],vx:(Math.random()-.5)*11,vz:(Math.random()-.5)*11,t:0,l:(.7+k*1.3)*big*(.5+Math.random()*.8),s:Math.random()<.4?2:1});}
       /* the two long lines that run out from the nose */
       for(const s of[-1,1])for(let i=0;i<2;i++){const p=wldOf(b,s*(S.w+Math.random()*2.5),S.bow-12-Math.random()*5),c=cs*s,q=-sn*s,v=(17+k*20)*(i?.86:1);TR.push({x:p[0],z:p[1],vx:c*v+b.kx*.1,vz:q*v+b.kz*.1,t:0,l:(1+k*1.3)*(.65+Math.random()*.5),s:i?1:2});}}
-    if(sp>(S.motor?85:52)&&(b.sprT=(b.sprT||0)-dt)<0){b.sprT=S.motor?.05:.07;for(const s of[-1,1]){const p=wldOf(b,s*S.w*.7,S.bow);parts.push({x:p[0],y:SEA+seaH(p[0],p[1])+3,z:p[1],vx:cs*s*(18+Math.random()*16)+b.kx*.5,vy:20+Math.random()*26*Math.min(1,sp/S.v),vz:-sn*s*(18+Math.random()*16)+b.kz*.5,g:170,l:.34+Math.random()*.2,f:.1,c:Math.random()<.5?[190,226,242]:[242,251,255],s:Math.random()<.35?2:1,bias:8});}}
+    if(!S.back&&sp>(S.motor?85:52)&&(b.sprT=(b.sprT||0)-dt)<0){b.sprT=S.motor?.05:.07;for(const s of[-1,1]){const p=wldOf(b,s*S.w*.7,S.bow);parts.push({x:p[0],y:SEA+seaH(p[0],p[1])+3,z:p[1],vx:cs*s*(18+Math.random()*16)+b.kx*.5,vy:20+Math.random()*26*Math.min(1,sp/S.v),vz:-sn*s*(18+Math.random()*16)+b.kz*.5,g:170,l:.34+Math.random()*.2,f:.1,c:Math.random()<.5?[190,226,242]:[242,251,255],s:Math.random()<.35?2:1,bias:8});}}
     /* a slap when she comes down off a wave */
     if((b===DRV||b.on)&&sp>(S.motor?90:55)&&(wash-=dt)<0){wash=(S.motor?1.1:2.2)+Math.random()*.9;snd('splash',{vol:.13,rate:S.motor?.8:.6,x:b.x,z:b.z});spray(...wldOf(b,0,S.bow+2),5,b);}}
 function foam(dt){
   for(let i=TR.length-1;i>=0;i--){const q=TR[i];if((q.t+=dt)>q.l){TR[i]=TR[TR.length-1];TR.pop();continue;}const d=Math.exp(-dt*.7);q.vx*=d;q.vz*=d;q.x+=q.vx*dt;q.z+=q.vz*dt;if(RUNV)q.z+=RUNV*dt;}
   if(TR.length>1290)TR.splice(0,TR.length-1290);}
-window.WAKE3=function*(){for(const q of TR){const k=q.t/q.l;yield[q.x,SEA+seaH(q.x,q.z)+1,q.z,k>.6?1:q.s,k<.5?.9:.62,k>.72?1:0];}};
+window.WAKE3=function*(){for(const q of TR){const k=q.t/q.l;yield[q.x,SEA+seaH(q.x,q.z,q)+1,q.z,k>.6?1:q.s,k<.5?.9:.62,k>.72?1:0];}};
 
 /* ---------- a fish jumps, now and then ---------- */
 const FJ={t:3,f:null};
@@ -163,6 +167,8 @@ HERE_.step=dt=>{if(busy)return;if(HOSTED){if(dt){SEAH.step(dt);foam(dt);lookOut(
 if(HOSTED){const FL=new Map(),toW=(x,y)=>[x+PAD_-ORG[0],y+PAD_-ORG[1]],toG=(x,z)=>[x+ORG[0]-PAD_,z+ORG[1]-PAD_];let mineB=null,film=0;
   const kind=k=>k==='boat'?B&&{m:B.m,pal:B.pal,S:SMALL}:window.FLEET&&FLEET.ready&&FLEET.KIND_[k]&&FLEET.KIND_[k].m?{m:FLEET.KIND_[k].m,pal:FLEET.KIND_[k].pal,S:FLEET.KIND_[k]}:null;
   SHIFT.push((dx,dz)=>{for(const b of BODY)if(b!==me){b.x+=dx;b.z+=dz;}const l=HOST.look;if(l){l[0]+=dx;l[1]+=dz;}});
+  /* whose lantern shines on the water: your own boat's, or else that of the ship nearest to you */
+  const litB=()=>{if(mineB&&mineB.glow)return mineB;let b=null,d=520;for(const e of FL.values())if(e.glow){const q=Math.hypot(e.x-me.x,e.z-me.z);if(q<d){d=q;b=e;}}return b;};
   const drop_=o=>{const e=FL.get(o),i=VEH.indexOf(e);if(i>=0)VEH.splice(i,1);FL.delete(o);};
   /* where a spot on a boat is just now: across her, up from her keel, along her (to the bow). She pitches and rolls with it */
   const on_=(e,u,h,v)=>{const p=wldOf(e,u,v);return[p[0],e.y+h+Math.sin(e.pit)*v-Math.sin(e.rol)*u,p[1]];};
@@ -177,7 +183,7 @@ if(HOSTED){const FL=new Map(),toW=(x,y)=>[x+PAD_-ORG[0],y+PAD_-ORG[1]],toG=(x,z)
         const dx=X-e.x,dz=Z-e.z,jump=!dt||Math.hypot(dx,dz)>40||q.still,v0=e.sp,k=.45;e.kx=jump?0:e.kx+(dx/dt-e.kx)*k;e.kz=jump?0:e.kz+(dz/dt-e.kz)*k;e.av=jump?0:wrap(a-e.a)/dt;e.sp=q.v||0;e.acc=dt?(e.sp-v0)/dt:0;e.x=X;e.z=Z;e.a=a;e.on=!!q.me;e.sunk=q.sunk||0;e.heel=q.heel||0;e.dive=q.dive||0;e.ghost=!!q.ghost;e.dry=!!q.dry;if(q.pal!==undefined)e.pal=q.pal;
         if(q.me){mineB=e;if(e!==was)cam.mode='follow';}}
       if(mineB){const e=mineB,p=toView(e.x+e.kx,e.z+e.kz),p0=toView(e.x,e.z);me.vx=(p[0]-p0[0])*.8;me.vz=(p[1]-p0[1])*.8;me.cy=e.S.cy;if(Math.abs(e.sp)>8)cam.mode='follow';}else if(was){me.vx=me.vz=0;}},
-    step(dt){for(const e of FL.values()){if(e.dry){/* on a slip: no waves under her */e.y=SEA-e.S.low-e.sunk;e.pit=e.dive;e.rol=e.heel;}else{ride(e,dt);if(!RUNV||e.on)wake(e,dt);}const l=e.S.lamp;e.glow=null;if(l){const q=on_(e,l[0],l[1],l[2]);e.glow=[...q,l[3]+(l[4]||0)*1024];}}window.BLAMP3=mineB&&mineB.glow?[...mineB.glow.slice(0,3),mineB.glow[3]%1024]:null;
+    step(dt){for(const e of FL.values()){if(e.dry){/* on a slip: no waves under her */e.y=SEA-e.S.low-e.sunk;e.pit=e.dive;e.rol=e.heel;}else{ride(e,dt);if(!RUNV||e.on)wake(e,dt);}const l=e.S.lamp;e.glow=null;if(l){const q=on_(e,l[0],l[1],l[2]);e.glow=[...q,l[3]+(l[4]||0)*1024];}}{const l=litB();window.BLAMP3=l?[...l.glow.slice(0,3),l.glow[3]%1024]:null;window.BLAMPH=l?l.glow[3]/1024|0:0;}
       if(film){window.SEARUN=((window.SEARUN||0)+film*dt)%4096;}},
     /* where who is on a boat stands: [x, y on the game's map, how high]. No spot given: at her wheel (or on her bench) */
     seat(o,u,v,up){const e=FL.get(o);if(!e)return null;const S=e.S,q=u===undefined?on_(e,S.seat[0],S.seat[1],S.seat[2]):on_(e,u,deckY(e,u,v)+(up||0),v);return[...toG(q[0],q[2]),q[1]];},

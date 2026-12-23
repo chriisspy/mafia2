@@ -46,6 +46,8 @@ const rowsOf=v=>{if(v.R)return v.R;const c=Math.cos(v.a),s=Math.sin(v.a),p=v.pit
 
 /* ---------- the graphics chip's side of it ---------- */
 /* a lamp is [x, y, z, how far, colour]: 0 or nothing = the warm light (or the place's own), 1 ice blue, 2 red, 3 pink, 4 green, 5 violet */
+/* the colour of a lamp's light on the waves: warm, 1 = ice blue (the Dead Letter), 4 = green, 5 = violet (the Black Tide) */
+const LHUE={0:[255,196,104],1:[122,214,255],4:[150,250,140],5:[204,128,255]};
 const LT4=l=>[l[0],l[1],l[2],l[3]+(l[4]||0)*1024];
 const V3=(()=>{
   const cv=document.getElementById('g');let gl=null,ok=false,dirty=true,fieldDirty=true,AR=0,ver=0;
@@ -128,30 +130,47 @@ vec4 cA(ivec2 q){return texelFetch(uC,clamp(q,ivec2(0),uGS-1),0);}
 `;
   const SEAW=PLC.sea?`
 /* THE DEEP SEAS IN 3D (23 Dec 2026, a test). Real waves: four of them run over each other, and every spot of sea on the screen looks up how high the water stands there. sea.js of the place has the very same sum (seaH), so the boat rides them */
-const vec4 WX=vec4(.0546,.0325,-.1053,.265),WZ=vec4(.0410,.1033,.1333,-.0656),WO=vec4(1.75,2.2,2.75,3.5),WA=vec4(2.6,1.55,.75,.36);
+const vec4 WX=vec4(.0497,.0171,-.0962,.241),WZ=vec4(.0402,.0893,.1180,-.0911),WO=vec4(1.68,2.0,2.62,3.4),WA=vec4(2.45,1.55,.8,.36);
+/* (24 Dec 2026, Chris: "is there any way we can make the sea look a bit better and not be a repeating pattern in the waves?") The rows of waves bend, and come in groups: high ones, then flat ones. Everything on the water is counted from the
+   corner of the WHOLE sea (uOw), not of the island that is loaded: it was counted from there, so every wave jumped at each change of island. wg: how far the rows bend here (xy), how high the first two are (zw) */
+uniform vec2 uOw;uniform vec3 uBc;
+/* soft noise, from a small picture (one look instead of four sums) */
+uniform sampler2D uNz;float vn(vec2 p){vec2 i=floor(p),f=p-i;return textureLod(uNz,(i+f*f*(3.-2.*f)+.5)/128.,0.).r;}
+vec4 wg(vec2 p){return vec4(24.*sin(p.y*.0113+uT*.06+1.9*sin(p.x*.0047+.6)),20.*sin(p.x*.0091-uT*.05+1.7*sin(p.y*.0061+2.1)),.72+.42*sin(p.x*.0153-p.y*.0067-uT*.11+1.6*sin(p.y*.0103+uT*.07)),.8+.45*sin(p.x*.0079+p.y*.0171+uT*.09+1.4*sin(p.x*.0127)));}
 uniform vec4 uBl,uFg;uniform vec3 uLg;uniform float uRn;const vec3 NF=vec3(92.,126.,178.),DF_=vec3(238.,250.,255.);
 /* how high, and how steep each way */
 /* uRn: the whole sea runs past (the ride out: the big ship is under way and it is the water that moves) */
-vec3 wv(vec2 p,float a){p.y-=uRn;vec4 q=p.x*WX+p.y*WZ-uT*WO,s=sin(q),c=cos(q)*WA;float h=dot(s,WA),k=a*(1.+h*.14);return vec3(a*(h+h*h*.07),k*dot(c,WX),k*dot(c,WZ));}
+vec3 wvg(vec2 p,float a,vec4 g){p+=uOw+g.xy;p.y-=uRn;vec4 q=p.x*WX+p.y*WZ-uT*WO,H_=WA*vec4(g.zw,1.,1.),s=sin(q),c=cos(q)*H_;float h=dot(s,H_),k=a*(1.+h*.14);return vec3(a*(h+h*h*.07),k*dot(c,WX),k*dot(c,WZ));}
+vec3 wv(vec2 p,float a){return wvg(p,a,wg(p+uOw-vec2(0.,uRn)));}
+/* the same for spots close together: how the rows bend is looked up once */
+vec4 gG_;bool gH_=false;vec3 wvq(vec2 p,float a){if(!gH_){gG_=wg(p+uOw-vec2(0.,uRn));gH_=true;}return wvg(p,a,gG_);}
 float am_(float dp){return smoothstep(3.,29.,dp);}
 vec3 sea_(ivec4 g,ivec2 q0,int e0,vec3 L,out vec3 W,out vec3 w){bool shal=e0>127;float dp=float(e0&127)*.25,A=am_(dp),k=.34+.66*uKd,a=0.;vec2 P0=vec2(g.x,g.z)+.5,d=vec2(uR.y,-uR.x)*uE.z;
-  w=wv(P0,A);w=wv(P0-d*w.x,A);w=wv(P0-d*w.x,A);w=wv(P0-d*w.x,A);vec2 P=P0-d*w.x;W=vec3(P.x,SEA+w.x,P.y);int x=int(floor(P.x)),z=int(floor(P.y-uRn));float X=float(g.x),Z=float(g.z);
+  vec2 O_=uOw-vec2(0.,uRn);vec4 G_=wg(P0+O_);w=wvg(P0,A,G_);w=wvg(P0-d*w.x,A,G_);w=wvg(P0-d*w.x,A,G_);vec2 P=P0-d*w.x,K_=P+O_;W=vec3(P.x,SEA+w.x,P.y);int x=int(floor(K_.x)),z=int(floor(K_.y));float X=float(g.x)+uOw.x,Z=float(g.z)+uOw.y,di=float((x*3+z*5)&3)*.25-.37;
   /* what lies under it (the colour of the deep, shade, things mirrored) sways along */
   ivec2 q1=q0+ivec2(int(floor(w.y*9.+.5)),int(floor(w.x*uE.y+.5)));vec4 s1=cA(q1);if(s1.a==0.)s1=cA(q0);vec3 r=s1.rgb*255.;
+  /* the deep is not one blue: wide patches of darker and greener water, in clean steps */
+  float ro=vn(K_*vec2(.0105,.0152)-uT*vec2(.045,.028));{float D_=vn(K_*.0062+uT*.009)*.65+vn(K_*.0183+17.)*.35;r*=1.+clamp(floor((D_-.47)*9.+di*.9+.5),-2.,2.)*vec3(.035,.075,.05)*A;}
   float n=hs(x>>2,z>>1,7),v=w.x*.12-(w.y*L.x+w.z*L.z)*2.+w.z*.8+(n-.5)*.14;
   /* the light on them, in five clean steps: the side that faces the sun goes pale and green, the back of a wave dark */
   vec3 T_=mix(uNight,uTone[2],uKd);r=v>.74?mix(r,vec3(104.,190.,214.)*T_,.6):v>.46?mix(r,vec3(60.,146.,196.)*T_,.55):v>.2?mix(r,vec3(42.,114.,178.)*T_,.5):v>-.16?r:v>-.5?r*vec3(.84,.87,.92):r*vec3(.7,.75,.84);
   vec3 fc=mix(NF,DF_,uKd);
   /* white on the tops that are about to break, in rags */
-  float cr=w.x-3.5-hs(x>>3,z>>2,9)*1.9;if(cr>0.&&n>.3){a=cr>.55?.85:((x+z)&1)==0?.7:0.;}
+  /* (ro: how rough it is here. Rough patches break often and trail a lace of foam behind the top, calm ones hardly ever; they wander with the wind) */
+  float ck=vn(vec2(K_.y*.76-K_.x*.65,(K_.x*.76+K_.y*.65)*2.6)*.085+uT*vec2(.05,-.35)),th=mix(6.6,2.1,smoothstep(.12,.88,ro))+ck*2.6,cr=w.x-th,bk=w.y*.76+w.z*.65;
+  if(cr>0.&&n>.22){a=cr>.6?.88:((x+z)&1)==0?.7:0.;}else if(ro>.4&&bk>.05&&cr>-2.6&&dp>3.5){float l_=hs(x>>1,z,21)+ck*.35+cr*.17;if(l_>1.02-ro*.28)a=.42;}
+  /* on calm water: short pale strokes, here and there, that come and go */
+  if(a==0.&&ro<.62&&A>.6){float s_=hs(x/7+(z&1)*3,z>>1,int(uT*.55+hs(x/7,z>>1,5)*9.)&511);if(s_>.972&&(z&1)==0)r=mix(r,vec3(120.,184.,222.)*T_,.3);}
   if(dp<=23.){if(dp<1.5+(1.+sin(uT*1.25+X*.045+Z*.07))*1.5)a=.92;else if(dp>3.5){float m=mod(dp-uT*3.1+sin((X+Z*.6)*.11+uT*.8)*1.8,9.);if(m<1.15){float b=(1.-dp/23.)*.8;if(b<.36&&((x+z)&1)==1)b=0.;a=max(a,b);}}}
   r=mix(r,fc,a);if(!shal&&v>.3){float s=uT/.46;int tk=int(s);if(hs(x>>1,z,tk&1023)>.985)r=mix(r,vec3(255.),.75*sin(fract(s)*3.1416)*(.35+.65*uKd));}
   /* the lantern on the boat shines on the waves round it */
-  if(uKd<.9&&uBl.w>0.){vec3 l=uBl.xyz-W;float q=length(l),t=q/uBl.w+(float((x*3+z*5)&3)*.25-.37)*.14,b=(t<.34?.62:t<.62?.38:t<.95?.18:0.)*(1.-uKd)*clamp(.75+dot(normalize(vec3(-w.y,1.,-w.z)),l/q)*.5,.5,1.25);float gs_=hs(x>>1,z,int(uT*2.6)&511);r+=(r*vec3(1.5,1.45,1.15)+vec3(34.,30.,14.)-r)*b*.8;if(gs_>.84+t*.15)r=mix(r,vec3(255.,196.,104.),min(1.,b*(gs_>.94?1.7:.9)));}
+  if(uKd<.9&&uBl.w>0.){vec3 l=uBl.xyz-W;float q=length(l),t=q/uBl.w+(float((x*3+z*5)&3)*.25-.37)*.14,b=(t<.34?.62:t<.62?.38:t<.95?.18:0.)*(1.-uKd)*clamp(.75+dot(normalize(vec3(-w.y,1.,-w.z)),l/q)*.5,.5,1.25);float gs_=hs(x>>1,z,int(uT*2.6)&511);r+=(r*(1.05+uBc/255.*.5)+uBc*.13-r)*b*.8;if(gs_>.84+t*.15)r=mix(r,uBc,min(1.,b*(gs_>.94?1.7:.9)));}
   /* a lagoon that glows from within (uLg = middle and size; Brinekin Deep, from his own picture): teal at the rim, violet in the middle, in clean rings that breathe */
   if(uLg.z>0.){float q=length(P-uLg.xy)/uLg.z+w.x*.03+sin(uT*.7+P.x*.05)*.03+(float((x*3+z*5)&3)*.25-.37)*.1;if(q<1.12){float k_=q<.24?0.:q<.42?1.:q<.6?2.:q<.78?3.:4.;vec3 c_=k_==0.?vec3(200.,146.,246.):k_==1.?vec3(170.,152.,244.):k_==2.?vec3(134.,170.,240.):k_==3.?vec3(112.,192.,222.):vec3(110.,212.,196.);r=mix(r,c_*(v>.46?1.1:v>-.16?1.:.88)*mix(.86,1.,uKd),(q>1.?.3:.66)*(1.-a*.6));if(hs(x>>1,z,int(uT*1.7+hs(x>>1,z,3)*9.)&511)>.992)r=mix(r,vec3(250.,236.,255.),.8);}}
   /* where the map ends: a bank of purple fog, in clean steps, that breathes (uFg = its sides) */
-  vec2 e_=min(P-uFg.xy,uFg.zw-P);float f_=min(e_.x,e_.y);if(f_<520.){float t=1.-f_/520.+sin(P.x*.021+uT*.31+sin(P.y*.017-uT*.2)*2.)*.09+sin(P.y*.033-uT*.27)*.05+(hs(x>>3,z>>2,5)-.5)*.07;t=clamp(floor(t*7.+(((x+z)&1)==0?.25:-.25))/6.,0.,1.);r=mix(r,mix(vec3(50.,42.,92.),vec3(158.,146.,198.),uKd)*(1.+.06*sin(P.x*.05+P.y*.03+uT*.4)),t);}
+  vec2 e_=min(P-uFg.xy,uFg.zw-P);float f_=min(e_.x,e_.y);if(f_<1240.){/* (24 Dec 2026, his ask: "make the fog a little bit more obvious on the edges") thicker, further in, and in puffs with a light top */
+    vec2 m_=K_/vec2(84.,62.)-uT*vec2(.035,.018);float b1=vn(m_),b2=vn(K_/27.+uT*vec2(.05,-.03)),t=1.36-f_/740.+(b1-.5)*.46+(b2-.5)*.2,lt_=b1-vn(m_-vec2(.05,.16))+(b2-.5)*.12;t=clamp(floor(t*6.+di*.8+.3)/5.,0.,1.);
+    r=mix(r,mix(vec3(74.,62.,122.),vec3(158.,146.,200.),uKd)*(lt_>.07?1.16:lt_>-.06?1.:.87),t);}
   return r;}
 `:'';
   const VS=`#version 300 es
@@ -297,8 +316,8 @@ void main(){ivec2 b0=uPt==1?ivec2(gl_FragCoord.xy)-uAt+uRg:ivec2(int(gl_FragCoor
   vec3 d=fix(vec3(uR.y*uE.z,-1.,-uR.x*uE.z)),ld=dL(d),o=orgOf(b);float t=0.;int ax=0,c=0;bool on=uPt==1&&vt(pL(o),ld,t,ax,c);vec3 P=o+d*t;float ks=on?ky(P)+.6:-1e9,kn=-1e9;
 ${PLC.sea?`  /* the sea: what is under the water does not show, and it foams where it meets the boat. Its inside (flag 8) stays dry */
   int se=int(cA(q0).a*255.+.5)-1;bool sea=se>=0&&(g.w&255)==0,drip=false;float A_=sea?am_(float(se&127)*.25):0.;
-  if(on&&sea&&texelFetch(uQ,ivec2(c,uRow),0).a!=8u){float u_=P.y-SEA-wv(P.xz,A_).x;if(u_<0.)on=false;else if(u_<1.5+hs(int(floor(P.x)),int(floor(P.z)),int(uT*5.)&255)*1.3)drip=true;}if(!on)ks=-1e9;
-`:''}  if(uPt==1)for(int i=0;i<4;i++){vec3 o2=orgOf(b+vec2(i==0?-1.:i==1?1.:0.,i==2?-1.:i==3?1.:0.));float t2;int a2,c2;if(vt(pL(o2),ld,t2,a2,c2)){${PLC.sea?'vec3 p2=o2+d*t2;if(sea&&p2.y-SEA-wv(p2.xz,A_).x<0.&&texelFetch(uQ,ivec2(c2,uRow),0).a!=8u)continue;':''}float k2=ky(o2+d*t2);float kk=k2+.6;if(kk>kn)kn=kk;}}
+  if(on&&sea&&texelFetch(uQ,ivec2(c,uRow),0).a!=8u){float u_=P.y-SEA-wvq(P.xz,A_).x;if(u_<0.)on=false;else if(u_<1.5+hs(int(floor(P.x)),int(floor(P.z)),int(uT*5.)&255)*1.3)drip=true;}if(!on)ks=-1e9;
+`:''}  if(uPt==1)for(int i=0;i<4;i++){vec3 o2=orgOf(b+vec2(i==0?-1.:i==1?1.:0.,i==2?-1.:i==3?1.:0.));float t2;int a2,c2;if(vt(pL(o2),ld,t2,a2,c2)){${PLC.sea?'vec3 p2=o2+d*t2;if(sea&&p2.y-SEA-wvq(p2.xz,A_).x<0.&&texelFetch(uQ,ivec2(c2,uRow),0).a!=8u)continue;':''}float k2=ky(o2+d*t2);float kk=k2+.6;if(kk>kn)kn=kk;}}
   float B_=(float(BAY[(b0.x&3)+((b0.y&3)<<2)])/16.-.47);bool day=uKd>.12;
   if(on&&ks>kb){uvec4 p=texelFetch(uQ,ivec2(c,uRow),0);int fl=int(p.a);vec3 col=vec3(p.rgb);vec3 n=normalize(vec3(uM[0][ax],uM[1][ax],uM[2][ax]))*-sign(ld[ax]);bool top=n.y>.7;
     if(fl==5||fl==6)col*=(fl-5)==(uPh&1)?1.08:.6;if(fl==4&&uBr>.5)col=vec3(255.,84.,64.);vec3 Q=P+n*1.7;int band=2;
@@ -336,12 +355,14 @@ ${PLC.sea?`  /* on the waves: its shade, and its picture upside down */
   function setup(){if(!gl)gl=cv.getContext('webgl2',GLO);if(!gl)throw new Error('no webgl2');
       P1=prog(VS,F1);PH=prog(VS,FH);P2=prog(VS,F2);P3=prog(VS,F3);PP=prog(VP,FP);vao=gl.createVertexArray();gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);SLOT.fill(0);nsl=1;dirty=fieldDirty=true;live=front=backC=side=nil=tM2=tF2=null;PC=scr=atl=top_=null;jobC=null;tH=null;hw=hh=0;PV_=null;MT.length=0;
       tW=tex(0);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RG16UI,GX,(GZ+PZ)*GY);AR=MAXS/PER*16;tA=tex(1);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RG8UI,PER*256,AR);
+      if(PLC.sea){tex(14);const n=new Uint8Array(16384);let s=20261;for(let i=0;i<16384;i++){s=Math.imul(s^s>>>15,1|s);s^=s+Math.imul(s^s>>>7,61|s);s=(s+0x6D2B79F5)|0;n[i]=(s^s>>>14)>>>24;}gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,128,128,0,gl.RED,gl.UNSIGNED_BYTE,n);for(const k of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);for(const k of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.REPEAT);}
       tP=tex(2);palIn();if(TOWN){tM=tex(11);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,MX,MZ+PZ*16,0,gl.RGBA,gl.UNSIGNED_BYTE,TMAP?new Uint8Array(TMAP.buffer):new Uint8Array(MX*(MZ+PZ*16)*4).fill(120));}
       tF=tex(3);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RG8UI,MX,MZ+PZ*16);fH=gl.createFramebuffer();
       tX=gl.createTexture();gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D_ARRAY,tX);for(const k of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D_ARRAY,k,gl.NEAREST);gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.RGBA8,64,64,TXN.length,0,gl.RGBA,gl.UNSIGNED_BYTE,TD||new Uint8Array(TXN.length<<14));
       pvao=gl.createVertexArray();gl.bindVertexArray(pvao);pbuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,pbuf);gl.bufferData(gl.ARRAY_BUFFER,PD.byteLength,gl.DYNAMIC_DRAW);[[0,4,0],[1,4,16],[2,2,32]].forEach(([l,n,o])=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,40,o);});gl.bindVertexArray(null);ok=true;}
-  /* phones take the graphics chip away from a page that has been in the background: set it all up again when it comes back */
-  function init(){if(gl||err)return ok;try{setup();cv.addEventListener('webglcontextlost',e=>{e.preventDefault();ok=false;});cv.addEventListener('webglcontextrestored',()=>{try{setup();}catch(e){err=String(e.message||e);}});}catch(e){err=String(e.message||e);ok=false;console.warn('3D view off:',err);}return ok;}
+  /* phones take the graphics chip away from a page that has been in the background: set it all up again when it comes back. Inside the real game w3d.js sees lost and brings in a new page */
+  let lost=false;
+  function init(){if(gl||err)return ok;try{setup();cv.addEventListener('webglcontextlost',e=>{e.preventDefault();ok=false;lost=true;});cv.addEventListener('webglcontextrestored',()=>{try{setup();}catch(e){err=String(e.message||e);}});}catch(e){err=String(e.message||e);ok=false;console.warn('3D view off:',err);}return ok;}
   /* the chip only holds the shapes that are in use. Out of room: start again with what is there now */
   function palIn(){const pd=new Uint8Array(8192);for(let i=0;i<256;i++)pd[3072+i*4]=TD?TX2[i]:0;if(PAL2)PAL2.forEach((c,i)=>{pd.set(c,(i<256?2048:3072)+i*4);});PAL.forEach((c,i)=>{for(let k=0;k<4;k++)pd[i*4+k]=c[k];if(TD)pd[1024+i*4]=TX[i];});gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8UI,256,8,0,gl.RGBA_INTEGER,gl.UNSIGNED_BYTE,pd);}
   function up(id){if(SLOT[id])return SLOT[id];if(nsl>=MAXS){SLOT.fill(0);nsl=1;full=dirty=true;}return send(id,SLOT[id]=nsl++);}
@@ -404,7 +425,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,uH-gl_FragCoord.y);ivec2 k=ivec2(floor((p
       else if(q)for(const a of[-hw,hw])for(const c of[-hd,hd]){const p=CR(v,a,0,c);add(p[0]-L[0]*q*m.h,p[1],p[2]-L[2]*q*m.h);}
       if(v.lamp&&night)for(const a of[-60,60]){const p=CR(v,a,0,hd+130);add(p[0],p[1],p[2]);add(p[0],p[1]+30,p[2]);}
       const X0=Math.max(0,Math.floor(x0-camX)-2),X1=Math.min(VW,Math.ceil(x1-camX)+2),Y0=Math.max(0,Math.floor(y0-camY)-2),Y1=Math.min(VH,Math.ceil(y1-camY)+2);if(X1<=X0||Y1<=Y0)continue;
-      if(!used){used=true;gl.bindVertexArray(vao);use(PV_,camX,camY,VW,VH);gl.uniform1i(PV_.u.uV,8);gl.uniform1i(PV_.u.uQ,9);orgs(PV_,S);gl.uniform3fv(PV_.u.uL,L);gl.uniform3fv(PV_.u.uTone,U.tone.flat());gl.uniform3fv(PV_.u.uNight,U.night);gl.uniform1f(PV_.u.uKd,U.kd);gl.uniform1i(PV_.u.uPt,0);if(PV_.u.uT){gl.uniform1f(PV_.u.uT,frame.t*.001%4096);gl.uniform4fv(PV_.u.uBl,window.BLAMP3||[0,0,0,0]);gl.uniform1f(PV_.u.uRn,window.SEARUN||0);if(PV_.u.uLg)gl.uniform3fv(PV_.u.uLg,TWN&&TWN.J.lagoon||[0,0,0]);if(PV_.u.uFg)gl.uniform4fv(PV_.u.uFg,window.SEAF||[-1e6,-1e6,1e6,1e6]);}bind(9,tQ);}
+      if(!used){used=true;gl.bindVertexArray(vao);use(PV_,camX,camY,VW,VH);gl.uniform1i(PV_.u.uV,8);gl.uniform1i(PV_.u.uQ,9);orgs(PV_,S);gl.uniform3fv(PV_.u.uL,L);gl.uniform3fv(PV_.u.uTone,U.tone.flat());gl.uniform3fv(PV_.u.uNight,U.night);gl.uniform1f(PV_.u.uKd,U.kd);gl.uniform1i(PV_.u.uPt,0);if(PV_.u.uT){gl.uniform1f(PV_.u.uT,frame.t*.001%4096);gl.uniform4fv(PV_.u.uBl,window.BLAMP3||[0,0,0,0]);gl.uniform2fv(PV_.u.uOw,window.SEAORG||[0,0]);if(PV_.u.uNz)gl.uniform1i(PV_.u.uNz,14);if(PV_.u.uBc)gl.uniform3fv(PV_.u.uBc,LHUE[window.BLAMPH|0]||LHUE[0]);gl.uniform1f(PV_.u.uRn,window.SEARUN||0);if(PV_.u.uLg)gl.uniform3fv(PV_.u.uLg,TWN&&TWN.J.lagoon||[0,0,0]);if(PV_.u.uFg)gl.uniform4fv(PV_.u.uFg,window.SEAF||[-1e6,-1e6,1e6,1e6]);}bind(9,tQ);}
       const ls=night?LIGHTS.filter(l=>Math.hypot(l[0]-v.x,l[2]-v.z)<l[3]+hd).slice(0,v.glow?7:8).map(LT4).concat(v.glow?[v.glow]:[]):[],A=proj(v.x,v.y,v.z),fx=A[0]-Math.floor(A[0]),fy=A[1]-Math.floor(A[1]),c={v,m,R,pv,ls,of:[fx,fy],rg:[Math.floor(bx0)-2,Math.floor(by0)-2]};c.w=Math.ceil(bx1)+3-c.rg[0];c.h=Math.ceil(by1)+3-c.rg[1];
       /* standing still it sits on the map's own grid; moving, it glides between the pixels */
       const mv=v.boat||v.R?!v.sl:Math.abs(v.sp||0)>1||v.shove||v===DRV&&Math.hypot(v.kx||0,v.kz||0)>1;v.gl=clamp((v.gl||0)+(mv?.12:-.06),0,1);c.k=v.gl;
@@ -448,7 +469,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,uH-gl_FragCoord.y);ivec2 k=ivec2(floor((p
     if(see.length){if(hw!==VW||hh!==VH){hw=VW;hh=VH;if(tH)gl.deleteTexture(tH);tH=tex(5);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA16I,VW,VH);gl.bindFramebuffer(gl.FRAMEBUFFER,fH);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tH,0);}
       bind(5,null);bind(4,null);gl.bindFramebuffer(gl.FRAMEBUFFER,fH);gl.viewport(0,0,VW,VH);gl.bindVertexArray(vao);gl.disable(gl.BLEND);use(PH,camX,camY,VW,VH);list(PH,see);gl.drawArrays(gl.TRIANGLES,0,3);}
     scr=flat_(scr,VW,VH);gl.bindFramebuffer(gl.FRAMEBUFFER,scr.f);gl.viewport(0,0,VW,VH);gl.disable(gl.BLEND);bind(4,S.G);bind(7,S.L);bind(5,see.length?tH:S.G);gl.bindVertexArray(vao);
-    use(P3,camX,camY,VW,VH);orgs(P3,S);gl.uniform3fv(P3.u.uTone,U.tone.flat());gl.uniform3fv(P3.u.uNight,U.night);gl.uniform1f(P3.u.uKd,U.kd);gl.uniform1f(P3.u.uT,t*.001%4096);if(P3.u.uBl){gl.uniform4fv(P3.u.uBl,window.BLAMP3||[0,0,0,0]);gl.uniform1f(P3.u.uRn,window.SEARUN||0);gl.uniform3fv(P3.u.uLg,TWN&&TWN.J.lagoon||[0,0,0]);gl.uniform4fv(P3.u.uFg,window.SEAF||[-1e6,-1e6,1e6,1e6]);}gl.uniform1i(P3.u.uHas,see.length);
+    use(P3,camX,camY,VW,VH);orgs(P3,S);gl.uniform3fv(P3.u.uTone,U.tone.flat());gl.uniform3fv(P3.u.uNight,U.night);gl.uniform1f(P3.u.uKd,U.kd);gl.uniform1f(P3.u.uT,t*.001%4096);if(P3.u.uBl){gl.uniform4fv(P3.u.uBl,window.BLAMP3||[0,0,0,0]);gl.uniform2fv(P3.u.uOw,window.SEAORG||[0,0]);gl.uniform1i(P3.u.uNz,14);gl.uniform3fv(P3.u.uBc,LHUE[window.BLAMPH|0]||LHUE[0]);gl.uniform1f(P3.u.uRn,window.SEARUN||0);gl.uniform3fv(P3.u.uLg,TWN&&TWN.J.lagoon||[0,0,0]);gl.uniform4fv(P3.u.uFg,window.SEAF||[-1e6,-1e6,1e6,1e6]);}gl.uniform1i(P3.u.uHas,see.length);
     const Om=new Float32Array(MAXO*2);see.forEach((o,i)=>{Om[i*2]=o[4];Om[i*2+1]=o[5];});gl.uniform2fv(P3.u.uOm,Om);gl.uniform4i(P3.u.uMark,mark?mark[0]:0,mark?mark[1]*16-1:0,mark?mark[2]:0,mark?1:0);gl.uniform3f(P3.u.uSq,mark?mark[3]:1,mark?mark[4]:0,mark&&mark[5]?1:0);{let k=0;for(const p of BODY)if(!p.off&&!p.so&&k<16){const q=proj(p.x,p.y,p.z);if(q[0]<camX-90||q[0]>camX+VW+90||q[1]<camY-70||q[1]>camY+VH+110)continue;ME4.set([p.x,p.y,p.z,p.sr||8.5],k*4);ME2[k*2]=p.sh||29;ME2[k*2+1]=p.up||0;
         if(U.kd<.9){const n=LIGHTS.map(l=>[Math.hypot(l[0]-p.x,l[1]-p.y-14,l[2]-p.z)/l[3],l]).filter(l=>l[0]<.95).sort((a,b)=>a[0]-b[0]).slice(0,5).filter(l=>seen(l[1],p));for(let i=0;i<2;i++)ME8.set(n[i]?LT4(offWall(n[i][1])):[0,0,0,0],k*8+i*4);}k++;}
       gl.uniform1i(P3.u.uMn,k);gl.uniform4fv(P3.u.uMe,ME4);gl.uniform2fv(P3.u.uMh,ME2);gl.uniform4fv(P3.u.uMl,ME8);gl.uniform3fv(P3.u.uL,U.L);}gl.drawArrays(gl.TRIANGLES,0,3);
@@ -479,5 +500,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,uH-gl_FragCoord.y);ivec2 k=ivec2(floor((p
   function anew(){if(side)side.key='';if(!ok)return;SLOT.fill(0);nsl=1;dirty=fieldDirty=true;pend=[];flm=[];jobC=null;gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,tP);palIn();gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,tM);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,MX,MZ+PZ*16,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(TMAP.buffer));if(front)front.key='';if(backC)backC.key='';if(live)live.key='';full_=false;}
   return{init,warm,draw,cv,flame,anew,onScr,pre,strip,shoal,flip,sideGood,noSide(){if(side)side.key='';},get done(){return !!front&&front.key===ver+'|'+yaw.p+'|'+tilt.p+'|'+tilt.s&&!dirty;},pal(){if(ok){gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,tP);palIn();dirty=true;}},redo(ids){if(ok)for(const id of ids)if(SLOT[id])send(id,SLOT[id]);},
     /* only the colours of some blocks changed, not where anything is (the wheel turning): that corner is drawn again and nothing else. touch() made the whole town new, 40 times a second */
-    repaint(ids,box){if(!ok)return;for(const id of ids)if(SLOT[id])send(id,SLOT[id]);flm.push(box);if(jobC)(jobC.late||(jobC.late=new Set())).add(box);},touch(shore){dirty=true;if(!soft)bad=true;if(shore!==false)fieldDirty=true;},patch(box,f){soft=true;try{f();}finally{soft=false;}dirty=true;pend.push(box);},revol,free(m){if(MT[m]&&ok)gl.deleteTexture(MT[m]);MT[m]=null;},set hurry(n){hurry=n;},get full(){return full_;},get kept(){return draw.kept;},get front(){return front&&[front.ox,front.oy,front.w,front.h];},get ver(){return ver+(dirty?1:0);},get ok(){return ok;},get err(){return err;}};
+    repaint(ids,box){if(!ok)return;for(const id of ids)if(SLOT[id])send(id,SLOT[id]);flm.push(box);if(jobC)(jobC.late||(jobC.late=new Set())).add(box);},touch(shore){dirty=true;if(!soft)bad=true;if(shore!==false)fieldDirty=true;},patch(box,f){soft=true;try{f();}finally{soft=false;}dirty=true;pend.push(box);},revol,free(m){if(MT[m]&&ok)gl.deleteTexture(MT[m]);MT[m]=null;},set hurry(n){hurry=n;},get full(){return full_;},get kept(){return draw.kept;},get front(){return front&&[front.ox,front.oy,front.w,front.h];},get ver(){return ver+(dirty?1:0);},get ok(){return ok;},get err(){return err;},get lost(){return lost;},
+    /* this place is being put away: its memory goes back to the phone now, not whenever the browser gets round to it (three places at once was too much for an iPhone, 24 Dec 2026) */
+    drop(){if(gl){const x=gl.getExtension('WEBGL_lose_context');ok=false;if(x)x.loseContext();}}};
 })();

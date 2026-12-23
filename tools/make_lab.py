@@ -9,6 +9,7 @@ import os, re, io, hashlib
 rd = lambda p: io.open(p, encoding='utf-8', newline='').read()
 def wr(p, s): io.open(p, 'w', encoding='utf-8', newline='').write(s)
 os.makedirs('lab', exist_ok=True)
+exec(compile(rd('tools/make_labsrv.py'), 'make_labsrv.py', 'exec'), {})   # the lab's own bank: labsrvcode.js out of functions/
 h = rd('index.html')
 def one(a, b):
     global h

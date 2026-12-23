@@ -740,13 +740,15 @@ function krFogK(m) { const B = OC.sail ? OC.boat : m; if (!B) return 0; return c
 // THE WALL: two bands of billowing fog made once (pixel puffs in three tones, a dithered top), tiled sideways and drifting at two speeds
 // (23 Dec: the pixels are worked out in one block and laid down in one go; a fillRect for each of them held the picture up as the fog came)
 const krPx = h => (0xff000000 | parseInt(h.slice(5, 7), 16) << 16 | parseInt(h.slice(3, 5), 16) << 8 | parseInt(h.slice(1, 3), 16)) >>> 0;
-function krFogTex(L) { const k = 'ft' + L; if (KRA[k]) return KRA[k]; const W = 512, H = 190, c = mk(W, H), x = c.getContext('2d'), B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+function krFogTex(L) { const k = 'ft' + L; if (!KRA[k]) for (const _ of krFogSteps(L)); return KRA[k]; }
+// (24 Dec 2026, "there's like a frame jump when going in the seas": in small steps, so the 3D sea can make it a bit per picture)
+function* krFogSteps(L) { const k = 'ft' + L; if (KRA[k]) return; const W = 512, H = 190, c = mk(W, H), x = c.getContext('2d'), B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   const T = L ? ['#1c1830', '#2b2642', '#3d3858', '#5a5478'] : ['#24203a', '#36304e', '#4a4466', '#6a6488'], C4 = T.map(krPx), id = x.createImageData(W, H), px = new Uint32Array(id.data.buffer), d = new Uint8Array(W * H); let sd = L ? 7 : 3; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 70; i++) { const cx = rnd() * W, r = 14 + rnd() * 34, cy = H - 12 - rnd() * (H - 40) * (r / 48);   // puffs, bigger lower down
     for (let y = Math.max(0, Math.floor(cy - r)); y < Math.min(H, cy + r); y++) for (let X0 = Math.floor(cx - r); X0 < cx + r; X0++) { const xx = ((X0 % W) + W) % W, u = X0 - cx, v = (y - cy) * 1.3, dd = Math.sqrt(u * u + v * v) / r; if (dd > 1) continue;
-      const tone = dd < .45 && y < cy ? 3 : dd < .7 ? 2 : 1; if (tone > d[y * W + xx]) d[y * W + xx] = tone; } }
-  for (let y = 0; y < H; y++) for (let X0 = 0; X0 < W; X0++) { let v = d[y * W + X0]; if (y > H - 40 && v < 2 && (H - y) / 40 * 16 > B4[(y % 4) * 4 + (X0 % 4)]) v = Math.max(v, 1); else if (y > H - 40 && v === 1) v = 0; if (!v) continue; if (v === 1 && (1 - y / H) * 20 > B4[(y % 4) * 4 + (X0 % 4)] + 6) continue; px[y * W + X0] = C4[v]; }
-  x.putImageData(id, 0, 0); KRA['fd' + L] = px; return KRA[k] = c; }   // (fd: its pixels, for the 3D sea's wall, w3kraken.js)
+      const tone = dd < .45 && y < cy ? 3 : dd < .7 ? 2 : 1; if (tone > d[y * W + xx]) d[y * W + xx] = tone; } if (i % 5 === 4) yield; }
+  for (let y = 0; y < H; y++) for (let X0 = 0; X0 < W; X0++) { let v = d[y * W + X0]; if (y > H - 40 && v < 2 && (H - y) / 40 * 16 > B4[(y % 4) * 4 + (X0 % 4)]) v = Math.max(v, 1); else if (y > H - 40 && v === 1) v = 0; if (!v) continue; if (v === 1 && (1 - y / H) * 20 > B4[(y % 4) * 4 + (X0 % 4)] + 6) continue; px[y * W + X0] = C4[v]; if (X0 === W - 1 && y % 16 === 15) yield; }
+  x.putImageData(id, 0, 0); KRA['fd' + L] = px; KRA[k] = c; }   // (fd: its pixels, for the 3D sea's wall, w3kraken.js)
 function krOver(m, dt, t) { krFireGlow(t); if (t - (KRA.ovT || 0) > 600) KRA.flash = 0; KRA.ovT = t;   /* (you left the sea in the middle of a flash: it does not wait for you to come back) */
   const A = KRA.A, k = A && A.ph !== 'W' ? 1 : krS() >= 8 ? krFogK(m) * (krS() === 8 ? 1 : .55) : 0; if (k <= 0 && !KRA.flash) return;
   // the dark
