@@ -531,7 +531,8 @@ function mineBake() {
 }
 
 /* ---------- coming and going ---------- */
-const mineSpawn = () => MN.lv === 1 || MN.den ? [MN.entry[0] * CS + 8, (MGH - 2) * CS + 6, 'back'] : [MN.entry[0] * CS + 8, MN.entry[1] * CS + 9, 'front'];
+// (3D, 23 Dec 2026: a step lower, in the mouth of the way out: straight on, the timber over it hid your head)
+const mineSpawn = () => MN.lv === 1 || MN.den ? [MN.entry[0] * CS + 8, (MGH - 2) * CS + (in3() ? 14 : 6), 'back'] : [MN.entry[0] * CS + 8, MN.entry[1] * CS + 9, 'front'];
 function mineHead() { wlHead('The Mine', 'Tap a rock or a wall to dig'); $('#hallLine').innerHTML = 'LEVEL ' + MN.lv + '<span id="mineHp" style="display:inline-flex;gap:2px;margin-left:8px;vertical-align:-1px"></span>'; mineHearts(); }
 MNH.from = () => { mineGeo(1); mineFill(''); mineBake(); return mineSpawn(); };
 MNH.enter = () => { LIFT.ride = null; mineHeal(); goldChip.sig = ''; goldChip(); mineHead(); mineStock(1); };   // your hearts are full again every time you walk in

@@ -43,14 +43,22 @@ function ground(){const S=MI.S,B=6;for(let z=bz0;z<bz1;z++)for(let x=bx0;x<bx1;x
     if(FL[i])V[vi(x,15,z)]=B+c|MIn<<8;else V[vi(x,15,z)]=1|MIn<<8;
     for(let y=11;y<15;y++)V[vi(x,y,z)]=FL[i]?B+14|MIn<<8:1|MIn<<8;
     if(FL[i]||d>=17.5)continue;
-    const vein=S.vein.get(cellOf(x,z)),hurt=S.hurt.get(cellOf(x,z))|0,top=TOP[i],e=JT[i]/20,s=TG.p[JS[i]];if(top<1)continue;
+    const hurt=S.hurt.get(cellOf(x,z))|0,top=TOP[i],e=JT[i]/20,s=TG.p[JS[i]];if(top<1)continue;
     for(let y=0;y<top;y++){let c=10,sol=true;if(d<8||y>top-3){vor(x,y,z);const ed=v1-v0,b=PP_[vk+3],q0=Math.min(1,ed/6),bul=(1-(1-q0)*(1-q0))*3.4+b*.2,face=d<7;
-        const pair=vein?hs(Math.min(vk,vj),85,Math.max(vk,vj)):0,rr=vein==='R'||vein==='r',seam=vein&&face&&pair>(rr?.3:.42),nug=vein&&face&&v0<(rr?5.2:4.2)&&PP_[vk+4]>(rr?.35:.5);
-        sol=d+(nug?4.4:seam&&ed<2.8?2.6:bul)-hurt*(hs(vk,86,1)>.45?1.6:.1)>3.6;
-        if(y>=top-1&&!(face&&ed<1.1)){const q=d+s[2]*.35;c=e<1.3?(d>5?10:9):q<3.4?6:q<6?7:q<9?8:q<12.5?9:q<15?10:11;}else c=stone(x,y,z,ed+0,hurt);
-        if(sol&&y>1&&y<top-(top<16?1:4)&&(nug||seam&&ed<3.9)){const t=nug?(y-PP_[vk+1])/4-(x-PP_[vk])*.08:(y-PP_[vk+1])*.07+hs(x>>2,y>>1,z>>2)*.5;
-          if(nug||ed<2.8)V[vi(x,16+y,z)]=K('gold',t>.62?3:t>.1?2:t>-.45?1:0)|MIo<<8;else V[vi(x,16+y,z)]=B+36|MIn<<8;continue;}}
+        sol=d+bul-hurt*(hs(vk,86,1)>.45?1.6:.1)>3.6;
+        if(y>=top-1&&!(face&&ed<1.1)){const q=d+s[2]*.35;c=e<1.3?(d>5?10:9):q<3.4?6:q<6?7:q<9?8:q<12.5?9:q<15?10:11;}else c=stone(x,y,z,ed+0,hurt);}
       if(sol)V[vi(x,16+y,z)]=B+c|MIn<<8;}}}
+/* THE GOLD IN A WALL: chunks of it, stuck in the rock and half out of it (Chris, 23 Dec 2026: "look more like gold chunks in the wall rather than gold lines/veins"). Each is one lump cut in flat planes, every plane one tone,
+   in a dark socket. A big one or two, then smaller ones round them. A rich wall has more. A hit wall has lost a few */
+const hsf=(x,z)=>{const g=(a,b)=>{const X=clamp(x+a,0,LW-1),Z=clamp(z+b,0,LH-1);return DS[Z*LW+X]/2;};return[g(3,0)-g(-3,0),g(0,3)-g(0,-3)];};
+const chunksOf=(gx,gy,k)=>{const rich=k==='R'||k==='r',L=[],big=rich?4:3,all=rich?13:9,i0=gx+MI.w*gy;for(let n=0;n<150&&L.length<all;n++){const x=gx*32+1+hs(i0,n,301)*30|0,z=gy*32+1+hs(i0,n,302)*30|0,d=DS[z*LW+x]/2;if(!d||d<3||d>5.5)continue;const t=topAt(x,z),low=t<20,r=L.length<big?(rich?5.6:5)+hs(i0,n,303)*1.6:2.4+hs(i0,n,303)*1.5,hi=Math.min(t-r*(low?.2:1.1),27);if(!low&&hi<r+3)continue;const y=low?t-r*.45:r+1+hs(i0,n,304)*(hi-r-1);
+    if(L.some(q=>Math.hypot(q[0]-x,q[1]-y,q[2]-z)<(q[3]+r)*(r<4.2&&q[3]>4.2?.86:1.12)))continue;const g=hsf(x,z),l=Math.hypot(g[0],g[1])||1;L.push([x-g[0]/l*1.1,y,z-g[1]/l*1.1,r,n]);}return L;};
+const PLN=(n,s)=>{const P=[];for(let i=0;i<11;i++){const y=1-2*(i+.5)/11,a=i*2.4+hs(n,i,s)*1.1,q=Math.sqrt(1-y*y);P.push([Math.cos(a)*q,y,Math.sin(a)*q,.8+hs(n,i,s+1)*.24]);}return P;};
+function gold(){const S=MI.S,B=6;for(const[i,k]of S.vein){const gx=i%MI.w,gy=i/MI.w|0;if(!S.cell[i]||!touch(gx*32+16,gy*32+16,28))continue;const hurt=S.hurt.get(i)|0;
+  for(const[cx,cy,cz,r,n]of chunksOf(gx,gy,k)){if(hurt&&r<4.2&&hs(n,i,305)<hurt*.3)continue;const P=PLN(n,i),R=Math.ceil(r+2);
+    for(let y=Math.max(1,Math.floor(cy-R));y<cy+R;y++)for(let z=Math.max(bz0,Math.floor(cz-R));z<Math.min(bz1,cz+R);z++)for(let x=Math.max(bx0,Math.floor(cx-R));x<Math.min(bx1,cx+R);x++){const X=x-cx,Y=y-cy,Z=z-cz;let m=-9,b=-9,w=0;for(let q=0;q<11;q++){const p=P[q],e=(p[0]*X+p[1]*Y+p[2]*Z)/p[3];if(e>m){b=m;m=e;w=q;}else if(e>b)b=e;}
+      if(m>r+1.5)continue;const o=vi(x,16+y,z);if(m>r){if(V[o]&&V[o]>>8===MIn)V[o]=B+36|MIn<<8;continue;}
+      const p=P[w],t=p[1]*.8-p[0]*.3+p[2]*.22+(m-b<.7&&p[1]>-.2?.28:0);V[o]=K('chunk',t>.62?3:t>.16?2:t>-.32?1:0)|MIo<<8;}}}}
 /* one cube of the face of a wall: every stone is cut in a few flat planes, light on top, dark underneath, darkest in the gaps */
 function stone(x,y,z,ed,hurt){const X=x-PP_[vk],Y=y-PP_[vk+1],Z=z-PP_[vk+2],a=hs(vk,91,2)*3.14,k=PP_[vk+4];if(ed<.9+hurt*.8)return 36;
   let t=3+(k>.72?1:k<.22?-1:0)+(Y>4?1:0)+(Y<-4?-1:0)+((X+Z*.7)*Math.cos(a)+Y*Math.sin(a)>(k-.5)*5?0:-1);if(ed<2.4)t+=Y>0?1:-1;if(ed>5&&Y>0&&hs(x>>2,y>>1,z>>2)>.93)t--;if(y<4)t--;return 36+clamp(t,1,7);}
@@ -128,7 +136,7 @@ function moreLamps(){const S=MI.S,w=MI.w,O=MI.more=[],L=[...S.lamps.map(i=>[i%w*
 
 /* ---------- all of a corner, then into blocks ---------- */
 const touch=(x,z,r)=>x+r>bx0&&x-r<bx1&&z+r>bz0&&z-r<bz1;
-function raster(){const S=MI.S;tops();ground();sides();const T=(i,q)=>touch(i%MI.w*32+16,(i/MI.w|0)*32+16,q||24),E=S.entry[0]*32+16,cart_=MI.end!=null&&S.cell[MI.end-MI.w];
+function raster(){const S=MI.S;tops();ground();sides();gold();const T=(i,q)=>touch(i%MI.w*32+16,(i/MI.w|0)*32+16,q||24),E=S.entry[0]*32+16,cart_=MI.end!=null&&S.cell[MI.end-MI.w];
   if((S.way||S.den)&&touch(E,544,90))mouth();if(cart_)drift();rails();if(cart_)cart();lava();for(const q of S.slabs)if(touch(q[0]*32+16,q[1]*32+16,20))slab(q);
   if(S.up&&touch(E,S.entry[1]*32,36))wayUp();if(S.shaft&&touch(S.shaft[0]*32+16,S.shaft[1]*32+16,24))wayDown();if(S.crack&&T(S.crack.i,44))crack();
   for(const i of S.lamps)if(S.cell[i]&&!S.cell[i+MI.w]&&T(i,36))lamp(i);for(const q of MI.more)if(S.cell[q[2]]&&touch(q[0],q[1],6))post(q[0],q[1]);for(const[i,v]of S.spikes)if(T(i))spikes(i,v);for(const i of S.pops)if(T(i))pops(i);for(const q of S.deco)if(touch(q[1]*2,q[2]*2,14))shroom(q[1]*2,q[2]*2,q[3]);
