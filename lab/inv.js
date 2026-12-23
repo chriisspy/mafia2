@@ -450,6 +450,7 @@
     if (window.jwBusy && jwBusy()) return true;
     if (typeof FISH !== 'undefined' && FISH.on && FISH.ph !== 'idle' && FISH.ph !== 'wait') return true;   // charging, the float in the air, a bite, reeling, the catch
     return false; }
+  window.hudBusy = busy;   // uikit.js: when the row of buttons gets out of the way
   // under the last button of the left column; on a short landscape screen, beside the trophy instead
   function place() { const ph = $('#phone'), j = $('#joy'); let col = null, bot = 0;
     for (const q of ['#menuBtn', '#playersBtn', '#chatBtn', '#boardBtn', '#pqBtn', '#mapBtn']) { const e = $(q); if (!vis(e) || e.classList.contains('side')) continue;

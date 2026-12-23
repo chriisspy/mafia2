@@ -212,10 +212,10 @@ void main(){ivec2 px=ivec2(int(gl_FragCoord.x),uSize.y-1-int(gl_FragCoord.y)),q0
     vec3 cd=uL,cf=vec3(1.);float cm=0.;
     if(uKd>.12&&nd>.03)for(int i=0;i<uMn;i++)if(who(i,Q,uL)){cm=260.;cf=mix(vec3(1.),uTone[0]/uTone[nd>.6?3:nd>.27?2:1],uKd);sh=true;break;}
     if(uKd<.9&&(!sh||uKd<.5)){float bw=0.;for(int i=0;i<uMn*2;i++){vec4 L=uMl[i];int hq=int(L.w)>>10;float R=L.w-float(hq<<10);if(R<1.)continue;vec4 me_=uMe[i>>1];if(distance(me_.xz,Q.xz)>70.)continue;float H_=me_.y+uMh[i>>1].y+uMh[i>>1].x*4.4;vec3 D=normalize(vec3(L.x,max(L.y,H_),L.z)-Q);float w=1.-smoothstep(.15,.95,distance(L.xyz,me_.xyz+vec3(0.,14.,0.))/R);if(w<=bw+.02||dot(D,fn)<.05||f!=0&&L.y<H_||!who(i>>1,Q,D))continue;
-        lc_=hq;vec3 a=lit_(vec3(140.))/140.,g_=(1.-uKd)*max(a-uNight,vec3(0.))*w;bw=w;cf=1.-.62*g_/(uKd*(uTone[0]+uTone[2])*.5+(1.-uKd)*uNight+g_);cd=D;cm=max(1.,length(me_.xz-Q.xz)-me_.w);sh=false;}}
+        lc_=hq;vec3 a=lit_(vec3(140.))/140.,g_=(1.-uKd)*max(a-uNight,vec3(0.))*w;bw=w;cf=1.-vec3(.55,.57,.42)*g_/(uKd*(uTone[0]+uTone[2])*.5+(1.-uKd)*uNight+g_);cd=D;cm=max(1.,length(me_.xz-Q.xz)-me_.w);sh=false;}}
     /* one look, whether it is shade already. By a lamp: only whether something stands between this spot and the person, so a post beside you never cuts pieces out of your shadow (seen: who the lamp can see at all) */
     if(cm>0.){if(occ(Q+fn*.9,cd,cm))sh=false;else r*=cf;}
-    if(f==0&&!sh)for(int i=0;i<uMn;i++)if(uMh[i].y<4.&&abs(float(y)+1.-uMe[i].y)<1.5){vec2 d=vec2(float(x),float(z))+.5-uMe[i].xz;if(dot(d,d)<uMe[i].w*uMe[i].w*.6){r*=mix(vec3(.66,.64,.8),vec3(.78,.76,.88),uKd);break;}}
+    if(f==0&&!sh)for(int i=0;i<uMn;i++)if(uMh[i].y<4.&&abs(float(y)+1.-uMe[i].y)<1.5){vec2 d=vec2(float(x),float(z))+.5-uMe[i].xz;if(dot(d,d)<uMe[i].w*uMe[i].w*.6){r*=mix(vec3(.71,.68,.9),vec3(.82,.79,.96),uKd);break;}}
     if(f==0&&uMark.w>0&&y==uMark.y&&(x>>4)==uMark.x&&(z>>4)==uMark.z){int i=x&15,j=z&15;if(i>0&&j>0&&i<15&&j<15)r*=vec3(.74,.72,.86);}}
   if(uHas>0){ivec4 h=texelFetch(uH,px,0);if(h.z>0){float ky=keyOf(vec3(g.xyz));vec2 m=uOm[h.z-1];bool own=(h.x>>11&15)==15;uvec4 p=texelFetch(uP,ivec2(h.x&255,own?2:0),0);int fc=h.x>>8&7,fl=int(p.a)&15,l=int(texelFetch(uP,ivec2(h.x&255,own?3:1),0).r);vec3 q=(h.x>>14&1)!=0&&l>0?texelFetch(uX,ivec3(h.w&63,h.w>>6,l-1),0).rgb*255.:vec3(p.rgb);float gk=float(h.y);
     if(gk<ky-1.5){if(m.x>1.5&&((px.x+px.y)&3)==0)r=r*.5+vec3(110.,110.,120.);}

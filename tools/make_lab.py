@@ -50,7 +50,7 @@ for n in names + ['icons.js']:
     s = own(rd(n))
     if n == 'daynight.js':   # the time bar is here too, shut to a small clock until it is tapped
         a = "  document.body.appendChild(bar);const rg="; assert s.count(a) == 1
-        s = s.replace(a, "  document.body.appendChild(bar);const st_=document.createElement('style');st_.textContent='#dnBar:not(.o)>*:not(:first-child){display:none!important}#dnBar:not(.o) #dnClock{min-width:0!important}#dnBar.o{left:50%!important}';document.head.appendChild(st_);bar.style.top='calc(2px + env(safe-area-inset-top))';bar.style.left='28%';bar.firstChild.addEventListener('click',()=>bar.classList.toggle('o'));const rg=")
+        s = s.replace(a, "  document.body.appendChild(bar);const st_=document.createElement('style');st_.textContent='#dnBar:not(.o)>*:not(:first-child){display:none!important}#dnBar:not(.o) #dnClock{min-width:0!important}#dnBar:not(.o) #dnClock{font-size:0}#dnBar:not(.o) #dnClock:after{content:\"TEST\";font-size:11px;letter-spacing:1px;opacity:.7}#dnBar.o{left:50%!important}';document.head.appendChild(st_);bar.style.top='calc(2px + env(safe-area-inset-top))';bar.style.left='28%';bar.firstChild.addEventListener('click',()=>bar.classList.toggle('o'));const rg=")
         s, k = re.subn(r"const TEST=/[^\n]*?\.test\(location\.hostname\);", "const TEST=true;", s); assert k == 1
     if n == 'south.js':   # whatever asks for a script gets the lab's own
         a = "sc.src = src + '?v=' + JSV;"; assert s.count(a) == 1

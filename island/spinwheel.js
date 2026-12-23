@@ -2,7 +2,7 @@
    pointer here is the one the game pays. The real game says how far it is turned (w3d.js calls WHEEL3.turn); on the test page it drifts round by itself, as it does in the game.
    It is made of a few blocks of its own that are painted again whenever it has turned one step: 96 steps to a round. */
 const WHEEL3=TOWN&&!FAR?(()=>{
-  const TAU=Math.PI*2,CX_=400,CZ_=427,FL=25,R=22,HY=FL+R+9,N=96;let S=[[10,'#f6dfae'],[9,'#7bc96f'],[9,'#e9b25a'],[13,'#ff9a4a'],[8,'#6fb5ff'],[10,'#f6dfae'],[9,'#e9b25a'],[5,'#c58bff'],[10,'#f6dfae'],[5,'#e4544f'],[9,'#e9b25a'],[3,'#ffcf4a']];
+  const TAU=Math.PI*2,CX_=400,CZ_=427,FL=25,R=22,HY=FL+R+9,N=96;let S=[[2,'#ffc93d'],[9,'#5a48b0'],[9,'#4fb85a'],[9,'#d9489a'],[6,'#2f9fb8'],[9,'#5a48b0'],[9,'#3b82ec'],[7,'#e23b4e'],[7,'#a552ee'],[9,'#c9573b'],[2,'#46d8f2'],[9,'#5a48b0'],[4,'#ff8c2b'],[9,'#d9489a']];
   const rgb=h=>parseInt(h.slice(1),16),dim=(c,k)=>[16,8,0].reduce((a,s)=>a|Math.min(255,Math.round((c>>s&255)*k))<<s,0),PAIR={};
   /* every slice has a light and a dark of its colour, for its middle and its edge */
   /* the town's own box of colours is full to the last one, so these go in the spare places of its second box (doors.js drCol), once it is there */

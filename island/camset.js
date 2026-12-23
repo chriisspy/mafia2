@@ -1,7 +1,7 @@
 /* Settings: the camera (22 Dec 2026). Chris: "in settings have camera settings to change the default, and have a "Mafia Original" setting that is straight on and very similar to the original
    camera angle the original 2D map had". The panel lies low so you see the world change behind it. What you pick is the view everything goes back to. Kept on this phone. */
 {const st=document.createElement('style');st.textContent=`
-#goSet{position:fixed;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:5}.building #goSet,.painting #goSet,.setting #goSet{display:none}
+#goSet{position:fixed;left:calc(10px + env(safe-area-inset-left));top:calc(16px + env(safe-area-inset-top));z-index:5}.building #goSet,.painting #goSet,.setting #goSet{display:none}
 .setting #joy,.setting #act,.setting #goBuild,.setting .tilt,.setting #talkCap{display:none!important}
 #cset{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:min(372px,calc(100% - 16px));padding:12px 13px 15px;z-index:20;display:none}.setting #cset{display:block}
 #cset .h{display:flex;align-items:center;justify-content:space-between;font-size:22px;margin:0 0 10px 2px}

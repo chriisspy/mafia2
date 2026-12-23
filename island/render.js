@@ -41,7 +41,8 @@ function findLights(){LIGHTS=[];SMOKERS=[];FIRES=[];for(let y=0;y<GY;y++)for(let
   if(m.smoke&&!(at(x,y+1,z)&&M[at(x,y+1,z)].smoke))SMOKERS.push(m.smk?[x*16+m.smk[0],y*16+m.smk[1],z*16+m.smk[2]]:[x*16+8,y*16+16,z*16+8]);if(m.fire)FIRES.push([x*16+m.fire[0],y*16+m.fire[1],z*16+m.fire[2],m.fire[3]]);}}
 const sm=(a,b,v)=>{v=Math.max(0,Math.min(1,(v-a)/(b-a)));return v*v*(3-2*v);};
 function uni(T){const a=(T-.25)*Math.PI*2,e=Math.sin(a),kd=sm(-.1,.16,e),wm=1-sm(0,.6,e);let L=[-Math.cos(a)*.8,Math.max(.16,e)*1.1+.12,.44];const l=Math.hypot(L[0],L[1],L[2]);L=L.map(v=>v/l);
-  const sun=[1.07,1.01-.2*wm,.95-.44*wm],sh=[.57-.05*wm,.53-.03*wm,.82];
+  const sun=[1.07,1.01-.2*wm,.95-.44*wm],sh=[.655-.05*wm,.605-.03*wm,.985];   // the shade (23 Dec 2026, his ask: "make the shadows slightly lighter with a bit more of a blue/purple hue"): it was .57, .53, .82
+ 
   return{T,kd,L,tone:[[sh[0]*.86,sh[1]*.86,sh[2]*.79],[(sun[0]+sh[0])*.43,(sun[1]+sh[1])*.43,(sun[2]+sh[2])*.43],[sun[0]*.93,sun[1]*.93,sun[2]*.93],[sun[0]*1.12,sun[1]*1.12,sun[2]*1.12]],night:[.29,.33,.62]};}
 /* INDOORS (a cabin, a house): the sun does not shine through the ceiling. Soft daylight from above, so the walls throw nothing over the floor and things only have a small shadow under them
    (Chris, 23 Dec 2026: "why do the cabins have the outdoor lighting during the day?") */

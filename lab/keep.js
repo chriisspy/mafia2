@@ -20,6 +20,7 @@
   const coin = n => ic('aCoin', 2, 'solo') + '<span>' + n + '</span>';
   const SHARD = (() => { const R = ['..KK.', '.KWCK', 'KWCDK', 'KCDK.', '.KK..'], C = {K: '#1a1430', W: '#eaffff', C: '#6fe3ff', D: '#2f9fd6'}, c = mk(5, 5), x = c.getContext('2d'); R.forEach((r, y) => [...r].forEach((ch, i) => { if (C[ch]) { x.fillStyle = C[ch]; x.fillRect(i, y, 1, 1); } })); return c.toDataURL(); })();
   const shard = (sc) => `<img src="${SHARD}" alt="" style="width:${5 * (sc || 3)}px;height:${5 * (sc || 3)}px;image-rendering:pixelated;vertical-align:-2px">`;   // a crystal shard: a chip of the crystal's own blues
+  window.shardImg = shard;
   const cry = () => typeof CRY_ICON !== 'undefined' ? `<img src="${CRY_ICON.toDataURL()}" alt="" style="width:${CRY_ICON.width * 2}px;height:${CRY_ICON.height * 2}px;image-rendering:pixelated">` : '';
 
   const st = document.createElement('style');

@@ -74,10 +74,7 @@ function riseStep(dt){const R=RISE;if(!R)return;R.t+=dt;const want=Math.min(R.D.
 /* ---------- the card with the price ---------- */
 const deal=document.createElement('div');deal.id='deal';deal.className='panel';
 const coinCv=()=>{const c=document.createElement('canvas');c.width=c.height=10;rows(c.getContext('2d'),['..KKKKKK..','.KYYYGGGK.','KYYGGGGGgK','KYGGKKGGgK','KYGGKGGGgK','KGGGKGGGgK','KGGGKKGGgK','KGGGGGGggK','.KGgggggK.','..KKKKKK..'],UP_,0,0);return c;};
-/* the sign from the front, drawn for the card so the words can be read */
-function signCv(){const c=document.createElement('canvas');c.width=28;c.height=26;const x=c.getContext('2d'),R=(k,a,b,w,h)=>{x.fillStyle=k;x.fillRect(a,b,w,h);};for(const X of[3,22]){R(UP_.K,X,0,3,26);R(UP_.W,X+1,1,1,24);R(UP_.S,X+1,20,1,5);}R(UP_.K,0,2,28,19);R(UP_.W,1,3,26,17);R(UP_.R,2,4,24,7);R(UP_.B,2,12,24,7);
-  const T=(t,a,b)=>{for(let v=0;v<5;v++)for(let u=0;u<t.length*4;u++)if(word(t,u,v))R(UP_.W,a+u,b+v,1,1);};T('FOR',8,5);T('SALE',6,13);return c;}
-function dealShow(l){deal.innerHTML='<div class="pic"></div><b>YOUR OWN BLOCK</b><div class="pr"></div><div class="bt"><button id="dNo" title="No thanks"></button><button id="dYes">BUY</button></div><div class="pu"></div>';const c=signCv();c.style.width=c.width*3+'px';c.style.height=c.height*3+'px';deal.querySelector('.pic').appendChild(c);
+function dealShow(l){deal.innerHTML='<div class="pic"><i>FOR SALE</i></div><b>YOUR OWN BLOCK</b><small>House, garage and a big yard</small><div class="pr"></div><div class="bt"><button id="dNo" title="No thanks"></button><button id="dYes">BUY</button></div><div class="pu"></div>';
   const n=v=>v.toLocaleString('en-AU');deal.querySelector('.pr').append(coinCv(),n(PRICE));deal.querySelector('.pu').append('You have ',coinCv(),n(COINS));artBtn(deal.querySelector('#dNo'),'cross');deal.classList.add('on');CUT={deal:1};sfx('tab');
   const shut=()=>{deal.classList.remove('on');CUT=null;};deal.querySelector('#dNo').onclick=()=>{audio();sfx('undo');shut();say(AG,['No worries. Have a think about it.']);};
   const y=deal.querySelector('#dYes');y.disabled=COINS<PRICE;y.onclick=()=>{audio();if(COINS<PRICE)return sfx('bad');shut();buyLot(l);};}

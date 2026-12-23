@@ -57,57 +57,56 @@
 
   const st = document.createElement('style');
   st.textContent = `
-#tmapModal{left:0!important;right:0!important;top:0!important;bottom:0!important;max-height:none!important;width:auto;height:auto;margin:0;border-radius:0;z-index:31;overflow:hidden;color:#f6dfae;
-  padding:calc(12px + env(safe-area-inset-top)) calc(12px + var(--sr,0px)) calc(10px + env(safe-area-inset-bottom)) calc(12px + var(--sl,0px));background:#1c1538}
-#tmapModal.on{display:flex;flex-direction:column}
-#tmapModal .mhd{display:flex;justify-content:space-between;align-items:center;flex:none;margin-bottom:8px}
-#tmapClock{margin-left:auto;margin-right:10px;font:700 22px 'Pixelify Sans';letter-spacing:1px;color:#fff;text-shadow:0 2px 0 #0f0b1e}#tmapClock.night{color:#9fb4ff}
-#tmapModal .mhd b{font:700 22px 'Pixelify Sans';letter-spacing:1px;color:#ffd25e;text-shadow:0 2px 0 #0f0b1e}
-#tmapX{width:40px;height:40px;padding:0;display:flex;align-items:center;justify-content:center}
-#tmapScroll{flex:1;min-height:0;overflow:auto;border:3px solid #0f0b1e;border-radius:6px;background:#0c0919;scrollbar-width:none}
-#tmapScroll::-webkit-scrollbar{display:none}
-#tmapScroll{display:flex}#tmapIn{position:relative;width:100%;flex:none;margin:auto}#tmapCv{display:block;width:100%;height:auto;image-rendering:pixelated}
+/* (23 Dec 2026, his notes: "it can just be a pop-up of the map ... make sure the map is updated ... make the tags a bit less, it looks too chunky") a window like the others, the names are plain small words on the picture */
+#tmapModal{max-height:88%!important}#tmapModal.on{display:flex;flex-direction:column}
+#tmapClock{font:700 16px 'Pixelify Sans';color:#fff}#tmapClock.night{color:#9fb4ff}
+#tmapIn{position:relative;flex:none;border:2px solid #0f0b1e;overflow:hidden}#tmapCv{display:block;width:100%;height:auto}
 .tmP{position:absolute;background:none;border:0;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.tmP.sel{outline:2px solid #ffd25e;outline-offset:1px;border-radius:4px}
-.tmN{position:absolute;transform:translate(-50%,-100%);font:700 12px 'Pixelify Sans';letter-spacing:.5px;color:#fff;background:#1a1430;border:2px solid #0f0b1e;border-radius:4px;padding:1px 5px 2px;white-space:nowrap;pointer-events:none}
-.tmN.below{transform:translate(-50%,0)}.tmN.sel{background:#ffd25e;color:#1a1430}
-#tmapYou{position:absolute;width:26px;height:26px;transform:translate(-50%,-80%);pointer-events:none;image-rendering:pixelated;background:#fff;border:2px solid #0f0b1e;border-radius:4px;object-fit:contain;animation:tmBob 1s steps(2) infinite}
+.tmN{position:absolute;transform:translate(-50%,-100%);font:700 12px/1 'Pixelify Sans';letter-spacing:.5px;color:#fff;text-shadow:1px 0 #0f0b1e,-1px 0 #0f0b1e,0 1px #0f0b1e,0 -1px #0f0b1e,1px 1px #0f0b1e,-1px 1px #0f0b1e,1px -1px #0f0b1e,-1px -1px #0f0b1e,0 2px #0f0b1e,1px 2px #0f0b1e,-1px 2px #0f0b1e;white-space:nowrap;pointer-events:none}
+.tmN.below{transform:translate(-50%,0)}.tmN.sel{color:#ffd25e}
+#tmapYou{position:absolute;width:20px;height:20px;transform:translate(-50%,-80%);pointer-events:none;image-rendering:pixelated;background:#ffd25e;border:2px solid #0f0b1e;object-fit:contain;animation:tmBob 1s steps(2) infinite}
 @keyframes tmBob{50%{margin-top:-2px}}
-#tmapInfo{flex:none;margin-top:8px;background:#2a2346;border:3px solid #0f0b1e;border-radius:6px;padding:8px 10px 10px;max-height:38%;overflow:auto;display:none;text-align:left}
+#tmapInfo{margin-top:8px;display:none;text-align:left;overflow:auto;min-height:0}
 #tmapInfo.on{display:block}#tmapInfo h4{margin:0 0 3px;font:700 17px 'Pixelify Sans';color:#ffd25e;letter-spacing:.5px}
 #tmapInfo p{margin:0 0 6px;font:600 14px 'Pixelify Sans';line-height:1.25}
 .tmI{display:flex;align-items:center;gap:8px;font:600 14px 'Pixelify Sans';padding:3px 0;border-top:2px solid #1b1532}
 .tmI span.t{flex:1;min-width:0}.tmC{display:inline-flex;align-items:center;gap:3px;color:#ffd25e;white-space:nowrap}
-#phone.land #tmapModal{width:auto!important;height:100%!important;box-sizing:border-box}#phone.land #tmapModal.on{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);column-gap:10px}#phone.land #tmapModal .mhd{grid-column:1/-1}
-#phone.land #tmapInfo{width:260px;box-sizing:border-box;max-height:none;margin-top:0}`;
+#phone.land #tmapModal.on{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:10px}#phone.land #tmapModal .mhead{grid-column:1/-1}
+#phone.land #tmapIn{height:calc(100cqh - 90px)}#phone.land #tmapInfo{margin-top:0}`;
   document.head.appendChild(st);
 
-  const ref = $('#beerModal'), d = document.createElement('div'); d.className = 'modal'; d.id = 'tmapModal';
-  d.innerHTML = `<div class="mhd"><b id="tmapT">MAP</b><span id="tmapClock"></span><button class="btn dark" id="tmapX">${ic('cross', 2, 'solo')}</button></div>
-<div id="tmapScroll"><div id="tmapIn"><canvas id="tmapCv" width="8" height="8"></canvas></div></div><div id="tmapInfo"></div>`;
+  const ref = $('#beerModal'), d = document.createElement('div'); d.className = 'modal panel'; d.id = 'tmapModal';
+  d.innerHTML = `<div class="mhead"><b id="tmapT">MAP</b><span class="wal" id="tmapClock"></span><button class="btn dark" id="tmapX">${ic('cross', 2, 'solo')}</button></div>
+<div id="tmapIn"><canvas id="tmapCv" width="8" height="8"></canvas></div><div id="tmapInfo"></div>`;
   ref.parentNode.insertBefore(d, ref);
   const TM = {which: 'town', W: 1, H: 1, ox: 0, list: [], sel: null};
 
+  /* THE 3D WORLD FROM ABOVE: a photo of each place as it is now (mafia2-art/town3d/MAP-PHOTO.md says how it was taken). k = from the 3D world's spots to the photo's; box = where each thing is on the photo */
+  const PHOTO = {town: {w: 1000, h: 1180, cut: 0, loc: -1, box: {tavern: [107, 682, 315, 868], casino: [670, 675, 878, 868], wheel: [450, 318, 553, 415], lake: [826, 236, 1000, 480], south: [440, 1092, 560, 1180]}},
+    south: {w: 1000, h: 820, cut: 130, loc: 'south', box: {smithy: [128, 77, 371, 250], mine: [86, 500, 310, 784], market: [335, 291, 650, 538], race: [671, 384, 1000, 498], town: [470, 0, 530, 90]}}};
+  const photo = () => window.W3D && !W3D.dead && W3D.places ? PHOTO[TM.which] : null, spot = (P, wx, wy) => { const q = W3D.places[P.loc === 'south' ? SOUTH : P.loc]; const [X, Z] = q.to(wx, wy); return [30.618 + X * 1.17345, -37.067 + Z * .95451 - P.cut]; };
   function paint() {
-    const cv = $('#tmapCv'), x = cv.getContext('2d');
+    const cv = $('#tmapCv'), x = cv.getContext('2d'), P = photo(); cv.style.imageRendering = P ? 'auto' : '';
+    if (P) { TM.W = cv.width = P.w; TM.H = cv.height = P.h; TM.ox = 0; x.fillStyle = '#3f8f35'; x.fillRect(0, 0, P.w, P.h); const w = TM.which, src = 'assets/ui/map-' + w + '.webp', im = P.im || (P.im = new Image()); if (!im.src) im.src = src + '?v=' + (typeof av === 'function' ? av(src) : BUILD);
+      const put = () => { if (TM.which === w && cv.width === P.w && cv.height === P.h) x.drawImage(im, 0, 0); }; if (im.complete && im.width) put(); else im.onload = put; return; }
     if (TM.which === 'south') { const g = IMG['hall/south']; TM.W = g.width; TM.H = g.height; TM.ox = 0; cv.width = TM.W; cv.height = TM.H; x.drawImage(g, 0, 0);
       southObjs({x: -9999, y: -9999}, 0).sort((a, b) => a.base - b.base).forEach(o => { if (o.img) x.drawImage(o.img, o.x, o.y); }); }
     else { const g = dayTown(); TM.W = g.width; TM.H = g.height; TM.ox = g.ox || 0; cv.width = TM.W; cv.height = TM.H; x.drawImage(g, 0, 0);
       try { const w = wheelObj(); if (w && w.img) x.drawImage(w.img, w.x + TM.ox, w.y); } catch (e) {} }
   }
-  const pct = (wx, wy) => [(wx + TM.ox) / TM.W * 100, wy / TM.H * 100];
+  const pct = (wx, wy) => { const P = photo(); if (P) { const [a, b] = spot(P, wx, wy); return [a / P.w * 100, b / P.h * 100]; } return flat2(wx, wy); }, flat2 = (wx, wy) => [(wx + TM.ox) / TM.W * 100, wy / TM.H * 100];
   function youAt() { const m = WL.me; if (!m) return null; const here = TM.which === 'south' ? SOUTH : -1; if (m.loc === here) return [m.x, m.y];
     const p = TM.list.find(q => q.loc === m.loc && q.you); if (p) return p.you;
     if (TM.which === 'town' && m.loc >= 0 && m.loc < 100 && TOWN.cabins[m.loc]) { const c = TOWN.cabins[m.loc]; return [c.cx, c.top + 40]; }   // inside a cabin
     return null; }
   function layout() {
     const box = $('#tmapIn'); box.querySelectorAll('.tmP,.tmN,#tmapYou').forEach(e => e.remove());
-    for (const p of TM.list) { const [x0, y0] = pct(p.box[0], p.box[1]), [x1, y1] = pct(p.box[2], p.box[3]);
+    const P = photo(); for (const p of TM.list) { let [x0, y0] = pct(p.box[0], p.box[1]), [x1, y1] = pct(p.box[2], p.box[3]);
+      if (P) { let b = P.box[p.k]; if (!b) { const [a, c] = spot(P, (p.box[0] + p.box[2]) / 2, p.box[3]); b = [a - 58, c - 140, a + 58, c + 8]; } [x0, y0, x1, y1] = [b[0] / P.w * 100, b[1] / P.h * 100, b[2] / P.w * 100, b[3] / P.h * 100]; }
       const b = document.createElement('button'); b.className = 'tmP'; b.dataset.k = p.k; b.style.cssText = `left:${x0}%;top:${y0}%;width:${x1 - x0}%;height:${y1 - y0}%`; b.onclick = () => pick(p.k); box.appendChild(b);
       const n = document.createElement('div'); n.className = 'tmN' + (p.below ? ' below' : ''); n.dataset.k = p.k; n.textContent = p.n; n.style.cssText = `left:${clamp((x0 + x1) / 2, 12, 88)}%;top:${p.below ? y1 : y0}%`; box.appendChild(n); }
     const at = youAt(), src = at && face(looksLike(0));
-    if (at && src) { const [ux, uy] = pct(at[0], at[1]), im = document.createElement('img'); im.id = 'tmapYou'; im.src = src; im.alt = ''; im.style.left = clamp(ux, 4, 96) + '%'; im.style.top = clamp(uy, 5, 100) + '%'; box.appendChild(im);
-      requestAnimationFrame(() => { const sc = $('#tmapScroll'); sc.scrollTop = Math.max(0, im.offsetTop - sc.clientHeight / 2); }); }
+    if (at && src) { const [ux, uy] = pct(at[0], at[1]), im = document.createElement('img'); im.id = 'tmapYou'; im.src = src; im.alt = ''; im.style.left = clamp(ux, 4, 96) + '%'; im.style.top = clamp(uy, 5, 100) + '%'; box.appendChild(im); }
   }
   function pick(k) { const p = TM.list.find(q => q.k === k), el = $('#tmapInfo'); TM.sel = k; sfx('click');
     $('#tmapIn').querySelectorAll('.tmP,.tmN').forEach(e => e.classList.toggle('sel', e.dataset.k === k));
@@ -124,8 +123,10 @@
   setInterval(() => { if (d.classList.contains('on')) tick(); }, 500);
   /* (11 Dec, his ask) THE TIME, TOP RIGHT of the screen while you walk about, in the map clock's look */
   { const hud = document.querySelector('#townHud'); if (hud) { hud.insertAdjacentHTML('beforeend', '<span id="hudClock"></span>');
-      document.head.insertAdjacentHTML('beforeend', `<style>#hudClock{position:absolute;right:14px;top:calc(60px + env(safe-area-inset-top));z-index:6;pointer-events:none;font:700 22px 'Pixelify Sans';letter-spacing:1px;color:#fff;text-shadow:0 2px 0 #0f0b1e,2px 0 0 #0f0b1e,-2px 0 0 #0f0b1e,0 -2px 0 #0f0b1e}#hudClock.night{color:#9fb4ff}</style>`);
-      setInterval(() => { const el = $('#hudClock'); if (!el || !window.gameClock) return; const c = gameClock(); if (el.textContent !== c.text) el.textContent = c.text; el.classList.toggle('night', c.night); }, 500); } }
+      document.head.insertAdjacentHTML('beforeend', `<style>#hudClock{position:absolute;right:14px;top:calc(60px + env(safe-area-inset-top));z-index:6;pointer-events:none;font:700 22px 'Pixelify Sans';letter-spacing:1px;color:#fff;text-shadow:0 2px 0 #0f0b1e,2px 0 0 #0f0b1e,-2px 0 0 #0f0b1e,0 -2px 0 #0f0b1e}#hudClock.night{color:#9fb4ff}
+/* (23 Dec 2026, his note: "popping up before the game loads... i can even see it on the map screen") not while the loader is up, not under an open window */
+#phone:has(#loader:not(.off)) #hudClock,#phone:has(.modal.on) #hudClock{visibility:hidden}</style>`);
+      setInterval(() => { const el = $('#hudClock'); if (!el || !window.gameClock) return; const c = gameClock(); if (window.ukClock) ukClock(c); else if (el.textContent !== c.text) el.textContent = c.text; el.classList.toggle('night', c.night); }, 500); } }
   window.tmapShut = () => { d.classList.remove('on'); sfx('close'); };
   $('#tmapX').onclick = tmapShut;
   const b = $('#townMap'); if (b) b.onclick = tmapOpen;
