@@ -90,7 +90,9 @@ body:not(.building) .hist,body:not(.building) .tools,body:not(.building) #tExit,
 </style></head><body>
 <script>/* which version of its files to ask for. Inside the real game on a phone: the game's own version, so a file it has already is not fetched again at every door. Everywhere else: always the newest */
 window.VER_=(v=>/[?&](host|ingame)=1/.test(location.search)&&v&&!/^(localhost|127\.)/.test(location.hostname)?v[1]:Date.now())(location.search.match(/[?&]v=(\w+)/));
-if(/[?&]host=1/.test(location.search)){window.HOSTQ=[];window.requestAnimationFrame=f=>HOSTQ.push(f);Object.defineProperty(window,"devicePixelRatio",{get:()=>window.HOSTDPR||2});window.sfx=()=>{};}</script>
+if(/[?&]host=1/.test(location.search)){window.HOSTQ=[];window.requestAnimationFrame=f=>HOSTQ.push(f);Object.defineProperty(window,"devicePixelRatio",{get:()=>window.HOSTDPR||2});window.sfx=()=>{};
+/* the picture is shown as it is under the real game (w3d.js): nothing but the 3D world itself */
+document.head.insertAdjacentHTML('beforeend','<style>html,body{background:#07060f!important}body>*:not(#view),#view>*:not(#g){visibility:hidden!important}</style>');}</script>
 <script src="island/loader.js"></script>
 <div id="view"><canvas id="c"></canvas><canvas id="g"></canvas><canvas id="pc" width="2" height="2"></canvas></div>
 <div class="top panel"><span id="clk">09:36</span><input id="time" type="range" min="0" max="1000" value="400"><button id="auto">AUTO</button></div>

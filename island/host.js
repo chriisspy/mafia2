@@ -44,9 +44,27 @@ const HOST=!window.HOSTQ?null:(()=>{
   /* how the light falls on somebody there: what to times red, green and blue by */
   H.light=(x,y,z)=>{const U=Ucur;let sh=0;if(U.kd>.12)for(const[a,b]of[[-4,8],[4,8],[0,22]])sh+=occl(x+a,y+b,z,U.L[0],U.L[1],U.L[2],200)?1:0;const tn=sh>1?U.tone[0].map((v,i)=>v+(U.tone[2][i]-v)*.32):U.tone[2],wl=U.kd<.9?lightAt(x,y+10,z+1,1,1,0):0;
     return[0,1,2].map(i=>{const n=U.night[i]+(LM_[i]-U.night[i])*wl;return n+(tn[i]-n)*U.kd;});};
+  /* HOW HIGH THE WORLD IS AT EACH DOT OF THE SCREEN, remembered (Chris, 23 Dec 2026: "a lot of frame lag in the town and south"). Along the line of sight through a dot everything lower than the first thing you
+     see is hidden, everything higher is not. So a dot is looked up once and then known for everybody who walks past it. SEE_[0]: hidden up to here. SEE_[1]: open from here up. A tile = 64 x 64 dots */
+  let seeK='';const SEE_=new Map();
+  const downTo=(x,y,z,dx,dy,dz)=>{let t=0;for(let n=0;n<900;n++){const X=x+dx*t,Y=y+dy*t,Z=z+dz*t;if(Y>=MY||Y<0||X<0||X>=MX||Z<0||Z>=MZ)return-9;const xi=X|0,yi=Y|0,zi=Z|0,id=WS[(xi>>4)+GX*((zi>>4)+GZ*(yi>>4))];let m=15;if(id){if(M[id].c[(yi&15)<<8|(zi&15)<<4|(xi&15)])return Y;m=0;}
+    let k=1e9;if(dx>0)k=Math.min(k,((xi|m)+1-X)/dx);else if(dx<0)k=Math.min(k,(X-(xi&~m))/-dx);k=Math.min(k,(Y-(yi&~m))/-dy);if(dz>0)k=Math.min(k,((zi|m)+1-Z)/dz);else if(dz<0)k=Math.min(k,(Z-(zi&~m))/-dz);t+=k+.002;}return-9;};
+  const still=()=>{if(yaw.p!==yaw.t||tilt.p!==tilt.t)return false;const k=V3.ver+'|'+yaw.p+'|'+tilt.p+'|'+tilt.s+'|'+tilt.a+'|'+MX+'|'+(ROOM?1:0);if(k!==seeK||SEE_.size>900){seeK=k;SEE_.clear();}return true;};
+  const seeT=(px,py)=>{const tk=(py>>6)*4096+(px>>6);let q=SEE_.get(tk);if(!q){q=[new Float32Array(4096).fill(-99),new Float32Array(4096).fill(999),new Float32Array(512).fill(-99),new Float32Array(512).fill(999)];SEE_.set(tk,q);}return q;};
+  const seeAt=(px,py,X,Y,Z,tx,tz)=>{const q=seeT(px,py),i=(py&63)<<6|px&63;if(Y>=q[1][i])return 0;if(Y<=q[0][i])return 2;
+    if(rayHit(X,Y,Z,tx,1,tz)===2){q[0][i]=Y;return 2;}if(q[1][i]===999)q[1][i]=Y;else q[0][i]=q[1][i]=downTo(X,Y,Z,-tx,-1,-tz);return 0;};
+  /* is there any block at all near the line through this little square of 4 x 2 dots? */
+  const nearAt=(px,py,X,Y,Z,tx,tz)=>{const q=seeT(px,py),i=(py&63)>>1<<4|(px&63)>>2;if(Y>=q[3][i])return 0;if(Y<=q[2][i])return 1;if(rayHit(X,Y,Z,tx,1,tz)){q[2][i]=Y;return 1;}q[3][i]=Y;return 0;};
   /* which dots of a picture w x h are behind something. Its foot is at (ax, ay) in it and stands at x, y, z. null = none of them */
   H.hide=(x,y,z,w,h,ax,ay)=>{const tx=-yaw.s*tilt.k,tz=yaw.c*tilt.k,VN=ROOM?[]:VEH.filter(v=>!v.ghost&&Math.hypot(v.x-x,v.z-z)<130),one=(i,j)=>{const r=(i-ax)/tilt.s,d=ay-j,up=d>0?d/tilt.b+.6:.6,f=d<0?-d/tilt.a:0;const X_=x+yaw.c*r-yaw.s*f+tx*2.5,Y_=y+up+2.5,Z_=z+yaw.s*r+yaw.c*f+tz*2.5;return VN.length&&vehHides(VN,X_,Y_,Z_,tx,1,tz)?2:rayHit(X_,Y_,Z_,tx,1,tz);};
-    /* first every fourth dot of every second row; then only the squares with a block near them are looked at dot by dot (a thin wire slips between the first dots) */
+    if(still()){const O=proj(x,y,z),px=Math.floor(O[0]-ax),py=Math.floor(O[1]-ay),a0=px>>2,b0=py>>1,cw=(px+w-1>>2)-a0+2,ch=(py+h-1>>1)-b0+4,N=new Uint8Array(cw*ch);let m=null,any=false;
+      const at_=(i,j,F)=>{const d=ay-j,Y_=y+(d>0?d/tilt.b+.6:.6)+2.5,f=d<0?-d/tilt.a:0,r=(i-ax)/tilt.s;return F(px+i,py+j,x-yaw.s*f+tx*2.5+yaw.c*r,Y_,z+yaw.c*f+tz*2.5+yaw.s*r,tx,tz);};
+      for(let b=0;b<ch;b++)for(let a=0;a<cw;a++)if(at_((a0+a)*4-px,(b0+b-1)*2-py,nearAt)){N[b*cw+a]=1;any=true;}
+      const V=VN.length,see=(X,Y,X_,Y_,Z_)=>V&&vehHides(VN,X_,Y_,Z_,tx,1,tz)||seeAt(X,Y,X_,Y_,Z_,tx,tz);if(!any&&!V)return null;
+      for(let b=0;b<ch-3;b++)for(let a=0;a<cw-1;a++){if(!V){let n=0;for(let v=0;v<4;v++)n+=N[(b+v)*cw+a]+N[(b+v)*cw+a+1];if(!n)continue;}
+        const i0=Math.max(0,(a0+a)*4-px),i1=Math.min(w,(a0+a)*4-px+4),j0=Math.max(0,(b0+b)*2-py),j1=Math.min(h,(b0+b)*2-py+2);for(let j=j0;j<j1;j++)for(let i=i0;i<i1;i++)if(at_(i,j,see)){if(!m)m=new Uint8Array(w*h);m[j*w+i]=1;}}
+      return m;}
+    /* the camera is turning: first every fourth dot of every second row; then only the squares with a block near them are looked at dot by dot (a thin wire slips between the first dots) */
     const cw=(w+6)>>2,ch=(h+2)>>1,G=new Uint8Array(cw*ch);let any=false;for(let b=0;b<ch;b++)for(let a=0;a<cw;a++)if(G[b*cw+a]=one(a*4,b*2))any=true;if(!any)return null;any=false;
     const m=new Uint8Array(w*h),g=(a,b)=>G[Math.min(ch-1,Math.max(0,b))*cw+Math.min(cw-1,Math.max(0,a))];
     for(let b=0;b*2<h;b++)for(let a=0;a*4<w;a++){let n=0;for(let v=-1;v<3;v++)for(let u=0;u<2;u++)n+=g(a+u,b+v);if(!n)continue;const full=n===16;for(let j=b*2;j<Math.min(h,b*2+2);j++)for(let i=a*4;i<Math.min(w,a*4+4);i++)if(full||one(i,j)===2){m[j*w+i]=1;any=true;}}
@@ -58,8 +76,10 @@ const HOST=!window.HOSTQ?null:(()=>{
     for(let n=0;n<q.length;n++){const k=q[n],i=k%gw,j=(k/gw)|0,[X,Z]=C(i,j);for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const I=i+a,J=j+b,e=J*gw+I;if(I<0||J<0||I>=gw||J>=gh||G[e])continue;const[X1,Z1]=C(I,J);me.x=X;me.z=Z;me.y=Y[k];if(!tryMove((X+X1)/2,(Z+Z1)/2)||!tryMove(X1,Z1))continue;G[e]=1;Y[e]=me.y;q.push(e);}}
     [me.x,me.y,me.z]=o;return G;};
   H.pic=()=>({c:gcv,X:cam.rx-camX,Y:cam.ry-camY,x:Math.round((cam.rx-camX)*SC),y:Math.round((cam.ry-camY)*SC),w:VW*SC,h:VH*SC,s:SC,z:cam.zs});
-  for(const[k,f]of Object.entries({me:()=>me,yaw:()=>yaw.p,tilt:()=>tilt.p,cv:()=>cv,busy:()=>!!job}))Object.defineProperty(H,k,{get:f});
+  for(const[k,f]of Object.entries({me:()=>me,yaw:()=>yaw.p,tilt:()=>tilt.p,cv:()=>cv,busy:()=>!!job,full:()=>V3.full}))Object.defineProperty(H,k,{get:f});
   /* snap: at once, for a place you have only just come into. Otherwise it glides there */
+  /* behind the loader the whole picture is made at once, so the first steps in a place are not slow */
+  H.hurry=n=>{V3.hurry=n;};
   H.cam=(k,y,t,z,snap)=>{if(k==='orig')ORIG=true;HOME.k=k;[HOME.yaw,HOME.tilt]=k==='day'?[D_YAW,D_TILT]:k==='orig'?[0,O_TILT]:[y,t];HOME.z=z||0;ZOOM0=ZB+HOME.z;camBack();if(zoomAt()!==ZOOM0)setZoom(ZOOM0-zoomAt());if(snap&&G3){if(cam.zt){zoomTo(cam.zt);cam.zt=0;}cam.zs=1;yaw.p=yaw.t=HOME.yaw;tilt.p=tilt.t=HOME.tilt;yaw.v=tilt.v=0;setView(yaw.p,tilt.p);camSnap();}};
   /* the door to another place: where it is, how far in you go, and a way to open it. hut = one of the ten cabins */
   H.door=(to,hut)=>{const near=()=>HUTS.slice().sort((a,b)=>Math.hypot(a.wx-me.x,a.wz-me.z)-Math.hypot(b.wx-me.x,b.wz-me.z))[0],D=hut>=0?null:DOR.L.find(d=>d.to===to),C=hut>=0?HUTS.find(h=>h.i===hut):D&&D.hut?near():null;

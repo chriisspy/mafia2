@@ -24,7 +24,7 @@ window.W3D = (() => {
 
   /* ---------- the frames: one for each place you were in lately ---------- */
   const KEEP = 2, box = document.createElement('div');
-  box.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;overflow:hidden;z-index:-1'; box.setAttribute('aria-hidden', 'true');
+  box.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;overflow:hidden;z-index:0;left:0;top:0;width:100%;height:100%'; box.setAttribute('aria-hidden', 'true');
   const fit = f => { const w = cv.clientWidth, h = cv.clientHeight; if (f.w === w && f.h === h && f.d === DPR) return; f.w = w; f.h = h; f.d = DPR; f.el.style.width = w + 'px'; f.el.style.height = h + 'px'; try { Object.assign(f.el.contentWindow, {HOSTDPR: DPR, HOSTW: w, HOSTH: h}); f.el.contentWindow.dispatchEvent(new Event('resize')); } catch (e) {} };
   function frame(t) {
     let f = W3.F[t]; if (f) { f.used = performance.now(); return f; }
@@ -33,7 +33,7 @@ window.W3D = (() => {
     f.p = new Promise((ok, no) => { const t0 = performance.now(), iv = setInterval(() => { let H = null; const w = f.el.contentWindow;
       try { Object.assign(w, {HOSTDPR: DPR, HOSTW: f.w || cv.clientWidth, HOSTH: f.h || cv.clientHeight}); H = w.eval('typeof HOST!=="undefined"?HOST:null'); } catch (e) {}
       if (H && H.err) { clearInterval(iv); f.bad = true; W3.dead = true; stalls(false); no(new Error(H.err)); return; }
-      if (H && H.ready) { try { if (!f.H) { f.H = H; f.w = 0; fit(f); H.time(gameClock().f); if (W3.camFix) W3.camFix(f, true); } for (let i = 0; i < 3; i++) H.tick(performance.now()); } catch (e) { console.warn('w3d', t, e); } if (H.n > 8 && !H.busy) { clearInterval(iv); f.ok = true; ok(f); } return; }
+      if (H && H.ready) { try { if (!f.H) { f.H = H; f.w = 0; fit(f); H.time(gameClock().f); if (W3.camFix) W3.camFix(f, true); H.hurry(10); } for (let i = 0; i < 3; i++) H.tick(performance.now()); } catch (e) { console.warn('w3d', t, e); } if (H.n > 8 && !H.busy) { f.t1 = f.t1 || performance.now(); if (H.full || performance.now() - f.t1 > 2500) { H.hurry(0); clearInterval(iv); f.ok = true; f.tl = Math.round(performance.now() - f.t1); ok(f); } } return; }
       if (performance.now() - t0 > 25000) { clearInterval(iv); f.bad = true; no(new Error('offline')); } }, 60); });
     f.p.catch(() => {});
     const L = Object.values(W3.F).sort((a, b) => b.used - a.used); for (const o of L.slice(KEEP)) if (o !== f && o !== W3.cur) { o.el.remove(); delete W3.F[o.t]; }
@@ -44,6 +44,14 @@ window.W3D = (() => {
   /* ---------- one picture ---------- */
   const R = {P: null, H: null, S: 3, hold: null, lift: 0};
   let inTown = false;
+  /* STRAIGHT ON THE SCREEN (Chris, 23 Dec 2026: "a lot of frame lag in the town and south. parkville has no frame lag"). Parkville shows its 3D picture as it is and puts the people on a clear sheet over it.
+     Here the whole picture was copied into the game's own, and once more for everybody who stood near a post: 6 ms of the 7 a frame took. Now it lies under the game's canvas, which is clear, and what is in front
+     of somebody is a hole in the sheet. Only a place with glows of its own (they are added to the picture under them), or a drunk one, is still copied: once. */
+  W3.fast = true; let bare = null;
+  const under = f => { if (bare === f) return; if (bare) bare.el.style.visibility = ''; bare = f; if (f) f.el.style.visibility = 'visible'; };
+  setInterval(() => { if (bare && performance.now() - R.shown > 400) under(null); }, 400);
+  /* the picture at art size, for whoever is behind something in a place that is copied. At most once a frame */
+  let low = null, lowN = -1; const lowPic = () => { const P = R.pic, w = Math.round(P.w / P.s), h = Math.round(P.h / P.s); if (lowN === R.n) return low; lowN = R.n; if (!low || low.width !== w || low.height !== h) low = mk(w, h); const x = low.getContext('2d'); x.imageSmoothingEnabled = false; x.globalCompositeOperation = 'copy'; x.drawImage(P.c, 0, 0, w, h); return low; };
   { const fr = scenes.town.frame; scenes.town.frame = function (dt, t) { inTown = true; W3.dt = dt; try { return fr.apply(this, arguments); } finally { inTown = false; W3.end(); } }; }
   W3.end = () => { if (W3.on) { W3.on = false; lx = lo.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); } };
   W3.take = (img, cx, cy, o) => { const m = WL.me; if (!inTown || !m || scene !== scenes.town || W3.on) return false; const P = placeOf(m.loc); if (!P) return false;
@@ -54,9 +62,11 @@ window.W3D = (() => {
     if (W3.camFix) W3.camFix(f);
     if (P.before) P.before(f, m); const jx = cx - m.x, jy = cy - m.y;
     H.tick(performance.now());
-    const p = H.pic(); R.pic = p; { const q = P.shake ? P.shake(performance.now()) : WL.shake > 0 ? [Math.sin(performance.now() * .09) * 8 * WL.shake, 0] : null; if (q) { p.x += Math.round(q[0]) * p.s; p.y += Math.round(q[1]) * p.s; } } R.S = S = p.s; R.z = p.z; cam.hi = true; cam.img = img; cam.lw = Math.ceil(W / S); cam.lh = Math.ceil(H1() / S); cam.void = '#07060f'; cam.fx = cam.fy = 0;
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#07060f'; ctx.fillRect(0, 0, W, H1());
-    ctx.setTransform(p.z, 0, 0, p.z, W / 2 * (1 - p.z), H1() / 2 * (1 - p.z)); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(p.c, -p.x, -p.y, p.w, p.h);
+    const p = H.pic(); R.pic = p; let q3 = null; { const q = q3 = P.shake ? P.shake(performance.now()) : WL.shake > 0 ? [Math.sin(performance.now() * .09) * 8 * WL.shake, 0] : null; if (q) { p.x += Math.round(q[0]) * p.s; p.y += Math.round(q[1]) * p.s; } } R.S = S = p.s; R.z = p.z; cam.hi = true; cam.img = img; cam.lw = Math.ceil(W / S); cam.lh = Math.ceil(H1() / S); cam.void = '#07060f'; cam.fx = cam.fy = 0;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; R.n = (R.n || 0) + 1; R.fast = W3.fast && !P.glow && !(typeof drunkL === 'function' && drunkL() > 0); R.shown = performance.now();
+    if (R.fast) { under(f); const k = q3 ? `translate(${Math.round(q3[0]) * -p.s / DPR}px,${Math.round(q3[1]) * -p.s / DPR}px)` : ''; if (f.sh !== k) f.el.style.transform = f.sh = k; ctx.clearRect(0, 0, W, H1()); }
+    else { under(null); ctx.fillStyle = '#07060f'; ctx.fillRect(0, 0, W, H1()); }
+    ctx.setTransform(p.z, 0, 0, p.z, W / 2 * (1 - p.z), H1() / 2 * (1 - p.z)); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; if (!R.fast) ctx.drawImage(p.c, -p.x, -p.y, p.w, p.h);
     lx = ctx; W3.at(m.x, m.y); return true; };
   /* who throws a shadow: everybody drawn in the last picture (players, bots, the town's people, whoever stands in a shop), at the spot they are at now. Nobody who sits or lies down */
   let CAST = [], castAt = null;
@@ -94,15 +104,24 @@ window.W3D = (() => {
   /* the Alien, a jetpack or a dragon goes over roofs and trees: up to what is under him, gently */
   const high = e => { const H = R.H, q = R.P.to(e.x, e.y); let h = H.gy(q[0], q[1]); if (R.P.room || R.P.floor) return h; for (const [a, b] of [[0, 0], [-14, 0], [14, 0], [0, -12], [0, 12]]) h = Math.max(h, H.gy(q[0] + a, q[1] + b, 230)); const t = performance.now(), d = Math.min(.1, (t - (e.h3t || 0)) / 1000); e.h3t = t; if (e.h3 == null || d >= .1) return e.h3 = h; const v = h - e.h3; return e.h3 += Math.abs(v) < .4 ? v : v * Math.min(1, d * (v > 0 ? 13 : 6)); };
   const SOFT = p => p.a != null && p.a < 1 || p.alpha != null && p.alpha < 1 || /ghost|gpirate/i.test(p.name || '');
-  function stand(key, x, y, draw, big, glow, up, soft) { const p = look(x, y, up), was = lx; if (p[0] < -110 || p[0] > cam.lw + 110 || p[1] < -60 || p[1] > cam.lh + 150) return null;
-    const s0 = [cam.x, cam.y, cam.hi]; tx.setTransform(1, 0, 0, 1, 0, 0); tx.globalAlpha = 1; tx.globalCompositeOperation = 'source-over'; tx.clearRect(0, 0, TW, TH); tx.imageSmoothingEnabled = false;
-    lx = tx; cam.x = x - AX; cam.y = y - AY; cam.hi = false; let r = null; try { r = draw(); } finally { lx = was; cam.hi = true; }
-    const b = (r && r.box ? [r.box[0] - 6, r.box[1] - 14, r.box[2] + 6, r.box[3] + 5] : big).map((v, i) => clamp(Math.round(v), 0, i & 1 ? TH : TW)); if (b[2] <= b[0] || b[3] <= b[1]) return null; const w = b[2] - b[0], h = b[3] - b[1];
-    const P = R.pic, kx = Math.floor(p[0] - AX + b[0] + P.X), ky = Math.floor(p[1] - AY + b[1] + P.Y), m = maskOf(key, p, b, p[0] + P.X - kx - .5, p[1] + P.Y - ky - .5); tx.setTransform(1, 0, 0, 1, 0, 0); tx.globalAlpha = 1;
-    if (up == null && p[3] === R.H.WADE) { const wl = Math.round(R.H.at(p[2], 6, p[4])[1] - R.H.at(p[2], 10, p[4])[1]); tx.globalCompositeOperation = 'destination-out'; tx.globalAlpha = .66; tx.fillRect(0, AY - wl, TW, TH); tx.globalAlpha = .6; tx.globalCompositeOperation = 'source-atop'; tx.fillStyle = '#c8ecf6'; tx.fillRect(0, AY - wl - 1, TW, 1); tx.globalAlpha = 1; tx.globalCompositeOperation = 'source-over'; }   /* wading: what is under the water shows faintly */
-    let src = T; const L = glow ? null : lightOf(key, p); if (L && Math.min(...L) < 250) { t2.globalCompositeOperation = 'copy'; t2.drawImage(T, b[0], b[1], w, h, b[0], b[1], w, h); if (soft) { t2.globalCompositeOperation = 'source-over'; for (let i = 0; i < 3; i++) t2.drawImage(T2, b[0], b[1], w, h, b[0], b[1], w, h); }   /* see-through: full colour first, or the light turns it pale */ t2.globalCompositeOperation = 'multiply'; t2.fillStyle = `rgb(${L})`; t2.fillRect(b[0], b[1], w, h); t2.globalCompositeOperation = 'destination-in'; t2.drawImage(T, b[0], b[1], w, h, b[0], b[1], w, h); src = T2; }
-    const s = R.S, X0 = Math.round((p[0] - AX + b[0]) * s) / s, Y0 = Math.round((p[1] - AY + b[1]) * s) / s; base(0, 0); lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over'; lx.drawImage(src, b[0], b[1], w, h, X0, Y0, w, h);
-    if (m) { const f = P.c.width / (P.w / s); t3.imageSmoothingEnabled = false; t3.globalCompositeOperation = 'copy'; t3.drawImage(P.c, kx * f, ky * f, (w + 1) * f, (h + 1) * f, 0, 0, w + 1, h + 1); t3.globalCompositeOperation = 'destination-in'; t3.drawImage(m, 0, 0); lx.drawImage(T3, 0, 0, w + 1, h + 1, kx - P.x / s, ky - P.y / s, w + 1, h + 1); }
+  /* A PERSON IS ONLY PAINTED AGAIN WHEN THEY LOOK DIFFERENT, as in Parkville (Chris, 23 Dec 2026, the lag). Everybody used to go over one shared sheet, and the graphics chip had to copy that sheet for each of them:
+     half of a frame. Now each has a little sheet of their own. sig = how they look now (null: paint every frame), life = how long that may stand, for a breath or a step */
+  const OWN = new Map(), IDS = new WeakMap(); let idn = 0; const idOf = o => { let i = IDS.get(o); if (!i) IDS.set(o, i = ++idn); return i; };
+  const NOSIG = {x: 1, y: 1, t: 1, sortY: 1, e: 1, p: 1, base: 1, w3b: 1, after: 1}, sigOf = c => { let s = ''; for (const k in c) { if (NOSIG[k]) continue; const v = c[k], y = typeof v; if (v == null || y === 'function') continue; s += k + (y === 'number' ? v.toFixed(2) : y === 'object' ? '#' + idOf(v) : v) + ','; } return s; };
+  function stand(key, x, y, draw, big, glow, up, soft, sig, life) { const p = look(x, y, up), was = lx; if (p[0] < -110 || p[0] > cam.lw + 110 || p[1] < -60 || p[1] > cam.lh + 150) return null;
+    const wet = up == null && p[3] === R.H.WADE, L = glow ? null : lightOf(key, p), now = performance.now(); let O = OWN.get(key); if (!O) OWN.set(key, O = {c: null, x: null, k: null, t: 0, r: null, b: null, n: 0}); O.n = nf;
+    const sk = sig == null ? null : sig + '|' + wet + '|' + L + '|' + (wet ? R.H.tilt.toFixed(3) : ''), keep = sk !== null && O.k === sk && now - O.t < life; let r = O.r, b = O.b;
+    if (!keep) { const s0 = [cam.x, cam.y, cam.hi]; tx.setTransform(1, 0, 0, 1, 0, 0); tx.globalAlpha = 1; tx.globalCompositeOperation = 'source-over'; tx.clearRect(0, 0, TW, TH); tx.imageSmoothingEnabled = false;
+    lx = tx; cam.x = x - AX; cam.y = y - AY; cam.hi = false; r = null; try { r = draw(); } finally { lx = was; cam.hi = true; }
+    b = (r && r.box ? [r.box[0] - 6, r.box[1] - 14, r.box[2] + 6, r.box[3] + 5] : big).map((v, i) => clamp(Math.round(v), 0, i & 1 ? TH : TW)); O.k = null; } if (b[2] <= b[0] || b[3] <= b[1]) return null; const w = b[2] - b[0], h = b[3] - b[1];
+    const P = R.pic, kx = Math.floor(p[0] - AX + b[0] + P.X), ky = Math.floor(p[1] - AY + b[1] + P.Y), m = maskOf(key, p, b, p[0] + P.X - kx - .5, p[1] + P.Y - ky - .5);
+    if (!keep) { tx.setTransform(1, 0, 0, 1, 0, 0); tx.globalAlpha = 1;
+    if (wet) { const wl = Math.round(R.H.at(p[2], 6, p[4])[1] - R.H.at(p[2], 10, p[4])[1]); tx.globalCompositeOperation = 'destination-out'; tx.globalAlpha = .66; tx.fillRect(0, AY - wl, TW, TH); tx.globalAlpha = .6; tx.globalCompositeOperation = 'source-atop'; tx.fillStyle = '#c8ecf6'; tx.fillRect(0, AY - wl - 1, TW, 1); tx.globalAlpha = 1; tx.globalCompositeOperation = 'source-over'; }   /* wading: what is under the water shows faintly */
+    let src = T; if (L && Math.min(...L) < 250) { t2.globalCompositeOperation = 'copy'; t2.drawImage(T, b[0], b[1], w, h, b[0], b[1], w, h); if (soft) { t2.globalCompositeOperation = 'source-over'; for (let i = 0; i < 3; i++) t2.drawImage(T2, b[0], b[1], w, h, b[0], b[1], w, h); }   /* see-through: full colour first, or the light turns it pale */ t2.globalCompositeOperation = 'multiply'; t2.fillStyle = `rgb(${L})`; t2.fillRect(b[0], b[1], w, h); t2.globalCompositeOperation = 'destination-in'; t2.drawImage(T, b[0], b[1], w, h, b[0], b[1], w, h); src = T2; }
+    if (!O.c || O.c.width < w || O.c.height < h) { O.c = mk(Math.ceil(w / 16) * 16, Math.ceil(h / 16) * 16); O.x = O.c.getContext('2d'); } O.x.globalCompositeOperation = 'copy'; O.x.drawImage(src, b[0], b[1], w, h, 0, 0, w, h); O.k = sk; O.t = now; O.r = r; O.b = b; }
+    const s = R.S, X0 = Math.round((p[0] - AX + b[0]) * s) / s, Y0 = Math.round((p[1] - AY + b[1]) * s) / s; base(0, 0); lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over'; lx.drawImage(O.c, 0, 0, w, h, X0, Y0, w, h);
+    if (m && R.fast) { lx.globalCompositeOperation = 'destination-out'; lx.drawImage(m, 0, 0, w, h, kx - P.x / s, ky - P.y / s, w, h); lx.globalCompositeOperation = 'source-over'; }
+    else if (m) { t3.imageSmoothingEnabled = false; t3.globalCompositeOperation = 'copy'; t3.drawImage(lowPic(), kx, ky, w + 1, h + 1, 0, 0, w + 1, h + 1); t3.globalCompositeOperation = 'destination-in'; t3.drawImage(m, 0, 0); lx.drawImage(T3, 0, 0, w + 1, h + 1, kx - P.x / s, ky - P.y / s, w + 1, h + 1); }
     const dx = p[0] - AX, dy = p[1] - AY; return r ? {...r, cx: r.cx + dx, top: r.top + dy, box: r.box && [r.box[0] + dx, r.box[1] + dy, r.box[2] + dx, r.box[3] + dy]} : {cx: p[0], top: p[1] + b[1] - AY}; }
   /* which way somebody looks, seen from where the camera is */
   const VEC = {front: [0, 1], back: [0, -1], left: [-1, 0], right: [1, 0]};
@@ -117,10 +136,10 @@ window.W3D = (() => {
       if (o.base > o.y + oh + 60) { top = true; let bd = 70; for (const p of people || []) { const d = Math.abs(p.x - fx) * 2 + Math.abs(p.y - (o.y + oh) - 26); if (Math.abs(p.x - fx) < 16 && p.y > o.y && d < bd) { bd = d; fx = p.x; fy = p.y; } } }
       if (R.P.foot) { const q = R.P.foot(o); if (q) { fx = q[0]; fy = q[1]; } } const flat = o.base < o.y + 2; if (flat) fy = o.y + oh / 2; const q = R.P.to(fx, fy); items.push({d: top ? 1e9 : flat ? -1e9 + q[1] : H.deep(q[0], q[1]), o, fx, fy, ow, oh, top, only: sk === 'after'}); }
     items.sort((a, b) => a.d - b.d);
-    for (const it of items) { if (it.p) { const p = it.p, c = {...p, dir: seen(p.dir), noShadow: true}; if (p.ang != null) c.ang = p.ang - H.yaw; c.w3 = -H.yaw; const h = stand(p.e || p.p || p.name + (p.phase || ''), p.x, p.y, () => drawChar(c), [AX - 40, AY - 80, AX + 40, AY + 14], false, p.e && isFly(p.e) ? high(p.e) : undefined, SOFT(p)); if (h) hits.set(p, h); }
+    for (const it of items) { if (it.p) { const p = it.p, c = {...p, dir: seen(p.dir), noShadow: true}; if (p.ang != null) c.ang = p.ang - H.yaw; c.w3 = -H.yaw; const h = stand(p.e || p.p || p.name + (p.phase || ''), p.x, p.y, () => drawChar(c), [AX - 40, AY - 80, AX + 40, AY + 14], false, p.e && isFly(p.e) ? high(p.e) : undefined, SOFT(p), STACK[p.name] || FLY[p.name] ? null : sigOf(c), p.walk || p.pose && p.pose !== 'sit' ? 45 : 95); if (h) hits.set(p, h); }
       else { const o = it.o, x0 = AX + o.x - it.fx, y0 = AY + o.y - it.fy; if (it.ow > 200 || it.oh > 160) { W3.at(it.fx, it.fy); if (it.only) o.after(); else drawObj(o); continue; }
-        stand(o.w3k || o.img, it.fx, it.fy, () => { if (it.only) o.after(); else drawObj(o); return null; }, [x0 - 10, y0 - 14, x0 + it.ow + 10, y0 + it.oh + 8], it.top || o.glow); } }
-    for (const M of [HID, LIT]) if (M.size > 60) for (const [k, v] of M) if (v.n < nf - 30) M.delete(k);
+        stand(o.w3k || o.img, it.fx, it.fy, () => { if (it.only) o.after(); else drawObj(o); return null; }, [x0 - 10, y0 - 14, x0 + it.ow + 10, y0 + it.oh + 8], it.top || o.glow, undefined, false, it.only || o.after ? null : sigOf(o) + (o.x - it.fx).toFixed(2) + ',' + (o.y - it.fy).toFixed(2), o.img instanceof HTMLImageElement ? 1e9 : 45); } }
+    for (const M of [HID, LIT, OWN]) if (M.size > 60) for (const [k, v] of M) if (v.n < nf - 30) M.delete(k);
     const m = WL.me; W3.at(m.x, m.y); return hits; };
 
   /* ---------- walking and tapping ---------- */
