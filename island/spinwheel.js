@@ -28,6 +28,7 @@ const WHEEL3=TOWN&&!FAR?(()=>{
       if(r<3.4)put(X,Y,CZ_+4,r<2.3?v:0);}
   }
   FLO.box.push([CX_-17,CZ_-9,CX_+17,CZ_+9]);   /* nobody climbs the wheel's foot */
+  FLO.up.push([400,430,46]);   /* the stage: you step up onto it from any side, not only at its two little steps (Chris, 23 Dec 2026, on his phone: "I'm getting stuck on things like the town podium") */
   const old=buildTown;buildTown=function(){old.apply(this,arguments);init();
     /* the bench on the grass south of the square, where the game's own people sit (npcs.js BENCH) */
     if(!W[ci(21,1,36)]&&!W[ci(22,1,36)])place(IT('Bench'),21,1,36,0);};

@@ -11,7 +11,7 @@
     /* a tap is not a turn: nothing moves until the finger has gone a little way */
     if(!q.go){if(Math.hypot(q.x-q.x0,q.y-q.y0)<6)return;q.go=1;grab();return;}
     const n=mid(),dx=n.x-G.x,dy=n.y-G.y;
-    if(P.size===2||q.b){if(!me.walk&&!DRV)camFree(dx*dpr/SC,dy*dpr/SC);if(P.size===2){turnBy(-wrap(n.an-G.an));if(n.d/G.d>1.25)setZoom(1);else if(n.d/G.d<.8)setZoom(-1);else n.d=G.d;}}
+    if(P.size===2||q.b){if(window.HOSTQ){turnBy(-dx*.0075);tilt.t=clamp(tilt.t+dy*.005,TILT_LO,TILT_HI);}else if(!me.walk&&!DRV)camFree(dx*dpr/SC,dy*dpr/SC);if(P.size===2){turnBy(-wrap(n.an-G.an));if(n.d/G.d>1.25)setZoom(1);else if(n.d/G.d<.8)setZoom(-1);else n.d=G.d;}}
     else{turnBy(-dx*.0075);tilt.t=clamp(tilt.t+dy*.005,TILT_LO,TILT_HI);}G=n;},true);
   for(const k of['pointerup','pointercancel'])view.addEventListener(k,e=>{if(!P.delete(e.pointerId))return;e.stopPropagation();grab();},true);
   const at=()=>unproj(cam.x.p+vw/2,cam.y.p+vh/2,16);

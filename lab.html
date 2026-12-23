@@ -1622,7 +1622,7 @@ const loading=on=>{LDR.boot=!!on;ldPaint();};
 let W=0,H=0,DPR=1,LAND=false;   /* LAND = a phone held sideways (24 Nov): a wide, short screen; #phone wears .land */
 const LANDQ=matchMedia('(orientation:landscape) and (max-height:520px)');
 const VW=()=>LAND?Math.min(W,H):W;   /* what the zoom is measured against: the screen's width, or its SHORT side when the phone is sideways (the art pixels stay the size they are upright) */
-function resize(){LAND=LANDQ.matches;document.getElementById('phone').classList.toggle('land',LAND);const r=cv.getBoundingClientRect();DPR=Math.min(2,window.devicePixelRatio||1);   /* (25 Nov, battery) 2x at most: the art is just as sharp (every art pixel is still a clean square), a 3x iPhone paints less than half the pixels */W=cv.width=Math.round(r.width*DPR);H=cv.height=Math.round(r.height*DPR);}
+function resize(){LAND=LANDQ.matches;document.getElementById('phone').classList.toggle('land',LAND);const r=cv.getBoundingClientRect();DPR=Math.min(2,window.devicePixelRatio||1);   /* (25 Nov, battery) 2x at most: the art is just as sharp (every art pixel is still a clean square), a 3x iPhone paints less than half the pixels */W=cv.width=Math.round(r.width*DPR);H=cv.height=Math.round(r.height*DPR);resize.w=cv.clientWidth;resize.h=cv.clientHeight;}
 addEventListener('resize',resize);
 try{LANDQ.addEventListener('change',()=>{resize();dispatchEvent(new Event('resize'));});}catch(e){}addEventListener('orientationchange',()=>setTimeout(()=>dispatchEvent(new Event('resize')),300));   /* turning the phone: measure again once the browser has settled (the games' own fit listeners hear it too) */
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
@@ -1655,7 +1655,7 @@ const hidden=s=>s.rar==='secret'&&!OWNED.has(s.id);   /* a secret thing is not l
 const OWNED=new Set(SKINS.filter(s=>s.rar==='common').map(s=>s.id).concat('r_classic')); // what this player has unlocked: the common outfits to start, the rest come from the Mafia case
 const ROLE_SPR={mafia:'mafia',doctor:'doctor',jester:'jester',detective:'detective'};
 const IMG={};
-const BUILD='12231312'; // changes every push, so phones never show an old picture from their cache
+const BUILD='12231327'; // changes every push, so phones never show an old picture from their cache
 document.getElementById('buildTag').textContent='v'+BUILD;
 const JSV=/^(localhost|127\.)/.test(location.hostname)?'l'+Date.now():BUILD;   /* the game's own code: on his own computer it is always the newest, never an old copy the browser kept */
 /* (27 Nov 2026, his report: "sometimes when i join a world it goes black") whatever breaks is written, small, after the version number, so a screenshot of the corner says what it was */
@@ -6161,7 +6161,7 @@ function quiet(now){if(scene!==scenes.town||now-lastInput<4000||JOY.on||WL.fadin
   if(now-(window.FOLK_MOVE||-1e9)<600)return false;   /* (17 Dec) a town person walking on your screen counts too: they used to go by at 30 pictures a second while you stood still */
   for(const e of wlAll())if(e.loc===m.loc&&(e.walk||(e.path&&e.path.length)))return false;return true;}
 /* (17 Dec) 10.5, was 15: a 90 Hz phone was held to 45 pictures a second and a 144 Hz screen to 48. 60 and 120 Hz screens still get 60. */
-function loop(now){if(now-last<(quiet(now)?30:10.5)){requestAnimationFrame(loop);return;}const dt=Math.min(.05,(now-last)/1000);last=now;if(scene&&IMG.town){try{scene.frame(dt,now);}catch(e){if(loop.err!==String(e)){loop.err=String(e);console.warn('frame',e);errTag('frame',e);}}   /* one bad frame must never stop the picture for good */
+function loop(now){if(now-last<(quiet(now)?30:10.5)){requestAnimationFrame(loop);return;}const dt=Math.min(.05,(now-last)/1000);last=now;if(cv.clientWidth!==resize.w||cv.clientHeight!==resize.h)dispatchEvent(new Event('resize'));   /* (23 Dec 2026, "everything looks squished" on his iPhone) the phone can change the page's size and tell nobody (its bars slide away): the picture then kept its old size and was squeezed into the new one */if(scene&&IMG.town){try{scene.frame(dt,now);}catch(e){if(loop.err!==String(e)){loop.err=String(e);console.warn('frame',e);errTag('frame',e);}}   /* one bad frame must never stop the picture for good */
   if(!(loop.n=((loop.n|0)+1)%4)||loop.sc!==scene){loop.sc=scene;joyPlace();}}requestAnimationFrame(loop);}   /* (17 Dec) the stick's place is measured every 4th picture: measuring makes the browser lay the whole page out */
 
 let OBJ_META={};

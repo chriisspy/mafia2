@@ -25,13 +25,13 @@ window.W3D = (() => {
   /* ---------- the frames: one for each place you were in lately ---------- */
   const KEEP = 2, box = document.createElement('div');
   box.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;overflow:hidden;z-index:-1'; box.setAttribute('aria-hidden', 'true');
-  const fit = f => { const w = cv.clientWidth, h = cv.clientHeight; if (f.w === w && f.h === h && f.d === DPR) return; f.w = w; f.h = h; f.d = DPR; f.el.style.width = w + 'px'; f.el.style.height = h + 'px'; try { f.el.contentWindow.HOSTDPR = DPR; f.el.contentWindow.dispatchEvent(new Event('resize')); } catch (e) {} };
+  const fit = f => { const w = cv.clientWidth, h = cv.clientHeight; if (f.w === w && f.h === h && f.d === DPR) return; f.w = w; f.h = h; f.d = DPR; f.el.style.width = w + 'px'; f.el.style.height = h + 'px'; try { Object.assign(f.el.contentWindow, {HOSTDPR: DPR, HOSTW: w, HOSTH: h}); f.el.contentWindow.dispatchEvent(new Event('resize')); } catch (e) {} };
   function frame(t) {
     let f = W3.F[t]; if (f) { f.used = performance.now(); return f; }
     f = W3.F[t] = {t, el: document.createElement('iframe'), H: null, ok: false, bad: false, used: performance.now()};
     f.el.style.cssText = 'position:absolute;left:0;top:0;border:0'; f.el.tabIndex = -1; f.el.src = `island-test.html?host=1&test=1&town=${t}&v=${JSV}`; if (!box.isConnected) cv.parentNode.insertBefore(box, cv); box.appendChild(f.el); fit(f);
     f.p = new Promise((ok, no) => { const t0 = performance.now(), iv = setInterval(() => { let H = null; const w = f.el.contentWindow;
-      try { w.HOSTDPR = DPR; H = w.eval('typeof HOST!=="undefined"?HOST:null'); } catch (e) {}
+      try { Object.assign(w, {HOSTDPR: DPR, HOSTW: f.w || cv.clientWidth, HOSTH: f.h || cv.clientHeight}); H = w.eval('typeof HOST!=="undefined"?HOST:null'); } catch (e) {}
       if (H && H.err) { clearInterval(iv); f.bad = true; W3.dead = true; stalls(false); no(new Error(H.err)); return; }
       if (H && H.ready) { try { if (!f.H) { f.H = H; f.w = 0; fit(f); H.time(gameClock().f); if (W3.camFix) W3.camFix(f, true); } for (let i = 0; i < 3; i++) H.tick(performance.now()); } catch (e) { console.warn('w3d', t, e); } if (H.n > 8 && !H.busy) { clearInterval(iv); f.ok = true; ok(f); } return; }
       if (performance.now() - t0 > 25000) { clearInterval(iv); f.bad = true; no(new Error('offline')); } }, 60); });
@@ -55,6 +55,7 @@ window.W3D = (() => {
     if (P.before) P.before(f, m); const jx = cx - m.x, jy = cy - m.y;
     H.tick(performance.now());
     const p = H.pic(); R.pic = p; { const q = P.shake ? P.shake(performance.now()) : WL.shake > 0 ? [Math.sin(performance.now() * .09) * 8 * WL.shake, 0] : null; if (q) { p.x += Math.round(q[0]) * p.s; p.y += Math.round(q[1]) * p.s; } } R.S = S = p.s; R.z = p.z; cam.hi = true; cam.img = img; cam.lw = Math.ceil(W / S); cam.lh = Math.ceil(H1() / S); cam.void = '#07060f'; cam.fx = cam.fy = 0;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#07060f'; ctx.fillRect(0, 0, W, H1());
     ctx.setTransform(p.z, 0, 0, p.z, W / 2 * (1 - p.z), H1() / 2 * (1 - p.z)); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(p.c, -p.x, -p.y, p.w, p.h);
     lx = ctx; W3.at(m.x, m.y); return true; };
   /* who throws a shadow: everybody drawn in the last picture (players, bots, the town's people, whoever stands in a shop), at the spot they are at now. Nobody who sits or lies down */
@@ -146,10 +147,25 @@ window.W3D = (() => {
   /* can somebody stand there? null = ask the flat map */
   W3.ok = (loc, x, y) => { if (loc >= 0 && loc < 100 || scene !== scenes.town || !WL.me || WL.me.loc !== loc) return null; const H = loc >= 100 ? hallOf(loc) : null, gw = H ? H.gw : TGW, gh = H ? H.gh : W3.town.rows, gs = H ? H.gs || TG : TG, X0 = H ? 0 : MAPX; if (!gw || !gh) return null; const g = W3.grid(loc, gw, gh, gs, X0); if (!g) return null; const i = Math.floor((x + X0) / gs), j = Math.floor(y / gs); return i >= 0 && j >= 0 && i < gw && j < gh && !!g[j * gw + i]; };
   /* two fingers, the wheel, the right button: the 3D camera's own moves */
-  { const ids = new Map(), send = (k, e) => { const l = live(); if (!l) return; const r = cv.getBoundingClientRect(), w = W3.F[l.P.t].el.contentWindow; l.H.cv.dispatchEvent(new w.PointerEvent(k, {pointerId: e.pointerId, clientX: e.clientX - r.left, clientY: e.clientY - r.top, button: e.button, buttons: e.buttons, pointerType: e.pointerType})); };
-    let two = false; cv.addEventListener('pointerdown', e => { if (!live()) return; ids.set(e.pointerId, e); if (ids.size === 2) { two = true; const m = WL.me; m.path = []; m.walk = false; HOLD = null; for (const q of ids.values()) send('pointerdown', q); } }, true);
-    cv.addEventListener('pointermove', e => { if (!ids.has(e.pointerId)) return; ids.set(e.pointerId, e); if (two) { send('pointermove', e); e.stopImmediatePropagation(); } }, true);
-    for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (!ids.delete(e.pointerId)) return; if (two) send(k, e); if (!ids.size) two = false; }, true);
+  { const ids = new Map(), send = (k, e) => { const l = live(); if (!l) return; const r = cv.getBoundingClientRect(), w = W3.F[l.P.t].el.contentWindow; l.H.cv.dispatchEvent(new w.PointerEvent(k, {pointerId: e.pointerId, clientX: e.clientX - r.left, clientY: e.clientY - r.top, button: 0, buttons: 1, pointerType: e.pointerType})); };
+    /* TWO FINGERS ARE THE CAMERA AND NOTHING ELSE (Chris, 23 Dec 2026, on his phone: "when I'm pinching, trying to adjust the camera angle, it's moving my character"). A finger on the world waits a blink
+       before it counts as "walk there": a second one makes it a pinch. A pinch that starts on the joystick lets go of the stick and puts you back where you stood */
+    const PINCH = 350, BLINK = 150, joy = document.getElementById('joy'), knob = joy.querySelector('i'); let two = false, wait = null, own = false, from = null;
+    const busy = () => typeof DECOR !== 'undefined' && DECOR.on || typeof PJ !== 'undefined' && PJ.ghost || FISH.on || !!document.querySelector('.modal.on') || WL.fading, stop = e => { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); };
+    const fire = () => { if (!wait) return; const e = wait.e; clearTimeout(wait.t); wait = null; own = true; try { cv.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, cancelable: true, pointerId: e.pointerId, pointerType: e.pointerType, clientX: e.clientX, clientY: e.clientY, button: 0, buttons: 1, isPrimary: true})); } finally { own = false; } };
+    addEventListener('pointerdown', e => { if (own || !live()) return; const on = joy.contains(e.target); if (e.target !== cv && !on || busy()) return; const now = performance.now(), m = WL.me;
+      if (two) { stop(e); if (ids.size < 2) { ids.set(e.pointerId, {e, on, t: now}); send('pointerdown', e); } return; }
+      const A = [...ids.values()][0];
+      if (!A) { ids.set(e.pointerId, {e, on, t: now}); from = [m.x, m.y, m.loc]; if (!on && e.pointerType === 'touch') { stop(e); wait = {e, id: e.pointerId, t: setTimeout(fire, BLINK)}; } return; }
+      /* walking with the stick and a finger lands on the world, or the other way round: that is not a pinch, you walk on */
+      if ((A.on || on) && now - A.t > PINCH) { if (A.on) stop(e); else { ids.clear(); HOLD = null; m.path = []; ids.set(e.pointerId, {e, on, t: now}); } return; }
+      stop(e); two = true; if (wait) { clearTimeout(wait.t); wait = null; } ids.set(e.pointerId, {e, on, t: now});
+      if (A.on) { JOY.on = false; JOY.m = 0; JOY.id = null; joy.classList.remove('held'); knob.style.transform = ''; }
+      HOLD = null; m.path = []; m.todo = null; m.walk = false; if (now - A.t < PINCH && from && from[2] === m.loc) { m.x = from[0]; m.y = from[1]; }
+      for (const q of ids.values()) send('pointerdown', q.e); }, true);
+    addEventListener('pointermove', e => { const q = ids.get(e.pointerId); if (!q) return; q.e = e; if (two) { send('pointermove', e); stop(e); } else if (wait && wait.id === e.pointerId) stop(e); }, true);
+    for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (!ids.delete(e.pointerId)) return; if (two) { send(k, e); stop(e); if (!ids.size) two = false; return; } if (wait && wait.id === e.pointerId) { if (k === 'pointerup') fire(); else { clearTimeout(wait.t); wait = null; } } }, true);
+    addEventListener('blur', () => { ids.clear(); two = false; if (wait) { clearTimeout(wait.t); wait = null; } });
     cv.addEventListener('wheel', e => { const l = live(); if (!l) return; e.preventDefault(); const w = W3.F[l.P.t].el.contentWindow; l.H.cv.dispatchEvent(new w.WheelEvent('wheel', {deltaY: e.deltaY, cancelable: true})); }, {passive: false}); }
   return W3; })();
 /* the taps and the ends of things come between two pictures: then the last picture still counts */
