@@ -7,6 +7,8 @@ const HOST=!window.HOSTQ?null:(()=>{
   /* one picture: everything that was waiting for the next one */
   H.tick=t=>{const L=Q.splice(0);BODY.length=0;BODY.push(...H.bodies.slice(0,24));H.n++;for(const f of L)f(t);H.lead=0;return Q.length>0;};
   audio=()=>null;saveNow=()=>{clearTimeout(saveT);saveT=0;};footTrip=()=>{};footIn=()=>{};tryDoor=()=>false;drawPeople=()=>{};delete HERE_.folk;auto=false;
+  /* nobody in here talks or fishes: the game does. (The estate agent said hello to nobody when the town opened, and every touch went to turning HIS page: two fingers did nothing for the first seconds, 23 Dec 2026) */
+  say=()=>{};TALK=null;fsWaterTap=()=>null;
   for(const n of['folkStep','townFolk'])try{(0,eval)(`${n}=()=>{}`);}catch(e){}
   /* the game says where the camera looks: you, or something else for a moment */
   {const h=camHome;camHome=function(){if(!H.look)return h();const k=[me.x,me.y,me.z];[me.x,me.z]=H.look;me.y=groundAt(me.x,me.z,k[1]);const r=h();[me.x,me.y,me.z]=k;return r;};}
