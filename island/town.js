@@ -8,9 +8,9 @@ let TWN=null,TMAP=null;
 const BOXN=[13,15,5];
 const pal2At=(n,c)=>PAL2&&PAL2[(n===13?256:n===5?512:n===7?768:n===14?1024:0)+c]||PAL[1];
 const inBox=n=>n===15||TOWN&&(n===13||n===5||n===7||n===14);
-function loadTown(then){const px=(url,f)=>{const im=new Image();im.onerror=()=>f(null);im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);f(x.getImageData(0,0,im.width,im.height).data);};im.src=url+'?t='+Date.now();};
+function loadTown(then){const px=(url,f)=>{const im=new Image();im.onerror=()=>f(null);im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);f(x.getImageData(0,0,im.width,im.height).data);};im.src=url+'?v='+VER_;};
   let J=null,A=null,G=null,Q=null,n=4;const one=()=>{if(--n)return;if(!(J&&A))return oops();if(J&&A){TMAP=G;townUnpack(J,A);TWN.Q=Q;}then();};const TN=FAR||'town';px('island/'+TN+'-parts.png',d=>{Q=d;one();});
-  fetch('island/'+TN+'.json?t='+Date.now()).then(r=>r.json()).then(j=>{J=j;one();},one);px('island/'+TN+'.png',d=>{A=d;one();});px('island/'+TN+'-map.png',d=>{G=d;one();});}
+  fetch('island/'+TN+'.json?v='+VER_).then(r=>r.json()).then(j=>{J=j;one();},one);px('island/'+TN+'.png',d=>{A=d;one();});px('island/'+TN+'-map.png',d=>{G=d;one();});}
 function townUnpack(J,A){const b=new Uint8Array(A.length/4*3);for(let i=0,k=0;i<A.length;i+=4){b[k++]=A[i];b[k++]=A[i+1];b[k++]=A[i+2];}
   let o=J.n*4096;const cells=GX*GY*GZ+GX*PZ,ids=new Uint16Array(cells);for(let i=0;i<cells;i++)ids[i]=b[o+i*2]|b[o+i*2+1]<<8;o+=cells*2;const bank=b.slice(o,o+J.n);o+=J.n;
   const F=PAL2||[];PAL2=[];for(const k of[1,0,2])for(let i=0;i<256;i++){const q=o+(k*256+i)*4;PAL2.push([b[q],b[q+1],b[q+2],b[q+3]]);}
@@ -61,7 +61,7 @@ function wildWood(x0,z0,w,d,sd,ok,get,set_,q){const rnd=(()=>{let k=0;return()=>
   for(let z=z0;z<z0+d;z++)for(let x=x0;x<x0+w;x++){if(!ok(x,z)||get(x,1,z))continue;const h=hs(x,z,88+sd),t=q(x,z);if(h<.30*t)set_(x,1,z,pickId(IT('Bush'),x,1,z,0),0);else if(h<.62*t)set_(x,1,z,ID.tall,0);else if(h>.93)set_(x,1,z,pickId(IT('Flowers'),x,1,z,0),0);}}
 function buildTown(){document.body.classList.add('land');
   const S=(x,y,z,id)=>{if(inG(x,y,z))W[ci(x,y,z)]=need(id);},put=(n,x,y,z,r)=>place(IT(n),x,y,z,r||0);
-  if(TWN){const{J,ids,bl,bank}=TWN,m=[0];for(let k=0;k<J.n;k++){const c=bl.slice(k*4096,k*4096+4096),q=BOXN[bank[k]],n=new Uint8Array(4096);for(let i=0;i<4096;i++)if(c[i])n[i]=q;const id=model(null,{mat:'wood'});M[id].c=c;M[id].n=n;m.push(id);}
+  if(TWN){const{J,ids,bl,bank}=TWN,m=[0];for(let k=0;k<J.n;k++){const c=bl.slice(k*4096,k*4096+4096),q=BOXN[bank[k]],n=new Uint8Array(4096);for(let i=0;i<4096;i++)if(c[i])n[i]=q;const id=model(null,{mat:'wood'});M[id].c=c;M[id].n=n;M[id].tw=1;m.push(id);}
     for(let i=0;i<W.length;i++)if(ids[i])W[i]=m[ids[i]];
     OUTW=new Uint16Array(GX*PZ*GY);for(let i=0;i<GX*PZ;i++)if(ids[W.length+i])OUTW[i]=m[ids[W.length+i]];
     /* how far the water out there is from its shore */
@@ -73,7 +73,7 @@ function buildTown(){document.body.classList.add('land');
   if(FAR)return(HERE_.build||(SOUTH?buildSouth:FORE?buildForest:INCAVE?buildCave:()=>{reshapeAll();cabinsInit();}))(TWN&&TWN.J.free);
   /* the road along the bottom: where the bus to Parkville stops */
   for(let x=0;x<GX;x++)for(let z=66;z<74;z++)S(x,0,z,z===66||z===72?ID.Kerb[z===66?0:2]:z===73?pickId(IT('Paving'),x,0,z,0):z===69?pickId(IT('Road line'),x,0,z,0):ID.Road);
-  for(let x=0;x<GX;x++)for(let z=74;z<GZ;z++)if(!TWN||x<23||x>26)S(x,0,z,ID.grass);
+  for(let x=0;x<GX;x++)for(let z=74;z<GZ;z++)if(!TWN||!W[ci(x,0,z)])S(x,0,z,ID.grass);   /* (his map's own lawn stays: it goes over into the dark forest floor by itself, no hard edge at the end of the map) */
   /* a crossing, and a path on into the trees: the way to the South (south.js) */
   for(let x=24;x<27;x++)for(let z=67;z<72;z++)S(x,0,z,pickId(IT('Crossing'),x,0,z,0));
   put('Bus stop',28,1,73);put('Bench',31,1,73);put('Lamp post',34,1,73);put('Lamp post',18,1,73);put('Lamp post',8,1,73);put('Lamp post',43,1,73);

@@ -88,7 +88,10 @@ const HERE=FAR||'1',WAYS={1:[['south',()=>Math.abs(me.x-400)<30&&me.z>GZ*16-26,0
   south:[['1',()=>Math.abs(me.x-400)<30&&me.z<26,0,-1],['cave',()=>Math.abs(me.x-128)<18&&me.z<846&&me.z>790,0,-1]],forest:[['1',()=>me.x>GX*16-24&&Math.abs(me.z-625)<44,1,0]],cave:[['south',()=>Math.abs(me.x-344)<17&&me.z<488,0,-1]]};
 const ARRIVE={1:{south:[400,GZ*16-20,0,-1,62],forest:[16,544,1,0,120]},south:{1:[400,20,0,1,62],cave:[122,842,0,1,46]},forest:{1:[GX*16-18,625,-1,0,74]},cave:{south:[344,484,0,1,56]}};
 function footTrip(){if(CUT||TRIP||ROOM||TALK||DRV||mode!=='play'||me.off||PK.gone)return;const w=(WAYS[HERE]||[]).find(q=>q[1]());if(!w)return;
-  me.way=[[me.x+w[2]*24,me.z+w[3]*24]];CUT={t:0,foot:1,step(dt){this.t+=dt;walkBody(me,dt,78);iris(1-clamp(this.t/.32,0,1));if(this.t>.36&&!PK.gone){PK.gone=1;setTimeout(()=>loading(true),200);saveNow();location.href='island-test.html?town='+w[0]+(QS.get('test')?'&test=1':'')+'&by=foot&from='+HERE+'&at='+(((DARK?REAL.t:T)+.0002)%1).toFixed(4);}}};}
+  /* you stop right there, at the door or the edge, and the light closes on you (Chris, 23 Dec 2026: "make the person stop at the door/edge") */
+  me.way=[];me.walk=0;if(w[2]||w[3]){me.hx=w[2];me.hz=w[3];}CUT={t:0,foot:1,step(dt){this.t+=dt;me.walk=0;iris(1-clamp(this.t/.32,0,1));if(this.t>.36)footLeave(w[0]);}};}
+/* gone: the next place loads (doors.js uses this too, once you are through a door) */
+function footLeave(to){if(PK.gone)return;PK.gone=1;setTimeout(()=>loading(true),200);saveNow();location.href='island-test.html?town='+to+(QS.get('test')?'&test=1':'')+'&by=foot&from='+HERE+'&at='+(((DARK?REAL.t:T)+.0002)%1).toFixed(4);}
 /* you come in with the last few steps already walking, under half a second, and then you are free: "walking into a new scene makes the player stuck for a sec". Timed by the clock, not by frames */
 function footIn(){const q=ARRIVE[HERE][QS.get('from')]||Object.values(ARRIVE[HERE])[0],n=Math.min(q[4],28),ex=q[0]+q[2]*q[4],ez=q[1]+q[3]*q[4],sx=ex-q[2]*n,sz=ez-q[3]*n;let t0=0;const at=k=>{me.x=ex-(ex-sx)*(1-k);me.z=ez-(ez-sz)*(1-k);me.y=groundAt(me.x,me.z,me.y+12);};
   me.y=groundAt(ex,ez,20);at(0);me.hx=q[2];me.hz=q[3];me.way=[];iris(0);cam.mode='follow';camSnap();

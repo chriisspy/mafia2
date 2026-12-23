@@ -1,0 +1,213 @@
+/* ================= THE 3D WORLD IN THE GAME (23 Dec 2026) =================
+   Chris: "make sure everything is implemented to the game perfectly with functions from the original game and this new world working perfectly".
+   The game keeps running everything: coins, quests, players, saving, where everybody stands. The block world (island-test.html?host=1, island/host.js) is what it LOOKS like:
+   it sits unseen in a frame of its own (its names clash with the game's), draws the place, and does the walking (walls, steps, hills). Every person, pet, sign and quest thing is still
+   drawn by the game's own code, one at a time, stood on its spot in the 3D world, hidden behind what is in front of it, and lit the way the place is lit.
+   W3D.on = this picture is being drawn in 3D. A place with no 3D twin (the Deep Seas, the race) or a phone that cannot do it looks like it always did. ?flat=1 = the old picture, to compare. */
+window.W3D = (() => {
+  if (/[?&]flat\b/.test(location.search)) return null;
+  const W3 = {on: false, F: {}, cur: null, dead: false};
+  /* where the 3D market stalls stand (make_south.py): 14 lower than the flat ones. Shoppers queued on the counters (23 Dec 2026) */
+  const FLATS = S_STALLS.map(s => [...s]), stalls = on => S_STALLS.splice(0, S_STALLS.length, ...(on ? [284, 460].flatMap(y => [272, 320, 432, 480].map(x => [x, y])) : FLATS)); stalls(true);
+  const at = (ox, oz) => ({to: (x, y) => [x + ox, y + oz], from: (x, z) => [x - ox, z - oz]});
+  const K = k => { const i = HALLS.findIndex(h => h.k === k); return i < 0 ? null : 100 + i; };
+  /* every place that has a 3D twin: its name there, and where the game's map lies on it */
+  const PL = {[-1]: {t: '1', ...at(typeof MAPX === 'number' ? MAPX : 120, 64)}};
+  /* A PLACE JOINS IN: W3D.use('south', {t: its name in the 3D world, ...W3D.at(how far right, how far down), and if it needs them:
+     skip(o): a thing the game draws there that the 3D place has of its own (true = leave it out, 'after' = leave the picture out but still do its o.after)
+     foot(o): where a thing stands, [x, y], when that is not the bottom of its picture
+     add(): spots you can walk from, for the walk map, [[x, y], ...]}) */
+  W3.at2 = at; W3.use = (k, o) => { const l = typeof k === 'number' ? k : K(k); if (l != null) PL[l] = {...PL[l], ...o}; };
+  /* y does not run evenly everywhere: pts = [[game y, 3D z], ...], straight lines between them */
+  W3.bend = (ox, pts) => { const L = (v, a, b) => { let i = 0; while (i < pts.length - 2 && v > pts[i + 1][a]) i++; const p = pts[i], q = pts[i + 1]; return p[b] + (v - p[a]) * (q[b] - p[b]) / (q[a] - p[a]); }; return {to: (x, y) => [x + ox, L(y, 0, 1)], from: (x, z) => [x - ox, L(z, 1, 0)]}; };
+  W3.places = PL; W3.pace = l => !W3.dead && PL[l] && PL[l].pace || 1; W3.big = l => W3.pace(l) !== 1;
+
+  /* ---------- the frames: one for each place you were in lately ---------- */
+  const KEEP = 2, box = document.createElement('div');
+  box.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;overflow:hidden;z-index:-1'; box.setAttribute('aria-hidden', 'true');
+  const fit = f => { const w = cv.clientWidth, h = cv.clientHeight; if (f.w === w && f.h === h && f.d === DPR) return; f.w = w; f.h = h; f.d = DPR; f.el.style.width = w + 'px'; f.el.style.height = h + 'px'; try { f.el.contentWindow.HOSTDPR = DPR; f.el.contentWindow.dispatchEvent(new Event('resize')); } catch (e) {} };
+  function frame(t) {
+    let f = W3.F[t]; if (f) { f.used = performance.now(); return f; }
+    f = W3.F[t] = {t, el: document.createElement('iframe'), H: null, ok: false, bad: false, used: performance.now()};
+    f.el.style.cssText = 'position:absolute;left:0;top:0;border:0'; f.el.tabIndex = -1; f.el.src = `island-test.html?host=1&test=1&town=${t}&v=${JSV}`; if (!box.isConnected) cv.parentNode.insertBefore(box, cv); box.appendChild(f.el); fit(f);
+    f.p = new Promise((ok, no) => { const t0 = performance.now(), iv = setInterval(() => { let H = null; const w = f.el.contentWindow;
+      try { w.HOSTDPR = DPR; H = w.eval('typeof HOST!=="undefined"?HOST:null'); } catch (e) {}
+      if (H && H.err) { clearInterval(iv); f.bad = true; W3.dead = true; stalls(false); no(new Error(H.err)); return; }
+      if (H && H.ready) { try { if (!f.H) { f.H = H; f.w = 0; fit(f); H.time(gameClock().f); if (W3.camFix) W3.camFix(f, true); } for (let i = 0; i < 3; i++) H.tick(performance.now()); } catch (e) { console.warn('w3d', t, e); } if (H.n > 8 && !H.busy) { clearInterval(iv); f.ok = true; ok(f); } return; }
+      if (performance.now() - t0 > 25000) { clearInterval(iv); f.bad = true; no(new Error('offline')); } }, 60); });
+    f.p.catch(() => {});
+    const L = Object.values(W3.F).sort((a, b) => b.used - a.used); for (const o of L.slice(KEEP)) if (o !== f && o !== W3.cur) { o.el.remove(); delete W3.F[o.t]; }
+    return f; }
+  const placeOf = loc => W3.dead ? null : PL[loc] || null;
+  W3.ready = loc => { const P = placeOf(loc); if (!P) return null; const f = frame(P.t); return f.ok ? null : f.p.catch(e => { console.warn('w3d', P.t, e); }); };
+
+  /* ---------- one picture ---------- */
+  const R = {P: null, H: null, S: 3, hold: null, lift: 0};
+  let inTown = false;
+  { const fr = scenes.town.frame; scenes.town.frame = function (dt, t) { inTown = true; W3.dt = dt; try { return fr.apply(this, arguments); } finally { inTown = false; W3.end(); } }; }
+  W3.end = () => { if (W3.on) { W3.on = false; lx = lo.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); } };
+  W3.take = (img, cx, cy, o) => { const m = WL.me; if (!inTown || !m || scene !== scenes.town || W3.on) return false; const P = placeOf(m.loc); if (!P) return false;
+    const f = frame(P.t); if (f.bad) return false; if (!f.ok) { if (!R.hold) { R.hold = ldHold({full: true, after: 0}); f.p.catch(() => {}).then(() => { R.hold && R.hold(); R.hold = null; }); } return false; }
+    const H = f.H; W3.cur = f; f.used = performance.now(); fit(f); R.P = P; R.H = H; W3.on = true;
+    const g = P.to(m.x, m.y); H.put(g[0], g[1]); H.time(gameClock().f);
+    H.bodies = casts(P, H, m);
+    if (W3.camFix) W3.camFix(f);
+    if (P.before) P.before(f, m); const jx = cx - m.x, jy = cy - m.y;
+    H.tick(performance.now());
+    const p = H.pic(); R.pic = p; { const q = P.shake ? P.shake(performance.now()) : WL.shake > 0 ? [Math.sin(performance.now() * .09) * 8 * WL.shake, 0] : null; if (q) { p.x += Math.round(q[0]) * p.s; p.y += Math.round(q[1]) * p.s; } } R.S = S = p.s; R.z = p.z; cam.hi = true; cam.img = img; cam.lw = Math.ceil(W / S); cam.lh = Math.ceil(H1() / S); cam.void = '#07060f'; cam.fx = cam.fy = 0;
+    ctx.setTransform(p.z, 0, 0, p.z, W / 2 * (1 - p.z), H1() / 2 * (1 - p.z)); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(p.c, -p.x, -p.y, p.w, p.h);
+    lx = ctx; W3.at(m.x, m.y); return true; };
+  /* who throws a shadow: everybody drawn in the last picture (players, bots, the town's people, whoever stands in a shop), at the spot they are at now. Nobody who sits or lies down */
+  let CAST = [], castAt = null;
+  const bulk = p => { const D = STACK[p.name], k = D && D.px === 1 ? 1 : 2; if (D) return [clamp((D.s || 24) * k * .22, 7, 20), clamp((D.n || 16) * k * .8, 8, 34), D.ground ? 0 : (D.hover || 0) + (p.rise || 0) * 40]; const f = SP[p.name] && SP[p.name].front; return [f && f.w ? clamp(f.w * .42, 5, 14) : 8.5, f && f.h ? clamp(f.h * 1.06, 14, 44) : 29, FLY[p.name] ? 4 : 0]; };
+  function casts(P, H, m) { const L = W3.aboard ? [] : [H.me], wet = H.me.y === H.WADE && !isFly(m) && !m.seat; H.me.so = !!m.seat; if (wet) H.wade(m, H.me.x, H.me.z); if (castAt !== m.loc) return L;
+    for (const c of CAST) { const p = c.p, e = c.e, x = e ? e.x + c.dx : p.x, y = e ? e.y + c.dy : p.y, b = bulk(p); if (e === m) { [H.me.sr, H.me.sh] = b; H.me.up = b[2] + (p.lift || 0) + (isFly(m) ? Math.max(0, high(m) - H.me.y) : 0); H.me.so = !!c.no || wet; continue; } if (c.no) continue;
+      const q = P.to(x, y), g = H.gy(q[0], q[1]); if (g === H.WADE && !(e && isFly(e))) { H.wade(e || p, q[0], q[1]); continue; } L.push({x: q[0], y: g, z: q[1], off: false, sr: b[0], sh: b[1], up: b[2] + (p.lift || 0) + (e && isFly(e) ? Math.max(0, high(e) - g) : 0)}); }
+    return L; }
+  const H1 = () => cv.height;
+  const base = (dx, dy) => { const z = R.z, s = R.S; lx.setTransform(s * z, 0, 0, s * z, W / 2 * (1 - z) + dx * s * z, H1() / 2 * (1 - z) + dy * s * z); lx.imageSmoothingEnabled = false; };
+  /* where a spot of the game's map is on the screen, in art pixels */
+  const look = (x, y, up) => { const q = R.P.to(x, y), h = up != null ? up : R.P.floor || R.H.gy(q[0], q[1]); return [...R.H.at(q[0], h, q[1]), q[0], h, q[1]]; };
+  /* what is drawn next belongs at this spot */
+  W3.at = (x, y, h) => { const p = look(x, y, h), ix = Math.floor(p[0]), iy = Math.floor(p[1]); cam.x = x - ix; cam.y = y - iy; base(p[0] - ix, p[1] - iy); return p; };
+  /* is this spot behind something? */
+  W3.hid = (x, y, h) => { const q = R.P.to(x, y), m = R.H.hide(q[0], h, q[1], 1, 1, 0, 0); return !!(m && m[0]); };
+  /* what is drawn next covers the whole screen, or is already counted from its corner */
+  W3.whole = () => { cam.x = cam.y = 0; base(0, 0); };
+  /* the game's glows belong to its flat pictures; the 3D place has lamps of its own. A place that wants some says which (glow: list => list) */
+  { const l0 = lights; lights = function (L, t, mask) { if (!W3.on) return l0.apply(this, arguments); const q = R.P.glow && R.P.glow(L, t); if (!q || !q.length) return; const c = [cam.x, cam.y], T0 = lx.getTransform(), Z = q.map(g => { const p = look(g[0], g[1]); return [p[0], p[1], ...g.slice(2)]; }); W3.whole(); l0(Z, t); [cam.x, cam.y] = c; lx.setTransform(T0); };
+    const v0 = vignette; vignette = function (a) { if (!W3.on) return v0.apply(this, arguments); if (R.P.dusk === false) return; const c = [cam.x, cam.y], T0 = lx.getTransform(); W3.whole(); v0(a); [cam.x, cam.y] = c; lx.setTransform(T0); }; }
+  W3.show = () => { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; };   /* the picture is on the screen already: only the names go on top now */
+
+  /* ---------- people and things, one at a time ---------- */
+  const TW = 224, TH = 224, AX = 112, AY = 168, T = mk(TW, TH), tx = T.getContext('2d', {willReadFrequently: false}), T2 = mk(TW, TH), t2 = T2.getContext('2d'), HID = new Map(), LIT = new Map();
+  let nf = 0;
+  /* what is in front of somebody goes over them again, dot for dot where it is in the world's own picture: so a wire one dot thick is all there (Chris, 23 Dec 2026: "standing behind skinny objects like lights doesnt fully show the object") */
+  const T3 = mk(TW + 2, TH + 2), t3 = T3.getContext('2d');
+  function maskOf(key, p, b, ax, ay) { const H = R.H, k = [ax.toFixed(2), ay.toFixed(2), p[2].toFixed(1), p[3], p[4].toFixed(1), b.join(), H.yaw.toFixed(3), H.tilt.toFixed(3), H.vk(p[2], p[4])].join('|'); let h = HID.get(key); if (h && h.k === k) { h.n = nf; return h.c; }
+    const w = b[2] - b[0] + 1, hh = b[3] - b[1] + 1, m = H.hide(p[2], p[3], p[4], w, hh, ax, ay); let c = null;
+    if (m) { c = h && h.c && h.c.width === w && h.c.height === hh ? h.c : mk(w, hh); const x = c.getContext('2d'), id = x.createImageData(w, hh); for (let i = 0; i < m.length; i++) if (m[i]) id.data[i * 4 + 3] = 255; x.putImageData(id, 0, 0); }
+    HID.set(key, {k, c, n: nf}); return c; }
+  function lightOf(key, p) { const k = p[2].toFixed(0) + '|' + p[4].toFixed(0) + '|' + Math.floor(performance.now() / 700); let l = LIT.get(key); if (l && l.k === k) { l.n = nf; return l.v; } const v = R.H.light(p[2], p[3], p[4]).map(q => Math.round(clamp(q, 0, 1) * 255)); LIT.set(key, {k, v, n: nf}); return v; }
+  /* draw = the game's own drawing of it, done at art size with its foot in one place; then hidden, lit and put on the screen */
+  /* the Alien, a jetpack or a dragon goes over roofs and trees: up to what is under him, gently */
+  const high = e => { const H = R.H, q = R.P.to(e.x, e.y); let h = H.gy(q[0], q[1]); if (R.P.room || R.P.floor) return h; for (const [a, b] of [[0, 0], [-14, 0], [14, 0], [0, -12], [0, 12]]) h = Math.max(h, H.gy(q[0] + a, q[1] + b, 230)); const t = performance.now(), d = Math.min(.1, (t - (e.h3t || 0)) / 1000); e.h3t = t; if (e.h3 == null || d >= .1) return e.h3 = h; const v = h - e.h3; return e.h3 += Math.abs(v) < .4 ? v : v * Math.min(1, d * (v > 0 ? 13 : 6)); };
+  const SOFT = p => p.a != null && p.a < 1 || p.alpha != null && p.alpha < 1 || /ghost|gpirate/i.test(p.name || '');
+  function stand(key, x, y, draw, big, glow, up, soft) { const p = look(x, y, up), was = lx; if (p[0] < -110 || p[0] > cam.lw + 110 || p[1] < -60 || p[1] > cam.lh + 150) return null;
+    const s0 = [cam.x, cam.y, cam.hi]; tx.setTransform(1, 0, 0, 1, 0, 0); tx.globalAlpha = 1; tx.globalCompositeOperation = 'source-over'; tx.clearRect(0, 0, TW, TH); tx.imageSmoothingEnabled = false;
+    lx = tx; cam.x = x - AX; cam.y = y - AY; cam.hi = false; let r = null; try { r = draw(); } finally { lx = was; cam.hi = true; }
+    const b = (r && r.box ? [r.box[0] - 6, r.box[1] - 14, r.box[2] + 6, r.box[3] + 5] : big).map((v, i) => clamp(Math.round(v), 0, i & 1 ? TH : TW)); if (b[2] <= b[0] || b[3] <= b[1]) return null; const w = b[2] - b[0], h = b[3] - b[1];
+    const P = R.pic, kx = Math.floor(p[0] - AX + b[0] + P.X), ky = Math.floor(p[1] - AY + b[1] + P.Y), m = maskOf(key, p, b, p[0] + P.X - kx - .5, p[1] + P.Y - ky - .5); tx.setTransform(1, 0, 0, 1, 0, 0); tx.globalAlpha = 1;
+    if (up == null && p[3] === R.H.WADE) { const wl = Math.round(R.H.at(p[2], 6, p[4])[1] - R.H.at(p[2], 10, p[4])[1]); tx.globalCompositeOperation = 'destination-out'; tx.globalAlpha = .66; tx.fillRect(0, AY - wl, TW, TH); tx.globalAlpha = .6; tx.globalCompositeOperation = 'source-atop'; tx.fillStyle = '#c8ecf6'; tx.fillRect(0, AY - wl - 1, TW, 1); tx.globalAlpha = 1; tx.globalCompositeOperation = 'source-over'; }   /* wading: what is under the water shows faintly */
+    let src = T; const L = glow ? null : lightOf(key, p); if (L && Math.min(...L) < 250) { t2.globalCompositeOperation = 'copy'; t2.drawImage(T, b[0], b[1], w, h, b[0], b[1], w, h); if (soft) { t2.globalCompositeOperation = 'source-over'; for (let i = 0; i < 3; i++) t2.drawImage(T2, b[0], b[1], w, h, b[0], b[1], w, h); }   /* see-through: full colour first, or the light turns it pale */ t2.globalCompositeOperation = 'multiply'; t2.fillStyle = `rgb(${L})`; t2.fillRect(b[0], b[1], w, h); t2.globalCompositeOperation = 'destination-in'; t2.drawImage(T, b[0], b[1], w, h, b[0], b[1], w, h); src = T2; }
+    const s = R.S, X0 = Math.round((p[0] - AX + b[0]) * s) / s, Y0 = Math.round((p[1] - AY + b[1]) * s) / s; base(0, 0); lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over'; lx.drawImage(src, b[0], b[1], w, h, X0, Y0, w, h);
+    if (m) { const f = P.c.width / (P.w / s); t3.imageSmoothingEnabled = false; t3.globalCompositeOperation = 'copy'; t3.drawImage(P.c, kx * f, ky * f, (w + 1) * f, (h + 1) * f, 0, 0, w + 1, h + 1); t3.globalCompositeOperation = 'destination-in'; t3.drawImage(m, 0, 0); lx.drawImage(T3, 0, 0, w + 1, h + 1, kx - P.x / s, ky - P.y / s, w + 1, h + 1); }
+    const dx = p[0] - AX, dy = p[1] - AY; return r ? {...r, cx: r.cx + dx, top: r.top + dy, box: r.box && [r.box[0] + dx, r.box[1] + dy, r.box[2] + dx, r.box[3] + dy]} : {cx: p[0], top: p[1] + b[1] - AY}; }
+  /* which way somebody looks, seen from where the camera is */
+  const VEC = {front: [0, 1], back: [0, -1], left: [-1, 0], right: [1, 0]};
+  const seen = d => { const v = VEC[d]; if (!v) return d; const a = -R.H.yaw, x = Math.cos(a) * v[0] - Math.sin(a) * v[1], y = Math.sin(a) * v[0] + Math.cos(a) * v[1]; return Math.abs(x) > Math.abs(y) ? (x < 0 ? 'left' : 'right') : y < 0 ? 'back' : 'front'; };
+  /* what the 3D place has of its own */
+  let own = null; const mine = o => { if (o.ci != null || (o.fw != null && o.fade != null && o.solid != null)) return true; if (!own) { own = new WeakSet(); for (const b of BUILDINGS) if (IMG['bld/' + b.k]) own.add(IMG['bld/' + b.k]); } return own.has(o.img) || (IMG['fish/stall'] && o.img === IMG['fish/stall'] ? R.P.t === 'lake' ? 'after' : true : R.P.skip ? R.P.skip(o) : false); };
+  W3.scene = (people, objs) => { nf++; const items = [], hits = new Map(), H = R.H;
+    CAST = (people || []).map(p => ({p, e: p.e, dx: p.e ? p.x - p.e.x : 0, dy: p.e ? p.y - p.e.y : 0, no: p.pose === 'sit' || p.pose === 'dead' || p.head || !!p.cover || p.a != null && p.a < .5 || p.alpha != null && p.alpha < .7})); castAt = WL.me && WL.me.loc;
+    for (const p of people || []) { if (W3.aboard && p.e === WL.me) continue; const q = R.P.to(p.x, p.y); items.push({d: H.deep(q[0], q[1]) + (p.sortY != null ? (p.sortY - p.y) : 0), p}); }
+    const bare = W3.bare; W3.bare = null;
+    for (let o of objs || []) { if (!o || !o.img || !o.img.width) continue; const sk = mine(o); if (sk && (sk !== 'after' || !o.after)) continue; if (bare && !sk && !o.alphaArt) { const b = bare(o.img); if (b && b !== o.img) o = {...o, img: b}; } const ow = o.w || o.img.width, oh = o.h || o.img.height; let fx = o.x + ow / 2, fy = o.base >= o.y && o.base <= o.y + oh + 60 ? o.base : o.y + oh, top = false;
+      if (o.base > o.y + oh + 60) { top = true; let bd = 70; for (const p of people || []) { const d = Math.abs(p.x - fx) * 2 + Math.abs(p.y - (o.y + oh) - 26); if (Math.abs(p.x - fx) < 16 && p.y > o.y && d < bd) { bd = d; fx = p.x; fy = p.y; } } }
+      if (R.P.foot) { const q = R.P.foot(o); if (q) { fx = q[0]; fy = q[1]; } } const flat = o.base < o.y + 2; if (flat) fy = o.y + oh / 2; const q = R.P.to(fx, fy); items.push({d: top ? 1e9 : flat ? -1e9 + q[1] : H.deep(q[0], q[1]), o, fx, fy, ow, oh, top, only: sk === 'after'}); }
+    items.sort((a, b) => a.d - b.d);
+    for (const it of items) { if (it.p) { const p = it.p, c = {...p, dir: seen(p.dir), noShadow: true}; if (p.ang != null) c.ang = p.ang - H.yaw; c.w3 = -H.yaw; const h = stand(p.e || p.p || p.name + (p.phase || ''), p.x, p.y, () => drawChar(c), [AX - 40, AY - 80, AX + 40, AY + 14], false, p.e && isFly(p.e) ? high(p.e) : undefined, SOFT(p)); if (h) hits.set(p, h); }
+      else { const o = it.o, x0 = AX + o.x - it.fx, y0 = AY + o.y - it.fy; if (it.ow > 200 || it.oh > 160) { W3.at(it.fx, it.fy); if (it.only) o.after(); else drawObj(o); continue; }
+        stand(o.w3k || o.img, it.fx, it.fy, () => { if (it.only) o.after(); else drawObj(o); return null; }, [x0 - 10, y0 - 14, x0 + it.ow + 10, y0 + it.oh + 8], it.top || o.glow); } }
+    for (const M of [HID, LIT]) if (M.size > 60) for (const [k, v] of M) if (v.n < nf - 30) M.delete(k);
+    const m = WL.me; W3.at(m.x, m.y); return hits; };
+
+  /* ---------- walking and tapping ---------- */
+  const live = () => { const m = WL.me, P = m && scene === scenes.town ? placeOf(m.loc) : null, f = P && W3.F[P.t]; return f && f.ok ? {P, H: f.H, m} : null; };
+  W3.stick = J => { const l = live(); if (!l) return J; l.H.lean(J.x, J.y); const v = l.H.turn(J.x, J.y); return {...J, x: v[0], y: v[1]}; };
+  W3.step = (x, y, J, sp) => { const l = live(); if (!l || isFly(l.m) || l.P.walk === false) return null;
+    if (l.m.loc < 0 && J.x > .35 && x > 545 && x < 604 && Math.abs(y - 450) < 17) J = {...J, y: Math.max(-1, Math.min(1, (450 - y) / 5))};   /* on to the jetty: drawn in between its posts */
+    if (l.H.me.y === l.H.WADE) sp *= .74;   /* wading is slower */
+    const a = l.P.to(x, y), b = l.P.to(x + J.x, y + J.y), dt = W3.dt || .016, dx = b[0] - a[0], dz = b[1] - a[1], go = (u, v, q) => l.H.walk(a[0], a[1], u, v, q, dt); let r = go(dx, dz, sp);
+    /* stopped dead by a small corner (a post, a door frame, the end of a fence): slip round it to the side that is open within 9 px, instead of standing there pushing */
+    if (sp > 0 && Math.hypot(r[0] - a[0], r[1] - a[1]) < sp * .2) { const n = Math.hypot(dx, dz) || 1, ux = dx / n, uz = dz / n; let best = 0;
+      for (const o of [3, 6, 9]) { for (const sd of [1, -1]) { const X = a[0] - uz * o * sd, Z = a[1] + ux * o * sd; if (l.H.probe(X, Z, ux, uz, 4)) { best = sd; break; } } if (best) break; }
+      if (best) r = go(-uz * best, ux * best, sp * .8); }
+    return l.P.from(r[0], r[1]); };
+  W3.spot = e => { const r = cv.getBoundingClientRect(), s = R.S, h = R.H.touch((e.clientX - r.left) * DPR / s, (e.clientY - r.top) * DPR / s), q = R.P.from(h[0], h[1]); return [q[0], q[1] - (h[2] > 26 && !R.P.raw ? h[2] - 16 : 0)]; };
+
+  /* the way round for a tap, the town people and the practice players: found by walking the 3D place itself, once */
+  /* the 3D town goes on past the bottom of the flat map: over the road and down the path to the South (Chris, 23 Dec 2026: "walking on the path below the bus stop should take the player to the south") */
+  W3.town = {rows: Math.ceil((1248 - 64 - 6) / TG), end: 1248 - 64 - 12};
+  W3.grid = (loc, gw, gh, gs, X0) => { if (loc === -1) gh = W3.town.rows; if (PL[loc] && PL[loc].walk === false) return null; const P = placeOf(loc), f = P && W3.F[P.t]; if (!f || !f.ok) return null; if (f.g && f.g.length === gw * gh) return f.g; const m = WL.me;
+    const C = (i, j) => P.to(i * gs + gs / 2 - X0, j * gs + gs / 2), c = (x, y) => [Math.floor((x + X0) / gs), Math.floor(y / gs)], from = (P.add ? P.add() : []).map(q => c(q[0], q[1])); if (m && m.loc === loc) from.push(c(m.x, m.y)); if (!from.length) return null; f.g = f.H.grid(gw, gh, C, from);
+    if (P.shut) for (const [a, b, c1, d] of P.shut()) { const [i0, j0] = c(a, b), [i1, j1] = c(c1, d); for (let j = Math.max(0, j0); j <= Math.min(gh - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(gw - 1, i1); i++) f.g[j * gw + i] = 0; }   /* nobody's way goes through here (the market stalls) */
+    return f.g; };
+  /* can somebody stand there? null = ask the flat map */
+  W3.ok = (loc, x, y) => { if (loc >= 0 && loc < 100 || scene !== scenes.town || !WL.me || WL.me.loc !== loc) return null; const H = loc >= 100 ? hallOf(loc) : null, gw = H ? H.gw : TGW, gh = H ? H.gh : W3.town.rows, gs = H ? H.gs || TG : TG, X0 = H ? 0 : MAPX; if (!gw || !gh) return null; const g = W3.grid(loc, gw, gh, gs, X0); if (!g) return null; const i = Math.floor((x + X0) / gs), j = Math.floor(y / gs); return i >= 0 && j >= 0 && i < gw && j < gh && !!g[j * gw + i]; };
+  /* two fingers, the wheel, the right button: the 3D camera's own moves */
+  { const ids = new Map(), send = (k, e) => { const l = live(); if (!l) return; const r = cv.getBoundingClientRect(), w = W3.F[l.P.t].el.contentWindow; l.H.cv.dispatchEvent(new w.PointerEvent(k, {pointerId: e.pointerId, clientX: e.clientX - r.left, clientY: e.clientY - r.top, button: e.button, buttons: e.buttons, pointerType: e.pointerType})); };
+    let two = false; cv.addEventListener('pointerdown', e => { if (!live()) return; ids.set(e.pointerId, e); if (ids.size === 2) { two = true; const m = WL.me; m.path = []; m.walk = false; HOLD = null; for (const q of ids.values()) send('pointerdown', q); } }, true);
+    cv.addEventListener('pointermove', e => { if (!ids.has(e.pointerId)) return; ids.set(e.pointerId, e); if (two) { send('pointermove', e); e.stopImmediatePropagation(); } }, true);
+    for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (!ids.delete(e.pointerId)) return; if (two) send(k, e); if (!ids.size) two = false; }, true);
+    cv.addEventListener('wheel', e => { const l = live(); if (!l) return; e.preventDefault(); const w = W3.F[l.P.t].el.contentWindow; l.H.cv.dispatchEvent(new w.WheelEvent('wheel', {deltaY: e.deltaY, cancelable: true})); }, {passive: false}); }
+  return W3; })();
+/* the taps and the ends of things come between two pictures: then the last picture still counts */
+if (window.W3D) { const w = wxy; wxy = function (e) { const m = WL.me, P = m && scene === scenes.town && W3D.places[m.loc], f = P && W3D.F[P.t]; return f && f.ok ? W3D.spot(e) : w.apply(this, arguments); }; }
+/* wading in a small pond sounds as it does by the Deep Seas */
+if (window.W3D) { const fs = footstep; footstep = function (e, dt, s) { const H = W3D.on !== undefined && W3D.cur && W3D.cur.H; return fs(e, dt, H && e === WL.me && W3D.places[e.loc] && H.me.y === H.WADE ? 'wade' : s); }; }
+/* a door waits for the 3D place behind it as well */
+if (window.W3D) { const da = doorArt; doorArt = function (ci) { const a = da.apply(this, arguments), b = W3D.ready(ci); return a && b ? Promise.all([a, b]) : a || b; }; }
+/* finding the way: the 3D place's own ground */
+if (window.W3D) { const gp = gridPath; gridPath = function (G, gw, gh, gs, ...a) { try { if (scene === scenes.town && WL.me) { const l = G === TOWNG || G === TOWNC ? -1 : WL.me.loc, H = l >= 100 ? hallOf(l) : null; if (l === -1 || (H && H.g === G)) { const g3 = W3D.grid(l, gw, gh, gs, l === -1 ? MAPX : 0); if (g3) { G = g3; if (l === -1) gh = W3D.town.rows; } } } } catch (e) { console.warn('w3d grid', e); } return gp.call(this, G, gw, gh, gs, ...a); }; }
+
+/* ---------- the town and the South ---------- */
+if (window.W3D) {
+  /* the town's own: the wheel turns there in blocks (island/spinwheel.js), the bench stands there already */
+  JETTY[0] = 610;   /* the 3D jetty is shorter: the ship lies past its end */
+  W3D.use(-1, {add: () => [[280, 436]], skip: o => o.img === IMG['fish/stall'] || o.img && o.img === IMG['npc/bench'] || o.x === WHEEL_AT[0] - 21 && o.y === WHEEL_AT[1] - 51,
+    before(f) { const w = f.el.contentWindow; if (f.wh === undefined) f.wh = w.eval('WHEEL3'); if (!f.wh) return; f.el.contentWindow.eval('SHIP3').mine(typeof tbMine === 'function' && tbMine()); if (!f.wc) { f.wc = 1; f.wh.colours(WSEG.map(s => [s.w, '#' + s.rgb.map(v => v.toString(16).padStart(2, '0')).join('')])); } f.wh.turn(WL.wheel.a); }});
+  W3D.use('south', {t: 'south', ...W3D.at2(0, 224), add: () => [[400, 60]], shut: () => S_STALLS.map(([x, y]) => [x - 2, y + 24, x + 50, y + 57]), skip: o => { const n = i => IMG[i] && o.img === IMG[i]; if (n('bld/blacksmith') || n('s/mine') || n('s/sign') || n('s/rocks') || n('s/rocks-shut') || n('nx/shack')) return true;
+    for (const c of S_STALL_COL) { const im = IMG['s/stall-' + c]; if (im && (o.img === im || o.img === im.__sh)) return o.after ? 'after' : true; } return !!S_PROPS.some(q => propImg(q) === o.img); }});
+  W3D.use('forest', {t: 'forest', ...W3D.at2(0, 224), add: () => [[770, 394]], skip: o => o.img === IMG['f/mural'] || F_PROPS.some(q => propImg(q) === o.img)});
+}
+
+/* ---------- THROUGH A DOOR (his words: "i want the doors to open and the player walks inside the building") ----------
+   The door swings open, you walk in, and only then it gets dark. On the other side you come walking out of the door there. Everything else about a door is the game's own (wlDoor). */
+if (window.W3D) { const W3 = W3D, SP_ = 84; let tr = null; const mid = (a, b, k) => a + (b - a) * k;
+  const door = (l, o) => { const P = W3.places[l], f = P && !W3.dead && W3.F[P.t], q = W3.places[o]; if (!f || !f.ok || !f.H.door) return null; try { const D = f.H.door(q ? q.t : '', l === -1 && o >= 0 && o < 10 ? o : -1); return D && {...D, P, l}; } catch (e) { console.warn('door3', e); return null; } };
+  const shut = D => { let k = 1; const iv = setInterval(() => { k -= .34; try { D.open(Math.max(0, k)); } catch (e) {} if (k <= 0) clearInterval(iv); }, 90); };
+  const wd = wlDoor; wlDoor = function (ci) { const m = WL.me; if (WL.fading || (WL.noDoor && WL.noDoor[0] === ci && performance.now() < WL.noDoor[1])) return; const D = m && scene === scenes.town && !m.ko && !isFly(m) && !m.car && door(m.loc, ci); if (!D) return wd.apply(this, arguments);
+    const g = D.P.to(m.x, m.y); if (Math.hypot(g[0] - D.x, g[1] - D.at) > 70) return wd.apply(this, arguments);
+    WL.fading = true; m.path = []; m.todo = null; if ((g[1] - D.at) * D.s > 0) D.at = g[1]; const T1 = Math.max(.16, Math.min(.34, Math.hypot(g[0] - D.x, g[1] - D.at) / 95)); tr = {D, ci, m, go: true, t: 0, g, T1, T2: Math.abs(D.end - D.at) / SP_, sent: false}; };
+  const wi = wlDoorIn; wlDoorIn = function (ci) { const m = WL.me, was = m && m.loc; if (tr && tr.go) { shut(tr.D); tr = null; } const r = wi.apply(this, arguments), D = m && m.loc === ci && door(ci, was); if (D) { const g = D.P.to(m.x, m.y); if (Math.hypot(g[0] - D.x, g[1] - D.end) < 110) { tr = {D, m, go: false, t: 0, g, T2: Math.max(.22, Math.min(.44, Math.abs(g[1] - D.end) / SP_)), end: [m.x, m.y]}; D.open(1); const q = D.P.from(D.x, D.end); m.x = q[0]; m.y = q[1]; } } return r; };
+  const put = (m, D, x, z, s, w) => { const q = D.P.from(x, z); m.x = q[0]; m.y = q[1]; m.dir = s < 0 ? 'back' : 'front'; m.walk = w; m.moving = w; };
+  const tk = W3.take; W3.take = function () { const T = tr, m = WL.me; if (T) { if (T.m !== m || m.loc !== T.D.l) tr = null; else { T.t += Math.min(.05, W3.dt || .016); const D = T.D, t = T.t;
+      if (T.go) { D.open(Math.min(1, t / .16)); if (t < T.T1) { const k = t / T.T1; put(m, D, mid(T.g[0], D.x, k), mid(T.g[1], D.at, k), D.s, Math.hypot(T.g[0] - D.x, T.g[1] - D.at) > 2); } else { const k = Math.min(1, (t - T.T1) / T.T2); put(m, D, D.x, mid(D.at, D.end, k), D.s, k < 1); }
+        if (!T.sent && t > T.T1 + T.T2 * .3) { T.sent = true; WL.fading = false; wd(T.ci); } else if (T.sent && !WL.fading) { shut(D); tr = null; m.x = D.P.from(T.g[0], T.g[1])[0]; m.y = D.P.from(T.g[0], T.g[1])[1]; } }   /* (the place behind it did not load: back out you come) */
+      else { const k = Math.min(1, t / T.T2); put(m, D, mid(D.x, T.g[0], k), mid(D.end, T.g[1], k), -D.s, k < 1); if (k >= 1) { [m.x, m.y] = T.end; m.walk = false; tr = null; shut(D); } } } }
+    return tk.apply(this, arguments); }; }
+
+/* ---------- THE CAMERA, in the game's own menu (23 Dec 2026). Chris: "in settings have camera settings to change the default, and have a "Mafia Original" setting". Everyday, Mafia Original (straight on,
+   like the flat map) or your own; the card lies low, so the world changes behind it. Kept on this phone (m2_cam: the island's page uses the same) ---------- */
+{ const NM = {day: 'Everyday', orig: 'Mafia Original', own: 'My own'}, LO = .36, HI = 1.04, D = [-.41105, .55065], $1 = s => document.querySelector(s);
+  let c = {k: 'day', yaw: D[0], tilt: D[1], z: 0, own: null}; try { const s = JSON.parse(LABSTORE.getItem('m2_cam')); if (s && NM[s.k]) c = {...c, ...s}; } catch (e) {}
+  if (!Array.isArray(c.own) || !c.own.every(isFinite)) c.own = c.k === 'own' ? [c.yaw, c.tilt] : null;
+  const st = document.createElement('style'); st.textContent = `#camCard{position:absolute;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:60;padding:12px 13px 14px;display:none;background:#1d1a36;border:3px solid #110f22;box-shadow:inset 0 3px 0 #2c2950}
+#camCard.on{display:block}#camCard .h{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;font-size:18px}#camCard .o{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:7px}#camCard .o .btn{padding:11px 2px 13px;font-size:14px;min-width:0;white-space:nowrap}
+#camCard .o .btn:not(.on){filter:saturate(.55) brightness(.72)}#camCard label{display:grid;grid-template-columns:58px 1fr;align-items:center;height:36px;font-size:15px}#camCard label:first-of-type{margin-top:8px}
+#camCard input{width:100%;height:34px;margin:0;padding:0;background:none;border:0;box-shadow:none;-webkit-appearance:none;appearance:none;touch-action:none}#camCard input::-webkit-slider-runnable-track{height:10px;background:#34466c;box-shadow:inset 0 0 0 3px #110f22}
+#camCard input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:26px;margin-top:-8px;border-radius:0;background:#f1f3f6;border:3px solid #110f22;box-shadow:inset 0 -3px 0 #b8c2d4}#camCard input::-moz-range-track{height:10px;background:#34466c;box-shadow:inset 0 0 0 3px #110f22}#camCard input::-moz-range-thumb{width:14px;height:20px;border-radius:0;background:#f1f3f6;border:3px solid #110f22}`; document.head.append(st);
+  const el = document.createElement('div'); el.id = 'camCard'; el.innerHTML = `<div class="h"><b>CAMERA</b><button class="btn">${ic('cross', 2, 'solo')}</button></div><div class="o">${Object.keys(NM).map(k => `<button class="btn" data-k="${k}">${NM[k]}</button>`).join('')}</div><label>Turn<input type="range" min="-180" max="180"></label><label>Height<input type="range" min="0" max="100"></label><label>Zoom<input type="range" min="-1" max="2"></label>`; $1('#phone').append(el);
+  const row = document.createElement('button'); row.className = 'btn mrow'; row.id = 'menuCam'; row.innerHTML = 'Camera<b></b>'; $1('#menuSnd').after(row);
+  const [iT, iH, iZ] = el.querySelectorAll('input');
+  const now = () => c.k === 'orig' ? null : c.k === 'own' && c.own ? c.own : D, put = (f, snap) => { if (f && f.H && f.H.cam) { const q = now() || D; f.H.cam(c.k, q[0], q[1], c.z, snap); f.cam3 = c.n; } };
+  const show = () => { row.querySelector('b').textContent = c.k === 'orig' ? 'Original' : NM[c.k]; for (const b of el.querySelectorAll('[data-k]')) b.classList.toggle('on', b.dataset.k === c.k); const q = now() || [0, .733]; iT.value = Math.round(q[0] * 180 / Math.PI); iH.value = Math.round((q[1] - LO) / (HI - LO) * 100); iZ.value = c.z; };
+  const save = () => { c.n++; const q = now() || D; try { LABSTORE.setItem('m2_cam', JSON.stringify({k: c.k, yaw: q[0], tilt: q[1], z: c.z, own: c.own})); } catch (e) {} put(W3D.cur); show(); };
+  /* a place you come into is in your camera from its very first picture (Chris, 23 Dec 2026: "going into a new area/scene in mafia original makes the camera start at the angle then moves") */
+  let shown = null; c.n = 0; W3D.camFix = (f, fresh) => { if (fresh) { put(f, true); return; } if (f !== shown) { shown = f; put(f, true); } else if (f.cam3 !== c.n) put(f); };
+  for (const b of el.querySelectorAll('[data-k]')) b.onclick = () => { sfx('click'); c.k = b.dataset.k; if (c.k === 'own' && !c.own) c.own = [...D]; save(); };
+  iT.oninput = iH.oninput = () => { c.k = 'own'; c.own = [iT.value * Math.PI / 180, LO + (HI - LO) * iH.value / 100]; save(); }; iZ.oninput = () => { c.z = +iZ.value; save(); };
+  const open = on => { el.classList.toggle('on', on); if (on) show(); }; el.querySelector('.h .btn').onclick = () => { sfx('close'); open(false); };
+  row.onclick = () => { sfx('click'); $1('#menuModal').classList.remove('on'); open(true); }; cv.addEventListener('pointerdown', () => open(false));
+  setInterval(() => { const on = !W3D.dead && W3D.cur && scene === scenes.town; row.style.display = on ? '' : 'none'; if (!on) open(false); }, 700); show(); }

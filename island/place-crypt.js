@@ -21,7 +21,11 @@ ACT_ICO.cydown=['KKKKKKKKKK','KSSSSSSSSK','KSKSKKSKSK','KSKSKKSKSK','KSSSSSSSSK'
 SPOTS.crypt=[...CY.lid.map((q,i)=>[q.x+13,q.z+25,36,'cylid',()=>{if(q.to||q.s)return;lookAt(me,{x:q.x+13,z:q.z+25});q.to=1;q.t=0;q.said=0;buzz(12);}]),
   [400,574,34,'cybone',()=>{if(CY.jig.t>0)return;CY.jig.t=1.15;CY.jig.n=0;lookAt(me,{x:400,z:570});buzz(14);}],
   [400,614,17,'cydown',()=>{if(CY.down)return;CY.down=true;snd('metal_big',{vol:.35,rate:.8});cam.kick.v+=6;}]];
-HERE_.build=()=>{for(let i=0;i<GX*GZ*2;i++)if(W[i]&&M[W[i]])M[W[i]].mat='stone';me.x=400;me.z=650;me.y=groundAt(me.x,me.z,20);me.hx=0;me.hz=-1;reshapeAll();cabinsInit();};
+/* in the real game it is the Postman who stands in the chains: no bones there */
+function cyBare(){if(!window.HOSTQ)return;const L=cyCells(378,33,558,424,64,591),N=new Map();for(const[i,id]of L){const m=M[id];if(!m||!m.c||m.c.length!==4096)continue;const c=m.c.slice(),x0=(i%GX)*16;let hit=0;for(let v=0;v<4096;v++)if(c[v]){const y=(i/GX/GZ|0)*16+(v>>8),z=((i/GX|0)%GZ)*16+(v>>4&15),x=x0+(v&15);if(x>377&&x<425&&y>=33&&y<64&&z>563&&z<591){c[v]=0;hit=1;}}if(hit){const n=model(null,{mat:'stone'});M[n].c=c;M[n].n=m.n;N.set(i,n);}}cyPut(L,N);}
+HERE_.build=()=>{for(let i=0;i<GX*GZ*2;i++)if(W[i]&&M[W[i]])M[W[i]].mat='stone';me.x=400;me.z=650;me.y=groundAt(me.x,me.z,20);me.hx=0;me.hz=-1;cyBare();reshapeAll();cabinsInit();};
+/* you stand on the bars of the grate, not between them */
+{const ga=groundAt;groundAt=function(x,z,y){const h=ga(x,z,y);return h<30&&x>385&&x<417&&z>602&&z<628?32:h;};}
 /* no fireflies down here */
 {const f=parts.push;parts.push=function(q){return q&&q.life?0:f.apply(parts,arguments);};}
 /* nobody climbs on the coffins, the candles or the walls */

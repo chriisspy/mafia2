@@ -5,7 +5,7 @@
 let SPC=null;const SPN=['captain','crystal','postman','evil','temple'],SPV={},SPW={};
 const spOf=H=>H.sp&&SPV[H.sp]?H.sp:null;
 /* the shape of one: a byte for each cube, saying which of its colours. Fetched the first time somebody needs it */
-function spLoad(n){return SPW[n]||(SPW[n]=new Promise(ok=>{const im=new Image();im.onerror=()=>{delete SPW[n];ok(false);};im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);const d=x.getImageData(0,0,im.width,im.height).data,v=new Uint8Array(d.length>>2);for(let i=0;i<v.length;i++)v[i]=d[i*4];SPV[n]=v;ok(true);};im.src='island/cabins-'+n+'.png?t='+Date.now();}));}
+function spLoad(n){return SPW[n]||(SPW[n]=new Promise(ok=>{const im=new Image();im.onerror=()=>{delete SPW[n];ok(false);};im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);const d=x.getImageData(0,0,im.width,im.height).data,v=new Uint8Array(d.length>>2);for(let i=0;i<v.length;i++)v[i]=d[i*4];SPV[n]=v;ok(true);};im.src='island/cabins-'+n+'.png?v='+VER_;}));}
 /* their colours go where the town's three boxes of colours still have room; one that is as good as there already is used as it is */
 function spPaint(){if(!SPC||SPC.map||!PAL2)return;const free=[],box=i=>i<256?[i,15]:i<512?[i-256,13]:[i-512,5];for(let b=0;b<3;b++){let e=255;while(e>0&&!PAL2[b*256+e].some(Boolean))e--;for(let i=e+1;i<256;i++)free.push(b*256+i);}
   const see=(c,tol)=>{let v=null,bd=tol;for(let i=1;i<768;i++){const q=PAL2[i];if(q[3]!==c[3]||!(i&255)||!q.some(Boolean))continue;const d=Math.abs(q[0]-c[0])*.8+Math.abs(q[1]-c[1])*1.2+Math.abs(q[2]-c[2])*.7;if(d<bd){bd=d;v=box(i);}}return v;};
@@ -13,7 +13,7 @@ function spPaint(){if(!SPC||SPC.map||!PAL2)return;const free=[],box=i=>i<256?[i,
 const spSaved=()=>{if(QS.get('test')||QS.get('fresh'))return{};try{return(JSON.parse(localStorage.getItem(CKEY)||'null')||{}).sp||{};}catch(e){return{};}};
 if(TOWN&&!FAR){
   /* the colours have to be there before the town is put up, and the shapes of those that are worn */
-  const lt0=loadTown;loadTown=then=>{let n=2;const one=()=>{if(!--n)then();};lt0(one);fetch('island/cabins.json?t='+Date.now()).then(r=>r.json()).then(j=>{SPC=j;return Promise.all([...new Set(Object.values(spSaved()))].filter(k=>SPN.includes(k)).map(spLoad));}).then(one,e=>{console.warn('special cabins',e);one();});};
+  const lt0=loadTown;loadTown=then=>{let n=2;const one=()=>{if(!--n)then();};lt0(one);fetch('island/cabins.json?v='+VER_).then(r=>r.json()).then(j=>{SPC=j;return Promise.all([...new Set(Object.values(spSaved()))].filter(k=>SPN.includes(k)).map(spLoad));}).then(one,e=>{console.warn('special cabins',e);one();});};
   const hi0=hutInit;hutInit=(m,parts)=>{hi0(m,parts);spPaint();if(!SPC)return;for(const H of HUTS){const has=new Set(H.cells.map(c=>c.j));H.more=[];
     for(let y=1;y<GY;y++)for(let z=(H.wz+SPC.z0)>>4;z<=(H.wz+SPC.z0+SPC.nz-1)>>4;z++)for(let x=(H.wx+SPC.x0)>>4;x<=(H.wx+SPC.x0+SPC.nx-1)>>4;x++){const j=ci(x,y,z);if(!inG(x,y,z)||has.has(j))continue;const k=TWN.ids[j];H.more.push({x,y,z,j,b:k?m[k]:0,p:null,id:0,more:1});}}};
 

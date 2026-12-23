@@ -1,0 +1,83 @@
+/* THE GAME'S WORLD (23 Dec 2026). Chris: "make sure everything is implemented to the game perfectly with functions from the original game and this new world working perfectly".
+   island-test.html?host=1 is this same 3D world without any life of its own: it sits unseen behind the real game (w3d.js), which says where you stand, what time it is and when to draw,
+   takes the picture and puts its own people, quests and shops on top. So there is one game, and this is what it looks like.
+   Nothing here saves, makes a sound, shows a button or walks anywhere by itself. */
+const HOST=!window.HOSTQ?null:(()=>{
+  const H={ready:false,err:null,look:null,bodies:[],lead:0,n:0},Q=window.HOSTQ;
+  /* one picture: everything that was waiting for the next one */
+  H.tick=t=>{const L=Q.splice(0);BODY.length=0;BODY.push(...H.bodies.slice(0,24));H.n++;for(const f of L)f(t);H.lead=0;return Q.length>0;};
+  audio=()=>null;saveNow=()=>{clearTimeout(saveT);saveT=0;};footTrip=()=>{};footIn=()=>{};tryDoor=()=>false;drawPeople=()=>{};delete HERE_.folk;auto=false;
+  for(const n of['folkStep','townFolk'])try{(0,eval)(`${n}=()=>{}`);}catch(e){}
+  /* the game says where the camera looks: you, or something else for a moment */
+  {const h=camHome;camHome=function(){if(!H.look)return h();const k=[me.x,me.y,me.z];[me.x,me.z]=H.look;me.y=groundAt(me.x,me.z,k[1]);const r=h();[me.x,me.y,me.z]=k;return r;};}
+  {const cs=camStep;camStep=dt=>{const w=me.walk;me.walk=H.lead;cs(dt);me.walk=w;};}
+  /* the time of day comes from the game too */
+  H.time=f=>{if(DARK)return;const d=Math.abs(f-T);T=f;H.tq=(H.tq||0)+1;if(d>.003||H.tq>600){H.tq=0;relight();}};
+  H.snap=()=>{camSnap();};
+  /* the very edge of the water: you stand at the height of the wet sand, never on the bottom of the sea (from there no step up is small enough) */
+  const dry=y=>y>SEA||y===WADE?y:SEA+1;
+  H.put=(x,z,y)=>{const far=Math.hypot(x-me.x,z-me.z)>90;me.x=x;me.z=z;me.y=dry(groundAt(x,z,y===undefined?far?24:me.y:y));if(far)camSnap();return me.y;};
+  H.gy=(x,z,y)=>groundAt(x,z,y===undefined?24:y);
+  /* one step in the world (a, b). The same rules as walking on the test page */
+  H.walk=(x,z,a,b,d,dt)=>{if(Math.abs(me.x-x)>.01||Math.abs(me.z-z)>.01)H.put(x,z);
+    if(!glide(a,b,d)){if((me.wd=(me.wd||0)+dt)>4){me.wd=0;if(wedged())freeMe();}}else me.wd=0;return[me.x,me.z,me.y];};
+  /* only asking, nothing moves (putting you there and back once left you standing on the sea floor): could you walk on from (x, z), on about the same level? */
+  const asIs=f=>{const o=[me.x,me.y,me.z,me.wd];try{return f();}finally{[me.x,me.y,me.z,me.wd]=o;}},run=(x,z,y,a,b,n)=>{me.x=x;me.z=z;me.y=y;for(let i=0;i<n;i+=2)if(!tryMove(me.x+a*2,me.z+b*2))return false;return true;};
+  H.probe=(x,z,a,b,d)=>asIs(()=>{const y=groundAt(x,z,me.y);return(y>SEA||y===WADE)&&Math.abs(y-me.y)<6&&run(x,z,y,a,b,d);});
+  /* stuck (unstuck.js): in how many of eight directions there is room to walk, and the nearest spot with plenty of it */
+  const roomAt=(x,z,y)=>{let n=0;for(let k=0;k<8;k++)if(run(x,z,y,Math.cos(k*Math.PI/4),Math.sin(k*Math.PI/4),12))n++;return n;};
+  H.ways=()=>asIs(()=>roomAt(me.x,me.z,me.y));
+  H.nook=may=>asIs(()=>{const x0=me.x,z0=me.z,y0=me.y,K=new Set(['0,0']),Q=[[x0,z0,y0,0,0]];
+    for(let i=0;i<Q.length&&i<700;i++){const[x,z,y,a,b]=Q[i],d=Math.hypot(x-x0,z-z0);if(d>=6&&may(x,z)&&roomAt(x,z,y)>=6)return[x,z,y];if(d>44)continue;for(const[p,q]of[[1,0],[-1,0],[0,1],[0,-1]]){const k=(a+p)+','+(b+q);if(K.has(k)||!run(x,z,y,p,q,4))continue;K.add(k);Q.push([me.x,me.z,me.y,a+p,b+q]);}}
+    for(const min of[6,3])for(let r=6;r<=90;r+=3)for(let k=0;k<24;k++){const x=x0+Math.cos(k*Math.PI/12)*r,z=z0+Math.sin(k*Math.PI/12)*r;if(x<4||z<4||x>MX-5||z>MZ-5)continue;const y=groundAt(x,z,y0>SEA?y0:18);if(y<=SEA||y0>SEA&&y-y0>14||!may(x,z)||solidW(x|0,y+10,z|0)||solidW(x|0,y+22,z|0)||roomAt(x,z,y)<min)continue;return[x,z,y];}
+    return null;});
+  /* the stick on the screen, turned to the world */
+  H.turn=(jx,jz)=>[yaw.c*jx-yaw.s*jz,yaw.s*jx+yaw.c*jz];
+  H.lean=(jx,jz)=>{H.lead=1;me.dx=jx;me.dz=jz;cam.mode='follow';camBack();};
+  /* a spot in the world on the screen, and how near it is to you */
+  H.at=(x,y,z)=>{const p=proj(x,y,z);return[p[0]-cam.rx,p[1]-cam.ry];};
+  H.deep=(x,z)=>toView(x,z)[1];
+  /* what is under a finger: [x, z, how high] */
+  H.touch=(sx,sy)=>{const h=cast(rayAt(Math.floor(sx+cam.rx),Math.floor(sy+cam.ry)));return[h.x,h.z,h.c?h.y+1:16];};
+  /* how the light falls on somebody there: what to times red, green and blue by */
+  H.light=(x,y,z)=>{const U=Ucur;let sh=0;if(U.kd>.12)for(const[a,b]of[[-4,8],[4,8],[0,22]])sh+=occl(x+a,y+b,z,U.L[0],U.L[1],U.L[2],200)?1:0;const tn=sh>1?U.tone[0].map((v,i)=>v+(U.tone[2][i]-v)*.32):U.tone[2],wl=U.kd<.9?lightAt(x,y+10,z+1,1,1,0):0;
+    return[0,1,2].map(i=>{const n=U.night[i]+(LM_[i]-U.night[i])*wl;return n+(tn[i]-n)*U.kd;});};
+  /* which dots of a picture w x h are behind something. Its foot is at (ax, ay) in it and stands at x, y, z. null = none of them */
+  H.hide=(x,y,z,w,h,ax,ay)=>{const tx=-yaw.s*tilt.k,tz=yaw.c*tilt.k,VN=ROOM?[]:VEH.filter(v=>!v.ghost&&Math.hypot(v.x-x,v.z-z)<130),one=(i,j)=>{const r=(i-ax)/tilt.s,d=ay-j,up=d>0?d/tilt.b+.6:.6,f=d<0?-d/tilt.a:0;const X_=x+yaw.c*r-yaw.s*f+tx*2.5,Y_=y+up+2.5,Z_=z+yaw.s*r+yaw.c*f+tz*2.5;return VN.length&&vehHides(VN,X_,Y_,Z_,tx,1,tz)?2:rayHit(X_,Y_,Z_,tx,1,tz);};
+    /* first every fourth dot of every second row; then only the squares with a block near them are looked at dot by dot (a thin wire slips between the first dots) */
+    const cw=(w+6)>>2,ch=(h+2)>>1,G=new Uint8Array(cw*ch);let any=false;for(let b=0;b<ch;b++)for(let a=0;a<cw;a++)if(G[b*cw+a]=one(a*4,b*2))any=true;if(!any)return null;any=false;
+    const m=new Uint8Array(w*h),g=(a,b)=>G[Math.min(ch-1,Math.max(0,b))*cw+Math.min(cw-1,Math.max(0,a))];
+    for(let b=0;b*2<h;b++)for(let a=0;a*4<w;a++){let n=0;for(let v=-1;v<3;v++)for(let u=0;u<2;u++)n+=g(a+u,b+v);if(!n)continue;const full=n===16;for(let j=b*2;j<Math.min(h,b*2+2);j++)for(let i=a*4;i<Math.min(w,a*4+4);i++)if(full||one(i,j)===2){m[j*w+i]=1;any=true;}}
+    return any?m:null;};
+  /* where you can walk, in squares of g: found by walking there from the spots given. C = the middle of a square in the world */
+  H.grid=(gw,gh,C,from)=>{noWade=true;try{return grid_(gw,gh,C,from);}finally{noWade=false;}};   /* the town's people walk round the ponds */
+  const grid_=(gw,gh,C,from)=>{const o=[me.x,me.y,me.z],G=new Uint8Array(gw*gh),Y=new Uint8Array(gw*gh),q=[];
+    for(const[i,j]of from){for(let r=0;r<9;r++){let ok=false;for(let b=-r;b<=r&&!ok;b++)for(let a=-r;a<=r&&!ok;a++){const I=i+a,J=j+b,k=J*gw+I;if(I<0||J<0||I>=gw||J>=gh||Math.max(Math.abs(a),Math.abs(b))!==r)continue;const[X,Z]=C(I,J),y=groundAt(X,Z,24);if(y<=SEA||solidW(X|0,y+10,Z|0)||solidW(X|0,y+22,Z|0)||!waysOut(X,Z,y))continue;ok=true;if(!G[k]){G[k]=1;Y[k]=y;q.push(k);}}if(ok)break;}}
+    for(let n=0;n<q.length;n++){const k=q[n],i=k%gw,j=(k/gw)|0,[X,Z]=C(i,j);for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const I=i+a,J=j+b,e=J*gw+I;if(I<0||J<0||I>=gw||J>=gh||G[e])continue;const[X1,Z1]=C(I,J);me.x=X;me.z=Z;me.y=Y[k];if(!tryMove((X+X1)/2,(Z+Z1)/2)||!tryMove(X1,Z1))continue;G[e]=1;Y[e]=me.y;q.push(e);}}
+    [me.x,me.y,me.z]=o;return G;};
+  H.pic=()=>({c:gcv,X:cam.rx-camX,Y:cam.ry-camY,x:Math.round((cam.rx-camX)*SC),y:Math.round((cam.ry-camY)*SC),w:VW*SC,h:VH*SC,s:SC,z:cam.zs});
+  for(const[k,f]of Object.entries({me:()=>me,yaw:()=>yaw.p,tilt:()=>tilt.p,cv:()=>cv,busy:()=>!!job}))Object.defineProperty(H,k,{get:f});
+  /* snap: at once, for a place you have only just come into. Otherwise it glides there */
+  H.cam=(k,y,t,z,snap)=>{if(k==='orig')ORIG=true;HOME.k=k;[HOME.yaw,HOME.tilt]=k==='day'?[D_YAW,D_TILT]:k==='orig'?[0,O_TILT]:[y,t];HOME.z=z||0;ZOOM0=ZB+HOME.z;camBack();if(zoomAt()!==ZOOM0)setZoom(ZOOM0-zoomAt());if(snap&&G3){if(cam.zt){zoomTo(cam.zt);cam.zt=0;}cam.zs=1;yaw.p=yaw.t=HOME.yaw;tilt.p=tilt.t=HOME.tilt;yaw.v=tilt.v=0;setView(yaw.p,tilt.p);camSnap();}};
+  /* the door to another place: where it is, how far in you go, and a way to open it. hut = one of the ten cabins */
+  H.door=(to,hut)=>{const near=()=>HUTS.slice().sort((a,b)=>Math.hypot(a.wx-me.x,a.wz-me.z)-Math.hypot(b.wx-me.x,b.wz-me.z))[0],D=hut>=0?null:DOR.L.find(d=>d.to===to),C=hut>=0?HUTS.find(h=>h.i===hut):D&&D.hut?near():null;
+    if(C)return{x:C.wx,at:C.wz+7,end:C.wz-9,s:-1,open(k){hutDoor(C,Math.round(k*3));}};if(!D)return null;return{x:D.x,at:D.at,end:D.end,s:D.dz||-1,open(k){D.want=k>.5?1:0;}};};
+  /* a seat you are beside, or the one under a finger (w3sit.js): where you sit, how high, which way you look, where you get up */
+  const seatIs=s=>{if(!s)return null;let q;if(s.h!==undefined)q={x:s.x,z:s.z,top:s.h,fx:s.fx,fz:s.fz};else{const o=seatOf(WS[s.i]);let fx=o.fx,fz=o.fz;if(!fx&&!fz)fz=1;q={x:s.x*16+8+fx*3,z:s.z*16+8+fz*3,top:s.y*16+o.h,fx,fz};}
+    const cx=s.h!==undefined?s.x:s.x*16+8,cz=s.h!==undefined?s.z:s.z*16+8;for(const r of[14,18,24])for(const[a,b]of[[q.fx,q.fz],[q.fz,q.fx],[-q.fz,-q.fx],[-q.fx,-q.fz]]){const x=cx+a*r,z=cz+b*r,y=groundAt(x,z,me.y);if(Math.abs(y-me.y)<7&&y>SEA&&!solidW(x|0,y+10,z|0)&&!solidW(x|0,y+22,z|0)&&waysOut(x,z,y)>2){q.by=[x,z];return q;}}return null;};
+  H.seat=()=>seatIs(HERE==='lake'&&typeof lkNear==='function'&&lkNear()||seatNear());
+  H.seatAt=(x,z)=>{for(const y of[1,2])for(const[a,b]of[[0,0],[0,6],[0,-6]]){const X=x+a>>4,Z=z+b>>4;if(inG(X,y,Z)&&SEATS.test(nameIn(ci(X,y,Z))))return seatIs({i:ci(X,y,Z),x:X,y,z:Z});}return null;};
+  /* THE PARKVILLE BUS (w3bus.js): where it is, its door, whether you can get on; off it goes with you; back it comes. Solid, and in front of whoever is behind it (Chris, 23 Dec 2026: "i cant get on the bus. it just makes me walk on top of it") */
+  H.vk=(x,z)=>{let k='';for(const v of VEH)if(!v.ghost&&Math.hypot(v.x-x,v.z-z)<130)k+=v.x.toFixed(1)+v.m+',';return k;};
+  H.bus=()=>{const b=BUS;if(!b||b.ghost)return null;const D=busDoor();return{x:b.x,z:b.z,door:D,open:!!b.open,on:!!b.open&&!b.ride&&b.s<B_WAIT-2.5,s:b.s};};
+  H.bump=(x,z)=>{for(const v of VEH)if(!v.ghost&&inVeh(v,x,z,3)){const l=locOf(v,x,z),m=VMOD[v.m],a=m.hw+4.5-Math.abs(l[0]),b=m.hd+4.5-Math.abs(l[1]);return a<b?wldOf(v,(l[0]>0?1:-1)*(m.hw+4.5),l[1]):wldOf(v,l[0],(l[1]>0?1:-1)*(m.hd+4.5));}return null;};
+  H.busHit=(x,z)=>!!BUS&&!BUS.ghost&&vehHides([BUS],x,17,z,-yaw.s*tilt.k,1,yaw.c*tilt.k);
+  H.busGo=()=>{const b=BUS;b.ride=1;b.shut=1;b.s=B_WAIT-.7;b.k=1;};
+  H.busCome=()=>{const b=BUS;b.ride=1;b.shut=0;b.ghost=false;b.s=-2.4;b.k=1;b.x=b.stop+busAt(b.s);if(VEH.indexOf(b)<0)VEH.push(b);};
+  H.busFree=()=>{if(BUS)BUS.ride=BUS.shut=0;};
+  /* its doors and its air, through the game's own sound */
+  H.hear=(ctx,n,o)=>{const a=AC;AC=ctx;try{if(!SND.out){SND.out=ctx.createGain();SND.out.connect(ctx.destination);}unpack();return snd(n,o);}catch(e){return false;}finally{AC=a;}};H.sfx=null;
+  busDoors=(b,o)=>{if(H.sfx)H.sfx(o?'bus_open':'bus_shut',{x:b.x,z:b.z});};busAir=b=>{if(H.sfx)H.sfx('bus_air',{x:b.x,z:b.z});};
+  H.world=[MX,MZ];H.WADE=WADE;H.wade=wadeFx;
+  {const g=go;go=()=>{g();if(!G3)H.err='no 3D';H.ready=true;};}
+  return H;})();

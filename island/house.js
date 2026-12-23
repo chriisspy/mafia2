@@ -63,13 +63,27 @@ const BSTOP=bigModel(16,48,16,put=>{for(let y=0;y<44;y++)for(let x=7;x<9;x++)for
   for(let y=31;y<45;y++)for(let x=1;x<15;x++){const e=x===1||x===14||y===31||y===44;if((x===1||x===14)&&(y===31||y===44))continue;for(const z of[8,9])put(x,y,z,e?WHT2:z===9?(busPic(x-3,42-y)||BLU3[0]):BLU3[1]);}
   for(let y=16;y<24;y++)for(let x=4;x<12;x++)put(x,y,8,x===4||x===11||y===16||y===23?IRON2:(y&1)&&x>5&&x<10?GRV[0]:WHT2);},'metal');
 item('Bus stop',3,{big:BSTOP,step:3,mat:'metal',from:'Parkville'});
-const PSIGN=bigModel(80,32,16,put=>{for(let x=1;x<79;x++)for(let y=0;y<27;y++)for(let z=3;z<13;z++){const post=(x<9||x>70)&&(y<5||y>21);if(post){if(z<4||z>11)continue;const cap=y>23;if(y>25&&(x<3||(x>6&&x<72)||x>76))continue;put(x,y,z,cap?CON[y===25?2:0]:X_RBR);continue;}if(z<5||y>21||y<5&&z>10)continue;
-    if(y<5){put(x,y,z,X_RBR);continue;}const f=z===12,w=f&&word('PARKVILLE',x-5,18-y,2);put(x,y,z,y===21||y===5?WBL:f?(w?WHT2:SHUD):SHU);}},'stone');
+/* painted planks in a white frame between two brick posts with stone caps, a brick bed of flowers along the foot (23 Dec 2026, his word on the plain one: "too simple") */
+const PSIGN=bigModel(80,32,16,put=>{
+  const plk=(x,y)=>{const r=(y-7)>>2,u=(y-7)&3,q=(x+r*19)%31;if(u===3||q===0)return SHUD;if((q===2||q===29)&&u===1)return SHUD;const h=hs((x+r*11)>>2,y,61);return u===2&&h<.5?SHUL:h<.13?SHUD:h>.92?SHUL:SHU;};
+  for(let x=1;x<79;x++)for(let y=0;y<30;y++)for(let z=2;z<14;z++){const L=x<8,post=L||x>71,px=L?x-1:71-x+7;
+    if(post){if(y<24){if(z<4||z>11)continue;const w=y===3||y===2;put(x,y,z,w?CON[y===3?2:1]:X_RBR);}else if(y<26){if(z<3||z>12)continue;put(x,y,z,CON[y===25?2:hs(x>>1,z>>1,62)<.3?1:0]);}else if(y<28){if(px<1||px>5||z<4||z>11)continue;put(x,y,z,CON[y===27&&hs(x,z,63)>.25?2:1]);}else if(px>1&&px<5&&z>5&&z<10)put(x,y,z,CON[y===29?2:0]);continue;}
+    /* the bed along the foot */
+    if(y<5){if(z<4)continue;if(y===4){if(z===4||z===13)put(x,y,z,CON[hs(x>>1,0,64)<.3?1:2]);else put(x,y,z,SOIL[(x*7+z*3)%3]);}else if(z===4||z===13)put(x,y,z,X_RBR);else put(x,y,z,SOIL[0]);continue;}
+    if(z>9&&z<13&&y<9){const h=hs(x>>1,z,65);if(h<.62&&y<=5+(h*5|0))put(x,y,z,y===5+(h*5|0)&&h>.12?[FLR,FLY,FLW,FLP][(x>>1)*7+z&3]:FO[hs(x,y,66)<.5?0:1]);continue;}
+    if(z<5||z>9||y>23||y<6)continue;const fr=y>21||y<8;
+    if(fr){put(x,y,z,y===23||y===7?WBL:y===22||y===6?WB2:hs(x>>2,y,67)<.2?WB2:WB);continue;}if(z===9)continue;
+    const u=x-9,v=20-y,q=u%7>>1;put(x,y,z,z===8?(plk(x,y)):SHUD);
+    if(z===8&&u>=0&&u<62&&q<3&&word('PARKVILLE',(u/7|0)*4+q,v>>1))put(x,y,9,y&1&&hs(x,y,68)<.12?WB2:WHT2);}},'stone');
 item('Parkville sign',3,{big:PSIGN,step:5,mat:'stone',from:'Parkville'});
 /* the playground */
+/* one seat on its two chains, hanging at the slant a. It is its own piece because it is painted again as it goes to and fro (use.js swPaint) */
+function swSeat(k,a,put){const X=[8,34][k],s=[BLU3,[FLY,FLY2]][k],c=Math.cos(a),n=Math.sin(a),at=(x,l,w,v)=>put(x,39-l*c+w*n,15.5+l*n+w*c,v);
+  for(const x of[X,X+20])for(let l=1;l<27;l+=.5)for(const w of[-.5,.5])at(x,l,w,(l|0)&1?IRN[0]:IRN[2]);
+  for(let x=X-1;x<X+22;x++)for(let w=-3;w<4;w+=.5)for(const l of[27,27.5,28])at(x,l,w,s[l===27?0:1]);}
 const SWING=bigModel(64,48,32,put=>{for(const X of[4,58])for(let y=0;y<40;y++){const o=Math.round((39-y)*.33);for(let a=0;a<2;a++)for(let b=0;b<2;b++){put(X+a,y,15-o+b,y%12===11?WHT2:RED);put(X+a,y,15+o+b,y%12===11?WHT2:REDD);}}
   for(let x=3;x<61;x++)for(let a=0;a<2;a++)for(let b=0;b<2;b++)put(x,39+a,15+b,a?RED:REDD);
-  for(const[X,s]of[[14,BLU3],[38,[FLY,FLY2]]]){for(const c of[X,X+10])for(let y=13;y<39;y++)put(c,y,16,y&1?IRN[0]:IRN[2]);for(let x=X-1;x<X+12;x++)for(let z=13;z<20;z++)for(const y of[11,12])put(x,y,z,s[y===12?0:1]);}},'metal');
+  swSeat(0,0,put);swSeat(1,0,put);},'metal');
 item('Swings',3,{big:SWING,step:4,mat:'metal',from:'Parkville'});
 const SLIDE=bigModel(32,48,64,put=>{for(const X of[8,22])for(const Z of[4,15])for(let y=0;y<(Z<9?36:36);y++)for(let a=0;a<2;a++)for(let b=0;b<2;b++)put(X+a,y,Z+b,a?BLU3[1]:BLU3[0]);
   for(let x=8;x<24;x++)for(let z=4;z<17;z++)for(const y of[23,24])put(x,y,z,y===24?PL:PLD);for(let y=4;y<23;y+=5)for(let x=10;x<22;x++){put(x,y,4,IRN[0]);put(x,y,3,IRN[2]);}
@@ -98,8 +112,26 @@ function yardOn(K,o){const{S,put,V,clear}=K;
 /* the garage on the right */
 function garageOn(K,wall,roof){const{S,V}=K;for(let y=1;y<=2;y++)for(let x=17;x<=21;x++)for(let z=6;z<=11;z++)if(x===17||x===21||z===6||z===11)wall(x,y,z);for(let x=18;x<=20;x++)for(let z=7;z<=10;z++)V('Concrete',x,0,z);
   for(let z=6;z<=11;z++){roof(17,3,z,1);roof(18,4,z,1);roof(19,5,z,4);roof(20,4,z,3);roof(21,3,z,3);roof(22,2,z,3);for(const[x,y]of[[18,3],[19,3],[20,3],[19,4]])V('White boards',x,y,z);}}
-/* the starter house. o: colours (wall, base, roof) */
-function houseOn(ox,oz,o){o=o||{};const K=kit(ox,oz),{S,put,V,clear}=K,R=IT(o.roof||'Charcoal shingle').ids,roof=(x,y,z,r)=>S(x,y,z,R[r]);yardOn(K,o);
+/* the starter house, two floors (Chris, 23 Dec 2026: "the house should also be double story"): the front room and the garage are low, the main part has a floor on top.
+   o: colours (wall, base, roof). o.old = the low house from before, still there to compare an old save with. o.main = only the main part, for putting a second floor on a house that stands already.
+   What is inside is a place of its own (homes.js), so this is only a shell */
+function houseOn(ox,oz,o){o=o||{};const K=kit(ox,oz);if(!o.main)yardOn(K,o);if(o.old)lowBody(K,o);else tallBody(K,o);if(!o.main)o.late();if(o.old&&!o.empty&&typeof SK!=='undefined')furnishHouse(K);return K;}
+function tallBody(K,o){const{S,put,V,clear}=K,R=IT(o.roof||'Charcoal shingle').ids,roof=(x,y,z,r)=>S(x,y,z,R[r]),wall=(x,y,z)=>V(y===1?(o.base||'Red brick'):(o.wall||'Blue boards'),x,y,z),win=(n,x,y,z)=>{clear(x,y,z);put(n,x,y,z);};
+  for(let y=1;y<=6;y++)for(let x=6;x<=16;x++)for(let z=3;z<=9;z++)if(x===6||x===16||z===3||z===9)wall(x,y,z);
+  for(let y=1;y<=3;y++)for(let x=6;x<=10;x++)for(let z=10;z<=12;z++)if(x===6||x===10||z===12)wall(x,y,z);
+  for(let x=7;x<=15;x++)for(let z=4;z<=11;z++)if(z<9||x<10)V('Parquet',x,0,z);
+  /* the big roof along the street, the little one over the front room */
+  for(let x=6;x<=16;x++){for(let k=0;k<4;k++){roof(x,6+k,2+k,2);roof(x,6+k,10-k,0);}roof(x,10,6,5);for(let y=7;y<=9;y++)for(let z=y-3;z<=15-y;z++)V('White boards',x,y,z);}
+  for(let z=10;z<=12;z++){roof(5,3,z,1);roof(6,4,z,1);roof(7,5,z,1);if(z>10)roof(8,6,z,4);roof(9,5,z,3);roof(10,4,z,3);if(z>10)roof(11,3,z,3);for(const x of[7,8,9])V('White boards',x,4,z);V('White boards',8,5,z);}for(let x=6;x<=10;x++)V('White boards',x,3,12);
+  if(!o.main)garageOn(K,wall,roof);
+  for(let x=11;x<=16;x++)S(x,3,10,ID['Porch roof'][0]);for(const x of[12,16])for(const y of[1,2])V('Porch post',x,y,10);
+  for(let y=8;y<=9;y++)V('Red brick',14,y,5);S(14,10,5,ID['Brick chimney']);
+  for(const x of[7,8,9])win('Shop window',x,2,12);win('Round window',8,4,12);win('Window',15,2,9);win('Window',6,2,5);win('Window',6,2,10);win('Window',8,2,3);win('Window',13,2,3);
+  for(const x of[12,14])win('Window',x,4,9);for(const x of[6,16])for(const z of[5,7])win('Window',x,5,z);for(const x of[8,11,14])win('Window',x,5,3);for(const x of[6,16])win('Round window',x,8,6);
+  clear(13,1,9);clear(13,2,9);put('Door',13,1,9);clear(11,1,3);clear(11,2,3);put('Door',11,1,3);
+  if(!o.main){win('Window',21,2,8);for(let y=1;y<=2;y++)for(let x=18;x<=20;x++)S(x,y,11,ID['White garage door']);put('Wall lamp',17,2,12);}put('Wall lamp',14,2,10);put('Wall lamp',12,2,2,2);}
+/* the low one. o: colours (wall, base, roof) */
+function lowBody(K,o){const{S,put,V,clear}=K,R=IT(o.roof||'Charcoal shingle').ids,roof=(x,y,z,r)=>S(x,y,z,R[r]);
   /* walls: brick at the bottom, boards above. The main part, the front room, the garage */
   const wall=(x,y,z)=>V(y===1?(o.base||'Red brick'):(o.wall||'Blue boards'),x,y,z);
   for(let y=1;y<=3;y++)for(let x=6;x<=16;x++)for(let z=3;z<=12;z++){if(z>9&&x>10)continue;const e=x===6||z===3||(x===16)||(z===9&&x>9)||(z>9&&(x===10||z===12));if(e)wall(x,y,z);}
@@ -115,8 +147,7 @@ function houseOn(ox,oz,o){o=o||{};const K=kit(ox,oz),{S,put,V,clear}=K,R=IT(o.ro
   const win=(n,x,y,z)=>{clear(x,y,z);put(n,x,y,z);};
   for(const x of[7,8,9])win('Shop window',x,2,12);win('Round window',8,4,12);win('Window',15,2,9);win('Window',6,2,9);win('Window',6,2,5);win('Window',21,2,8);win('Window',8,2,3);win('Window',13,2,3);
   clear(13,1,9);clear(13,2,9);put('Door',13,1,9);clear(11,1,3);clear(11,2,3);put('Door',11,1,3);for(let y=1;y<=2;y++)for(let x=18;x<=20;x++)S(x,y,11,ID['White garage door']);
-  put('Wall lamp',14,2,10);put('Wall lamp',17,2,12);put('Wall lamp',12,2,2,2);
-  o.late();if(!o.empty&&typeof SK!=='undefined')furnishHouse(K);return K;}
+  put('Wall lamp',14,2,10);put('Wall lamp',17,2,12);put('Wall lamp',12,2,2,2);}
 /* the big house: two floors, the roof runs along the street, a little porch over the door */
 function tallOn(ox,oz,o){const K=kit(ox,oz),{S,put,V,clear}=K,R=IT(o.roof).ids,roof=(x,y,z,r)=>S(x,y,z,R[r]);yardOn(K,o);const wall=(x,y,z)=>V(y<=3?o.base:o.wall,x,y,z);
   for(let y=1;y<=6;y++)for(let x=6;x<=16;x++)for(let z=3;z<=9;z++)if(x===6||x===16||z===3||z===9)wall(x,y,z);for(let x=7;x<=15;x++)for(let z=4;z<=8;z++){V('Parquet',x,0,z);V('Floor boards',x,3,z);}

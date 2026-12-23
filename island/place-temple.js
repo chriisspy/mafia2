@@ -32,12 +32,31 @@ SPOTS.temple=[[TP_X,626,34,'gem',()=>{if(USE_T.altar)return;let t=0,k=0;forA('al
   ...[[336,605],[480,605]].map(([x,z],i)=>[x,z,30,'gem',()=>{tpGlint(x,34,z,16,10);tpChime(i*2);tpChime(i*2+2,.007);}])];
 ACT_ICO.gem=['...KKKK...','..KWLLBK..','.KWLLBBbK.','KWLLLBBBbK','KKKKKKKKKK','KLLWLBBbbK','.KLLWBBbK.','..KLLBbK..','...KLbK...','....KK....'];
 
+/* IN THE REAL GAME (host.js) the temple is as far as you are in the hunt: asleep, its stones out, its doors shut, until the game says otherwise (w3quest.js).
+   awake: its signs shine. slide: how far the doors are, 0 to 14. n: how many Keystones are home. blaze: they burn */
+let TP_G=window.HOSTQ?{awake:0,slide:0,n:0,blaze:0}:null;
+if(TP_G){const Q_={cells:null,altar:null,now:{awake:1,n:4}},inA=(x,z)=>x>383&&x<433&&z>597&&z<634,
+    /* which of the four stones a cube on the altar's top belongs to */
+    whose=(x,z)=>{for(let i=0;i<4;i++)if(Math.abs(x-(384+Math.floor(8.5+i*10.4)))<6&&Math.abs(z-615)<7)return i;return 9;};
+  const init=()=>{const T=[],A=[],em=m=>{for(let v=0;v<4096;v++)if(m.c[v]&&(inBox(m.n[v])?pal2At(m.n[v],m.c[v]):PAL[m.c[v]])[3]&(F_CO|F_EM))return true;return false;};
+    for(let y=1;y<9;y++)for(let z=458>>4;z<=600>>4;z++)for(let x=346>>4;x<=470>>4;x++){const i=ci(x,y,z),m=M[W[i]];if(m&&m.c&&m.c.length===4096&&em(m))T.push([i,W[i],dullOf(W[i])]);}
+    for(let y=1;y<3;y++)for(let z=598>>4;z<=634>>4;z++)for(let x=383>>4;x<=433>>4;x++){const i=ci(x,y,z),m=M[W[i]];if(!m||!m.c||m.c.length!==4096||!em(m))continue;const F=[],d=M[need(dullOf(W[i]))],X=x*16,Z=z*16;
+      for(let n=0;n<5;n++){if(n===4){F.push(W[i]);continue;}const c=m.c.slice(),b=m.n.slice();for(let v=0;v<4096;v++){if(!c[v])continue;const wx=X+(v&15),wz=Z+(v>>4&15);if(!inA(wx,wz)||whose(wx,wz)<n)continue;c[v]=d.c[v];b[v]=d.n[v];}const id=model(null,{mat:'stone'});M[id].c=c;M[id].n=b;F.push(id);}A.push([i,F]);}
+    Q_.cells=T;Q_.altar=A;};
+  const lamp=(x,z,r)=>{for(const L of[LIGHTS,TWN.J.lights])for(const l of L)if(l[0]===x&&l[2]===z)l[3]=r;};
+  HERE_.game=s=>{if(!Q_.cells)init();const o=Q_.now,ch=[];TP_G=s;
+    if(s.awake!==o.awake){const dc=new Set(TP_D.cells.map(q=>q[0]));for(const[i,a,b]of Q_.cells)if(!dc.has(i)){W[i]=s.awake?a:need(b);ch.push([i,W[i]]);}TP_D.F[0]=TP_D.cells.map(([i],j)=>{const q=Q_.cells.find(c=>c[0]===i);return q?(s.awake?q[1]:need(q[2])):TP_D.F[0][j];});TP_D.k=-1;}
+    if(s.n!==o.n)for(const[i,F]of Q_.altar){W[i]=F[s.n];ch.push([i,W[i]]);}
+    if(ch.length||s.blaze!==o.blaze){lamp(408,560,s.awake?96:36);lamp(408,532,s.awake?60:1);lamp(408,528,s.awake?74:26);lamp(408,616,s.blaze?96:16+s.n*12);const b=ch.length?boxOf(ch):[380,16,596,436,48,636,0];b[6]=100;V3.patch(b,()=>V3.touch(false));}
+    Q_.now=s;};}
+
 HERE_.step=dt=>{const D=TP_D;if(!D.cells)return;
   /* blue fireflies, all about you and over the court */
   if(Math.random()<dt*15&&!blk()){const a=Math.random()*6.283,o=Math.random()<.45,r=Math.sqrt(Math.random())*(o?130:190);parts.push({x:(o?TP_X:me.x)+Math.cos(a)*r,y:20+Math.random()*34,z:(o?640:me.z)+Math.sin(a)*r,vx:(Math.random()-.5)*12,vy:(Math.random()-.3)*7,vz:(Math.random()-.5)*12,l:2.4+Math.random()*2,f:.7,c:Math.random()<.6?[120,220,255]:[190,244,255],s:Math.random()<.35?2:1,em:1,bias:20});}
   /* motes of light, drifting out of the open door and up off the crystal on the roof */
   if(D.s>5&&Math.random()<dt*9&&!blk())parts.push({x:TP_X+(Math.random()-.5)*22,y:30+Math.random()*32,z:TP_Z-8,vx:(Math.random()-.5)*5,vy:(Math.random()-.3)*4,vz:12+Math.random()*12,l:1.6+Math.random(),f:.6,c:[206,244,255],s:1,em:1,bias:20});
   if(Math.random()<dt*2.4&&!blk())tpGlint(TP_X,126,533,1,5);
+  if(TP_G){D.s=TP_G.slide;tpDoorPut(Math.min(7,Math.round(D.s/2)));return;}
   const near_=Math.abs(me.x-TP_X)<52&&me.z<652&&me.z>515,want=near_||CUT&&me.z<560?14:0,was=D.s;
   if(want!==D.s){if(!D.go){D.go=1;snd('stone_hit',{vol:.35,rate:.55,x:TP_X,z:TP_Z});tpDust(26);cam.kick.v+=5;}D.s=clamp(D.s+(want?1:-1)*dt*10,0,14);if(Math.random()<dt*14)tpDust(1);if(D.s===want){D.go=0;snd('place_stone',{vol:.6,rate:.6,x:TP_X,z:TP_Z});}
     tpDoorPut(Math.round(D.s/2));}else D.go=0;};

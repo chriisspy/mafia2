@@ -158,4 +158,4 @@ Object.assign(IT('Table'),{also:11});Object.assign(IT('Chair'),{also:11});Object
 Object.assign(IT('Floor boards'),{also:9});Object.assign(IT('Checker floor'),{also:9});
 ITEMS.sort((a,b)=>a.cat-b.cat);indexItems();names();
 /* the blocks a cut-open house is drawn with: dark where the walls are sliced, a bright step where a door leads out */
-const CAPC=P2(0x2c2a48),VOIDC=P2(0x1b1a2e),STEP2=P2(0xffe9b0,F_CO),X_BASE=model(()=>VOIDC,{mat:'stone',full:1}),X_STEP=model((x,y,z)=>y===15?STEP2:VOIDC,{mat:'stone',full:1});
+const CAPC=P2(0x2c2a48),VOIDC=P2(0x1b1a2e),STEP2=P2(0xd6ccb9),X_BASE=model(()=>VOIDC,{mat:'stone',full:1}),X_STEP=model((x,y,z)=>y===15?STEP2:VOIDC,{mat:'stone',full:1});

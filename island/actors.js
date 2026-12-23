@@ -14,6 +14,11 @@ const V_CAR=volOf(26,24,48,12,23,put=>{const C=CAR;for(let z=0;z<48;z++)for(let 
   put(x,y,z,hub?K_(hexOf(IRN[0]),((z>=wz?1:0)^(y>=4?1:0))?5:6):K_(hexOf(v),v===PUM[0]?3:(v===RED||v===REDD)&&z<4?4:v===AUG||v===AUGL?2:0));}});
 /* the Parkville bus: sunny yellow, white roof, doors on the kerb side (they drive on the left here) */
 const YL=K_(0xf7c63f),YLL=K_(0xffdc72),YLD=K_(0xd79a2b),CR=K_(0xf6f1e4),CRD=K_(0xd9d2c6),NV=K_(0x2b3560),NVD=K_(0x1d2442),DKK=K_(0x33333f),DKL=K_(0x4a4a58),GLS=K_(0x5b87a0,2),GLL=K_(0x9fcfdc,2),GW=K_(0x6d9db4,1),GWL=K_(0xa9d6e0,1),AMB=K_(0xffd25e,7),CHR=K_(0xd3dbe6),TY=K_(0x3b3b47),HL=K_(0xfff0b8,3),TLR=K_(0xd8403a,4),IND=K_(0xf08c2e),INS=K_(0x3d4a6b,1),INF=K_(0x6b7390),SEAT=K_(0xe4544f),SEAD=K_(0xa92b2c);
+/* a bus that has worked for years (Chris, 23 Dec 2026: "make sure you get all props that are too simple like the bus"): ribs, rivets and hatches on the roof, seams and road dirt on the sides */
+const CRE=K_(0xb9ae9d),CRL=K_(0xfffdf6),YDT=K_(0xb98a3c),YLP=K_(0xeab63a);
+const busTop=(x,z)=>{const sx=Math.min(x-2,41-x),r=(z+4)%12;for(const h of[13,80])if(x>14&&x<29&&z>=h&&z<h+13){const ex=x===15||x===28,ez=z===h||z===h+12;return ex&&ez?CR:ex||ez?CRE:(x===17||x===26)&&(z===h+2||z===h+10)?CRE:x>19&&x<24&&z===h+9?DKL:z===h+1||x===16?CRL:hs(x>>1,z>>1,3)<.2?CRE:CRD;}
+  if(sx===3||sx===4)return sx===3?CRE:CRL;if(r===0)return CRE;if(r===1)return hs(x>>2,z,5)<.75?CRL:CR;if((r===3||r===10)&&x%4===1)return CRD;if(hs(x,z>>3,6)<.09)return CRE;const n=hs(x>>2,z>>2,7);return n<.2?CRD:n>.9?CRL:CR;};
+const busSide=(y,z)=>{const near=Math.min(Math.abs(z-22),Math.abs(z-78)),d=hs(z>>1,y,8);if(y<=8&&d<(9-y)*.13+(near<13?.18:0))return y<7&&d<.12?DKL:YDT;if(y<13&&(z+3)%15===0)return YLD;if((y===12||y===7)&&(z+1)%5===0)return YLD;if(y>33&&y<38&&(z+1)%5===0&&y===36)return YLD;return hs(z>>2,y,9)<.16?YLP:0;};
 const BW_=44,BD=112,BDR=[88,101];   /* the door: from here to here along the side */
 const busVol=open=>volOf(BW_,48,BD,20,55,(put,get)=>{const X0=2,X1=41,W1=[22,78];
   for(let z=0;z<BD;z++)for(let y=2;y<43;y++)for(let x=X0;x<=X1;x++){const sx=Math.min(x-X0,X1-x),sz=Math.min(z,BD-1-z);if(sx+sz<3||(y>=41&&(sx<2||sz<2))||(y===42&&(sx<4||sz<4)))continue;const e=sx===0||sz===0||(sx+sz===3);if(!e&&y<41&&!(sx<3||sz<3))continue;
@@ -22,6 +27,7 @@ const busVol=open=>volOf(BW_,48,BD,20,55,(put,get)=>{const X0=2,X1=41,W1=[22,78]
     if(side){if(y>=18&&y<=32&&z>5&&z<BD-4){const k=(z-6)%15;c=k<2?YL:y===32?NVD:(k-y+60)%13<3?GWL:GW;}}
     else if(f){if(y>=17&&y<=32&&x>4&&x<39)c=x===21||x===22?NVD:y===17?NVD:(x+y)%15<3?GLL:GLS;else if(y>=34&&y<=40&&x>2&&x<41)c=NV;else if(y>=7&&y<=11&&(x<10||x>33)&&x>3&&x<40)c=(x===4||x===39||y===7)?CHR:HL;else if(y>=7&&y<=11&&x>13&&x<30)c=y&1?DKK:DKL;else if(y<5&&y>1)c=CHR;}
     else{if(y>=20&&y<=32&&x>7&&x<36)c=(x+y)%15<3?GLL:GLS;else if(y>=8&&y<=12&&(x<8||x>35)&&x>3&&x<40)c=y>10?IND:TLR;else if(y>=6&&y<=11&&x>14&&x<29)c=y&1?DKK:DKL;else if(y>=34&&y<=39&&x>12&&x<31)c=NV;else if(y<5)c=CHR;}
+    if(y>=41)c=busTop(x,z);else if(y===38)c=(side?z:x)%6===2?CRE:CRD;else if(y>38)c=hs((side?z:x)>>1,y,4)<.2?CRD:c;else if(side&&c===YL)c=busSide(y,z)||c;else if(c===YL&&hs(x>>2,y,9)<.16)c=YLP;
     put(x,y,z,c);}
   /* where it goes, in lights: along the side over the windows, and on the front */
   for(let z=62;z<101;z++)for(let y=34;y<39;y++){put(X1,y,z,NV);}const T=(w,u,v)=>word(w,u,v);
@@ -32,7 +38,7 @@ const busVol=open=>volOf(BW_,48,BD,20,55,(put,get)=>{const X0=2,X1=41,W1=[22,78]
   for(let z=66;z<97;z+=3)put(X1,36,z,AMB);
     for(let i=0;i<12;i++)for(let j=0;j<5;j++)if(T('BUS',i,j))put(27-i,39-j,0,AMB);
   /* the box on the roof */
-  for(let z=34;z<66;z++)for(let x=12;x<32;x++)for(let y=42;y<46;y++){if((x===12||x===31||z===34||z===65)&&y===45)continue;put(x,y,z,y===45?((z&3)===0?CRD:CR):CRD);}
+  for(let z=34;z<66;z++)for(let x=12;x<32;x++)for(let y=42;y<46;y++){if((x===12||x===31||z===34||z===65)&&y===45)continue;const lv=x>14&&x<29&&z>36&&z<63,gr=lv&&Math.hypot(x-21.5,(z-50)*1)<6.4;put(x,y,z,y===45?(gr?(Math.hypot(x-21.5,z-50)<1.6?CHR:(x-z+80)%3===0?DKL:DKK):lv&&(z<43||z>57)&&z%2?CRE:x===13||z===35?CRL:x===30||z===64?CRE:CR):y===42?CRE:(x+z)%7===0?CRE:CRD);}
   /* wheels, mirrors */
   for(const wz of W1)for(const s of[0,1])for(let a=0;a<6;a++)for(let y=0;y<13;y++)for(let z=wz-7;z<=wz+7;z++){const d=Math.hypot(z-wz,y-6),x=s?X1-a:X0+a;if(d>6.6)continue;put(x,y,z,a===0&&d<3.7?(d<1.2?DKL:((z>=wz?1:0)^(y>=6?1:0))?K_(0xd3dbe6,5):K_(0xd3dbe6,6)):d>5.2?DKK:TY);}
   for(const s of[0,1]){for(let y=24;y<32;y++)for(let z=106;z<109;z++)put(s?43:0,y,z,z===108?CHR:DKK);for(const a of[1,42])if((a===42)===!!s)put(a,30,107,DKK);}
@@ -86,7 +92,7 @@ let carPaint=0;
 
 /* ---------- people ---------- */
 /* a sheet of somebody: front, back, left, right and eight steps each way */
-function sheet(url,then){fetch('island/'+url+'.json?t='+Date.now()).then(r=>r.json()).then(m=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);const S={};let w=0,h=0;for(const k in m){const[a,b,q,r]=m[k];S[k]={w:q,h:r,d:x.getImageData(a,b,q,r).data};w=Math.max(w,q);h=Math.max(h,r);}then(S,w,h);};im.src='island/'+url+'.png?t='+Date.now();}).catch(()=>{});}
+function sheet(url,then){fetch('island/'+url+'.json?v='+VER_).then(r=>r.json()).then(m=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);const S={};let w=0,h=0;for(const k in m){const[a,b,q,r]=m[k];S[k]={w:q,h:r,d:x.getImageData(a,b,q,r).data};w=Math.max(w,q);h=Math.max(h,r);}then(S,w,h);};im.src='island/'+url+'.png?v='+VER_;}).catch(()=>{});}
 function person(url,x,z){const p={x,y:16,z,hx:0,hz:1,dir:'front',walk:0,off:true,spr:null,cv:document.createElement('canvas')};p.cv.style.cssText='position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;pointer-events:none';view.insertBefore(p.cv,pc);p.cx=p.cv.getContext('2d');
   sheet(url,(S,w,h)=>{p.cv.width=w+(w&1);p.cv.height=h+1;p.im=p.cx.createImageData(p.cv.width,p.cv.height);p.spr=S;p.off=!!(p.out||p.away);p.k='';});BODY.push(p);return p;}
 /* the way from one spot to another, round whatever is in the way: along the paths rather than the road */

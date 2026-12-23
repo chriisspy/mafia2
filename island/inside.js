@@ -76,7 +76,7 @@ function walkMe(a,b,k,t){me.x=a[0]+(b[0]-a[0])*k;me.z=a[1]+(b[1]-a[1])*k;me.walk
 function stepTrip(dt){const T_=TRIP;if(!T_)return;T_.t+=dt*1.5;const d=T_.d,cx_=d.x*16+8,cz=d.z*16+8,A=[cx_-T_.dx*13,cz-T_.dz*13],B=[cx_+T_.dx*3,cz+T_.dz*3],C=[cx_+T_.dx*17,cz+T_.dz*17];
   /* 0: line up with the door while it swings open  1: walk into it, the light closes  2: the other side: light opens, out you step  3: it shuts behind you */
   if(T_.ph===0){doorSet(d,T_.st*Math.min(3,1+(T_.t/.09|0)));walkMe([T_.x0,T_.z0],A,ease(T_.t/.24),dt);if(T_.t>.32){T_.ph=1;T_.t=0;}return;}
-  if(T_.ph===1){const k=T_.t/.36;walkMe(A,B,clamp(k,0,1),dt);if(T_.to==='through'){if(k>=1){T_.ph=2;T_.t=0;}return;}iris(1-clamp((k-.25)/.75,0,1));
+  if(T_.ph===1){const k=T_.t/.36;if(T_.to==='through')walkMe(A,B,clamp(k,0,1),dt);else me.walk=false;if(T_.to==='through'){if(k>=1){T_.ph=2;T_.t=0;}return;}iris(1-clamp((k-.25)/.75,0,1));
     if(k>=1.12){if(T_.to==='in')goIn(d.room);else goOut();if(T_.next){T_.d=T_.next;T_.next=null;}const e=T_.d,Q=[e.x*16+8+T_.dx*17,e.z*16+8+T_.dz*17];doorSet(e,T_.st*3);T_.C=ROOM?freeSpot(Q[0],Q[1]):Q;T_.ph=2;T_.t=0;iris(0);}return;}
   if(T_.ph===2){const k=T_.t/.42;walkMe(B,T_.C||C,clamp(k-.1,0,1),dt);if(T_.to!=='through')iris(clamp(k*.85,0,1));if(k>=1.18){T_.ph=3;T_.t=0;iris(1);creak(0);}return;}
   doorSet(d,T_.st*Math.max(0,2-(T_.t/.07|0)));if(T_.t>.16){doorSet(d,0);TRIP=null;me.walk=false;}}

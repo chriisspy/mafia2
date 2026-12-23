@@ -22,6 +22,15 @@ const TH_SAY=[['Ah. The tall one returns.','Sit a while. These halls have been q
 JOBS.thKing=(p,dt)=>{p.y=groundAt(p.x,p.z,40);if(Math.hypot(me.x-p.x,me.z-p.z)<120)lookAt(p,me);else{p.hx=0;p.hz=1;}};
 HERE_.folk=()=>{FOLK_OUT.king=[-1,2];LINES.king=TH_SAY;addFolk('king',TH_X+90,TH_Z+63,'thKing');};
 
+/* IN THE REAL GAME the hall is asleep until your first walk up the carpet (temple.js): w3quest.js says how far it has woken. fire: pairs of fires that burn, from the door on; falls; cry: pairs of crystals; crown */
+let TH_G=window.HOSTQ?{fire:0,falls:0,cry:0,crown:0}:null;
+if(TH_G){let Q=null,was=null;const spots=[[313,872,0],[487,872,0],[310,428,1],[490,428,1]],em=m=>{for(let v=0;v<4096;v++)if(m.c[v]&&(inBox(m.n[v])?pal2At(m.n[v],m.c[v]):PAL[m.c[v]])[3]&(F_CO|F_EM))return true;return false;};
+  const init=()=>{Q=[[],[],[]];const add=(k,x0,x1,y0,y1,z0,z1)=>{for(let y=y0;y<=y1;y++)for(let z=z0>>4;z<=z1>>4;z++)for(let x=x0>>4;x<=x1>>4;x++){const i=ci(x,y,z),m=M[W[i]];if(m&&m.c&&m.c.length===4096&&!TH_FALL.cells.some(c=>c[0]===i)&&em(m))Q[k].push([i,W[i],dullOf(W[i])]);}};
+    for(const[x,z,k]of spots)add(k,x-15,x+15,1,4,z-14,z+8);add(2,378,422,1,6,366,430);};
+  HERE_.game=s=>{if(!Q)init();TH_G=s;const ch=[],on=[s.cry>0,s.cry>1,s.crown];for(let k=0;k<3;k++)if(!was||was[k]!==on[k])for(const[i,a,b]of Q[k]){W[i]=on[k]?a:need(b);ch.push([i,W[i]]);}was=on;
+    for(const L of new Set([LIGHTS,TWN.J.lights]))for(const l of L){if(l.r0===undefined)l.r0=l[3];const p=l.r0===132?5-[491,524,586,655,727,799].indexOf(l[2]):-1;l[3]=p>=0?(p<s.fire?132:1):l.r0===300?110+s.fire*32:l.r0===60?(s.falls?60:30):l.r0===76?(s.cry>0?76:14):l.r0===70?(s.cry>1?70:14):l.r0===120?(s.crown?120:30):l.r0;}
+    const b=ch.length?boxOf(ch):[306,0,494,136,370,892,0];if(ch.length){V3.patch(b,()=>V3.touch(false));}V3.patch([306,0,494,136,370,892,300],()=>V3.touch(false));};}
+
 const thGlint=(x,y,z,n,r)=>{for(let k=0;k<n&&!blk();k++){const a=Math.random()*6.283;parts.push({x:x+Math.cos(a)*r*Math.random(),y:y+Math.random()*8,z:z+Math.sin(a)*r*Math.random(),vx:Math.cos(a)*8,vy:12+Math.random()*24,vz:Math.sin(a)*8,drag:.8,l:.8+Math.random()*.9,f:.5,c:Math.random()<.5?[150,228,255]:[232,250,255],s:Math.random()<.3?2:1,em:1,bias:26});}};
 const TH_N=[523,587,659,784,880,1047,1175,1319],thChime=(k,v)=>{snd('tap_glass',{rate:1+k*.08,vol:.7});note(TH_N[k&7],v||.011);note(TH_N[k&7]*2,(v||.011)*.45,.07);};
 const thSit=()=>{if(SIT)return;const i=ci(25,1,24);SIT={i,x:24.5,y:2,z:23.95,fx:0,fz:1,id:WS[i],from:[me.x,me.y,me.z],t:0,to:[400,38,TH_Z+40]};me.walk=false;me.hx=0;me.hz=1;TH_S.sat=1;LINES.king=[TH_SAY[5]];snd('place_stone',{vol:.4,rate:.8});};
@@ -32,7 +41,7 @@ ACT_ICO.gem=['...KKKK...','..KWLLBK..','.KWLLBBbK.','KWLLLBBBbK','KKKKKKKKKK','K
 
 HERE_.step=dt=>{thFall(dt);if(TH_S.sat===1&&TALK)TH_S.sat=2;else if(TH_S.sat===2&&!TALK){TH_S.sat=0;LINES.king=TH_SAY;}for(let i=parts.length;i--;)if(parts[i].life)parts.splice(i,1);
   /* the blue fires */
-  for(const f of TH_FIRE)if(Math.abs(f[2]-me.z)<260&&Math.random()<dt*15&&!blk()){const s=Math.random()<.18;parts.push({x:f[0]+(Math.random()-.5)*5,y:f[1]-7+Math.random()*4,z:f[2]+(Math.random()-.5)*4+1,vx:(Math.random()-.5)*(s?10:4),vy:s?30+Math.random()*16:15+Math.random()*12,vz:(Math.random()-.5)*3,drag:.5,l:s?.9:.32+Math.random()*.25,f:.25,c:s?[142,228,255]:Math.random()<.4?[220,248,255]:[76,184,248],s:s?1:2,em:1,bias:22});}
+  for(const f of TH_FIRE)if((!TH_G||5-(TH_FIRE.indexOf(f)>>1)<TH_G.fire)&&Math.abs(f[2]-me.z)<260&&Math.random()<dt*15&&!blk()){const s=Math.random()<.18;parts.push({x:f[0]+(Math.random()-.5)*5,y:f[1]-7+Math.random()*4,z:f[2]+(Math.random()-.5)*4+1,vx:(Math.random()-.5)*(s?10:4),vy:s?30+Math.random()*16:15+Math.random()*12,vz:(Math.random()-.5)*3,drag:.5,l:s?.9:.32+Math.random()*.25,f:.25,c:s?[142,228,255]:Math.random()<.4?[220,248,255]:[76,184,248],s:s?1:2,em:1,bias:22});}
   /* the water coming down, and where it lands */
   if(me.z<TH_Z+330)for(const x of[38,182]){if(Math.random()<dt*34&&!blk())parts.push({x:TH_X+x+(Math.random()-.5)*11,y:52-Math.random()*8,z:TH_Z+30.5,vx:0,vy:-14,vz:.5,g:70,l:.72,f:.1,c:Math.random()<.5?[200,246,255]:[126,218,255],s:1,em:1,bias:20});
     if(Math.random()<dt*22&&!blk())parts.push({x:TH_X+x+(Math.random()-.5)*16,y:12,z:TH_Z+31+Math.random()*5,vx:(Math.random()-.5)*16,vy:12+Math.random()*16,vz:Math.random()*10,g:60,l:.5,f:.2,c:[220,250,255],s:1,em:1,bias:20});if(Math.random()<dt*1.6)ripple(TH_X+x+(Math.random()-.5)*8,TH_Z+36,1);}

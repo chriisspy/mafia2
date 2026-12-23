@@ -41,11 +41,18 @@ let RIDE=null;
 const cornerOf=i=>{const L=wholeOf(i);return[Math.min(...L.map(j=>j%GX))*16,Math.min(...L.map(j=>j/(GX*GZ)|0))*16,Math.min(...L.map(j=>(j/GX|0)%GZ))*16];};
 function slideGo(i){const o=cornerOf(i),P=[[me.x-o[0],me.y-o[1],me.z-o[2]],[16,0,-6],[16,25,2],[16,25,15]];for(let k=0;k<=8;k++)P.push([16,Math.round(25-22*Math.min(1,k/8*1.12)*(1-.12*Math.max(0,k/8-.7))),18+k*5.5]);P.push([16,0,72]);RIDE={o,P,k:0,u:0,n:'slide'};me.walk=false;}
 /* the swings: you go to and fro, and the seat goes with you in your hands */
-function swingGo(i){const o=cornerOf(i),X=Math.abs(me.x-o[0]-20)<Math.abs(me.x-o[0]-44)?20:44;RIDE={o,n:'swing',X,t:0,from:[me.x,me.y,me.z]};me.walk=false;me.hx=0;me.hz=1;}
-function rideStep(dt,jx,jz){const R=RIDE;if(!R)return false;me.walk=false;
-  if(R.n==='swing'){R.t+=dt;if(R.t>.4&&Math.hypot(jx,jz)>.45||mode!=='play'){me.fr=null;RIDE=null;me.x=R.o[0]+R.X;me.z=R.o[2]+30;me.y=groundAt(me.x,me.z,20);return false;}
-    const a=Math.sin(R.t*2.5)*Math.min(.62,R.t*.22);me.hx=0;me.hz=1;me.x=R.o[0]+R.X;me.z=R.o[2]+16+Math.sin(a)*27;me.y=R.o[1]+39-Math.cos(a)*27-3;me.fr='sit_'+facing(me);
-    for(const c of[-6,5])for(let k=0;k<26;k+=1)dot(me.x+c,R.o[1]+39-Math.cos(a)*k,R.o[2]+16+Math.sin(a)*k,[150,158,176],1,dt);return true;}
+/* the seat you are on really swings: its cubes are painted again at every slant, and when you get off it goes on by itself for a bit and comes to rest */
+const SW={a:[0,0],at:[0,0],on:-1,v:0,o:null,was:[new Map(),new Map()],id:new Map(SWING.cells.map(c=>[(c[0]+2)+4*((c[2]+1)+2*c[1]),c[3]]))};
+function swPaint(k,a){const was=SW.was[k],set=(x,y,z,v)=>{x=Math.round(x);y=Math.round(y);z=Math.round(z);if(x<0||y<0||z<0||x>63||y>47||z>31)return;const id=SW.id.get((x>>4)+4*((z>>4)+2*(y>>4)));if(id===undefined)return;const m=M[need(id)],j=(y&15)<<8|(z&15)<<4|x&15,key=id*4096+j;if(!was.has(key)){if(m.c[j])return;was.set(key,1);}m.c[j]=typeof v==='number'?v:v[0];m.n[j]=typeof v==='number'?0:v[1];};
+  if(!was.size)swSeat(k,SW.at[k],(x,y,z)=>{x=Math.round(x);y=Math.round(y);z=Math.round(z);const id=SW.id.get((x>>4)+4*((z>>4)+2*(y>>4)));if(id!==undefined&&y<39){need(id);was.set(id*4096+((y&15)<<8|(z&15)<<4|x&15),1);}});
+  for(const key of was.keys()){const m=M[key/4096|0],j=key&4095;m.c[j]=0;m.n[j]=0;}was.clear();swSeat(k,a,set);SW.at[k]=a;const o=SW.o;V3.redo([...SW.id.values()]);V3.patch([o[0],o[1],o[2]-2,o[0]+64,o[1]+48,o[2]+34],()=>V3.touch(false));}
+function swStep(dt){for(const k of[0,1]){if(SW.on!==k&&SW.a[k]){SW.t[k]+=dt;SW.amp[k]*=Math.exp(-dt*1.3);SW.a[k]=SW.amp[k]<.03?0:Math.sin(SW.t[k]*2.5)*SW.amp[k];}
+  const q=Math.round(SW.a[k]*36)/36;if(q!==SW.at[k])swPaint(k,q);}}
+SW.t=[0,0];SW.amp=[0,0];
+function swingGo(i){const o=cornerOf(i),X=Math.abs(me.x-o[0]-19)<Math.abs(me.x-o[0]-45)?19:45;SW.o=o;SW.on=X===19?0:1;RIDE={o,n:'swing',X,t:0,from:[me.x,me.y,me.z]};me.walk=false;me.hx=0;me.hz=1;}
+function rideStep(dt,jx,jz){const R=RIDE;if(!R&&SW.on>=0)SW.on=-1;swStep(dt);if(!R)return false;me.walk=false;
+  if(R.n==='swing'){R.t+=dt;if(R.t>.4&&Math.hypot(jx,jz)>.45||mode!=='play'){me.fr=null;RIDE=null;SW.on=-1;me.x=R.o[0]+R.X;me.z=R.o[2]+38;me.y=groundAt(me.x,me.z,20);return false;}
+    const k_=SW.on,am=Math.min(.44,R.t*.16),a=Math.sin(R.t*2.5)*am;SW.t[k_]=R.t;SW.amp[k_]=am;SW.a[k_]=a||.001;me.hx=0;me.hz=1;me.x=R.o[0]+R.X;me.z=R.o[2]+16+Math.sin(a)*27;me.y=R.o[1]+39-Math.cos(a)*27-3;me.fr='sit_'+facing(me);return true;}
   const A=R.P[R.k],B=R.P[R.k+1],l=Math.max(1,Math.hypot(B[0]-A[0],B[1]-A[1],B[2]-A[2])),v=R.k<1?70:R.k===1?34:R.k===2?40:R.k>10?70:52+R.k*9;R.u+=dt*v/l;const u=Math.min(1,R.u);[me.x,me.y,me.z]=[0,1,2].map(q=>R.o[q]+A[q]+(B[q]-A[q])*u);
   const dx=B[0]-A[0],dz=B[2]-A[2];if(Math.hypot(dx,dz)>2&&R.k!==1){me.hx=dx/l;me.hz=dz/l;}else{me.hx=0;me.hz=1;}me.walk=R.k===0||R.k===2;me.fr=R.k>=3&&R.k<11?'sit_'+facing(me):null;
   if(R.u>=1){R.u=0;if(++R.k>=R.P.length-1){me.fr=null;me.x=Math.round(me.x);me.z=Math.round(me.z);me.y=groundAt(me.x,me.z,20);RIDE=null;}else if(R.k===3)snd('boost',{vol:.3,rate:.8});else if(R.k===1)snd('step_wood',{});}return true;}

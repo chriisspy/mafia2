@@ -14,6 +14,12 @@ function occl(x,y,z,dx,dy,dz,steps){const m=Math.max(Math.abs(dx),Math.abs(dy),M
     if(M[id].c[(yi&15)<<8|(zi&15)<<4|(xi&15)])return true;}
   return false;}
 
+/* the same towards the camera, but it never steps over a corner: a wire one cube thick counts too. 0 = nothing near the line, 1 = blocks near it but it gets through, 2 = something is in front */
+function rayHit(x,y,z,dx,dy,dz){let t=0,r=0;for(let n=0;n<900;n++){const X=x+dx*t,Y=y+dy*t,Z=z+dz*t;if(Y>=MY||Y<0||X<0||X>=MX||Z<0||Z>=MZ)return r;const xi=X|0,yi=Y|0,zi=Z|0,id=WS[(xi>>4)+GX*((zi>>4)+GZ*(yi>>4))];let m=15;
+    if(id){r=1;if(M[id].c[(yi&15)<<8|(zi&15)<<4|(xi&15)])return 2;m=0;}
+    let k=1e9;if(dx>0)k=Math.min(k,((xi|m)+1-X)/dx);else if(dx<0)k=Math.min(k,(X-(xi&~m))/-dx);if(dy>0)k=Math.min(k,((yi|m)+1-Y)/dy);else if(dy<0)k=Math.min(k,(Y-(yi&~m))/-dy);if(dz>0)k=Math.min(k,((zi|m)+1-Z)/dz);else if(dz<0)k=Math.min(k,(Z-(zi&~m))/-dz);t+=k+.002;}
+  return r;}
+
 /* ---------- step 1: what is at each pixel (colour, which way it faces, where it is in the world) ---------- */
 const gC=new Uint8Array(BW*BH),gN=new Uint8Array(BW*BH),gF=new Uint8Array(BW*BH),gY=new Int16Array(BW*BH),gZ=new Int16Array(BW*BH),gT=new Uint8Array(BW*BH),gD=new Uint8Array(BW*BH).fill(255);
 function gRect(x0,y0,x1,y1){x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(BW,x1);y1=Math.min(BH,y1);
@@ -37,6 +43,15 @@ const sm=(a,b,v)=>{v=Math.max(0,Math.min(1,(v-a)/(b-a)));return v*v*(3-2*v);};
 function uni(T){const a=(T-.25)*Math.PI*2,e=Math.sin(a),kd=sm(-.1,.16,e),wm=1-sm(0,.6,e);let L=[-Math.cos(a)*.8,Math.max(.16,e)*1.1+.12,.44];const l=Math.hypot(L[0],L[1],L[2]);L=L.map(v=>v/l);
   const sun=[1.07,1.01-.2*wm,.95-.44*wm],sh=[.57-.05*wm,.53-.03*wm,.82];
   return{T,kd,L,tone:[[sh[0]*.86,sh[1]*.86,sh[2]*.79],[(sun[0]+sh[0])*.43,(sun[1]+sh[1])*.43,(sun[2]+sh[2])*.43],[sun[0]*.93,sun[1]*.93,sun[2]*.93],[sun[0]*1.12,sun[1]*1.12,sun[2]*1.12]],night:[.29,.33,.62]};}
+/* INDOORS (a cabin, a house): the sun does not shine through the ceiling. Soft daylight from above, so the walls throw nothing over the floor and things only have a small shadow under them
+   (Chris, 23 Dec 2026: "why do the cabins have the outdoor lighting during the day?") */
+{const u0=uni;uni=T=>{const U=u0(T);U.ind=!!ROOM;if(!ROOM)return U;const l=Math.hypot(.1,1,.34);U.L=[-.1/l,1/l,.34/l];const t=U.tone,m=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k),day=m(t[2],[.98,.96,.92],.6);U.tone=[m(t[0],day,.5),m(day,t[0],.22),day.map(v=>v*.95),day.map(v=>v*1.04)];return U;};
+ const f0=findLights;findLights=function(){f0();if(!!Ucur.ind!==!!ROOM){Ucur=uni(Ucur.T);}
+  /* the panes of glass in the back wall and the left wall: each lets a patch of light into the room (view3d.js pane_). Chris: "in the cabin we can add some light reflection being casted from the windows" */
+  PANES=[];if(!ROOM)return;const inn=(x,z)=>x>=0&&z>=0&&x<GX&&z<GZ&&ROOM.plan.has(cc(x,z)),y0=(ROOM.f||0)*4;for(const k of ROOM.plan){const x=k%GX,z=k/GX|0;for(const[a,b,s]of[[0,-1,0],[-1,0,1]]){if(inn(x+a,z+b)||!inG(x+a,0,z+b))continue;for(let y=1;y<4;y++){const id=W[ci(x+a,y,z+b)];if(id&&/window/i.test((ITEMS[ITEM_OF[baseOf(id)]]||{}).n||'')&&PANES.length<16)PANES.push([(s?z:x)*16,y*16,(s?x:z)*16,s]);}}}};}
+var PANES=[];
+/* how far the light leans over to the side, how steeply it comes down, how strong */
+const paneSun=T=>{const d=Math.max(0,Math.sin((T-.25)*Math.PI*2));return[-.42+(.5-T)*1.3,.5+.3*d];};
 const WAT={deep:[40,116,206],deep2:[58,138,222],mid:[58,160,216],shal:[98,208,214],shal2:[86,196,206],foam:[238,250,255]};
 /* how far every bit of sea is from land, and every bit of land from the sea (worked out again whenever the shore changes):
    the shallows, the foam that rolls in, the dark wet sand at the water's edge */
@@ -45,7 +60,7 @@ function chamfer(A){for(let z=0;z<MZ;z++)for(let x=0;x<MX;x++){const i=z*MX+x;le
   for(let z=MZ-1;z>=0;z--)for(let x=MX-1;x>=0;x--){const i=z*MX+x;let d=A[i];if(x<MX-1)d=Math.min(d,A[i+1]+2);if(z<MZ-1){d=Math.min(d,A[i+MX]+2);if(x<MX-1)d=Math.min(d,A[i+MX+1]+3);if(x>0)d=Math.min(d,A[i+MX-1]+3);}A[i]=d;}}
 function landField(){for(let z=0;z<MZ;z++)for(let x=0;x<MX;x++){const l=vox(x,SEA,z)?1:0;DF[z*MX+x]=l?0:250;LD[z*MX+x]=l?250:0;}chamfer(DF);chamfer(LD);}
 function lightAt(x,y,z,sx,sy,self){let w=0;for(let i=0;i<LIGHTS.length;i++){const l=LIGHTS[i],dx=l[0]-x,dy=l[1]-y,dz=l[2]-z,R=l[3];if(dx>R||dx<-R||dz>R||dz<-R||dy>R||dy<-R)continue;const d=Math.sqrt(dx*dx+dy*dy+dz*dz);if(d>=R)continue;
-    const t=d/R+BAY[(sx&3)+((sy&3)<<2)]*.16,k=t<.3?1:t<.58?.62:t<.9?.3:0;if(k<=w)continue;if(d>5&&!self&&occl(x,y,z,dx,dy,dz,Math.floor(Math.max(Math.abs(dx),Math.abs(dy),Math.abs(dz)))-8))continue;w=k;}return w;}   /* the last 8: a lamp never blocks its own light */
+    const t=d/R+BAY[(sx&3)+((sy&3)<<2)]*.16,k=t<.3?1:t<.58?.62:t<.9?.3:0;if(k<=w)continue;if(d>5&&!self&&occl(x,y,z,dx,dy,dz,Math.floor(Math.max(Math.abs(dx),Math.abs(dy),Math.abs(dz)))-(dy>d*.7?16:8)))continue;w=k;}return w;}   /* the last 8: a lamp never blocks its own light */
 /* little things drawn on the ground itself: tufts and flowers in the grass, pebbles, shells and the odd starfish on the sand */
 const D_TUFT=[2,0,0,2,0,2,1,0,0,1,1,0,0,0,0,0],D_FLOW=[0,1,0,0,1,2,1,0,0,1,0,0,0,3,0,0],D_PEB=[0,0,0,0,0,1,1,0,0,2,2,0,0,0,0,0],D_SHELL=[0,1,1,0,1,1,2,0,0,3,3,0,0,0,0,0],D_STAR=[0,1,0,0,1,2,1,0,0,1,0,0,1,0,1,0];
 function detail(c,sx,z){const cx=sx>>3,cz=z>>3,h=hs(cx,cz,21);if(h>.3)return 0;const lx=(sx&7)-(hs(cx,cz,22)*4|0),lz=(z&7)-(hs(cx,cz,23)*4|0);if(lx<0||lz<0||lx>3||lz>3)return 0;const q=lz*4+lx;
@@ -145,6 +160,7 @@ function blit(S,ox,oy,oz,mode,a,bad){const x0=ox-1-camX,y0=oz-oy+MY-S.H-1-camY,S
 /* ---------- bits that fly about: all in world space, so they fall on the real ground and go behind real walls ---------- */
 const parts=[];
 function drawParts(dt,hide){for(let i=parts.length-1;i>=0;i--){const q=parts[i];q.l-=dt;if(q.l<=0){parts[i]=parts[parts.length-1];parts.pop();continue;}
+  if(q.wet&&(!pondAt(q.x,q.z)||groundAt(q.x,q.z,18)>SEA))q.l=0;   /* a ring stops at the bank */
   if(q.g)q.vy-=q.g*dt;if(q.drag){const k=Math.exp(-q.drag*dt);q.vx*=k;q.vz*=k;if(!q.g)q.vy*=k;}
   if(q.wob){q.vx+=Math.sin(q.l*q.wob+q.ph)*q.wa*dt;q.vz+=Math.cos(q.l*q.wob*.8+q.ph)*q.wa*dt;q.vy+=Math.sin(q.l*q.wob*1.3+q.ph)*q.wa*.5*dt;}
   q.x+=q.vx*dt;q.y+=q.vy*dt;q.z+=q.vz*dt;

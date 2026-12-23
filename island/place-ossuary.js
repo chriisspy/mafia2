@@ -14,8 +14,10 @@ SPOTS.ossuary=[[351,574,24,'osup',()=>{if(OS_.up)return;OS_.up=true;snd('step_wo
 HERE_.build=()=>{for(let i=0;i<GX*GZ*2;i++)if(W[i]&&M[W[i]])M[W[i]].mat='stone';me.x=400;me.z=632;me.y=groundAt(me.x,me.z,20);me.hx=0;me.hz=1;reshapeAll();cabinsInit();};
 /* nobody walks in between the thin legs of the irons, or up on the stones and bones */
 {const tm=tryMove;tryMove=function(x,z){for(const a of[365.5,436.5]){const d=Math.hypot(x-a,z-553.5);if(d<13&&d<Math.hypot(me.x-a,me.z-553.5))return false;}const X=me.x,Z=me.z,Y=me.y;if(!tm(x,z))return false;if(me.y>36&&me.y>Y){me.x=X;me.z=Z;me.y=Y;return false;}return true;};}
+/* in the real game he snuffs the four stands of candles for the last of the fight (gravedig.js) */
+if(window.HOSTQ)HERE_.game=s=>{OS_.lit=s.l;[[327,574],[473,574],[327,690],[473,690]].forEach(([x,z],i)=>{const L=LIGHTS.filter(l=>Math.abs(l[0]-x)<9&&Math.abs(l[2]-z)<9);for(const l of L){if(l.r0==null)l.r0=l[3];const r=s.l[i]?l.r0:12;if(l[3]!==r)V3.patch([l[0]-8,l[1]-8,l[2]-8,l[0]+8,l[1]+8,l[2]+8,l.r0],()=>{l[3]=r;V3.touch(false);});}});};
 HERE_.step=dt=>{
-  for(const c of OS_.cand)if(Math.random()<dt*9*c[3]&&!blk())parts.push({x:c[0]+(Math.random()-.5)*1.6*c[3],y:c[1]-1,z:c[2]+1.4,vx:(Math.random()-.5)*3,vy:9+Math.random()*12*c[3],vz:0,l:.2+Math.random()*.3*c[3],f:.2,c:Math.random()<.5?[198,255,196]:[96,214,140],s:Math.random()<.25*c[3]?2:1,em:1,bias:30});
+  for(let i=0;i<OS_.cand.length;i++){const c=OS_.cand[i];if(OS_.lit&&i<8&&!OS_.lit[i>>1])continue;if(Math.random()<dt*9*c[3]&&!blk())parts.push({x:c[0]+(Math.random()-.5)*1.6*c[3],y:c[1]-1,z:c[2]+1.4,vx:(Math.random()-.5)*3,vy:9+Math.random()*12*c[3],vz:0,l:.2+Math.random()*.3*c[3],f:.2,c:Math.random()<.5?[198,255,196]:[96,214,140],s:Math.random()<.25*c[3]?2:1,em:1,bias:30});}
   /* what the candles give off hangs in the air */
   if(Math.random()<dt*3&&!blk())parts.push({x:300+Math.random()*200,y:38+Math.random()*30,z:560+Math.random()*150,vx:(Math.random()-.5)*5,vy:1+Math.random()*3,vz:(Math.random()-.5)*4,l:2.6+Math.random()*2,f:1,c:Math.random()<.5?[116,190,132]:[86,146,108],s:1,em:1,bias:20});};
 WAYS.ossuary=[['crypt',()=>OS_.up||Math.hypot(me.x-351,me.z-570)<8,-.2,-1]];

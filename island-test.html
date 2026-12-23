@@ -88,6 +88,9 @@ body:not(.turned) .tilt{display:none}
 body:not(.building) .hist,body:not(.building) .tools,body:not(.building) #tExit,.building #joy,.building #goBuild{display:none}
 @media (prefers-reduced-motion:reduce){.dock{transition:none}.it.pop{animation:none}}
 </style></head><body>
+<script>/* which version of its files to ask for. Inside the real game on a phone: the game's own version, so a file it has already is not fetched again at every door. Everywhere else: always the newest */
+window.VER_=(v=>/[?&](host|ingame)=1/.test(location.search)&&v&&!/^(localhost|127\.)/.test(location.hostname)?v[1]:Date.now())(location.search.match(/[?&]v=(\w+)/));
+if(/[?&]host=1/.test(location.search)){window.HOSTQ=[];window.requestAnimationFrame=f=>HOSTQ.push(f);Object.defineProperty(window,"devicePixelRatio",{get:()=>window.HOSTDPR||2});window.sfx=()=>{};}</script>
 <script src="island/loader.js"></script>
 <div id="view"><canvas id="c"></canvas><canvas id="g"></canvas><canvas id="pc" width="2" height="2"></canvas></div>
 <div class="top panel"><span id="clk">09:36</span><input id="time" type="range" min="0" max="1000" value="400"><button id="auto">AUTO</button></div>
@@ -108,5 +111,5 @@ function again(){if(again.n)return;again.n=1;let k=9;try{k=+sessionStorage.m2_ag
 addEventListener('load',()=>{if(!again.n)try{sessionStorage.removeItem('m2_again');}catch(e){}});
 /* this phone would not keep it: said once */
 function unsaved(){if(unsaved.n)return;unsaved.n=1;const d=document.createElement('div');d.id='note';d.textContent="Couldn't save. This phone's storage is full or blocked.";document.body.append(d);setTimeout(()=>d.remove(),6000);}
-for(const f of['core','more','house','smart','furnish','render','view3d','town','play','inside','actors','sound','wreck','park','folk','free','cabins','south','life','fish','use','decor3d','projects3d','looks3d','cabins3d','places',...(FARP=>FARP?['place-'+FARP]:[])((location.search.match(/[?&]town=(tavern|casino|smithy|shack|hutdown|hutup|evildown|evilup|stop|bus|grave|crypt|ossuary|temple|throne|lake)/)||[])[1]),'ui','camset'])document.write('<script src="island/'+f+'.js?t='+Date.now()+'" onerror="again()"><\/script>');
+for(const f of['core','more','house','smart','furnish','render','view3d','town','play','inside','actors','sound','wreck','park','folk','free','cabins','south','life','fish','use','decor3d','projects3d','looks3d','cabins3d','homes','places','spinwheel',...(FARP=>FARP?['place-'+FARP]:[])((location.search.match(/[?&]town=(tavern|casino|smithy|shack|hutdown|hutup|evildown|evilup|stop|bus|grave|crypt|ossuary|temple|throne|mine|lake|cabin)/)||[])[1]),'fire','doors',...(window.HOSTQ?['host']:[]),'ui','camset'])document.write('<script src="island/'+f+'.js?v='+VER_+'" onerror="again()"><\/script>');
 </script></body></html>

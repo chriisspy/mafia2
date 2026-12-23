@@ -55,7 +55,7 @@ HERE_.build=F=>{NW_=nwMake();
   NW_.inside(F,61,(x,z)=>!(z>44&&z<50&&x>12&&x<33),(x,z)=>{const n=z<36?(34.5-z-(hs(x>>2,z>>2,9)-.5)*4)/3:Math.max((z-(Math.abs(x-25)<9?57:51)-(hs(x>>2,z>>2,9)-.5)*3)/6,(Math.abs(x-24.5)-15)/5);return clamp(n,0,1);},(x,z)=>z<36||Math.abs(x-24.5)>(z>73?3.4:z>66?4.4:6)&&z>50);
   NW_.beyond(F);me.x=399;me.z=800;me.y=groundAt(399,800,20);me.hx=0;me.hz=-1;reshapeAll();cabinsInit();ST_.li=ci(488>>4,4,728>>4);ST_.on=W[ST_.li];};
 /* at the foot of the path you are back at the top of the town, as in the game; the bus takes you to the ride */
-WAYS.stop=[['1',()=>Math.abs(me.x-399)<48&&me.z>1012,0,1],['bus',()=>Math.abs(me.x-397)<9&&me.z<690&&me.z>670,0,-1]];
+WAYS.stop=[['1',()=>Math.abs(me.x-399)<48&&me.z>1012,0,1],['bus',()=>Math.abs(me.x-397)<9&&me.z<694&&me.z>670,0,-1]];
 ARRIVE.stop={1:[399,1006,0,-1,60],south:[399,1006,0,-1,60],bus:[397,694,0,1,26],grave:[397,694,0,1,26]};
 
 /* the bad bulb (the game's lampLit): steady, then it stutters, then it dies for a moment */
@@ -69,8 +69,13 @@ const ST_G=[[262,552,0],[500,556,1],[492,836,4],[318,846,2]];
 HERE_.folk=()=>{ST_.all=TWN.J.lights.slice();NW_.cells('ghosts.png',10,8,get=>{ST_.gh=ST_G.map(([x,z,r],i)=>{const p=NW_.body(x,z);p.spr=NW_.four(get,r);p.o0=[x,z];p.a=0;p.ph=i*2.1;p.off=true;return p;});});};
 function stGhosts(dt){for(const p of ST_.gh||[]){p.ph+=dt*.16;const nx=p.o0[0]+Math.sin(p.ph)*46,nz=p.o0[1]+Math.sin(p.ph*1.7)*14;p.hx=nx-p.x||.01;p.hz=(nz-p.z)*.5;p.x=nx;p.z=nz;p.y=17+Math.round(Math.sin(p.ph*9)*1.5);const d=Math.hypot(me.x-nx,me.z-nz),to=d<64?0:Math.max(0,Math.sin(p.ph*1.3))*.75;p.a+=(to-p.a)*Math.min(1,dt*1.6);p.off=p.a<.03;const o=p.a.toFixed(2);if(o!==p.o){p.o=o;p.cv.style.opacity=o;}p.o=1;p.cv.style.opacity=o;}}
 
+/* IN THE REAL GAME the bus is only in from midnight to one (next.js): w3quest.js says when. While it drives, the game draws it */
+ST_.in=1;if(window.HOSTQ){let Q=null;HERE_.game=s=>{if(s.bus===ST_.in)return;ST_.in=s.bus;
+    if(!Q){Q=[];for(let y=1;y<5;y++)for(let z=39;z<45;z++)for(let x=16;x<27;x++){const i=ci(x,y,z),m=M[W[i]];if(!m||!m.c||m.c.length!==4096)continue;const c=m.c.slice();let hit=0,left=0;for(let v=0;v<4096;v++)if(c[v]){if((z*16+(v>>4&15)<690||y*16+(v>>8)>23&&x*16+(v&15)>376&&x*16+(v&15)<420)&&(y>1||(v>>8)>1||m.n[v]!==0)){c[v]=0;hit=1;}else left=1;}if(!hit)continue;let id=0;if(left){id=model(null,{mat:'stone'});M[id].c=c;M[id].n=m.n;}Q.push([i,W[i],id]);}
+      Q.l=[...new Set([...LIGHTS,...TWN.J.lights,...ST_.all||[]])].filter(l=>l[0]>290&&l[0]<540&&l[2]>655&&l[2]<705&&l[1]<=32).map(l=>[l,l[3]]);}
+    for(const[i,a,b]of Q)W[i]=s.bus?a:b;for(const[l,r]of Q.l)l[3]=s.bus?r:1;V3.patch([256,0,540,96,624,704,90],()=>V3.touch(!!s.bus));};}/* (touch(true) when it comes: the view skips over ground it takes for empty) */
 HERE_.step=dt=>{stLamp();stGhosts(dt);NW_.fog(frame.t||0,.46);NW_.mist(dt,9,me.x,me.z,190);
-  if(Math.random()<dt*8&&!blk())parts.push({x:290,y:21+Math.random()*3,z:664+(Math.random()-.5)*8,vx:-9-Math.random()*8,vy:4+Math.random()*5,vz:(Math.random()-.5)*4,l:2.2,L:2.2,f:1.1,c:[150,160,172],s:2,grow:3,soft:1,mix:.55,bias:20,drag:.5});};
+  if(ST_.in&&Math.random()<dt*8&&!blk())parts.push({x:290,y:21+Math.random()*3,z:664+(Math.random()-.5)*8,vx:-9-Math.random()*8,vy:4+Math.random()*5,vz:(Math.random()-.5)*4,l:2.2,L:2.2,f:1.1,c:[150,160,172],s:2,grow:3,soft:1,mix:.55,bias:20,drag:.5});};
 
 /* the bench in the shelter */
 {const seats=[272,300],sn=seatNear;seatNear=function(){if(!ROOM)for(const x of seats)if(Math.abs(me.x-x)<14&&Math.abs(me.z-744)<18)return{i:ci(x>>4,1,733>>4),x:(x-7.5)/16,y:1,z:(733-7.5)/16,st:{h:9,fx:0,fz:1}};return sn();};

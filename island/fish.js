@@ -32,22 +32,29 @@ const FS={ph:'idle',t:0,held:false,press:false,fw:[0,0],pow:0,pdir:1,tg:null,bob
 /* ---------- which water is big enough ----------
    Every piece of water is measured once: how many blocks of open water hang together. The garden ponds, the fountain and the cave pool are 11 blocks or less,
    the real ponds and lakes 49 or more, so 24 lies well between them. A pond somebody digs goes by the same rule. */
-const FS_BIG=24,WATER={N:GX*4,H:GZ*4,id:new Uint8Array(GX*GZ*16),list:[],edge:0,old:1,n:0};
+const FS_BIG=24,WATER={N:GX*4,H:GZ*4,id:new Uint8Array(GX*GZ*16),sm:new Uint8Array(GX*GZ*16),list:[],edge:0,old:1,n:0};
 const wetAt=(x,z)=>{if(!inG(x>>4,0,z>>4))return!TOWN&&!LAND;if(at(x>>4,1,z>>4))return false;return groundAt(x,z,18)<=SEA;};
-function fsMeasure(){const{N,H,id}=WATER,w=new Uint8Array(N*H),st=[];WATER.old=0;WATER.n++;WATER.list=[];WATER.edge=0;id.fill(0);
+function fsMeasure(){const{N,H,id}=WATER,w=new Uint8Array(N*H),st=[];WATER.old=0;WATER.n++;WATER.list=[];WATER.edge=0;id.fill(0);WATER.sm.fill(0);
   for(let j=0;j<H;j++)for(let i=0;i<N;i++)w[j*N+i]=wetAt(i*4+2,j*4+2)?1:0;
   for(let p=0;p<N*H;p++){if(w[p]!==1)continue;const L=[p];let e=0;w[p]=2;st.push(p);while(st.length){const q=st.pop(),x=q%N,z=q/N|0;if(!x||!z||x===N-1||z===H-1)e=1;
       if(x&&w[q-1]===1){w[q-1]=2;st.push(q-1);L.push(q-1);}if(x<N-1&&w[q+1]===1){w[q+1]=2;st.push(q+1);L.push(q+1);}if(z&&w[q-N]===1){w[q-N]=2;st.push(q-N);L.push(q-N);}if(z<H-1&&w[q+N]===1){w[q+N]=2;st.push(q+N);L.push(q+N);}}
-    const big=L.length/16>=FS_BIG&&WATER.list.filter(b=>b.id).length<250,k=big?WATER.list.filter(b=>b.id).length+1:0;WATER.list.push({id:k,blocks:L.length/16,at:[(p%N)>>2,p/N>>2]});if(k){for(const q of L)id[q]=k;if(e)WATER.edge=k;}}
+    const big=L.length/16>=FS_BIG&&WATER.list.filter(b=>b.id).length<250,k=big?WATER.list.filter(b=>b.id).length+1:0;WATER.list.push({id:k,blocks:L.length/16,at:[(p%N)>>2,p/N>>2]});if(k){for(const q of L)id[q]=k;if(e)WATER.edge=k;}else if(!e&&L.length>7&&!(HERE==='1'&&p%N>168))for(const q of L)for(const r of[0,1,-1,N,-N])if(q+r>=0&&q+r<N*H)WATER.sm[q+r]=1;}
   FS.shad=[];if(ROD)fsOff();}
 /* which big water this spot is in: 0 = none. Round the island the sea simply goes on */
 function waterId(x,z){const i=x>>2,j=z>>2;if(i<0||j<0||i>=WATER.N||j>=WATER.H)return!TOWN&&!LAND&&x>-200&&z>-200&&x<MX+200&&z<MZ+200?WATER.edge:0;return WATER.id[j*WATER.N+i];}
+/* a small pond: you can wade in it. Not the bits of the town's lake the ship cuts off (x over 672), nor anything indoors */
+pondAt=(x,z)=>{if(PLC.in||ROOM||HERE==='temple')return 0;if(WATER.old)fsMeasure();const i=x>>2,j=z>>2;return i<0||j<0||i>=WATER.N||j>=WATER.H?0:WATER.sm[j*WATER.N+i];};
 const fsWet=(x,z,b)=>{const i=waterId(x,z);return i>0&&(!b||i===b);};
-{const lf=landField;landField=function(){lf();WATER.old=1;};}
+{const lf=landField;landField=function(){lf();WATER.old=1;FLO.m.clear();};}
 
 /* ---------- little things other places use too: a dot, rings on the water, drops ---------- */
 const dot=(x,y,z,c,s,dt)=>parts.push({x,y,z,vx:0,vy:0,vz:0,g:0,l:dt*1.6+.004,f:.0001,c,s,bias:26,em:1});
 function ripple(x,z,n,v){for(let k=0;k<n;k++){const a=k/n*6.283+Math.random()*.4;parts.push({x:x+Math.cos(a)*2,y:SEA+1,z:z+Math.sin(a)*2,vx:Math.cos(a)*v,vy:0,vz:Math.sin(a)*v,drag:2.4,g:0,l:.5+Math.random()*.25,f:.4,c:[214,242,255],s:1,bias:12});}}
+/* somebody wading (k = who): rings where they step, a drop or two, and a lazy ring now and then when they stand still. Call it every picture they are in the water */
+const WADERS=new Map();function wadeFx(k,x,z){const t=performance.now();let w=WADERS.get(k);if(!w||t-w.t>500){if(WADERS.size>40)WADERS.clear();WADERS.set(k,{x,z,t,d:0,i:0});ring_(x,z,16,20);wadeDrops(x,z,4);return;}
+  w.d+=Math.hypot(x-w.x,z-w.z);w.i=w.d>1?0:w.i+t-w.t;w.x=x;w.z=z;w.t=t;if(w.d>12){w.d=0;ring_(x,z,14,15);if(Math.random()<.7)wadeDrops(x,z,1+(Math.random()*2|0));}else if(w.i>1500){w.i=0;w.d=0;ring_(x,z,14,9);}}
+function ring_(x,z,n,v){const a0=Math.random()*6.283;for(let k=0;k<n;k++){const a=a0+k/n*6.283;parts.push({x:x+Math.cos(a)*6,y:SEA+1,z:z+Math.sin(a)*6,vx:Math.cos(a)*v,vy:0,vz:Math.sin(a)*v,wet:1,drag:1.6,g:0,l:.62,f:.5,c:[206,238,250],s:1,bias:12});}}
+function wadeDrops(x,z,n){for(let k=0;k<n;k++){const a=Math.random()*6.283,r=8+Math.random()*12;parts.push({x:x+Math.cos(a)*4,y:SEA+2,z:z+Math.sin(a)*4,vx:Math.cos(a)*r,vy:24+Math.random()*18,vz:Math.sin(a)*r,g:190,l:.3+Math.random()*.1,f:.1,c:[214,242,252],s:1,bias:16});}}
 function splashAt(x,z,n){for(let k=0;k<n;k++){const a=Math.random()*6.283,r=6+Math.random()*20;parts.push({x,y:SEA+2,z,vx:Math.cos(a)*r,vy:34+Math.random()*42,vz:Math.sin(a)*r,g:210,l:.45+Math.random()*.2,f:.1,c:Math.random()<.5?[159,215,240]:[236,250,255],s:Math.random()<.4?2:1,bias:16});}ripple(x,z,10,22);}
 
 /* ---------- the game's own sounds, note for note ---------- */
