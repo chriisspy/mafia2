@@ -13,8 +13,16 @@ h = rd('index.html')
 def one(a, b):
     global h
     assert h.count(a) == 1, (h.count(a), a[:80]); h = h.replace(a, b)
-names = sorted(set(re.findall(r"'([a-z0-9]+\.js)'", h)) - {'sw.js'})
-names = [n for n in names if os.path.exists(n)]
+# both ways the page asks for a script: 'x.js' in the list, 'x.js?v=' on its own (24 of those were missed once: the live page then ran the live game's old ones)
+PICK = r"'((?:functions/)?[a-z0-9]+\.js)(\?v=)?'"
+names = sorted({m[0] for m in re.findall(PICK, h)} - {'sw.js'})
+# and the ones the scripts ask for themselves (mine, market, deadletter, functions/npcshop, functions/minegen)
+seen = set()
+while set(names) - seen:
+    for n in sorted(set(names) - seen):
+        seen.add(n)
+        if os.path.exists(n): names += [m for m in re.findall(r"'((?:functions/)?[a-z0-9]+\.js)'", '\n'.join(l for l in rd(n).split('\n') if 'addScript(' in l)) if m not in names]
+names = sorted(n for n in set(names) if os.path.exists(n))
 assert len(names) > 55, len(names)
 build = re.search(r"const BUILD='(\d+)';", h).group(1)
 SHIM = """<meta name="robots" content="noindex,nofollow">
@@ -25,7 +33,8 @@ window.LABSTORE=(()=>{const K=k=>/^m2_(cam|again|hutin)$/.test(k)?k:'lab:'+k,L=w
 own = lambda s: re.sub(r'\blocalStorage\.(getItem|setItem|removeItem)\(', r'LABSTORE.\1(', s)
 h = own(h)
 assert 'localStorage' not in re.sub(r'/\*.*?\*/', '', h, flags=re.S), 'a use of localStorage the lab does not know'
-h = re.sub(r"'([a-z0-9]+\.js)'", lambda m: "'lab/" + m[1] + "'" if m[1] in names else m[0], h)
+h = re.sub(PICK, lambda m: "'lab/" + os.path.basename(m[1]) + (m[2] or '') + "'" if m[1] in names else m[0], h)
+assert len({os.path.basename(n) for n in names}) == len(names)
 one('src="icons.js', 'src="lab/icons.js')
 one("fetch('version.txt?", "fetch('lab/version.txt?")
 one("const LAB=/[?&]lab\\b/.test(location.search);", "const LAB=true;")
@@ -34,6 +43,8 @@ one("getItem('m2lab_scene')||'cabin'", "getItem('m2lab_scene')||'town'")
 one("name=nm?'p'+nm:'[DEFAULT]'", "name='lab'+(nm||'')")
 one("(nm?firebase.initializeApp(FB_CFG,name):firebase.initializeApp(FB_CFG))", "firebase.initializeApp(FB_CFG,name)")
 i = h.index('<title>'); h = h[:i] + SHIM + h[i:]
+bad = set(re.findall(r'''["'`]((?:functions/)?[A-Za-z0-9_-]+\.js)\b''', re.sub(r'/\*.*?\*/', '', h, flags=re.S))) - {'sw.js'}
+assert not bad, ('still from the live game', bad)
 wr('lab.html', h)
 for n in names + ['icons.js']:
     s = own(rd(n))
@@ -41,7 +52,10 @@ for n in names + ['icons.js']:
         a = "  document.body.appendChild(bar);const rg="; assert s.count(a) == 1
         s = s.replace(a, "  document.body.appendChild(bar);const st_=document.createElement('style');st_.textContent='#dnBar:not(.o)>*:not(:first-child){display:none!important}#dnBar:not(.o) #dnClock{min-width:0!important}#dnBar.o{left:50%!important}';document.head.appendChild(st_);bar.style.top='calc(2px + env(safe-area-inset-top))';bar.style.left='28%';bar.firstChild.addEventListener('click',()=>bar.classList.toggle('o'));const rg=")
         s, k = re.subn(r"const TEST=/[^\n]*?\.test\(location\.hostname\);", "const TEST=true;", s); assert k == 1
-    wr('lab/' + n, s)
+    if n == 'south.js':   # whatever asks for a script gets the lab's own
+        a = "sc.src = src + '?v=' + JSV;"; assert s.count(a) == 1
+        s = s.replace(a, "sc.src = (/^lab\\//.test(src) ? src : 'lab/' + src.split('/').pop()) + '?v=' + JSV;")
+    wr('lab/' + os.path.basename(n), s)
 wr('lab/version.txt', build)
-left = [n for n in names if re.search(r'\blocalStorage\b', re.sub(r'/\*.*?\*/|//[^\n]*', '', rd('lab/' + n), flags=re.S))]
+left = [n for n in names if re.search(r'\blocalStorage\b', re.sub(r'/\*.*?\*/|//[^\n]*', '', rd('lab/' + os.path.basename(n)), flags=re.S))]
 print(len(names), 'scripts, build', build, '| still on the shared store:', left)
