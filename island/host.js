@@ -60,7 +60,13 @@ const HOST=!window.HOSTQ?null:(()=>{
     if(still()){const O=proj(x,y,z),px=Math.floor(O[0]-ax),py=Math.floor(O[1]-ay),a0=px>>2,b0=py>>1,cw=(px+w-1>>2)-a0+2,ch=(py+h-1>>1)-b0+4,N=new Uint8Array(cw*ch);let m=null,any=false;
       const at_=(i,j,F)=>{const d=ay-j,Y_=y+(d>0?d/tilt.b+.6:.6)+2.5,f=d<0?-d/tilt.a:0,r=(i-ax)/tilt.s;return F(px+i,py+j,x-yaw.s*f+tx*2.5+yaw.c*r,Y_,z+yaw.c*f+tz*2.5+yaw.s*r,tx,tz);};
       for(let b=0;b<ch;b++)for(let a=0;a<cw;a++)if(at_((a0+a)*4-px,(b0+b-1)*2-py,nearAt)){N[b*cw+a]=1;any=true;}
-      const V=VN.length,see=(X,Y,X_,Y_,Z_)=>V&&vehHides(VN,X_,Y_,Z_,tx,1,tz)||seeAt(X,Y,X_,Y_,Z_,tx,tz);if(!any&&!V)return null;
+      /* a bus or a car: only the dots it covers on the screen are looked at (standing beside the bus cost 4 ms a frame) */
+      const CV=[];for(const v of VN){const g=VMOD[v.m],c=Math.cos(v.a),s=Math.sin(v.a);let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const a of[-g.w/2,g.w/2])for(const e of[-g.d/2,g.d/2])for(const u of[0,g.h]){const q=proj(v.x+a*c+e*s,v.y+u,v.z-a*s+e*c);x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);}
+        x0=Math.floor(x0)-2;y0=Math.floor(y0)-2;x1=Math.ceil(x1)+2;y1=Math.ceil(y1)+2;if(x1>=px&&x0<px+w&&y1>=py&&y0<py+h)CV.push({x0,y0,x1,y1,g,c,s,x:v.x,y:v.y,z:v.z,d0:tx*c-tz*s,d2:tx*s+tz*c});}
+      const slab=(o,d,S,r)=>{const q=Math.abs(d)<1e-6?1e-6:d,a=-o/q,b=(S-o)/q;r[0]=Math.max(r[0],Math.min(a,b));r[1]=Math.min(r[1],Math.max(a,b));},RR=[0,0];
+      const car=(X,Y,x_,y_,z_)=>{for(const v of CV){if(X<v.x0||X>v.x1||Y<v.y0||Y>v.y1)continue;const g=v.g,X1=x_-v.x,Z1=z_-v.z,o0=X1*v.c-Z1*v.s+g.w/2,o1=y_-v.y,o2=X1*v.s+Z1*v.c+g.d/2;RR[0]=0;RR[1]=1e9;slab(o0,v.d0,g.w,RR);slab(o1,1,g.h,RR);slab(o2,v.d2,g.d,RR);if(RR[0]>=RR[1])continue;
+        const st=.8/Math.max(Math.abs(v.d0),1,Math.abs(v.d2));for(let t=RR[0]+st*.3;t<RR[1];t+=st){const a=o0+v.d0*t|0,b=o1+t|0,e=o2+v.d2*t|0;if(a>=0&&b>=0&&e>=0&&a<g.w&&b<g.h&&e<g.d&&g.T[a+g.w*(b+g.h*e)])return true;}}return false;};
+      const V=CV.length,see=(X,Y,X_,Y_,Z_)=>seeAt(X,Y,X_,Y_,Z_,tx,tz)||V&&car(X,Y,X_,Y_,Z_);if(!any&&!V)return null;
       for(let b=0;b<ch-3;b++)for(let a=0;a<cw-1;a++){if(!V){let n=0;for(let v=0;v<4;v++)n+=N[(b+v)*cw+a]+N[(b+v)*cw+a+1];if(!n)continue;}
         const i0=Math.max(0,(a0+a)*4-px),i1=Math.min(w,(a0+a)*4-px+4),j0=Math.max(0,(b0+b)*2-py),j1=Math.min(h,(b0+b)*2-py+2);for(let j=j0;j<j1;j++)for(let i=i0;i<i1;i++)if(at_(i,j,see)){if(!m)m=new Uint8Array(w*h);m[j*w+i]=1;}}
       return m;}
