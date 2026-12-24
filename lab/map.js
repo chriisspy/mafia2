@@ -4,7 +4,9 @@
    what you can do there and what you can get there (with the game's own icons).
    The picture is the game's own art, drawn small: the town's day picture (dayTown: ground, cabins, buildings, trees) or the
    South's ground with its buildings on top (southObjs). Nothing here is saved and nothing talks to the server.
-   The Forgotten Forest and the Hidden Temple are secrets: they are never on the map. */
+   The Forgotten Forest and the Hidden Temple are secrets: they are never on the map.
+   (24 Dec 2026, his ask: "make the map show the whole map of the deep seas with areas that havent been discovered foggy and dark") At sea, on an island or in a cave of one it is the sea's own map:
+   assets/ui/map-sea.webp (mafia2-art/seamap) under a dark drifting fog. Clear are: round the big ship, every island you have found (the server knows them), and the water you have sailed (kept on this phone). */
 (() => {
   const esc2 = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const pic = (src, w) => `<img src="${src}" alt="" style="width:${w || 32}px;height:${w || 32}px;object-fit:contain;image-rendering:pixelated;flex:none">`;
@@ -53,16 +55,58 @@
       out.push({k: 'race', n: 'RACE TRACK', box: [S_RACE.x - 70, S_RACE.y0 - 6, S_RACE.x + 16, S_RACE.y1 + 6], d: 'Take the road out to the right to race.', items: []});
       out.push({k: 'town', n: 'THE TOWN', box: [S_ENTRY.x0 - 30, 0, S_ENTRY.x1 + 30, 40], below: true, d: 'Walk up this road to go back to the town.', items: []});
       return out;
-    }};
+    },
+    sea: () => Object.entries(SEAM.at).filter(([k]) => seaFound(k)).map(([k, q]) => ({k, n: q.n, box: [q.x - q.w / 2, q.y - q.h / 2, q.x + q.w / 2, q.y + q.h / 2], d: q.d, items: OC.J && OC.J.isles[k] && OC.J.isles[k].chest ? [[ic('giftbig', 2), OC.ch[k] ? 'Buried chest: you have it' : 'A chest is buried here', '']] : []}))};
+
+  /* ---------- THE SEA ---------- x, y, w, h: where each island is on the picture (1000 x 786); W: its middle on the game's sea. The islands are drawn about twice as large as they are, so a spot
+     on or near one is moved out from its middle by as much (seaPt), and little by little less, until 550 from it nothing is moved */
+  const SEAM = {w: 1000, h: 786, X0: 330, Y0: 100, K: 1000 / 6360, at: {
+    ship: {n: 'THE BIG SHIP', W: [2396, 2903], x: 325, y: 440, w: 56, h: 82, d: 'Fish off her sides, or take a boat out from her gangway.'},
+    cay: {n: 'COCONUT CAY', W: [5029, 1566], x: 739, y: 222, w: 136, h: 96, d: 'A sunny little island with a palm hut.'},
+    rock: {n: 'GULL ROCK', W: [5293, 4240], x: 781, y: 642, w: 120, h: 92, d: 'Grey cliffs and an old broken tower.'},
+    cove: {n: 'DEAD CALM\nCOVE', W: [2964, 1122], x: 414, y: 158, w: 150, h: 96, d: 'A half-moon beach where the wind never blows.'},
+    amethyst: {n: 'AMETHYST\nCAY', W: [1223, 1223], x: 140, y: 165, w: 124, h: 116, d: 'A volcano full of purple crystal. Something big lives in the pit.'},
+    key: {n: 'CASTAWAY\nKEY', W: [1121, 4289], x: 130, y: 654, w: 146, h: 88, d: "Pete's camp and his shipyard."},
+    reef: {n: 'WRECK REEF', W: [3105, 4253], x: 436, y: 650, w: 140, h: 98, d: 'Broken ships, and the crew that never left them.'},
+    smug: {n: "SMUGGLER'S\nCOVE", W: [3984, 2768], x: 575, y: 410, w: 146, h: 108, d: 'High cliffs all round. Captain Isla and her smugglers hide inside.'},
+    deep: {n: 'BRINEKIN\nDEEP', W: [5805, 2835], x: 869, y: 430, w: 84, h: 78, d: 'A ring of old ruins. The Sunken Hall lies far below it.'},
+    rot: {n: 'ROT ISLAND', W: [4016, 763], x: 579, y: 94, w: 136, h: 112, d: "Captain Blight's island. It smells as bad as it looks."}}};
+  const SEA_IN = {sea: '', amethyst: 'amethyst', crabpit: 'amethyst', deep: 'deep', rotw: 'rot', bldock: 'rot', blpit: 'rot'};   // the places of the sea, and the island each cave or hall belongs to
+  const hallK = l => l >= 100 && HALLS[l - 100] ? HALLS[l - 100].k : '', seaOf = l => SEA_IN[hallK(l)];
+  const seaFound = k => k === 'ship' || typeof OC !== 'undefined' && !!OC.isl[k];
+  function seaPt(x, y, far) { if (!far && typeof SEA3D !== 'undefined' && !SEA3D) [x, y] = seaFar(x, y); const S = SEAM;
+    for (const k in S.at) { const c = S.at[k].W, dx = x - c[0], dy = y - c[1], d = Math.hypot(dx, dy); if (d < 550 && d > 1) { const f = (d < 230 ? d * 2.1 : 483 + (d - 230) * 67 / 320) / d; x = c[0] + dx * f; y = c[1] + dy * f; break; } }
+    return [(x - S.X0) * S.K, (y - S.Y0) * S.K]; }
+  /* the water you have been on: squares of 160, one bit each, kept on this phone */
+  const TR = {n: 44, m: 34, key: '', set: null}, trKey = () => { let u = ''; try { u = NET && NET.auth && NET.auth.currentUser ? NET.auth.currentUser.uid : ''; } catch (e) {} return 'm2_seamap' + (u ? '_' + u : ''); };
+  function trail() { const k = trKey(); if (TR.set && TR.key === k) return TR.set; TR.key = k; TR.set = new Set(); try { const t = atob(LABSTORE.getItem(k) || ''); for (let i = 0; i < t.length * 8; i++) if (t.charCodeAt(i >> 3) & 1 << (i & 7)) TR.set.add(i); } catch (e) {} return TR.set; }
+  setInterval(() => { const m = typeof WL !== 'undefined' && WL.me; if (!m || typeof SEA === 'undefined' || m.loc !== SEA || WL.fading || typeof OC === 'undefined' || OC.cut) return; let x = m.x, y = m.y; if (!SEA3D) [x, y] = seaFar(x, y);
+    const i = (y / 160 | 0) * TR.n + (x / 160 | 0), S = trail(); if (i < 0 || i >= TR.n * TR.m || S.has(i)) return; S.add(i); const b = new Uint8Array(TR.n * TR.m + 7 >> 3); for (const q of S) b[q >> 3] |= 1 << (q & 7); try { LABSTORE.setItem(TR.key, btoa(String.fromCharCode(...b))); } catch (e) {} }, 700);
+  /* the fog: a small picture (250 x 197) shown four times as large, so it has the game's own fat dots. Two sheets of cloud drift over each other, eight times a second, only while the map is open */
+  const FG = {w: 250, h: 197, iv: 0, N: null, seen: null};
+  function clouds(n, sd) { const r = i => { let t = Math.imul(i + sd | 0, 2654435761); t = Math.imul(t ^ t >>> 15, 2246822519); return ((t ^ t >>> 13) >>> 0) / 4294967296; }, A = new Float32Array(65536); let am = .55;
+    for (let f = n; f <= n * 4; f *= 2) { const s = 256 / f; for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const X = x / s, Y = y / s, a = X | 0, b = Y | 0, u = X - a, v = Y - b, U = u * u * (3 - 2 * u), V = v * v * (3 - 2 * v), g = (p, q) => r((q % f) * f + p % f + f * 7919); A[y * 256 + x] += am * ((g(a, b) * (1 - U) + g(a + 1, b) * U) * (1 - V) + (g(a, b + 1) * (1 - U) + g(a + 1, b + 1) * U) * V); } am /= 2; } return A; }
+  function fogMask() { const c = mk(FG.w, FG.h), x = c.getContext('2d'), k = FG.w / SEAM.w, hole = (a, b, r) => { const g = x.createRadialGradient(a * k, b * k, r * k * .45, a * k, b * k, r * k); g.addColorStop(0, '#fff'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(0, 0, FG.w, FG.h); };
+    for (const i of trail()) { const [a, b] = seaPt((i % TR.n + .5) * 160, ((i / TR.n | 0) + .5) * 160, 1); hole(a, b, 84); }
+    for (const q in SEAM.at) if (seaFound(q)) { const o = SEAM.at[q]; hole(o.x, o.y, Math.max(o.w, o.h) * 1.2 + 12); }
+    const d = x.getImageData(0, 0, FG.w, FG.h).data; FG.seen = new Float32Array(FG.w * FG.h); for (let i = 0; i < FG.seen.length; i++) FG.seen[i] = d[i * 4 + 3] / 255; }
+  const FOGC = [[10, 9, 26], [16, 14, 40], [25, 21, 58], [37, 31, 80], [55, 47, 108], [84, 74, 142]], BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v / 16 - .47);
+  function fogDraw() { const c = $('#tmapFog'); if (!c) return; if (c.width !== FG.w) { c.width = FG.w; c.height = FG.h; FG.im = null; } const x = c.getContext('2d'), im = FG.im || (FG.im = x.createImageData(FG.w, FG.h)), D = im.data, [A, B] = FG.N || (FG.N = [clouds(5, 11), clouds(9, 77)]), t = performance.now() / 1000, ax = t * 3.1 | 0, ay = t * .9 | 0, bx = 9999 - (t * 2.3 | 0), by = t * 1.4 | 0;
+    for (let j = 0, i = 0; j < FG.h; j++) for (let q = 0; q < FG.w; q++, i++) { const s = FG.seen[i], o = i * 4; if (s >= .995) { D[o + 3] = 0; continue; }
+      const n = A[(j + ay & 255) << 8 | q + ax & 255] * .62 + B[(j + by & 255) << 8 | q + bx & 255] * .5, by_ = BAY[(j & 3) << 2 | q & 3], a = (1 - s) * 2.3 + (n - .55) * 1.5 - .75, e = a * 3 + by_; if (e < .5) { D[o + 3] = 0; continue; }
+      const k = Math.max(0, Math.min(5, Math.round((n - .36) * 11 + (a < 1.3 ? 1.6 : 0) + by_ * .8))), C = FOGC[k]; D[o] = C[0]; D[o + 1] = C[1]; D[o + 2] = C[2]; D[o + 3] = e < 1.5 ? 110 : e < 2.5 ? 190 : 255; }
+    x.putImageData(im, 0, 0); }
+  function fogOn(on) { clearInterval(FG.iv); FG.iv = 0; const c = $('#tmapFog'); c.style.display = on ? 'block' : 'none'; if (on) { fogMask(); fogDraw(); FG.iv = setInterval(() => { if (d.classList.contains('on')) fogDraw(); else fogOn(false); }, 125); } }
 
   const st = document.createElement('style');
   st.textContent = `
 /* (23 Dec 2026, his notes: "it can just be a pop-up of the map ... make sure the map is updated ... make the tags a bit less, it looks too chunky") a window like the others, the names are plain small words on the picture */
 #tmapModal{max-height:88%!important}#tmapModal.on{display:flex;flex-direction:column}
 #tmapClock{font:700 16px 'Pixelify Sans';color:#fff}#tmapClock.night{color:#9fb4ff}
-#tmapIn{position:relative;flex:none;border:2px solid #0f0b1e;overflow:hidden}#tmapCv{display:block;width:100%;height:auto}
+#tmapIn{position:relative;flex:none;border:2px solid #0f0b1e;overflow:hidden}#tmapCv{display:block;width:100%;height:auto}#tmapFog{display:none;position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none}
+.tmQ{position:absolute;transform:translate(-50%,-60%);width:22px;height:20px;object-fit:contain;image-rendering:pixelated;pointer-events:none;animation:tmBob 1s steps(2) infinite}
 .tmP{position:absolute;background:none;border:0;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.tmN{position:absolute;transform:translate(-50%,-100%);font:700 12px/1 'Pixelify Sans';letter-spacing:.5px;color:#fff;text-shadow:1px 0 #0f0b1e,-1px 0 #0f0b1e,0 1px #0f0b1e,0 -1px #0f0b1e,1px 1px #0f0b1e,-1px 1px #0f0b1e,1px -1px #0f0b1e,-1px -1px #0f0b1e,0 2px #0f0b1e,1px 2px #0f0b1e,-1px 2px #0f0b1e;white-space:nowrap;pointer-events:none}
+.tmN{position:absolute;transform:translate(-50%,-100%);font:700 12px/1 'Pixelify Sans';letter-spacing:.5px;color:#fff;text-shadow:1px 0 #0f0b1e,-1px 0 #0f0b1e,0 1px #0f0b1e,0 -1px #0f0b1e,1px 1px #0f0b1e,-1px 1px #0f0b1e,1px -1px #0f0b1e,-1px -1px #0f0b1e,0 2px #0f0b1e,1px 2px #0f0b1e,-1px 2px #0f0b1e;white-space:pre;text-align:center;pointer-events:none}
 .tmN.below{transform:translate(-50%,0)}.tmN.sel{color:#ffd25e}
 #tmapYou{position:absolute;width:20px;height:20px;transform:translate(-50%,-80%);pointer-events:none;image-rendering:pixelated;background:#ffd25e;border:2px solid #0f0b1e;object-fit:contain;animation:tmBob 1s steps(2) infinite}
 @keyframes tmBob{50%{margin-top:-2px}}
@@ -78,19 +122,20 @@
 
   const ref = $('#beerModal'), d = document.createElement('div'); d.className = 'modal panel'; d.id = 'tmapModal';
   d.innerHTML = `<div class="mhead"><b id="tmapT">MAP</b><span class="wal" id="tmapClock"></span><button class="btn dark" id="tmapX">${ic('cross', 2, 'solo')}</button></div>
-<div id="tmapIn"><canvas id="tmapCv" width="8" height="8"></canvas></div><div id="tmapInfo"></div>`;
+<div id="tmapIn"><canvas id="tmapCv" width="8" height="8"></canvas><canvas id="tmapFog"></canvas></div><div id="tmapInfo"></div>`;
   ref.parentNode.insertBefore(d, ref);
   const TM = {which: 'town', W: 1, H: 1, ox: 0, list: [], sel: null};
 
   /* THE 3D WORLD FROM ABOVE: a photo of each place as it is now (mafia2-art/town3d/MAP-PHOTO.md says how it was taken). k = from the 3D world's spots to the photo's; box = where each thing is on the photo */
   const PHOTO = {town: {w: 1000, h: 1180, cut: 0, loc: -1, box: {tavern: [107, 682, 315, 868], casino: [670, 675, 878, 868], wheel: [450, 318, 553, 415], lake: [826, 236, 1000, 480], south: [440, 1092, 560, 1180]}},
+    sea: {w: SEAM.w, h: SEAM.h, sea: 1},
     south: {w: 1000, h: 820, cut: 130, loc: 'south', box: {smithy: [128, 77, 371, 250], mine: [86, 500, 310, 784], market: [335, 291, 650, 538], race: [671, 384, 1000, 498], town: [470, 0, 530, 90]}}};
   window.mapPhoto = k => { if (!window.W3D || W3D.dead || !W3D.places || !PHOTO[k]) return null; const P = PHOTO[k], src = 'assets/ui/map-' + k + '.webp', im = P.im || (P.im = new Image()); if (!im.src) im.src = src + '?v=' + (typeof av === 'function' ? av(src) : BUILD);
     const q = () => W3D.places[P.loc === 'south' ? SOUTH : P.loc]; return {P, im, at: (x, y) => spot(P, x, y), from: (px, py) => q().from((px - 30.618) / 1.17345, (py + P.cut + 37.067) / .95451)}; };   /* (deliver.js) */
-  const photo = () => window.W3D && !W3D.dead && W3D.places ? PHOTO[TM.which] : null, spot = (P, wx, wy) => { const q = W3D.places[P.loc === 'south' ? SOUTH : P.loc]; const [X, Z] = q.to(wx, wy); return [30.618 + X * 1.17345, -37.067 + Z * .95451 - P.cut]; };
+  const photo = () => TM.which === 'sea' ? PHOTO.sea : window.W3D && !W3D.dead && W3D.places ? PHOTO[TM.which] : null, spot = (P, wx, wy) => { if (P.sea) return seaPt(wx, wy, TM.far); const q = W3D.places[P.loc === 'south' ? SOUTH : P.loc]; const [X, Z] = q.to(wx, wy); return [30.618 + X * 1.17345, -37.067 + Z * .95451 - P.cut]; };
   function paint() {
     const cv = $('#tmapCv'), x = cv.getContext('2d'), P = photo(); cv.style.imageRendering = P ? 'auto' : '';
-    if (P) { TM.W = cv.width = P.w; TM.H = cv.height = P.h; TM.ox = 0; x.fillStyle = '#3f8f35'; x.fillRect(0, 0, P.w, P.h); const w = TM.which, src = 'assets/ui/map-' + w + '.webp', im = P.im || (P.im = new Image()); if (!im.src) im.src = src + '?v=' + (typeof av === 'function' ? av(src) : BUILD);
+    if (P) { TM.W = cv.width = P.w; TM.H = cv.height = P.h; TM.ox = 0; x.fillStyle = P.sea ? '#1a4a86' : '#3f8f35'; x.fillRect(0, 0, P.w, P.h); const w = TM.which, src = 'assets/ui/map-' + w + '.webp', im = P.im || (P.im = new Image()); if (!im.src) im.src = src + '?v=' + (typeof av === 'function' ? av(src) : BUILD);
       const put = () => { if (TM.which === w && cv.width === P.w && cv.height === P.h) x.drawImage(im, 0, 0); }; if (im.complete && im.width) put(); else im.onload = put; return; }
     if (TM.which === 'south') { const g = IMG['hall/south']; TM.W = g.width; TM.H = g.height; TM.ox = 0; cv.width = TM.W; cv.height = TM.H; x.drawImage(g, 0, 0);
       southObjs({x: -9999, y: -9999}, 0).sort((a, b) => a.base - b.base).forEach(o => { if (o.img) x.drawImage(o.img, o.x, o.y); }); }
@@ -98,30 +143,31 @@
       try { const w = wheelObj(); if (w && w.img) x.drawImage(w.img, w.x + TM.ox, w.y); } catch (e) {} }
   }
   const pct = (wx, wy) => { const P = photo(); if (P) { const [a, b] = spot(P, wx, wy); return [a / P.w * 100, b / P.h * 100]; } return flat2(wx, wy); }, flat2 = (wx, wy) => [(wx + TM.ox) / TM.W * 100, wy / TM.H * 100];
-  function youAt() { const m = WL.me; if (!m) return null; const here = TM.which === 'south' ? SOUTH : -1; if (m.loc === here) return [m.x, m.y];
+  function youAt() { const m = WL.me; if (!m) return null; if (TM.which === 'sea') { const k = seaOf(m.loc); TM.far = !!k; return k ? SEAM.at[k].W : [m.x, m.y]; } const here = TM.which === 'south' ? SOUTH : -1; if (m.loc === here) return [m.x, m.y];
     const p = TM.list.find(q => q.loc === m.loc && q.you); if (p) return p.you;
     if (TM.which === 'town' && m.loc >= 0 && m.loc < 100 && TOWN.cabins[m.loc]) { const c = TOWN.cabins[m.loc]; return [c.cx, c.top + 40]; }   // inside a cabin
     if (window.PARKBUS && m.loc === PARKBUS.loc && TM.which === 'town') return [368, 1100];   // in Parkville: the stop its bus goes from
     return null; }
   function layout() {
-    const box = $('#tmapIn'); box.querySelectorAll('.tmP,.tmN,#tmapYou').forEach(e => e.remove());
+    const box = $('#tmapIn'); box.querySelectorAll('.tmP,.tmN,.tmQ,#tmapYou').forEach(e => e.remove());
     const P = photo(); for (const p of TM.list) { let [x0, y0] = pct(p.box[0], p.box[1]), [x1, y1] = pct(p.box[2], p.box[3]);
-      if (P) { let b = P.box[p.k]; if (!b) { const [a, c] = spot(P, (p.box[0] + p.box[2]) / 2, p.box[3]); b = [a - 58, c - 140, a + 58, c + 8]; } [x0, y0, x1, y1] = [b[0] / P.w * 100, b[1] / P.h * 100, b[2] / P.w * 100, b[3] / P.h * 100]; }
+      if (P) { let b = P.sea ? p.box : P.box[p.k]; if (!b) { const [a, c] = spot(P, (p.box[0] + p.box[2]) / 2, p.box[3]); b = [a - 58, c - 140, a + 58, c + 8]; } [x0, y0, x1, y1] = [b[0] / P.w * 100, b[1] / P.h * 100, b[2] / P.w * 100, b[3] / P.h * 100]; }
       const b = document.createElement('button'); b.className = 'tmP'; b.dataset.k = p.k; b.style.cssText = `left:${x0}%;top:${y0}%;width:${x1 - x0}%;height:${y1 - y0}%`; b.onclick = () => pick(p.k); box.appendChild(b);
       const n = document.createElement('div'); n.className = 'tmN' + (p.below ? ' below' : ''); n.dataset.k = p.k; n.textContent = p.n; n.style.cssText = `left:${clamp((x0 + x1) / 2, 12, 88)}%;top:${p.below ? y1 : y0}%`; box.appendChild(n); }
+    if (TM.which === 'sea' && window.seaMarkExtra) try { for (const q of seaMarkExtra()) { const [a, b] = pct(q[0], q[1]), im = document.createElement('img'); im.className = 'tmQ'; im.alt = ''; im.src = q[2].toDataURL(); im.style.left = clamp(a, 4, 96) + '%'; im.style.top = clamp(b, 5, 96) + '%'; box.appendChild(im); } } catch (e) {}
     const at = youAt(), src = at && face(looksLike(0));
     if (at && src) { const [ux, uy] = pct(at[0], at[1]), im = document.createElement('img'); im.id = 'tmapYou'; im.src = src; im.alt = ''; im.style.left = clamp(ux, 4, 96) + '%'; im.style.top = clamp(uy, 5, 100) + '%'; box.appendChild(im); }
   }
   function pick(k) { const p = TM.list.find(q => q.k === k), el = $('#tmapInfo'); TM.sel = k; d.classList.add('pk'); sfx('click');
     $('#tmapIn').querySelectorAll('.tmP,.tmN').forEach(e => e.classList.toggle('sel', e.dataset.k === k));
-    el.innerHTML = `<h4>${esc2(p.n)}</h4><p>${esc2(p.d)}</p>` + p.items.filter(i => i).map(([im, t, r]) => `<div class="tmI">${im || ''}<span class="t">${esc2(t)}</span>${r || ''}</div>`).join('');
+    el.innerHTML = `<h4>${esc2(p.n.replace('\n', ' '))}</h4><p>${esc2(p.d)}</p>` + p.items.filter(i => i).map(([im, t, r]) => `<div class="tmI">${im || ''}<span class="t">${esc2(t)}</span>${r || ''}</div>`).join('');
     el.classList.add('on'); el.scrollTop = 0; }
   window.tmapOpen = () => { const m = WL.me; if (!m) return;
-    TM.which = (typeof SOUTH !== 'undefined' && (m.loc === SOUTH || (typeof SMITHY !== 'undefined' && (m.loc === SMITHY || m.loc === MINE)))) && IMG['hall/south'] ? 'south' : 'town';
+    TM.which = typeof OC !== 'undefined' && OC.J && seaOf(m.loc) !== undefined ? 'sea' : (typeof SOUTH !== 'undefined' && (m.loc === SOUTH || (typeof SMITHY !== 'undefined' && (m.loc === SMITHY || m.loc === MINE)))) && IMG['hall/south'] ? 'south' : 'town';
     document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on'));
-    $('#tmapT').textContent = TM.which === 'south' ? 'THE SOUTH' : 'THE TOWN'; TM.sel = null; d.classList.remove('pk'); $('#tmapInfo').classList.remove('on'); $('#tmapInfo').innerHTML = '';
+    $('#tmapT').textContent = TM.which === 'sea' ? 'THE DEEP SEAS' : TM.which === 'south' ? 'THE SOUTH' : 'THE TOWN'; TM.sel = null; d.classList.remove('pk'); $('#tmapInfo').classList.remove('on'); $('#tmapInfo').innerHTML = '';
     try { paint(); TM.list = PLACES[TM.which](); } catch (e) { console.error(e); TM.list = []; }
-    d.classList.add('on'); layout(); sfx('click'); tick(); };
+    d.style.setProperty('--pc', TM.which === 'sea' ? '#2a62a8' : ''); d.classList.add('on'); layout(); fogOn(TM.which === 'sea'); sfx('click'); tick(); };
   /* (9 Dec) THE TIME ON THE MAP (his ask: "allow players to see the time when they open the map"): the game clock, daynight.js */
   function tick() { const el = $('#tmapClock'); if (!el || !window.gameClock) return; const c = gameClock(); el.textContent = c.text; el.classList.toggle('night', c.night); }
   setInterval(() => { if (d.classList.contains('on')) tick(); }, 500);
