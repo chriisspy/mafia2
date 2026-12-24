@@ -185,7 +185,8 @@ function zoomStep(dt){const go_=cam.zt?cam.zt/SC:1;if(cam.zs===1&&go_===1)return
 /* ---------- sound: all made on the spot, no files ----------
    Each stuff has its own knock. Blocks placed quickly one after another climb a little tune and come back down. The sea is always there, quietly. */
 let AC=null,master=null,noiseBuf=null,combo=0,comboT=0;
-function audio(){if(AC){if(AC.state==='suspended')AC.resume();return AC;}try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.55;master.connect(AC.destination);
+/* inside the game (Parkville) the sound goes through the game's own: it is awake already, and the game's sound switch works here too. ACOUT: where everything here ends */
+let ACOUT=null;function audio(){if(AC){if(AC.state==='suspended')AC.resume();return AC;}try{const g=QS.get('ingame')&&parent!==window&&parent.PARKBUS;AC=g&&g.ctx&&g.ctx()||new(window.AudioContext||window.webkitAudioContext)();ACOUT=AC.createGain();ACOUT.connect(AC.destination);master=AC.createGain();master.gain.value=.55;master.connect(ACOUT);
   noiseBuf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
   }catch(e){AC=null;}return AC;}
 function tone(type,f0,f1,dur,vol,delay){const t=AC.currentTime+(delay||0),o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);if(f1!==f0)o.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.02);}

@@ -73,5 +73,5 @@ window.MGEAR = (() => {
   const at = (x, y) => !!MN.camp && MN.camp[0] === x && MN.camp[1] === y, spot = () => [MN.camp[0] * CS + 8, (MN.camp[1] + 1) * CS + 11, 'front'];
   function go() { if (MN.busy || WL.fading || MN.out) return; DIG.on = null; wlDoor(CAMP); }
   function tap(m, x, y) { const D = MN.camp; if (!D || MN.den || typeof CAMP === 'undefined' || Math.abs(x - (D[0] * CS + 8)) > 11 || y < D[1] * CS - 14 || y > (D[1] + 1) * CS + 3) return false; DIG.on = null; wlGo(m, D[0] * CS + 8, (D[1] + 1) * CS + 7, go); return true; }
-  return {ITEMS: IT, have, buy, use, icon, on: f => subs.push(f), took: () => { S.sig = ''; tell(); }, max, door, at, spot, go, tap, S};
+  return {ITEMS: IT, belt: () => carry().length > 0, have, buy, use, icon, on: f => subs.push(f), took: () => { S.sig = ''; tell(); }, max, door, at, spot, go, tap, S};
 })();

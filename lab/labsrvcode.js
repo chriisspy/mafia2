@@ -981,6 +981,7 @@ Object.assign(OPS, KEEP.ops);
 global.M2_EGG = KEEP.eggRoll;   // the mine and the lake roll for a pet egg with it
 // materials for world projects (28 Nov, batch 3): the axe and chopping wood: functions/build.js (stone comes from functions/mine.js mbreak)
 Object.assign(OPS, require('./build.js')({ tx, bad, spend, db }).ops);
+Object.assign(OPS, require('./park.js')({ tx, bad, spend }));   // PARKVILLE (24 Dec 2026): pkLot, pkRoom, land and rooms with real coins (functions/park.js)
 Object.assign(OPS, INV.ops({ tx, bad, spend }));   // THE BACKPACK (4 Dec 2026): invUp, more slots (functions/inv.js)
 
 exports.act = onCall({ region: 'asia-southeast1', maxInstances: 10 }, async req => {
@@ -2132,6 +2133,28 @@ module.exports.NAV = NAV; module.exports.FIX = FIX; module.exports.LOOT = LOOT;
   }
   return { STALLS, stock };
 });
+
+},
+'./park.js': function (module, exports, require, global, Buffer, self) {
+// PARKVILLE (24 Dec 2026): a block of land and the rooms of the house on it, paid for with the player's real coins.
+// (Until now Parkville had a pretend purse of its own on the phone: his ask, "make sure before launching the game that everything is synced perfectly".)
+//   w.pk = { l: which block (LOTS in island/park.js), t: when, r: { '<floor>_<side>': 1 } the rooms that were bought }
+//   pkLot  {i}     the block, once ever
+//   pkRoom {k, f}  one more room: k = the side, 0 to 8, f = the floor, 0 or 1. One that is already paid for costs nothing (the house was made again on another phone)
+// What the house looks like (every wall and chair) is kept on the phone, not here.
+const PR = { lot: 20000, room: 7500, lots: [1, 5] };
+module.exports = ({ tx, bad, spend }) => ({
+  pkLot: (uid, d) => tx(uid, w => {
+    const i = d.i; if (!PR.lots.includes(i)) bad('That one is not for sale.'); if (w.pk) bad('You already live here.');
+    spend(w, PR.lot); w.pk = { l: i, t: Date.now() }; return { l: i };
+  }),
+  pkRoom: (uid, d) => tx(uid, w => {
+    const k = d.k, f = d.f; if (!w.pk) bad('You need a house first.'); if (!Number.isInteger(k) || k < 0 || k > 8 || (f !== 0 && f !== 1)) bad('No room there.');
+    const r = w.pk.r = w.pk.r || {}, id = f + '_' + k; if (r[id]) return { again: 1 };
+    spend(w, PR.room); r[id] = 1; return { k, f };
+  }),
+});
+module.exports.PR = PR;
 
 },
 './pirate.js': function (module, exports, require, global, Buffer, self) {

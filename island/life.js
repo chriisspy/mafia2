@@ -24,7 +24,7 @@ ACT_ICO.sit=['..KK......','.KOOK.....','.KOOK.....','.KOOK.....','.KOOKKKKK.','.
    At night you wake up in the morning; by day it is a nap until the evening */
 let NAP=0;const napEl=document.createElement('div');napEl.style.cssText='position:fixed;inset:0;background:#0b0918;opacity:0;pointer-events:none;z-index:40;transition:opacity .7s';document.body.append(napEl);
 function bedNear(){const X=me.x>>4,Z=me.z>>4,Y=Math.round(me.y/16);for(let a=-1;a<2;a++)for(let c=-1;c<2;c++)for(const y of[Y,Y-1])if(inG(X+a,y,Z+c)&&/ bed$/i.test(nameIn(ci(X+a,y,Z+c)))&&Math.abs((X+a)*16+8-me.x)+Math.abs((Z+c)*16+8-me.z)<30)return true;return false;}
-function goSleep(){if(NAP)return;NAP=1;me.walk=false;napEl.style.pointerEvents='auto';napEl.style.opacity=1;setTimeout(()=>{T=T>.72||T<.25?.3:.84;timeEl.value=Math.round(T*1000);clock();relight();},900);setTimeout(()=>{napEl.style.opacity=0;napEl.style.pointerEvents='none';NAP=0;},1700);}
+function goSleep(){if(NAP)return;NAP=1;me.walk=false;if(INGAME){INGAME.sleep(true);return;}/* the town's own night: sleepskip.js shows the moon go down */napEl.style.pointerEvents='auto';napEl.style.opacity=1;setTimeout(()=>{T=T>.72||T<.25?.3:.84;timeEl.value=Math.round(T*1000);clock();relight();},900);setTimeout(()=>{napEl.style.opacity=0;napEl.style.pointerEvents='none';NAP=0;},1700);}
 ACT_ICO.bed=['..........','.....KKKK.','.....KBBK.','......KBK.','KK...KBKK.','KOK..KBBK.','KOKKKKKKK.','KOWWBBBBBK','KOOOOOOOOK','KKK....KKK'];
 
 /* fishing is fish.js: the real game, on the bigger water only */

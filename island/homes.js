@@ -8,7 +8,7 @@
 /* THE ISLAND HUT (hut.js, 24 Dec 2026) has a shape of its own, the square of the hut outside. HMOLD: the shape the home on the island had before that, and Parkville's still has */
 const HUT_=typeof HUTL!=='undefined'?HUTL:null,HMOLD=[[0,7,20,27],[0,7,18,25],8,8,12,10,7],HMH=9,HMPRICE=7500,HMMID=4;
 let[HMX,HMZ,HMX0,HMZ0,HMW,HMD,HMDOOR]=HUT_?[HUT_.HMX,HUT_.HMZ,HUT_.HMX[1]+1,HUT_.HMZ[1]+1,HUT_.W,HUT_.D,HUT_.door]:HMOLD;
-const HMKEY0='m2_home_island_v1',HMKEY=PARK?'m2_home_park_v1':LAND?'':HUT_?'m2_home_island_v2':HMKEY0,HMV=HUT_?2:1;
+const HMKEY0='m2_home_island_v1',HMKEY=PARK?(QS.get('live')?'m2_home_park_g1':'m2_home_park_v1'):LAND?'':HUT_?'m2_home_island_v2':HMKEY0,HMV=HUT_?2:1;
 /* what the first rooms look like */
 const HMLOOK={
   sub:{base:'White boards',win:'Window',wall:'Green panelling',floor:'Parquet',kwall:'Subway tiles',kfloor:'Terracotta tiles',rug:'Red rug',rug2:'Cream rug',sofa:'Red sofa',seat:'Classic armchair',pic:'Sunset picture',
@@ -146,8 +146,11 @@ function hmWalk(fl){const f=fl*4,D=new Map(),s=fl?cc(HMX0+2,HMZ0):cc(HMX0+HMDOOR
 function hmGap(s){const D=hmWalk(s.fl),far=a=>{const d=D.get(cc(...c(a,-1)));return d===undefined?60:d>=1000?25:0;};const q=hmRect(s.k),Y=s.fl*4,L=[],wx=s.dx>0?q[0]:q[1],wz=s.dz>0?q[2]:q[3],a0=(s.dx?q[2]:q[0])+1,a1=(s.dx?q[3]:q[1])-1,m=(a0+a1-1)/2,c=(a,o)=>s.dx?[wx+s.dx*o,wz*0+a]:[a,wz+s.dz*o];
   const clear=a=>{let n=0;for(const o of[-1,1]){const[x,z]=c(a,o);if(HUT_&&hmStair(x,Y+1,z))n+=50;if(!s.fl||!hmHole(cc(x,z)))for(let y=1;y<4;y++){const id=W[ci(x,Y+y,z)];if(id)n++;}else n+=50;}return n;};
   for(let a=a0;a<a1;a++)L.push([(clear(a)+clear(a+1))*200+far(a)+far(a+1)+Math.abs(a-m),a]);L.sort((a,b)=>a[0]-b[0]);const a=L[0][1];return{cells:[a,a+1].map(v=>c(v,0)),front:[a,a+1].flatMap(v=>[c(v,-1),c(v,1)]),ok:L[0][0]<200};}
-/* THE ONE PLACE COINS ARE SPENT ON A HOME. side: one of hmSpots (or its number, 0 to 8). floor: 0 or 1. The real server will answer this one day; everything it needs is these two numbers */
-function houseBuyRoom(side,floor){const k=typeof side==='number'?side:side.k,s=HIN&&HIN.own&&!HMRISE&&hmSpots(floor).find(q=>q.k===k);if(!s||COINS<HMPRICE)return false;COINS-=HMPRICE;snd('coins');buzz(20);hmAdd(s);return true;}
+/* THE ONE PLACE COINS ARE SPENT ON A HOME. side: one of hmSpots (or its number, 0 to 8). floor: 0 or 1. In the game the server takes the coins (functions/park.js pkRoom) and the room goes up when it says yes */
+const hmCost=(k,floor)=>{const o=INGAME&&INGAME.own();return o&&o.r&&o.r[(floor?1:0)+'_'+k]?0:HMPRICE;};
+function houseBuyRoom(side,floor){const k=typeof side==='number'?side:side.k,s=HIN&&HIN.own&&!HMRISE&&hmSpots(floor).find(q=>q.k===k);if(!s||COINS<hmCost(k,floor))return false;
+  if(INGAME){if(PK.pay)return true;PK.pay=1;INGAME.buy('pkRoom',{k,f:floor?1:0}).then(()=>{PK.pay=0;const q=HIN&&HIN.own&&ROOM&&!HMRISE&&hmSpots(floor).find(q=>q.k===k);if(!q)return;snd('coins');buzz(20);hmAdd(q);},e=>{PK.pay=0;sfx('bad');INGAME.say(e.message);});return true;}
+  COINS-=HMPRICE;snd('coins');buzz(20);hmAdd(s);return true;}
 /* the room itself: plain walls, plain boards, a window or two and an open doorway. It is kept at once; what you see is it going up */
 function hmMake(s){const L=HIN.look,[x0,x1,z0,z1]=hmRect(s.k),Y=s.fl*4;HIN.R[s.fl].add(s.k);
   /* a window that looked out on the garden is a wall now */
@@ -190,8 +193,8 @@ function hmPlus(){const L=HIN&&HIN.own&&ROOM&&mode==='build'&&!HMRISE&&!HMASK&&!
 function hmMap(s){const c=document.createElement('canvas');c.width=28;c.height=26;const x=c.getContext('2d'),R=HIN.R[s.fl],box=(k,a,b)=>{const q=hmRect(k);x.fillStyle=UP_.K;x.fillRect(q[0],q[2],q[1]-q[0]+1,q[3]-q[2]+1);x.fillStyle=a;x.fillRect(q[0]+1,q[2]+1,q[1]-q[0]-1,q[3]-q[2]-1);x.fillStyle=b;x.fillRect(q[0]+1,q[3]-1,q[1]-q[0]-1,1);};
   for(const k of R)box(k,UP_.S,UP_.s);box(s.k,UP_.G,UP_.g);const q=hmRect(s.k);x.fillStyle=UP_.K;const X=(q[0]+q[1])>>1,Z=(q[2]+q[3])>>1;x.fillRect(X-1,Z,4,2);x.fillRect(X,Z-1,2,4);if(R.has(HMMID)){x.fillStyle=UP_.O;for(let b=0;b<4;b++)x.fillRect(HMX0,HMZ0+(s.fl?0:1)+b,2,1);x.fillStyle=UP_.o;x.fillRect(HMX0,HMZ0+2,2,1);x.fillRect(HMX0,HMZ0+4,2,1);}let a=28,b=0,d=26,e=0;for(const k of[...R,s.k]){const v=hmRect(k);a=Math.min(a,v[0]);b=Math.max(b,v[1]);d=Math.min(d,v[2]);e=Math.max(e,v[3]);}const o=document.createElement('canvas');o.width=b-a+1;o.height=e-d+1;o.getContext('2d').drawImage(c,-a,-d);return o;}
 function hmAsk(s){if(HMASK||HMRISE)return;endStroke(false);HMASK=s;deal.innerHTML='<div class="pic"></div><b>NEW ROOM</b><div class="pr"></div><div class="bt"><button id="dNo" title="No thanks"></button><button id="dYes" title="Yes"></button></div><div class="pu"></div>';const c=hmMap(s),n=v=>v.toLocaleString('en-AU');c.style.width=c.width*4+'px';c.style.height=c.height*4+'px';deal.querySelector('.pic').append(c);if(HUT_){const p=deal.querySelector('.pic');p.style.background=HUT_.card()+' 50% 0/312px 210px';c.style.cssText+=';position:absolute;left:50%;top:56%;transform:translate(-50%,-50%);filter:drop-shadow(0 4px 0 #0007)';}
-  deal.querySelector('.pr').append(coinCv(),n(HMPRICE));deal.querySelector('.pu').append('You have ',coinCv(),n(COINS));artBtn(deal.querySelector('#dNo'),'cross');const y=deal.querySelector('#dYes'),t=document.createElement('canvas');t.width=t.height=10;rows(t.getContext('2d'),ICO.tick,UP_,0,0);y.append(t);y.disabled=COINS<HMPRICE;deal.classList.add('on');cover.classList.add('on','dim');sfx('tab');
-  const no=()=>{audio();sfx('undo');hmShut();};deal.querySelector('#dNo').onclick=no;cover.onclick=()=>{if(HMASK)no();};y.onclick=()=>{audio();if(COINS<HMPRICE)return sfx('bad');hmShut();houseBuyRoom(s,s.fl);};}
+  deal.querySelector('.pr').append(coinCv(),n(hmCost(s.k,s.fl)));deal.querySelector('.pu').append('You have ',coinCv(),n(COINS));artBtn(deal.querySelector('#dNo'),'cross');const y=deal.querySelector('#dYes'),t=document.createElement('canvas');t.width=t.height=10;rows(t.getContext('2d'),ICO.tick,UP_,0,0);y.append(t);y.disabled=COINS<hmCost(s.k,s.fl);deal.classList.add('on');cover.classList.add('on','dim');sfx('tab');
+  const no=()=>{audio();sfx('undo');hmShut();};deal.querySelector('#dNo').onclick=no;cover.onclick=()=>{if(HMASK)no();};y.onclick=()=>{audio();if(COINS<hmCost(s.k,s.fl))return sfx('bad');hmShut();houseBuyRoom(s,s.fl);};}
 function hmShut(){if(!HMASK)return;HMASK=null;deal.classList.remove('on');cover.classList.remove('on','dim');}
 if(!TOWN){const x0=exitBuild;exitBuild=()=>{hmShut();if(HMRISE)hmRiseEnd();x0();};const e0=enterBuild;enterBuild=()=>{if(HIN&&(!HIN.own||HMRISE))return;e0();};}
 /* ---------- a place from before there were homes ----------

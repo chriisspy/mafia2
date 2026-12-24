@@ -101,6 +101,7 @@
   function youAt() { const m = WL.me; if (!m) return null; const here = TM.which === 'south' ? SOUTH : -1; if (m.loc === here) return [m.x, m.y];
     const p = TM.list.find(q => q.loc === m.loc && q.you); if (p) return p.you;
     if (TM.which === 'town' && m.loc >= 0 && m.loc < 100 && TOWN.cabins[m.loc]) { const c = TOWN.cabins[m.loc]; return [c.cx, c.top + 40]; }   // inside a cabin
+    if (window.PARKBUS && m.loc === PARKBUS.loc && TM.which === 'town') return [368, 1100];   // in Parkville: the stop its bus goes from
     return null; }
   function layout() {
     const box = $('#tmapIn'); box.querySelectorAll('.tmP,.tmN,#tmapYou').forEach(e => e.remove());

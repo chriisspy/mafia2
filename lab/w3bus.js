@@ -1,12 +1,14 @@
 /* ================= THE BUS TO PARKVILLE (23 Dec 2026) =================
    Chris: "i cant get on the bus. it just makes me walk on top of it".
    The yellow bus comes to the stop by the town's crossing on the hour (island/actors.js drives it, by the game's clock). Its door open: walk in, tap the bus, or press the round button.
-   It takes you off the screen, and you ride into Parkville: the whole suburb (island/park.js) in a frame of its own over the game, with you in your own outfit. Its bus brings you back to this stop. */
+   It takes you off the screen, and you ride into Parkville: the whole suburb (island/park.js) in a frame of its own, with you in your own outfit. Its bus brings you back to this stop.
+   24 Dec 2026, his ask ("when I'm going to Parkville the UI is not there ... so the whole game just feels fluid and consistent in all areas"): the frame used to lie on top of everything, so it hid the game's buttons.
+   Now it lies under them, like any other place, and the game's own stick, menu, chat, quests, clock, coins, map, shop and daily work there. drive() below is how the two talk. */
 if (window.W3D) (() => {
   const W3 = W3D, P = W3.places, PKV = 100 + HALLS.length;
   HALLS.push({k: 'parkville', name: 'Parkville', step: 'stone', door: [-999, -999], spawn: [2, 2, 'front'], out: true, spots: [], hint: ' ', back: [368, 1108]});
   const HP = HALLS[PKV - 100]; Object.assign(HP, {g: new Uint8Array(1), m: new Uint8Array(1), w: 1, h: 1, gs: 4, gw: 1, gh: 1});
-  HP.frame = () => { lx.fillStyle = '#04040e'; lx.fillRect(0, 0, cam.lw + 2, cam.lh + 2); return new Map(); }; HP.joy = () => true; HP.tap = () => true;
+  HP.frame = () => { drive(); lx.fillStyle = '#04040e'; lx.fillRect(0, 0, cam.lw + 2, cam.lh + 2); return new Map(); }; HP.joy = () => true; HP.tap = () => true;
 
   let R = null, el = null;   // R: getting on ('on') or off ('off') the bus right now
   const live = () => { const m = WL.me, f = W3.F[P[-1].t]; return m && !W3.dead && scene === scenes.town && m.loc === -1 && f && f.ok && f.H ? f.H : null; };
@@ -18,11 +20,36 @@ if (window.W3D) (() => {
   function board() { const m = WL.me, H = live(), D = H && door(H); if (!D || !D.b.on || !free(m)) return false;
     m.path = []; m.todo = null; m.act = null; WL.sel = null; try { wlMenu(); } catch (e) {} WL.fading = true; R = {k: 'on', t: 0, D, a: [m.x, m.y]}; return true; }
   /* ---------- there ---------- */
-  HP.enter = () => { R = null; W3.aboard = false; close(); el = document.createElement('iframe'); el.id = 'parkFrame'; el.title = 'Parkville'; el.allow = 'autoplay'; el.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;z-index:58;background:#04040e';
-    el.src = `island-test.html?parkville=1&ingame=1&by=bus&at=${((gameClock().f + .0005) % 1).toFixed(4)}&v=${JSV}`; el.onload = () => { try { el.contentWindow.focus(); } catch (e) {} }; $('#phone').append(el); };
-  const close = () => { if (el) { el.remove(); el = null; try { window.focus(); } catch (e) {} } };
+  HP.enter = () => { R = null; W3.aboard = false; close(); el = document.createElement('iframe'); el.id = 'parkFrame'; el.title = 'Parkville'; el.allow = 'autoplay'; el.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;z-index:0;background:#04040e'; D0.st = ''; $('#phone').classList.add('parkAway');
+    el.src = `island-test.html?parkville=1&ingame=1&by=bus${LABLOCAL ? '' : '&live=1'}&at=${((gameClock().f + .0005) % 1).toFixed(4)}&v=${JSV}`; el.onload = () => { try { el.contentWindow.focus(); } catch (e) {} }; $('#c').after(el); };
+  const close = () => { if (el) { try { const I = el.contentWindow.PARKIN; if (I) I.bye(); } catch (e) {} el.remove(); el = null; if (window.sleepPark) sleepPark(false); $('#phone').classList.remove('parkAway', 'parkBusy', 'parkCap'); try { window.focus(); } catch (e) {} } };
   /* ---------- and back ---------- */
-  window.PARKBUS = {loc: PKV, board, get state() { return R && R.k; }, home() { const m = WL.me; if (!m || m.loc !== PKV) { close(); return; } WL.fading = false; wlDoor(-1); }, look};
+  window.PARKBUS = {loc: PKV, board, get state() { return R && R.k; }, home() { const m = WL.me; if (!m || m.loc !== PKV) { close(); return; } WL.fading = false; wlDoor(-1); }, look,
+    /* what Parkville asks the game (island/park.js, INGAME) */
+    /* fishing there is the lake's: your rod, your bait, your bag, your book */
+    fish: (op, d) => fop(op, d), fishLog: i => { const L = FISH.log[FISHES[i].id]; return L ? {n: L.n, best: L.best} : {n: 0, best: 0}; },
+    fishGot: r => { const K = FISHES[r.k], L = FISH.log[K.id] || (FISH.log[K.id] = {n: 0, best: 0}); L.n++; L.best = Math.max(L.best, r.cm); fishSaveLog(); if (r.plaque) { FISH.plaque = 1; setTimeout(fishPlaque, 2600); } try { brag('fish', {fk: r.k, cm: r.cm}); netMove(); } catch (e) {} return fishPay(r.g); },
+    rods: then => { const n = fishLook(), id = KIT.rod, {ten, reel, win, luck, range} = fishRod(), rod = {id, ten, reel, win, luck, range}, T = FISH.rods && FISH.rods[n], V = ['', '-side']; if (!T || !V.every(v => T[id + v])) return then({rod});
+      Promise.all(V.map(v => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = `assets/fishing/rods/${n}-${id}${v}.png`; }))).then(I => { const S = {}, cut = (im, k, flip) => { const c = mk(64, im.height), x = c.getContext('2d', {willReadFrequently: true}); if (flip) { x.translate(64, 0); x.scale(-1, 1); } x.drawImage(im, -k * 64, 0); return x.getImageData(0, 0, 64, im.height).data; };
+        I.forEach((im, v) => { const a = cut(im, 0); let foot = im.height; while (foot > 1 && !a.subarray((foot - 1) * 256, foot * 256).some((q, i) => i % 4 === 3 && q > 40)) foot--; for (let k = 0; k < 9; k++) for (const f of v ? [0, 1] : [0]) S['rod_' + (v ? f ? 'left' : 'right' : 'back') + '_' + k] = {w: 64, h: foot, d: cut(im, k, f)}; });
+        then({rod, S, tip: {back: T[id], side: T[id + '-side']}}); }, () => then({rod})); },
+    lab: LABLOCAL, icon: (k, s) => ic(k, s, 'solo'), ctx: () => { try { return sndCtx() ? SND.ctx : null; } catch (e) { return null; } }, name: () => wlName(WL.me), coins: () => coins | 0, own: () => WALLET.ok ? WALLET.pk || null : undefined, buy: (op, d) => srv(op, d), say: s => wlSay(s, 'bad'),
+    keep: l => { if (window.LABBANK) LABBANK.edit(w => { w.pk = {l, t: Date.now(), r: {}}; }); }, sleep: on => { if (window.sleepPark) sleepPark(on); }, asleep: () => !!(window.sleepPark && sleepPark())};
+  { const wa = walletApply; walletApply = function (w) { WALLET.pk = (w && w.pk) || null; return wa.apply(this, arguments); }; }
+  /* ---------- the game and Parkville, every picture ---------- */
+  const D0 = {st: '', t: 0, sk: '', cam: ''}, css = document.createElement('style'); css.textContent = `#phone#phone#phone.parkAway :is(#townHud,#townHud *,#menuBtn,#chatBtn,#pqBtn,#mapBtn,#joy,#chatPop,.rndBtn){visibility:hidden!important;pointer-events:none!important}#phone#phone#phone.parkBusy #joy{visibility:hidden}#phone#phone.land.parkCap #townHud#townHud .tpanel{visibility:hidden}`; document.head.append(css);
+  { const hb = window.hudBusy; window.hudBusy = m => (el && D0.st === 'busy') || (hb ? hb(m) : false); }   // fishing: the row of buttons gets out of the way, as at the lake
+  function drive() { let I = null; try { I = el && el.contentWindow.PARKIN; } catch (e) {} const st = I ? I.state : 'load', ph = $('#phone'), n = performance.now();
+    if (st !== D0.st) { const was = D0.st; D0.st = st; ph.classList.toggle('parkAway', st === 'load' || st === 'away'); ph.classList.toggle('parkBusy', st === 'busy'); ph.classList.toggle('parkCap', st === 'talk'); if (was === 'load' || was === '') { if (st !== 'load') placeShow(PKV); } D0.t = 0; }
+    if (!I) return; const win = document.querySelector('.modal.on,#camCard.on,#chatBox.on'), pe = win ? 'none' : ''; if (el.style.pointerEvents !== pe) el.style.pointerEvents = pe;   // an open window: a tap beside it is the game's
+    const J = JOY.on && JOY.m > .18 && (!win || win.id === 'chatBox') && st !== 'load' && st !== 'away' ? JOY : null; I.stick(J ? J.x * J.m : 0, J ? J.y * J.m : 0);
+    if (st === 'load' || n - D0.t < 400) return; D0.t = n; if (!WL.me) return; I.time(gameClock().f); I.sound(SND.on);
+    const m = WL.me, sk = (m.skin || '') + '|' + (m.i != null && PEOPLE[m.i] ? PEOPLE[m.i].skin : '') + '|' + PEOPLE[0].skin + '|' + KIT.rod + (FISH.rods ? 1 : 0); if (sk !== D0.sk || D0.el !== el) { if (I.look()) { D0.sk = sk; D0.el = el; } }
+    const cap = $('#talkCap') || (typeof sayEl === 'function' && sayEl()), pb = probe(), r = ph.getBoundingClientRect(), q = pb.getBoundingClientRect(); I.place(Math.round(r.bottom - q.bottom), Math.round(r.right - q.right), cap ? parseFloat(getComputedStyle(cap).bottom) || 278 : 278, LAND ? 19 : 23);
+    if (!win && !typing() && document.activeElement !== el) { try { el.contentWindow.focus(); } catch (e) {} } }   // the keys of a computer go on working after a button
+  const typing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
+  let pbE = null; const probe = () => { if (!pbE) { pbE = document.createElement('div'); pbE.style.cssText = 'position:absolute;width:0;height:0;right:calc(22px + var(--sr,0px));bottom:var(--sA);pointer-events:none'; $('#phone').append(pbE); } return pbE; };
+  W3.alt = () => { if (!el || !WL.me || WL.me.loc !== PKV) return null; try { return el.contentWindow.PARKIN || null; } catch (e) { return null; } };   // the menu's Camera (w3d.js)
   { const wi = wlDoorIn; wlDoorIn = function (ci) { const was = WL.me && WL.me.loc, r = wi.apply(this, arguments); if (was === PKV && ci !== PKV) { close(); const H = ci === -1 && live(); if (H) { H.busCome(); W3.aboard = true; R = {k: 'off', t: 0}; } } return r; }; }
   setInterval(() => { if (el && (scene !== scenes.town || !WL.me || WL.me.loc !== PKV)) { close(); } if (R && !live()) { R = null; W3.aboard = false; } }, 400);
 
@@ -53,7 +80,7 @@ if (window.W3D) (() => {
       if (on) { const pb = $('#punchBtn'); if (!btn.style.getPropertyValue('--pb')) { const v = pb.style.getPropertyValue('--pb'); if (v) btn.style.setProperty('--pb', v); } if (getComputedStyle(pb).display !== 'none') { const b = parseFloat(getComputedStyle(pb).bottom); if (b === b) btn.style.bottom = (b + 94) + 'px'; } } } catch (e) {} return r; }; }
 
   /* ---------- you, as you look here: four ways round and eight steps of each, for Parkville ---------- */
-  function look() { const m = WL.me, name = m && (m.skin || (m.i != null && PEOPLE[m.i] && PEOPLE[m.i].skin)) || PEOPLE[0].skin, w = 56, h = 60; if (!name || !SP[name] || STACK[name] || FLY[name]) return null;
-    const c = mk(w, h), g = c.getContext('2d', {willReadFrequently: true}), was = lx, s0 = [cam.x, cam.y, cam.hi], S = {}, one = (dir, t, walk) => { g.clearRect(0, 0, w, h); drawChar({name, dir, x: w / 2, y: h - 1, t, walk, phase: 0, noShadow: true}); return {w, h, d: g.getImageData(0, 0, w, h).data}; };
-    lx = g; cam.x = cam.y = 0; cam.hi = false; try { for (const d of ['front', 'back', 'left', 'right']) { S[d] = one(d, 200, false); for (let i = 0; i < 8; i++) S['walk_' + d + '_' + i] = one(d, i * 95 + 10, true); } } finally { lx = was; [cam.x, cam.y, cam.hi] = s0; } return S; }
+  function look() { const m = WL.me, name = m && (m.skin || (m.i != null && PEOPLE[m.i] && PEOPLE[m.i].skin)) || PEOPLE[0].skin, big = !!(STACK[name] || FLY[name]), w = big ? 88 : 56, h = big ? 84 : 60, up = STACK[name] ? 8 : 1; if (!name || !SP[name]) return null;   // the ones built in 3D reach a little below their own feet
+    const c = mk(w, h), g = c.getContext('2d', {willReadFrequently: true}), was = lx, s0 = [cam.x, cam.y, cam.hi], S = {}, one = (dir, t, walk, pose) => { g.clearRect(0, 0, w, h); drawChar({name, dir, x: w / 2, y: h - up, t, walk, phase: 0, noShadow: true, ...(pose ? {pose} : null)}); return {w, h, d: g.getImageData(0, 0, w, h).data}; };
+    lx = g; cam.x = cam.y = 0; cam.hi = false; try { for (const d of ['front', 'back', 'left', 'right']) { S[d] = one(d, 200, false); for (let i = 0; i < 8; i++) S['walk_' + d + '_' + i] = one(d, i * 95 + 10, true); S['sit_' + d] = one(d, 200, false, 'sit'); } } finally { lx = was; [cam.x, cam.y, cam.hi] = s0; } return S; }
 })();

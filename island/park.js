@@ -1,12 +1,13 @@
 /* MAFIA 2 island builder test: Parkville (22 Dec 2026). Chris: "now build parkville with the estate agent and hourly bus".
    island-test.html?parkville=1 is the suburb. The tavern page (?town=1) is where the agent finds you and the bus picks you up.
-   Coins here are pretend: in the game the server holds them. Your block of land is kept on this phone, ?fresh=1 forgets it. */
+   Inside the game (INGAME, w3bus.js) the coins and who owns the land are the server's (functions/park.js); on the test page alone they are pretend.
+   What your block looks like is kept on this phone, ?fresh=1 forgets it. */
 
 /* ---------- the map: a ring of road, two rows of three blocks of land ---------- */
 const PRICE=20000,PURSE=150000,LOTS=[{ox:8,oz:4},{ox:31,oz:4,sale:1},{ox:54,oz:4},{ox:8,oz:31},{ox:31,oz:31,show:1},{ox:54,oz:31,sale:1}];
 const inLot=(l,x,z,m=0)=>x>=l.ox+3-m&&x<=l.ox+24+m&&z>=l.oz+1-m&&z<=l.oz+17+m;
 let LOT=null,COINS=PURSE,DISP=[];
-const PKEY='m2_parkville_v1';
+const PKEY=QS.get('live')?'m2_parkville_g1':'m2_parkville_v1';
 const roadCell=(x,z)=>(z>=51&&z<=55)||(x>=3&&x<=86&&z>=24&&z<=55&&(z<=28||x<=7||x>=82));
 function buildPark(){const K=kit(0,0),{S,put,V}=K,nb=(x,z,f)=>{for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++)if(f(x+a,z+b))return true;return false;},kerb=(x,z)=>!roadCell(x,z)&&nb(x,z,roadCell);
   for(let z=0;z<GZ;z++)for(let x=0;x<GX;x++){if(roadCell(x,z)){const mid=(z===53&&x!==51&&x!==52)||(z===26&&x>=5&&x<=84)||((x===5||x===84)&&z>=26&&z<=48);V((x===51||x===52)&&z>50?'Crossing':mid?'Road line':'Road',x,0,z);}
@@ -34,14 +35,17 @@ function buildPark(){const K=kit(0,0),{S,put,V}=K,nb=(x,z,f)=>{for(let b=-1;b<=1
   /* round the edges */
   for(let x=1;x<GX;x+=4)put(['Pine','Tree','Pine','Autumn tree','Blossom tree','Tree'][hs(x,1,96)*6|0],x+(hs(x,2,96)*2|0),1,1+(hs(x,3,96)*2|0));for(let z=26;z<48;z+=6)put(hs(z,1,97)>.5?'Tree':'Pine',89,1,z);
   for(let x=1;x<GX;x++)for(let z=59;z<GZ;z++){const h=hs(x,z,98);if(h>.95)put('Bush',x,1,z);else if(h<.07)put('Flowers',x,1,z);}
-  reshapeAll();loadPark();const moved=wakeCars();const car=(l,p)=>{for(const v of VEH)if(v.car&&inLot(l,v.x>>4,v.z>>4))v.pal=p;};car(LOTS[0],1);car(LOTS[2],2);car(LOTS[4],3);if(LOT)car(LOT,0);if(moved.length)reshapeAll();
+  reshapeAll();loadPark();const moved=wakeCars();const car=(l,p)=>{for(const v of VEH)if(v.car&&inLot(l,v.x>>4,v.z>>4))v.pal=p;};car(LOTS[0],1);car(LOTS[2],2);car(LOTS[4],3);if(LOT){car(LOT,0);for(const v of VEH)if(v.car&&inLot(LOT,v.x>>4,v.z>>4))v.mine=1;}if(moved.length)reshapeAll();
   me.x=48*16+8;me.z=57*16+6;me.y=16;busInit(44*16+8+38,880);}
 
 /* ---------- your land ---------- */
 function savePark(){if(!LOT||HIN||QS.get('test'))return;mend(0,1);const l=LOT,cells=[],cov=[];for(let y=0;y<GY;y++)for(let z=0;z<=17;z++)for(let x=2;x<=25;x++){const i=ci(l.ox+x,y,l.oz+z);if(W[i])cells.push([x,y,z,KEY[W[i]],OBJ[i]]);const c=COV.get(i);if(c)cov.push([x,y,z,...c.map(s=>s?SK[s].n:0)]);}
   /* the car in the drive is part of the place */
   const cars=VEH.filter(v=>v.mine&&v.home).map(v=>[v.home[0]-l.ox*16,v.home[1]-l.oz*16,v.pal]);try{localStorage.setItem(PKEY,JSON.stringify({v:1,lot:LOTS.indexOf(l),coins:COINS,purse:PURSE,objN,car:cars.length?1:0,cars,cells,cov}));}catch(e){unsaved();}}
-function loadPark(){if(QS.get('test'))return;try{if(QS.get('fresh')){localStorage.removeItem(PKEY);history.replaceState(null,'','island-test.html?parkville=1');return;}const s=JSON.parse(localStorage.getItem(PKEY)||'null');if(!s||!LOTS[s.lot])return;LOT=LOTS[s.lot];COINS=s.coins+(s.purse?0:PURSE-25000);wipeLot(LOT);const l=LOT,up=objN;let hi=0;
+function loadPark(){if(QS.get('test'))return;try{if(QS.get('fresh')){localStorage.removeItem(PKEY);history.replaceState(null,'','island-test.html?parkville=1');return;}const s=JSON.parse(localStorage.getItem(PKEY)||'null'),own=INGAME?INGAME.own():undefined;
+    /* in the game: yours is what the server says. The lab lets you keep the one you had there; a phone that never saw your house starts it again as it was sold */
+    if(own===null){if(!INGAME.lab||!s||!LOTS[s.lot])return;INGAME.keep(s.lot);}else if(own&&LOTS[own.l]&&(!s||s.lot!==own.l)){LOT=LOTS[own.l];wipeLot(LOT);houseOn(LOT.ox,LOT.oz,{wall:'White boards',base:'Red brick'});reshapeAll();return;}
+    if(!s||!LOTS[s.lot])return;LOT=LOTS[s.lot];COINS=s.coins+(s.purse?0:PURSE-25000);wipeLot(LOT);const l=LOT,up=objN;let hi=0;
     for(const[x,y,z,k,o]of s.cells){const id=BYKEY.get(k);if(!id)continue;const i=ci(l.ox+x,y,l.oz+z);W[i]=need(id);OBJ[i]=o?o+up:0;hi=Math.max(hi,o|0);}objN=up+hi+1;for(const[x,y,z,...c]of s.cov||[]){const v=c.map(n=>n?SKN.get(n)|0:0);if(v.some(Boolean))COV.set(ci(l.ox+x,y,l.oz+z),v);}
     reshapeAll();for(const[x,z,p]of s.cars||(s.car?[[19*16+8,14*16+8,0]]:[])){const v=newCar(l.ox*16+x,l.oz*16+z,0,p);v.mine=1;v.home=[v.x,v.z,0];}}catch(e){console.warn('parkville save',e);}}
 /* everything on a block goes, down to the ground. Anything that starts there but hangs over goes too */
@@ -73,12 +77,13 @@ function riseStep(dt){const R=RISE;if(!R)return;R.t+=dt;const want=Math.min(R.D.
 
 /* ---------- the card with the price ---------- */
 const deal=document.createElement('div');deal.id='deal';deal.className='panel';
-const coinCv=()=>{const c=document.createElement('canvas');c.width=c.height=10;rows(c.getContext('2d'),['..KKKKKK..','.KYYYGGGK.','KYYGGGGGgK','KYGGKKGGgK','KYGGKGGGgK','KGGGKGGGgK','KGGGKKGGgK','KGGGGGGggK','.KGgggggK.','..KKKKKK..'],UP_,0,0);return c;};
+const coinCv=()=>{const c=document.createElement('canvas');c.width=c.height=10;rows(c.getContext('2d'),['..KKKKKK..','.KYYYGGGK.','KYYGGGGGgK','KYGGKKGGgK','KYGGKGGGgK','KGGGKGGGgK','KGGGKKGGgK','KGGGGGGggK','.KGgggggK.','..KKKKKK..'],UP_,0,0);if(INGAME){const s=document.createElement('span');s.className='gcoin';s.innerHTML=INGAME.icon('coin',2);return s;}return c;};
 function dealShow(l){deal.innerHTML='<div class="pic"><i>FOR SALE</i></div><b>YOUR OWN BLOCK</b><small>House, garage and a big yard</small><div class="pr"></div><div class="bt"><button id="dNo" title="No thanks"></button><button id="dYes">BUY</button></div><div class="pu"></div>';
   const n=v=>v.toLocaleString('en-AU');deal.querySelector('.pr').append(coinCv(),n(PRICE));deal.querySelector('.pu').append('You have ',coinCv(),n(COINS));artBtn(deal.querySelector('#dNo'),'cross');deal.classList.add('on');CUT={deal:1};sfx('tab');
   const shut=()=>{deal.classList.remove('on');CUT=null;};deal.querySelector('#dNo').onclick=()=>{audio();sfx('undo');shut();say(AG,['No worries. Have a think about it.']);};
-  const y=deal.querySelector('#dYes');y.disabled=COINS<PRICE;y.onclick=()=>{audio();if(COINS<PRICE)return sfx('bad');shut();buyLot(l);};}
-function buyLot(l){COINS-=PRICE;snd('coins');buzz(20);
+  const y=deal.querySelector('#dYes');y.disabled=COINS<PRICE;y.onclick=()=>{audio();if(COINS<PRICE)return sfx('bad');if(!INGAME){shut();buyLot(l);return;}
+    if(y.disabled)return;y.disabled=true;INGAME.buy('pkLot',{i:LOTS.indexOf(l)}).then(()=>{shut();buyLot(l);},e=>{sfx('bad');shut();INGAME.say(e.message);});};}
+function buyLot(l){if(!INGAME)COINS-=PRICE;snd('coins');buzz(20);
   /* everybody steps back onto the path first */
   const z=(l.oz===4?22:49)*16+8,x=(l.ox+13)*16+8;CUT={t:0,step(dt){this.t+=dt;walkBody(me,dt,62);walkBody(AG,dt,62);if(!me.way.length&&!AG.way.length||this.t>6){this.step=null;me.walk=0;me.x=Math.round(me.x);me.z=Math.round(me.z);me.hx=0;me.hz=-1;lookAt(AG,{x:x-20,z:z-90});LOT=l;riseHouse(l,()=>{CUT=null;lookAt(AG,me);lookAt(me,AG);say(AG,["And she's all yours!","Have a look inside. Paint it, knock a wall down, whatever you like.","Welcome to Parkville, neighbour."]);});}}};
   me.way=wayTo(me.x,me.z,x,z);AG.way=wayTo(AG.x,AG.z,x-28,z);}
@@ -125,11 +130,38 @@ function parkStep(dt){if(CUT&&CUT.step){const c=CUT;c.step(dt);
     /* a scene that never ends gives you back all the same */
     if(CUT===c&&c.step&&(c.held=(c.held||0)+dt)>10&&!PK.gone&&!c.gone){CUT=null;me.way=[];me.off=false;me.walk=false;if(BUS)BUS.ride=0;iris(1);me.y=groundAt(me.x,me.z,18);if(wedged())freeMe();}}
   riseStep(dt);agentStep(dt);if(PARK&&(PK.t=(PK.t||0)-dt)<0){PK.t=.2;document.body.classList.toggle('nobuild',!(mode==='build'||(LOT&&!CUT&&!DRV&&(ROOM?mine([...ROOM.plan][0]%GX,[...ROOM.plan][0]/GX|0):inLot(LOT,me.x>>4,me.z>>4,1)))));}}
-{const g1=go;go=()=>{if(INGAME){document.querySelector('.top.panel').style.display='none';try{audio();}catch(e){}const ml=setInterval(()=>{if(!sprReady)return;clearInterval(ml);try{const S=INGAME.look();if(S){for(const k in S)SPR_ME[k]=S[k];pc.width=S.front.w;pc.height=S.front.h+1;me.im=pim=pcx.createImageData(pc.width,pc.height);me.k='';size();}}catch(e){console.warn('look',e);}},50);}if(RUN){const t=parseFloat(QS.get('at'));T=isFinite(t)?t%1:PARK?.40:.4085;if(DARK){REAL.t=T;T=.95;}timeEl.value=Math.round(T*1000);Ucur=uni(T);}g1();document.getElementById('act').style.setProperty('--pb',document.getElementById('goBuild').style.getPropertyValue('--pb'));PK.on=true;
+{const g1=go;go=()=>{if(INGAME){document.querySelector('.top.panel').style.display='none';try{audio();}catch(e){}const ml=setInterval(()=>{if(!sprReady)return;clearInterval(ml);PARKIN.look();},50);}if(RUN){const t=parseFloat(QS.get('at'));T=isFinite(t)?t%1:PARK?.40:.4085;if(DARK){REAL.t=T;T=.95;}timeEl.value=Math.round(T*1000);Ucur=uni(T);}g1();document.getElementById('act').style.setProperty('--pb',document.getElementById('goBuild').style.getPropertyValue('--pb'));PK.on=true;
   if(PARK){document.body.classList.add('nobuild');AG=person('agent',44*16,57*16+8);AG.met=LOT?1:0;AG.post=[46*16+8,49*16+8];if(LOT){me.x=(LOT.ox+13)*16+8;me.z=(LOT.oz===4?22:49)*16+8;camSnap();}}
   if(TOWN&&!FAR){busInit(30*16+8+38,71*16);AG=person('agent',29*16,46*16);AG.post=[32*16,73*16+6];}
   if(LAND&&!PARK){const c=wakeCars();VEH.forEach(v=>v.pal=0);if(c.length)refresh(c,1);}
   if(QS.get('by')==='foot'&&AG)AG.hush=1;if(QS.get('by')==='bus'&&TOWN&&AG){AG.hush=1;AG.talks=1;}
   if(QS.get('by')==='bus'&&BUS)setTimeout(()=>{arrive();if(AG&&PARK){const w=setInterval(()=>{if(AG.spr){clearInterval(w);if(CUT&&!CUT.ag)AG.off=true;}},16);}},0);};}
 document.body.append(actB,talkEl,deal);
+/* THE GAME'S OWN BUTTONS (24 Dec 2026). Chris: "when I'm going to Parkville in the lab, the UI is not there ... add those functions back. Just so the whole game just feels fluid and consistent in all areas".
+   Inside the game Parkville lies under the game's buttons, windows, clock and coins, and has none of its own but the round one, the hammer and the building tools, in the places the game keeps for them.
+   The game talks to it through this (w3bus.js drive): the stick, the clock, the sound switch, the camera from the menu, your outfit. */
+if(INGAME){
+  {const st=document.createElement('style');st.textContent=`#joy,#goSet,.top.panel{display:none!important}#act{right:var(--pR,22px)!important;bottom:var(--pA,165px)!important}#goBuild,body:not(.nobuild) #goBuild{right:var(--pR,22px)!important;bottom:calc(var(--pA,165px) + 92px)!important}.nobuild #goBuild{display:none!important}#act::before,#goBuild::before{opacity:.72}
+#talkCap{bottom:var(--pC,278px)!important}#talkCap span{font-size:var(--pF,23px)}#youTag{position:absolute;left:0;top:0;pointer-events:none;z-index:3;will-change:transform}`;document.head.append(st);}
+  const load=document.getElementById('loader');let tag=null,tagN='',tagUp=0;
+  window.PARKIN={
+    get state(){return !PK.on||!load.classList.contains('off')?'load':mode!=='play'||deal.classList.contains('on')||CUT&&CUT.paint||ROD&&FS.ph==='card'?'away':ROD?'busy':TALK?'talk':'play';},
+    stick(x,y){COINS=INGAME.coins();if(NAP&&(Math.hypot(x,y)>.3||!INGAME.asleep())){NAP=0;INGAME.sleep(false);}if(TALK||NAP||mode!=='play')x=y=0;joy.x=x;joy.y=y;joy.on=x||y?1:0;},
+    time(f){if(CUT||TRIP||BUS&&BUS.ride||Math.abs(((f-T+1.5)%1)-.5)<.0015)return;T=f;timeEl.value=Math.round(T*1000);relight();},
+    sound(on){if(ACOUT)ACOUT.gain.value=on?1:0;},
+    cam(k,y,t,z,snap){if(k==='orig')ORIG=true;HOME.k=k;[HOME.yaw,HOME.tilt]=k==='day'?[D_YAW,D_TILT]:k==='orig'?[0,O_TILT]:[y,t];HOME.z=z||0;ZOOM0=ZB+HOME.z;camBack();if(!ROOM){cam.mode='follow';if(zoomAt()!==ZOOM0)setZoom(ZOOM0-zoomAt());}},
+    look(){try{const S=sprReady&&INGAME.look();if(!S)return false;for(const k in SPR_ME)if(/^(lie|rod)_/.test(k))delete SPR_ME[k];for(const k in S)SPR_ME[k]=S[k];pc.width=Math.max(64,S.front.w);pc.height=Math.max(66,S.front.h+1);INGAME.rods(R=>{Object.assign(FS_ROD,R.rod);if(R.S){for(const k in R.S)SPR_ME[k]=R.S[k];Object.assign(FS_TIP,R.tip);}});me.im=pim=pcx.createImageData(pc.width,pc.height);me.k='';me.st=null;tagN='';size();return true;}catch(e){console.warn('look',e);return false;}},
+    place(a,r,c,f){const s=document.documentElement.style;s.setProperty('--pA',a+'px');s.setProperty('--pR',r+'px');s.setProperty('--pC',c+'px');s.setProperty('--pF',f+'px');},
+    bye(){try{if(ACOUT)ACOUT.disconnect();for(const k in AIR)AIR[k].s.stop();}catch(e){}}};
+  /* the round button and the hammer wear the game's own pictures, where the game has one */
+  const PIC={talk:'chat',sit:'sit',bed:'sleep',bus:'bus',rod:'rod'},setPic=(b,k)=>{const h=k?INGAME.icon(k,5):'';let i=b.querySelector('.gic');if(!i){i=document.createElement('span');i.className='gic';i.style.cssText='position:relative;display:grid';b.append(i);}i.innerHTML=h;i.style.display=h?'grid':'none';b.querySelector('canvas').style.display=h?'none':'';};
+  {let was='';const a0=actTick;actTick=function(){a0.apply(this,arguments);const k=a0.k||'';if(k!==was){was=k;setPic(actB,PIC[k]);}};}
+  {const g=document.getElementById('goBuild');if(g&&g.querySelector('canvas'))setPic(g,'hammer');}
+  /* your name over your head, drawn the way the game draws it (label in index.html) */
+  const tagTick=()=>{if(!sprReady||!SPR_ME.front)return;const n=INGAME.name();if(tagN!==n+dpr){tagN=n+dpr;if(!tag){tag=document.createElement('canvas');tag.id='youTag';view.append(tag);}const f='600 '+12*dpr+'px "Pixelify Sans"',x=tag.getContext('2d');x.font=f;const w=tag.width=Math.ceil(x.measureText(n).width+10*dpr),h=tag.height=Math.ceil(20*dpr);tag.style.width=w/dpr+'px';tag.style.height=h/dpr+'px';
+      x.font=f;x.textAlign='center';x.lineJoin='round';x.lineWidth=Math.max(2,12*dpr/3.2);x.strokeStyle='#1a1430';x.strokeText(n,w/2,14*dpr);x.fillStyle='#ffd25e';x.fillText(n,w/2,14*dpr);
+      const S=SPR_ME.front;let y=0;out:for(;y<S.h;y++)for(let i=0;i<S.w;i++)if(S.d[(y*S.w+i)*4+3]>40)break out;tagUp=S.h-y;}
+    const on=!me.off&&mode==='play'&&!DRV&&!(CUT&&CUT.paint);if(tag.on!==on){tag.on=on;tag.style.display=on?'':'none';}if(!on)return;const p=proj(me.x,me.y,me.z);tag.style.transform=`translate3d(${offX+Math.round((p[0]-cam.rx)*SC)/dpr-tag.width/dpr/2}px,${offY+Math.round((p[1]-tagUp-cam.ry)*SC)/dpr-18}px,0)`;};
+  {const d0=drawPeople;drawPeople=function(){const r=d0.apply(this,arguments);try{tagTick();}catch(e){}return r;};}
+}
 Object.defineProperties(window.TEST,Object.getOwnPropertyDescriptors({VEH,BODY,PK,LOTS,say,getIn,getOut,board,get DRV(){return DRV;},get CUT(){return CUT;},get BUS(){return BUS;},get AG(){return AG;},get LOT(){return LOT;},get TALK(){return TALK;},get ACT(){return ACT_;},sayNext,dealShow,buyLot,carHits,wayTo,walkMap,get T(){return T;},get RISE(){return RISE;}}));

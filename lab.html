@@ -1665,7 +1665,7 @@ const hidden=s=>s.rar==='secret'&&!OWNED.has(s.id);   /* a secret thing is not l
 const OWNED=new Set(SKINS.filter(s=>s.rar==='common').map(s=>s.id).concat('r_classic')); // what this player has unlocked: the common outfits to start, the rest come from the Mafia case
 const ROLE_SPR={mafia:'mafia',doctor:'doctor',jester:'jester',detective:'detective'};
 const IMG={};
-const BUILD='12241326'; // changes every push, so phones never show an old picture from their cache
+const BUILD='12241502'; // changes every push, so phones never show an old picture from their cache
 document.getElementById('buildTag').textContent='v'+BUILD;
 const JSV=/^(localhost|127\.)/.test(location.hostname)?'l'+Date.now():BUILD;   /* the game's own code: on his own computer it is always the newest, never an old copy the browser kept */
 /* (27 Nov 2026, his report: "sometimes when i join a world it goes black") whatever breaks is written, small, after the version number, so a screenshot of the corner says what it was */
@@ -4691,7 +4691,7 @@ function bldEnter(b){const m=WL.me,now=performance.now();if(!m||now-(WL.bldT||0)
 function placeName(ci){if(ci===LAKE)return'Fishing Lake';if(ci>=100){const H=hallOf(ci);return H?H.name:'';}if(ci<0)return'The Town';
   if(NET.world&&typeof WORLD!=='undefined'){const e=Object.entries(WORLD.members||{}).find(([u,m])=>+m.s===ci);return!e?'Empty Cabin':e[0]===NET.uid?'Your Cabin':(e[1].n||'Player')+"'s Cabin";}
   const o=CABIN_OF.indexOf(ci);return o===0?'Your Cabin':o>0?PEOPLE[o].n+"'s Cabin":'Empty Cabin';}
-function placeShow(ci){const b=$('#townHud .title.banner');if(!b)return;$('#placeName').textContent=placeName(ci);$('#townCount').style.display=ci<0?'':'none';b.classList.remove('place');placeFit(b);void b.offsetWidth;b.classList.add('place');for(const t of[60,350])setTimeout(()=>placeFit(b),t);}   /* (again a moment later: the counters of the new place come up after its name) */
+function placeShow(ci){const b=$('#townHud .title.banner');if(!b)return;$('#placeName').textContent=placeName(ci);$('#townCount').style.display=ci<0?'':'none';b.classList.remove('place');placeFit(b);void b.offsetWidth;b.classList.add('place');for(const t of[60,350,800,1300])setTimeout(()=>placeFit(b),t);}   /* (again a moment later: the counters of the new place come up after its name) */
 /* (23 Dec) a long name (THE POSTMAN'S HUT) ran under the coin counter: the title sits in the free space between the menu button and the counter, and gets smaller when it has to */
 function placeFit(b){const n=$('#placeName'),P=$('#phone').getBoundingClientRect(),box=q=>{const e=$(q),r=e&&e.offsetParent&&e.getBoundingClientRect();return r&&r.width?r:null;};n.style.fontSize='';b.style.left=b.style.right='';if(!P.width)return;
   const m=box('#menuBtn'),c=[...document.querySelectorAll('#townHud .lrow,#lakeCoins')].map(e=>e.offsetParent&&e.getBoundingClientRect()).filter(r=>r&&r.width&&r.height),k=P.width/$('#phone').offsetWidth||1,L=((m?m.right-P.left:0)/k+8)|0,Rr=((c.length?P.right-Math.min(...c.map(r=>r.left)):0)/k+8)|0,mid=Math.max(L,Rr),W=$('#phone').offsetWidth;

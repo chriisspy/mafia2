@@ -268,11 +268,13 @@ ${ON} #townHud#townHud:not(.decorating) .tpanel{display:flex!important;flex-flow
 #phone#phone #townHud #hallBar .lrow,#phone#phone #lakeCoins{position:absolute;right:var(--uR)!important;top:calc(51px + env(safe-area-inset-top))!important;display:flex;flex-direction:column;align-items:flex-end;gap:4px;z-index:6}#phone#phone.land #townHud #hallBar .lrow,#phone#phone.land #lakeCoins{top:51px!important}
 #phone#phone #townHud.hall #lakeCoins,#phone#phone #townHud.decorating #lakeCoins,#phone.ukBusy#phone #lakeCoins,#phone#phone #townHud:not(.lake) #lakeCoins .bt{display:none}
 #phone#phone #hudClock{right:var(--uR)}
-#phone#phone #lakeBar{padding:0}#phone#phone #fishLine{position:absolute;left:0;right:0;bottom:calc(var(--dk) + 62px);margin:0;pointer-events:none}
+#phone .ukBait{display:flex;flex-direction:column;align-items:flex-end;gap:4px}#phone.land .ukBait{flex-direction:row-reverse}#phone#phone #lakeBar{padding:0}#phone#phone #fishLine{position:absolute;left:0;right:0;bottom:calc(var(--dk) + 62px);margin:0;pointer-events:none}
 #phone#phone #lakeBar :is(#fishBookBtn,#fishStopBtn){position:absolute;left:min(calc(50% + 138px),calc(100% - 57px));bottom:var(--dk);${SQ};background:${A('btn-fish')} 0 0/48px 96px no-repeat!important;clip-path:none!important;box-shadow:none!important}#phone#phone #lakeBar #fishStopBtn{background-image:${A('btn-stop')}!important}#phone#phone #lakeBar :is(#fishBookBtn,#fishStopBtn):active{background-position:0 -48px!important}
 #phone#phone #townHud.fishing #fishBookBtn{display:none}
 /* the right thumb */
 #phone#phone :is(.rndBtn,#fishRodBtn,#pickBtn){right:calc(22px + var(--sr,0px))!important;bottom:var(--sA)!important}#phone#phone :is(#carBtn,#raceBtn,#jetBtn),#phone#phone#phone#phone .uk1{right:calc(22px + var(--sr,0px))!important;bottom:calc(var(--sA) + 92px)!important}#phone#phone#phone#phone .uk2{right:calc(22px + var(--sr,0px))!important;bottom:calc(var(--sA) + 184px)!important}
+/* (never seen before it has its place) */
+#phone#phone .rndBtn:not(.ukS){visibility:hidden}
 #phone#phone.land #joy{bottom:calc(var(--lb) + 8px)!important}
 /* upright, the talk box sits clear above the stick (130 px tall), never touching it */
 #phone#phone:not(.land) #townHud #talkCap{bottom:calc(var(--joyb,120px) + 130px + 16px)}
@@ -285,14 +287,16 @@ ${ON} #townHud#townHud:not(.decorating) .tpanel{display:flex!important;flex-flow
 #phone#phone #pqBan{top:calc(112px + env(safe-area-inset-top))}#phone#phone.land #pqBan{top:52px}`;
   document.head.appendChild(hs);
   // the bait joins the coins at the top right; the two that moved into the Menu
-  setTimeout(() => { const box = $('#lakeCoins'), n = $('#fishBaitN'); if (box && n) { const c = n.closest('.lchip'); c.classList.add('bt'); box.append(c); } }, 60);
+  setTimeout(() => { const box = $('#lakeCoins'), n = $('#fishBaitN'); if (box && n) { const c = n.closest('.lchip'); const w = document.createElement('span'); w.className = 'bt ukBait'; w.append(c); const g = $('#glimChip'); if (g) w.append(g); box.append(w); } }, 60);   // (24 Dec) the Glimmer Bait too: it was left behind under the menu button
   { const how = $('#menuMus'); if (how) { how.insertAdjacentHTML('beforebegin', '<button class="btn mrow" id="menuBoard">Leaderboard</button><button class="btn mrow" id="menuPeople">Players</button>');
     const go = q => () => { $('#menuModal').classList.remove('on'); const b = $(q); if (b) b.click(); }; $('#menuBoard').onclick = go('#boardBtn'); $('#menuPeople').onclick = go('#playersBtn');
     const mp = menuPaint; menuPaint = function () { const r = mp.apply(this, arguments), sh = q => { const b = $(q); return b && b.style.display !== 'none' ? '' : 'none'; }; $('#menuBoard').style.display = sh('#boardBtn'); $('#menuPeople').style.display = sh('#playersBtn'); return r; }; } }
   // who has which place under the right thumb: the first to show takes the lowest one that is free and keeps it until it goes
-  const slot = new Map(), QUICK = ['carBtn', 'raceBtn', 'jetBtn'], live = $('#phone').getElementsByClassName('rndBtn'); let all = [], alN = -1, alT = 0;   /* (the list of round buttons is only made again when one was added, or once a second) */
+  const slot = new Map(), QUICK = ['carBtn', 'raceBtn', 'jetBtn'],
+    /* in the mine the lowest place is the pickaxe's and the one above it the belt's (its potions), also while they are away for a talk: a Talk button that came first used to push the pickaxe up onto the belt (his catch, 24 Dec 2026) */
+    low = m => m && typeof MINE !== 'undefined' && m.loc === MINE ? (!LAND && window.MGEAR && MGEAR.belt && MGEAR.belt() ? 2 : 1) : 0, live = $('#phone').getElementsByClassName('rndBtn'); let all = [], alN = -1, alT = 0;   /* (the list of round buttons is only made again when one was added, or once a second) */
   setInterval(() => { try { const m = typeof WL !== 'undefined' && WL.me, busy = !!(m && scene === scenes.town && window.hudBusy && hudBusy(m)); $('#phone').classList.toggle('ukBusy', busy);
     if (live.length !== alN || performance.now() - alT > 1000) { alN = live.length; alT = performance.now(); all = [...document.querySelectorAll('#phone .rndBtn,#fishRodBtn,#pickBtn,#carBtn,#raceBtn,#jetBtn')]; }
-    const up = all.filter(e => getComputedStyle(e).display !== 'none'); for (const e of slot.keys()) if (!up.includes(e)) { slot.delete(e); e.classList.remove('uk1', 'uk2'); }
-    for (const e of up) if (!slot.has(e)) { const used = [...slot.values()]; let k = QUICK.includes(e.id) || /Wheel$/.test(e.id) ? 1 : 0; while (used.includes(k)) k++; slot.set(e, k); e.classList.toggle('uk1', k === 1); e.classList.toggle('uk2', k > 1); } } catch (e) { console.error(e); } }, 100);
+    const up = all.filter(e => getComputedStyle(e).display !== 'none'); for (const e of slot.keys()) if (!up.includes(e)) { slot.delete(e); e.classList.remove('uk1', 'uk2', 'ukS'); }
+    for (const e of up) if (!slot.has(e)) { const used = [...slot.values()]; let k = QUICK.includes(e.id) || /Wheel$/.test(e.id) ? 1 : 0; if (e.id === 'pickBtn') { k = 0; used.length = 0; } else k = Math.max(k, low(m)); while (used.includes(k)) k++; slot.set(e, k); e.classList.add('ukS'); e.classList.toggle('uk1', k === 1); e.classList.toggle('uk2', k > 1); } } catch (e) { console.error(e); } }, 100);
 })();

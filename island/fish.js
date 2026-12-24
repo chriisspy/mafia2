@@ -69,7 +69,7 @@ function fsTone(f,dur,o={}){const c=AC,t=c.currentTime+(o.at||0),os=c.createOsci
 function fsHiss(dur,o={}){const c=AC,t=c.currentTime+(o.at||0),s=c.createBufferSource(),g=c.createGain(),f=c.createBiquadFilter();s.buffer=noiseBuf;f.type=o.bp?'bandpass':o.hp?'highpass':'lowpass';f.frequency.value=o.bp||o.hp||o.lp||1200;
   const v=o.vol??.2;if(o.att){g.gain.setValueAtTime(.0008,t);g.gain.linearRampToValueAtTime(v,t+o.att);}else g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0008,t+dur);s.connect(f);f.connect(g);g.connect(fsOut);s.start(t,Math.random()*.5,dur+.02);}
 const fsArp=(notes,step,o={})=>notes.forEach((f,i)=>fsTone(f,o.len||step*1.6,{...o,at:(o.at||0)+i*step}));
-function fsSnd(f){if(!AC)return;try{if(!fsOut){fsOut=AC.createGain();fsOut.gain.value=.5;fsOut.connect(AC.destination);}f();}catch(e){}}
+function fsSnd(f){if(!AC)return;try{if(!fsOut){fsOut=AC.createGain();fsOut.gain.value=.5;fsOut.connect(ACOUT||AC.destination);}f();}catch(e){}}
 function fsSfx(n){const now=performance.now();if(now-(fsLast[n]||0)<25)return;fsLast[n]=now;fsSnd(FSX[n]);}
 const FSX={
   cast(){fsHiss(.2,{vol:.11,bp:2400});fsTone(650,.18,{type:'sine',vol:.05,to:1500});},
@@ -144,7 +144,7 @@ const FS_SAY={idle:'Hold on the water to cast',charge:'Let go to cast',fly:'Wait
 const fsEl=(t,id,h)=>{const e=document.createElement(t);e.id=id;e.innerHTML=h||'';document.body.append(e);return e;};
 const fsLineE=fsEl('div','fsLine'),fsToastE=fsEl('div','fsToast'),fsCardE=fsEl('div','fsCard','<div class="hd"><b>YOU CAUGHT</b><button id="fsX" title="Close"></button></div><div class="st"><canvas width="96" height="64"></canvas><i></i></div><h3></h3><p></p><button id="fsAgain">Cast again</button>');fsCardE.className='panel';
 const fsCardOn=()=>fsCardE.classList.contains('on');
-function fsToast(a){fsToastE.textContent=a;fsToastE.className='';void fsToastE.offsetWidth;fsToastE.className='on';clearTimeout(fsToast.t);fsToast.t=setTimeout(()=>fsToastE.classList.remove('on'),2600);}
+function fsToast(a){if(fsReal()){INGAME.say(a);return;}/* said where the game says it */fsToastE.textContent=a;fsToastE.className='';void fsToastE.offsetWidth;fsToastE.className='on';clearTimeout(fsToast.t);fsToast.t=setTimeout(()=>fsToastE.classList.remove('on'),2600);}
 function fsPh(p){const F=FS;F.ph=p;F.t=0;fsLineE.textContent=FS_SAY[p]||'';
   if(p==='bite'){F.bang0=F.fr;const B=F.bob,rare=!!(F.cand&&FS_TOUGH[FS_L[F.cand.kind].rar]);fsShake(rare?1.6:1.1);fsBuzz(rare?[40,30,110]:[30,30,70]);fsDrops(B.x,B.z,rare?12:8,1);}}
 function fsStart(pref){const F=FS;if(ROD||!fsFree())return false;const w=waterNear(pref);if(!w)return false;
@@ -152,7 +152,11 @@ function fsStart(pref){const F=FS;if(ROD||!fsFree())return false;const w=waterNe
   ROD=F;me.walk=false;me.hx=w.ux;me.hz=w.uz;cam.mode='follow';document.body.classList.add('fishing');fsPh('idle');fsSfx('open');fsStand(0);return true;}
 function fsOff(){const F=FS;if(!ROD)return;ROD=null;F.held=F.press=false;F.bob=F.hook=F.land=F.tg=null;for(const s of F.shad)if(s.st!=='swim'&&s.st!=='flee'){s.st='flee';s.t=0;}F.cand=null;me.fr=null;if(Math.hypot(me.x-F.X,me.z-F.Z)<4){me.x=F.X;me.z=F.Z;}
   document.body.classList.remove('fishing');fsLineE.textContent='';fsCardE.classList.remove('on');}
-function fsLose(msg){const F=FS;if(F.cand){F.cand.st='flee';F.cand.t=0;F.cand=null;}if(F.hook){F.hook.st='flee';F.hook.t=0;F.hook=null;}F.bob=null;fsToast(msg);fsPh('idle');}
+/* IN PARKVILLE, INSIDE THE GAME (24 Dec 2026): a real cast. The server picks the fish, takes the bait and puts the catch in your bag, as at the lake (fishing.js); the rod is your own (park.js, look) */
+const fsReal=()=>typeof INGAME!=='undefined'&&!!INGAME,fsDrop=()=>{const F=FS;if(fsReal()&&F.sk!=null){F.sk=null;INGAME.fish('flose').catch(()=>{});}};
+function fsAsk(z){const F=FS,n=F.no=(F.no||0)+1;INGAME.fish('fcast',{z,rod:FS_ROD.id,gb:0,deep:0}).then(r=>{if(n===F.no&&F.ph==='wait')F.sk=r.k;},e=>{if(n===F.no&&F.ph==='wait')fsLose(e.message);});}
+function fsBring(){const F=FS,no=m=>{F.land=null;F.sk=null;fsToast(m);fsPh('idle');};F.land.ask=1;INGAME.fish('fland').then(r=>{if(!F.land){INGAME.fishGot(r);return;}if(r.full)return no('Backpack full');F.land=null;F.sk=null;F.log[r.k]=INGAME.fishLog(r.k);fsPh('card');fsCard(r.k,r.cm);const w=document.createElement('span');w.className='fsW';w.innerHTML='worth '+INGAME.icon('coin',2)+INGAME.fishGot(r).toLocaleString('en-AU');fsCardE.querySelector('p').append(w);},e=>{if(F.land)no(e.message);});}
+function fsLose(msg){const F=FS;fsDrop();if(F.cand){F.cand.st='flee';F.cand.t=0;F.cand=null;}if(F.hook){F.hook.st='flee';F.hook.t=0;F.hook=null;}F.bob=null;fsToast(msg);fsPh('idle');}
 
 /* ---------- your finger ----------
    One finger on the water holds the rod. Anywhere else, or two fingers, is the camera's (free.js), so this listens before it. While something is on the line a tap anywhere counts */
@@ -232,11 +236,11 @@ function fsTick(dt,t){const F=FS;F.t+=dt;F.dip=Math.max(0,F.dip-dt*5);const pres
   else if(F.ph==='fly'){const k=Math.min(1,F.t/.55),B=F.bob;B.x=B.x0+(B.x1-B.x0)*k;B.z=B.z0+(B.z1-B.z0)*k;B.y=B.y0+(SEA-B.y0)*k+Math.sin(k*Math.PI)*34;
     if(k>=1){B.y=SEA;fsSfx('plop');fsRipple(B.x,B.z,9,.8);fsRipple(B.x,B.z,5,.5);F.dip=1;F.lure=1+Math.random()*2.4;F.cand=null;
       for(const s of F.shad)if(s.st==='swim'&&Math.hypot(s.x-B.x,s.z-B.z)<11){s.st='flee';s.t=0;s.a=Math.atan2(s.z-B.z,s.x-B.x);}   /* land it ON a fish and it bolts */
-      F.sk=fsCastRoll(fsZone(B.x,B.z));fsPh('wait');}}
+      F.sk=fsReal()?null:fsCastRoll(fsZone(B.x,B.z));fsPh('wait');if(fsReal())fsAsk(fsZone(B.x,B.z));}}
   else if(F.ph==='wait'){const B=F.bob;
     if(press){if(F.cand&&F.cand.st==='nib')fsLose('You pulled too early. It swam off.');else{if(F.cand){F.cand.st='swim';F.cand=null;}F.bob=null;fsPh('idle');}return;}
     if(!F.cand&&F.t>F.lure){let best=null,bd=1e9;for(const s of F.shad){if(s.st!=='swim'||s.b!==F.body)continue;const d=Math.hypot(s.x-B.x,s.z-B.z);if(d<bd){bd=d;best=s;}}
-      if(best&&(bd<95||F.t>F.lure+2.5)){best.st='come';best.kind=F.sk;best.s=FS_L[F.sk].s;F.cand=best;}}
+      if(best&&F.sk!=null&&(bd<95||F.t>F.lure+2.5)){best.st='come';best.kind=F.sk;best.s=FS_L[F.sk].s;F.cand=best;}}
     const c=F.cand,dn=fsWay('front');if(c&&c.st==='come'&&Math.hypot(c.x-B.x-dn[0]*3,c.z-B.z-dn[1]*3)<4){c.st='nib';c.nibs=Math.floor(Math.random()*3);c.nt=.5+Math.random()*.6;c.a=Math.atan2(-dn[1],-dn[0]);}
     if(c&&c.st==='nib'){c.nt-=dt;if(c.nt<=0){if(c.nibs-->0){F.dip=.6;fsSfx('nib');fsRipple(B.x,B.z,5,.5);c.nt=.55+Math.random()*.7;fsBuzz(12);fsDrops(B.x,B.z,2,.5);}
         else{F.dip=2.2;fsSfx('bite');fsSplash(B.x,B.z);fsRipple(B.x,B.z,10,.7);fsRipple(B.x,B.z,16,1);fsPh('bite');}}}}
@@ -262,12 +266,13 @@ function fsTick(dt,t){const F=FS;F.t+=dt;F.dip=Math.max(0,F.dip-dt*5);const pres
     /* it swings from side to side as you see it, but never up the bank */
     for(let q=0;q<4&&!fsWet(mx+yaw.c*side,mz+yaw.s*side,F.body);q++)side*=.5;const nx=mx+yaw.c*side,nz=mz+yaw.s*side;
     s.a=Math.atan2(nz-s.z,nx-s.x)+(F.held?Math.PI:0);s.x=nx;s.z=nz;if(Math.random()<dt*(F.burst>0?12:5))fsRipple(s.x,s.z,F.burst>0?8:6,.5);if(F.burst>0&&Math.random()<dt*10)fsDrops(s.x,s.z,1,.6);
-    if(F.ten>=1){fsSfx('snap');fsShake(2.8);fsFlash(.22,'228,84,79');fsBuzz([60,30,120]);fsDrops(s.x,s.z,10,1.1);F.hook=null;s.st='flee';s.t=0;s.a=Math.atan2(uz,ux);F.bob=null;fsToast('The line snapped!');fsPh('idle');}
+    if(F.ten>=1){fsSfx('snap');fsShake(2.8);fsFlash(.22,'228,84,79');fsBuzz([60,30,120]);fsDrops(s.x,s.z,10,1.1);F.hook=null;s.st='flee';s.t=0;s.a=Math.atan2(uz,ux);F.bob=null;fsDrop();fsToast('The line snapped!');fsPh('idle');}
     else if(F.d>=1.3){fsDrops(s.x,s.z,6,.8);fsLose('It got away.');}
     else if(F.d<=0){s.gone=true;F.hook=null;fsSplash(s.x,s.z);fsSfx('up');fsSnd(FSX.out);const rr=K.rar,big=rr==='legendary'||rr==='epic';fsDrops(s.x,s.z,big?22:15,1.3,true);fsShake(big?2.2:1.4);fsBuzz(big?[30,30,30,30,90]:[25,25,50]);
       F.land={kind:s.kind,x0:s.x,z0:s.z,t:0,rar:rr};F.bob=null;fsPh('land');}}
-  else if(F.ph==='land'){F.land.t+=dt;if(F.land.t>=.6){const rr=F.land.rar,rgb=[1,3,5].map(i=>parseInt(FS_RC[rr].slice(i,i+2),16)).join(','),K=FS_L[F.land.kind],pct=Math.random();   /* it lands in your hands: a rare one or better flashes in its colour, the best shake the screen */
+  else if(F.ph==='land'){F.land.t+=dt;if(F.land.t>=.6&&!F.land.ask){const rr=F.land.rar,rgb=[1,3,5].map(i=>parseInt(FS_RC[rr].slice(i,i+2),16)).join(','),K=FS_L[F.land.kind],pct=Math.random();   /* it lands in your hands: a rare one or better flashes in its colour, the best shake the screen */
       if(rr==='legendary'){fsFlash(.42,rgb);fsShake(2.6);fsBuzz([40,30,40,30,160]);}else if(rr==='epic'){fsFlash(.3,rgb);fsShake(1.6);fsBuzz([30,30,90]);}else if(rr==='rare'){fsFlash(.18,rgb);fsBuzz(40);}else fsBuzz(20);
+      if(fsReal()){fsBring();return;}
       const kind=F.land.kind;F.land=null;fsPh('card');fsCard(kind,Math.round(K.min+(K.max-K.min)*(pct*pct*.6+pct*.4)));}}}
 /* every frame, before the picture is drawn. true = your legs are busy */
 function fsStep(dt,jx,jz,busy){const F=FS,t=F.fr=frame.t||0;if(mode!=='play'||ROOM||TRIP){if(ROD)fsOff();if(mode==='build')WATER.old=1;F.show=0;return false;}
@@ -419,7 +424,7 @@ ACTS.push(()=>!ROD&&fsFree()&&waterNear()?rodAct():null);
 #fsCard .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}#fsCard .hd b{font-size:22px;color:#ffd25e;text-shadow:0 2px 0 #0f0b1e}
 #fsCard .st{position:relative;width:240px;margin:0 auto 10px;padding:14px 0;border:3px solid var(--rc);border-radius:6px;background:#2b4f9c;box-shadow:inset 0 0 0 3px #1a1430}#fsCard .st canvas{display:block;width:192px;height:128px;margin:0 auto}
 #fsCard .st i{position:absolute;right:-9px;top:-5px;background:#e4544f;color:#fff;border:2px solid #0f0b1e;border-radius:5px;font-style:normal;font-size:14px;font-weight:700;padding:3px 7px 4px;transform:rotate(6deg)}#fsCard,#fsLine,#fsToast{font-variant-ligatures:none;font-feature-settings:"liga" 0}
-#fsCard h3{margin:0 0 8px;font-size:22px;text-shadow:0 2px 0 #0f0b1e}#fsCard p{margin:0 0 14px;font-size:17px}
+#fsCard .fsW{display:flex;justify-content:center;align-items:center;gap:5px;margin-top:8px}#fsCard.on{box-shadow:0 0 0 200vmax rgba(6,4,18,.55)}#fsCard h3{margin:0 0 8px;font-size:22px;text-shadow:0 2px 0 #0f0b1e}#fsCard p{margin:0 0 14px;font-size:17px}
 #fsAgain{width:100%;height:48px;font-size:21px;color:#181425;background:#ffd25e;border:3px solid #181425;box-shadow:inset 0 3px 0 #ffe797,inset 0 -6px 0 #d39b2a;padding-bottom:4px}#fsAgain:active{transform:translateY(2px);box-shadow:inset 0 3px 0 #ffe797,inset 0 -3px 0 #d39b2a}
 #fsCard.on .st{animation:fsDrop .42s both}#fsCard.on.hot .st{animation:fsDrop .42s both,fsGlow .24s .42s 4 both}
 @keyframes fsDrop{0%{transform:translateY(-24px);animation-timing-function:steps(1,end)}15%{transform:translateY(-12px);animation-timing-function:steps(1,end)}30%{transform:translateY(0);animation-timing-function:steps(1,end)}45%{transform:translateY(4px);animation-timing-function:steps(1,end)}62%{transform:translateY(-2px);animation-timing-function:steps(1,end)}80%,100%{transform:translateY(0)}}
