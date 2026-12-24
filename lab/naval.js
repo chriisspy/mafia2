@@ -797,7 +797,13 @@ function nrBoatObjs(so, out, B, t, rider, ph) { const D = NV.deck, me = !!(rider
     for (let i = n0; i < n2; i++) { const o = out[i], af = o.after; if (!af) continue; o.after = function () { const cx = XP(B.x), cy = YP(B.y); lx.save(); lx.translate(cx, cy); lx.rotate(list); lx.translate(-cx, -cy); try { af.apply(this, arguments); } finally { lx.restore(); } }; }
     if (rider) rider.lift = (rider.lift || 0) - Math.round((rider.x - B.x) * list); } }
 // the job in hand (over you): the hammer, or the bucket
+/* (24 Dec 2026, p3d.js) real in your hand: beside you, on the camera's side, so that you never cover it */
+const nvSide3 = (a, b) => W3D.cur && W3D.cur.H.turn ? W3D.cur.H.turn(a, b) : [a, b];
+function nrTool3(rp, fire, F) { const s = nvSide3(12, 2), x = rp[0] + s[0], y = rp[1] + s[1], a = P3.yaw(s[0], s[1]);
+  if (fire) { const k = clamp((F.t - .25) / .3, 0, 1); P3.prop('bucket', x, y, rp[2] + 16 + 4 * k, {abs: 1, s: .72, a, pit: 1.9 * k, key: 'nrT'}); if (k > .5) for (let i = 0; i < 2; i++) { const o = nvSide3(16 + Math.random() * 3, 3); P3.part(rp[0] + o[0], rp[1] + o[1], rp[2] + 20, {abs: 1, vx: s[0] * 2 + nvRnd(-10, 10), vz: s[1] * 2 + nvRnd(-10, 10), vy: nvRnd(0, 20), g: 260, l: .6, s: 2, c: [[112, 184, 224], [200, 236, 250], [63, 134, 200]][Math.random() * 3 | 0]}); } return; }
+  const f = (F.t / .3) % 1, sw = f < .55 ? 1 - Math.pow(1 - f / .55, 2) : 1 - (f - .55) / .12; P3.prop('hammer', x, y, rp[2] + 13, {abs: 1, s: .85, a: a - .4, pit: 1.45 - 1.6 * clamp(sw, 0, 1), key: 'nrT'}); if (f > .66 && F.hm !== Math.floor(F.t / .3)) { F.hm = Math.floor(F.t / .3); const o = nvSide3(15, 4); P3.burst(rp[0] + o[0], rp[1] + o[1], 12, 5, {c: [[232, 192, 120], [168, 104, 58]], v: 35, up: 60, l: .5}); } }
 function nrObjs(out) { const D = NV.deck; if (!D || !D.fix || !D.rp) return; const F = D.fix, rp = D.rp;
+  if (nv3() && window.P3 && P3.on()) { const fire = F.k[0] === 'f'; if (fire || F.t < NR.fixT - .1) nrTool3(rp, fire, F); return; }
   if (nv3()) { const fire = F.k[0] === 'f', im = fire ? NR_BUCKET[F.t > .4 ? 1 : 0] : F.t < NR.fixT - .1 ? PQ_HAMMER[Math.floor(F.t / .15) % 2] : null, f = Math.floor(F.t / .15) % 2; if (im) out.push({img: SEA_BLANK, x: -99, y: 0, base: 1e9, after() { SEA3F.at(rp[0], rp[1], rp[2]); lx.drawImage(im, X(rp[0]) + 3, Y(rp[1]) - (fire ? 14 : 22 - f * 3)); W3D.whole(); }}); return; }
   if (F.k[0] === 'f') { const im = NR_BUCKET[F.t > .4 ? 1 : 0]; out.push({img: im, x: Math.round(rp[0]) + 3, y: Math.round(rp[1]) - 14, base: rp[2] + 2e-5}); }
   else if (F.t < NR.fixT - .1) { const f = Math.floor(F.t / .15) % 2; out.push({img: PQ_HAMMER[f], x: Math.round(rp[0]) + 3, y: Math.round(rp[1]) - 22 + f * 3, base: rp[2] + 2e-5}); } }
@@ -869,8 +875,10 @@ const NB_SH3 = (() => { const c = mk(26, 20), x = c.getContext('2d'); x.fillStyl
 function nbObjs3(out, where) { const m = WL.me, now = performance.now(); if (!m) return;
   for (const b of NB.list) { if ((where === 'am') !== (b.am != null)) continue; const p = nbPos(b); if (!p || Math.abs(p[0] - m.x) > 330 || Math.abs(p[1] - m.y) > 330 || (where === 'sea' && SEA3F.up(p[0], p[1]) < 11.5)) continue;
     const e = nbEmpty(b.id), im = e ? NB_BROKE : NB_BARREL, sh = NB.busy && NB.busy.b === b && !NB.busy.open ? Math.round(Math.sin(now / 28)) : 0;
+    if (window.P3) { let q = 0; for (let i = 0; i < b.id.length; i++) q = q * 31 + b.id.charCodeAt(i) & 1023; if (P3.prop(e ? 'kegB' : 'keg', p[0], p[1], 0, {a: q / 163 + (e ? 0 : sh * .05), rol: sh * .07, hide: 1, key: 'nb' + b.id})) continue; }
     out.push({img: NB_SH3, x: p[0] - 11, y: p[1] - 14, base: p[1] - 9, w3g: 1, alpha: .36, w3k: 'nbsh' + b.id});
     out.push({img: im, x: Math.round(p[0] - im.width / 2) + (e ? NB_BOFF : 0) + sh, y: p[1] - im.height + 1, base: p[1], w3k: 'nb' + b.id}); }
+  if (NB.parts.length && window.P3 && P3.on()) { for (const q of NB.parts) { if (q.a3 == null) { q.a3 = Math.random() * 6.28; if (q.r3 = Math.random() < .5) P3.burst(q.x, q.y, 6, 2, {c: P3.PAL.dust, v: 40, up: 50, l: .7}); } P3.prop('stave', q.x, q.y, q.z + 2.5, {a: q.a3 + q.r * .3, pit: q.z > .5 ? q.r : 1.57, s: .75 + q.a3 * .05, fade: Math.max(0, 1 - (q.l - q.t) * 4), key: 'st' + q.a3}); } return; }
   if (NB.parts.length) out.push({img: SEA_BLANK, x: -99, y: 0, base: 1e9, after() { for (const q of NB.parts) { W3D.at(q.x, q.y); const x = X(q.x), y = Y(q.y) - Math.round(q.z * .85); lx.fillStyle = q.c ? '#733e39' : '#b86f50'; if (Math.floor(q.r * 4 / Math.PI) % 2) lx.fillRect(x - 1, y - 3, 2, 6); else lx.fillRect(x - 3, y - 1, 6, 2); } W3D.whole(); }}); }
 function nbObjs(out, where) { const now = performance.now(); if (nb3(where)) return nbObjs3(out, where);
   for (const b of NB.list) { if ((where === 'am') !== (b.am != null) || b.prop || b.am) continue; if (where === 'sea') { const A = OC.isle[b.isle]; if (!A || !A.ok) continue; }

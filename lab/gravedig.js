@@ -580,12 +580,12 @@
     if (!G.cam || G.camS !== S || G.camL !== loc()) { G.cam = [fx, fy]; G.camS = S; G.camL = loc(); } const ck = Math.min(1, dt * 4); G.cam[0] += (fx - G.cam[0]) * ck; G.cam[1] += (fy - G.cam[1]) * ck;
     const sh = G.shake > 0 ? G.shake * 6 : 0;
     view(img, G.cam[0] + Math.round(Math.sin(t * .09) * sh), G.cam[1] + Math.round(Math.cos(t * .12) * sh * .7), 196, {hi: true, s: S, bars: true, void: '#000', novig: true});
-    if (in3()) W3Q.floor(() => ground(t)); else ground(t);
+    if (on3()) ground3(t); else if (in3()) W3Q.floor(() => ground(t)); else ground(t);
     for (const p of people) if (p.e === m) { if (G.hideMe || lying(m)) p.alpha = 0; else if (G.inv > 0 && ph === 'fight' && G.hp > 0 && Math.floor(t / 70) % 2) p.alpha = .45; if (G.carry > 0) p.lift = G.carry; }
     bfxTick();
     const hits = drawScene(people, null, img, objs(m, t));
     wlFx(dt, m.loc); drawPuffs(dt);
-    for (const p of G.sp) if (!p.sort) { W3at(p.x, p.y); spDraw(p); }
+    if (on3()) sp3(t); else for (const p of G.sp) if (!p.sort) { W3at(p.x, p.y); spDraw(p); }
     if (in3()) { W3D.whole(); lightsDraw(t, m); if (window.bossFx && bossFx.live) bossFx.draw('screen'); } else {
     /* (his note, 10 Dec) every tint, fog and light stays on the room's own picture: the black round it stays black. The clip is the picture's
        LIT pixels (its own black void left out), so no tinted band ends in a straight line against the black (his ask, 10 Dec: "remove this hard
@@ -610,6 +610,69 @@
     hud(t);
     const b = $('#dgBtn'); if (b) rndShow(b, ph === 'fight' && !G.lock && G.hp > 0 && !WL.fading);
     return hits; }
+
+  /* ================= THE LOOSE THINGS IN THREE DIMENSIONS (24 Dec 2026, p3d.js) =================
+     Chris: "Even the small props, even the small effects." The same places, sizes and moments as the drawings below; those are still there for a phone without the 3D world.
+     Models: island/prgrave.js. New kinds of effect: rend, fan, churn, gloom, teeth, sweep (island/fx3.js) */
+  const on3 = () => !!(window.P3 && P3.on()), GRN = [[47, 138, 80], [79, 209, 122], [234, 255, 239]], RCK = [[7, 6, 12], [79, 209, 122], [200, 255, 216]], STN = [[22, 20, 28], [74, 70, 82], [106, 102, 114]], EAR = [[42, 28, 20], [84, 57, 31], [138, 100, 64]];
+  /* the bone room's candles are green and strong: earth and bone keep their own colour there */
+  const tE = () => G.F === 2 ? [112, 88, 68, .62] : null, tB = () => G.F === 2 ? [184, 176, 150, .55] : null, tS = () => G.F === 2 ? [82, 80, 88, .66] : null;
+  const pk = (a, b) => (Math.round(a) + 256) * 512 + Math.round(b) + 256;
+  /* a crack: six corners of the line it runs, told once */
+  function rend(c) { if (c.r3) return c.r3; const p = c.pts, n = p.length - 1; if (n < 3) return null; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const q of p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+    const x = (x0 + x1) >> 1, y = (y0 + y1) >> 1, w = [0, 1, 2, 3, 4, 5].map(i => { const q = p[Math.round(i / 5 * n)]; return pk(q[0] - x, q[1] - y); }); return c.r3 = {x, y, r: Math.hypot(x1 - x0, y1 - y0) / 2 / 1.35 + 3, d: w.slice(0, 3), e: w.slice(3), s: (p[0][0] * 7 + p[n][1] * 3) % 97 / 97}; }
+  /* the lamps come first: what lies on the floor is drawn over the light, not under it */
+  function lights3(t) { const B = G.B, fl = .85 + .15 * Math.sin(t / 90) * Math.sin(t / 37), f = flameOf(B), fk = B.flame == null ? 1 : B.flame, lamp = (B.st === 'hands' || B.st === 'lamp' || B.st === 'volley') && !B.hid;
+    if (G.hole) P3.light(G.hole.x, G.hole.y, 6, 34, 4, .5); if (G.burn > 0) P3.light(B.x, B.y + 6, 16, 60, 4, G.burn * fl); if (B.st === 'sink' && B.sub === 2) P3.light(B.x, B.y, 6, 28, 4, .6);
+    if (!B.hid) P3.light(B.x + sideOf(B) * 5, B.y + 4, 18 + (B.z || 0), 34, 4, (B.form === 2 ? .5 : .35) * fl * fk); if (lamp && fk > 0) P3.light(f[0], B.y + 2, B.y - f[1], 42, 4, .6 * fl);
+    for (const q of G.flames) if (q.t >= 0) P3.light(q.x, q.y, q.z + 4, 26, 4, .7 * fl); if (G.boom && G.boom.p) P3.light(G.boom.p[0], G.boom.p[1] + 12, 12, 26, 4, .7);
+    for (const c of G.cracks) if (c.open >= 0 && !c.deco && c.t - c.open < .5) { const p = c.pts[c.pts.length >> 1]; if (p) P3.light(p[0], p[1], 5, 34, 4, .8 * (1 - (c.t - c.open) / .5)); } if (G.P) P3.light(G.P.x, G.P.y, 14 + (G.P.z || 8), 30, 1, .3); }
+  function ground3(t) { const B = G.B, L = level(B), bl = Math.floor(t / 70) % 2; lights3(t);
+    G.debris.forEach((d, i) => P3.prop('rock' + i % 3, d.x, d.y, d.f.height * .4, {s: d.f.width / 15, a: d.x * 1.7, tint: tS(), key: 'd' + i, ns: d.f.width < 5}));
+    for (const c of G.cracks) { const q = rend(c), n = c.t < 0 ? Math.min(c.pts.length, 7) : Math.min(c.pts.length, c.t * N.crackV); if (!q || n < 1) continue; const open = c.open >= 0, ot = open ? c.t - c.open : 0, fade = open && ot > 2.5 ? 1 - (ot - 2.5) : 1; if (fade <= 0) continue;
+      const hot = !open && c.armT >= 0 && c.t > c.armT + N.split[L] - .2, fl = Math.floor(t / 60) % 2, w = open ? (ot < .5 ? Math.min(1.9, .7 + ot * 6) : ot < 1.2 ? 1.9 - (ot - .5) * .9 : Math.max(.8, 1.3 - (ot - 1.2) * .4)) : c.t < 0 ? .9 : .8;
+      P3.mark('rend', q.x, q.y, q.r, {d: q.d, e: q.e, s: q.s, reach: 5, k: n / c.pts.length, n: w, a: fade, c: hot && fl ? [RCK[0], [157, 255, 176], [255, 255, 255]] : RCK, g: c.t < 0 ? (fl ? 1.2 : .4) : hot ? 1.4 : open ? Math.max(0, .8 - ot * .6) : .8}); }
+    if (G.hole) { const h = G.hole, k = ease(Math.min(1, h.t / .3)); P3.mark('hole', h.x, h.y, 15, {k, s: .37, d: [30], c: STN, g: .9}); // what he put you through: flagstones on end round a pit, green light far below
+      for (let i = 0; i < 7; i++) { const a = i * .898 + .3, r = 17 + i % 3 * 2.4, u = 1 - k; P3.prop('gvflag' + i % 3, h.x + Math.cos(a) * r, h.y + Math.sin(a) * r, 3 + u * 14 + i % 2, {a: Math.PI / 2 - a, pit: -.5 - i % 3 * .22, rol: (i % 4 - 1.5) * .16, s: .8, key: 'h' + i}); } }
+    for (const h of G.hands) if (h.t < 0) { const k = clamp(1 + h.t / N.bubble[L], 0, 1); P3.mark('churn', h.x, h.y, 5 + 4 * k, {k, g: 1, e: [1.3], d: [0], s: h.ph % 1, c: EAR}); }
+      else P3.prop('gvtorn', h.x, h.y, -.6, {s: .8, a: h.ph, tint: tE(), fade: clamp((h.t - .85) / .15, 0, 1), ns: 1});
+    for (const r of G.rows) { if (r.t < 0 || r.t >= r.warn) continue; const S = r.spots, a = S[0], z = S[S.length - 1], st = r.vert ? 5 : 6, m = (a + z) / 2, g = S.findIndex((v, i) => i && v - S[i - 1] > st + 3), k = r.t / r.warn;
+      P3.mark('teeth', r.vert ? r.c : m, r.vert ? m : r.c, (z - a) / 2, {n: r.vert ? Math.PI / 2 : 0, k, c: 'bone', d: [st, g > 0 ? S[g - 1] - m + st / 2 : 1e3, g > 0 ? S[g] - m - st / 2 : 1e3]}); }
+    if (B && B.st === 'sink' && (B.sub === 1 || B.sub === 2)) { const w = B.sub === 2; P3.mark('churn', B.x, B.y, w ? N.burstR + 1 : 10, {k: w ? 1 : .35, g: w ? 1.6 : .8, e: [1.3], d: [w ? 1 : 0], s: .4, c: EAR});}
+    for (const c of G.clods) { const k = Math.min(1, c.t / c.T); P3.mark('gloom', c.x, c.y, N.clodR + 1, {k: k > .8 && bl ? k * .75 : k, e: [1.4], d: [0]}); }
+    if (B && G.ph === 'fight' && B.st === 'sweep' && B.sub === 0) { const k = Math.min(1, B.t / N.back[L]), hot = k > .7 && bl; P3.mark('fan', B.x, B.y, N.sweepR[L] + 1, {n: B.swA, d: [N.sweepA], e: [.7], k: Math.min(1, k * 1.5), a: .55 + .45 * k, c: hot ? [[120, 20, 30], [255, 120, 100], [255, 255, 255]] : 'warn'}); }
+    if (G.shovel && G.F === 1) P3.prop('gvspade', G.shovel.x, G.shovel.y, 1.6, {pit: Math.PI / 2, a: 1.2});
+    if (G.F === 2) { const f = OS.floor; P3.vol('mist', 138, f[3] - 34, 5, 20, {c: [[96, 140, 110], [137, 180, 152], [170, 226, 190]], d: [94, 7, 22, 5], a: .5, k: .7, g: .75, s: .2}); P3.vol('mist', 138, f[1] + 58, 5, 20, {c: [[96, 140, 110], [137, 180, 152], [170, 226, 190]], d: [94, 6, 18, -4], a: .4, k: .7, g: .75, s: .7}); } }
+  /* the bits: most fly by themselves from the moment they are there, the bigger ones are things */
+  const C1 = {chip: [[196, 200, 188], [154, 160, 150], [92, 97, 92], [138, 100, 64]], earth: [[107, 74, 46], [138, 100, 64], [62, 42, 26]]};
+  function sp3(t) { const F = SPR; for (const p of G.sp) { const f = p.f, f0 = f[0];
+      if (f0 === F.slab[0] || f0 === F.slab[1] || f0 === F.slab[2]) { P3.prop('gvflag' + F.slab.indexOf(f0), p.x, p.y, p.z + 2, {a: p.x + p.t * 5, pit: p.t * 9 * (p.vz || p.z > 1 ? 1 : 0), s: .75, fade: p.t > p.l * .75 ? (p.t / p.l - .75) * 4 : 0}); continue; }
+      if (F.rock.includes(f0)) { const i = F.rock.indexOf(f0); P3.prop('rock' + i, p.x, p.y, p.z + 3, {a: p.x, pit: p.t * 5, tint: tS(), s: [.35, .5, .75][i]}); continue; }
+      if (f0 === F.bottle) { P3.prop('bottle', p.x, p.y, p.z, {s: .6, a: p.t * 4, pit: p.t * 9}); continue; }
+      if (f0 === F.clod[0]) { P3.prop('gvclod', p.x, p.y, p.z + 2, {s: .55, a: p.x, pit: p.t * 8, fade: p.t > p.l * .7 ? (p.t / p.l - .7) * 3.3 : 0}); continue; }
+      if (f0 === F.ring || f0 === F.edge) { P3.prop('gvchain', p.x, p.y, p.z + 2, {s: .7, a: p.x * 3 + p.t * 6, pit: p.t * 7, ns: 1, fade: p.t > p.l * .7 ? (p.t / p.l - .7) * 3.3 : 0}); continue; }
+      if (p.b3) continue; p.b3 = 1; const l = p.l, v = {vx: p.vx, vy: p.vz, vz: p.vy, l};
+      if (f === F.gwisp) { P3.part(p.x, p.y, p.z + 2, {...v, s: 2, c: [111, 216, 160], em: 1, soft: 1, f: l * .5}); P3.part(p.x + rnd(-1.5, 1.5), p.y, p.z, {...v, vy: p.vz * 1.35, s: 1, c: [200, 255, 220], em: 1, f: l * .5}); }
+      else if (f === F.smoke) for (let i = 0; i < 2; i++) P3.part(p.x + rnd(-1, 1), p.y, p.z + i * 2, {...v, s: 2, grow: 3, soft: 1, c: [138, 138, 150], f: l * .5});
+      else if (f === F.puff) for (let i = 0; i < 2; i++) P3.part(p.x + rnd(-2, 2), p.y + rnd(-2, 2), p.z + 1, {...v, vx: p.vx + rnd(-6, 6), vz: p.vy + rnd(-6, 6), s: 2, grow: 4, soft: 1, c: i ? [176, 170, 156] : [138, 132, 120], f: l * .6});
+      else if (f === F.bub) P3.part(p.x, p.y, 1, {...v, vy: 14, s: 1, grow: 2, c: [79, 209, 122], em: 1, f: .1});
+      else if (f === F.spark) { P3.burst(p.x, p.y, p.z, 14, {v: 90, up: 60, c: [[255, 255, 255], [255, 233, 160]], em: 1, l: .35, g: 160}); }
+      else if (f === F.splash) { P3.burst(p.x, p.y, 2, 12, {v: 55, up: 90, c: C1.earth, l: .5, g: 320}); for (let i = 0; i < 4; i++) P3.part(p.x, p.y, 2, {vx: rnd(-26, 26), vz: rnd(-20, 20), vy: 8, s: 2, grow: 4, soft: 1, l: .4, c: [130, 104, 78]}); }
+      else if (F.shard.includes(f0)) P3.part(p.x, p.y, p.z, {...v, g: p.g, b: 1, s: Math.random() < .4 ? 2 : 1, c: [200, 255, 240], em: 1});
+      else P3.part(p.x, p.y, p.z, {...v, g: p.g, b: 1, s: Math.random() < .4 ? 2 : 1, c: C1.chip[Math.random() * 4 | 0]}); } }
+  /* what stands, flies and climbs out of the floor */
+  function things3(t) { const B = G.B;
+    G.mounds.forEach((q, i) => { const left = q.l - q.t; P3.prop('gvmound', q.x, q.y, -8 * (1 - ease(Math.min(1, q.t / .3))), {a: q.x * 2.3 + q.y, hide: 1, s: .82, tint: tE(), fade: left < .5 ? 1 - left / .5 : 0, key: Math.round(q.x * 9 + q.y)}); });
+    for (const h of G.hands) if (h.t >= 0) { const up = ease(Math.min(1, h.t / .17)) * (1 - clamp((h.t - .85) / .15, 0, 1)), grip = h.t > .45 || h.caught; for (const s of [-1, 1]) P3.prop((grip ? 'gvgrip' : 'gvhand') + (s < 0 ? 'L' : 'R'), h.x + s * (h.caught ? 5 : 6), h.y + 1, -17 * (1 - up), {a: -s * (grip ? .6 : .35) + Math.sin(t / 90 + h.ph + s) * .12, rol: s * -.08, s: .88, tint: tB(), hide: h.caught ? 1 : 0, key: Math.round(h.ph * 1e3) + 's' + s}); }
+    for (const r of G.rows) { const up = r.t - r.warn; if (up < 0 || up >= .7) continue; const st = r.vert ? 5 : 6, k = up < .5 ? Math.min(1, .35 + up * 8) : 1 - (up - .5) / .2, S = r.spots; let i = 0;
+      while (i < S.length) { let n = 1; while (n < 4 && i + n < S.length && S[i + n] - S[i + n - 1] < st + 3) n++; const m = (S[i] + S[i + n - 1]) / 2; P3.prop('gvspk' + st + n, r.vert ? r.c : m, r.vert ? m : r.c, -15 * (1 - k), {a: r.vert ? Math.PI / 2 : 0, tint: tB(), key: r.c + '|' + S[i] + r.vert}); i += n; } }
+    for (const f of G.flames) if (f.t >= 0) { P3.vol('orb', f.x, f.y, f.z + 4, 4.2, {c: GRN, g: 1, s: f.vx % 1}); P3.vol('fire', f.x, f.y, f.z + 3, 3.6, {c: GRN, g: 1, d: [14, .4, 1.6], s: f.vy % 1});}
+    if (G.boom && G.boom.p) { const p = G.boom.p; P3.prop('gvspadeG', p[0], p[1] + 12, 13, {pit: Math.PI / 2, a: t * .0285, hide: 1});}
+    G.clods.forEach(c => { const k = Math.min(1, c.t / c.T), x = lerp(c.x0, c.x, k), y = lerp(c.y0, c.y, k), z = Math.sin(k * Math.PI) * 38 + (1 - k) * 18; P3.prop('gvclod', x, y, z + 3, {a: c.x, pit: c.t * 9, tint: tE(), key: Math.round(c.x * 9 + c.y)}); });
+    const Pm = G.P; if (Pm && (Pm.st === 'throw' || Pm.st === 'hold')) { const h0 = postHand(), a = [h0[0], Pm.y, Pm.y - h0[1]], b = [B.x, B.y, 16], L = Pm.st === 'throw' ? Pm.L : 1, d = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(1, Math.round(d / 8)), at = k => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k) - Math.sin(k * Math.PI) * (Pm.st === 'hold' ? 3 + Math.sin(t / 120) : 1)];   // his chain, link by link
+      for (let i = 0; i < n * L; i++) { const p = at(i / n), q = at((i + 1) / n), dx = q[0] - p[0], dy = q[1] - p[1], dh = q[2] - p[2]; P3.prop('gvchain', p[0], p[1], p[2], {a: P3.yaw(dx, dy), pit: -Math.atan2(dh, Math.hypot(dx, dy)), s: Math.hypot(dx, dy, dh) / 8, ns: 1, key: 'c' + i}); } }
+    if (B && !B.hid && B.st === 'sweep' && (B.sub === 1 || (B.sub === 2 && B.t < .18))) { const k = B.sub === 1 ? Math.min(1, B.t / .1) * .62 : .62 + .38 * Math.min(1, B.t / .18); P3.vol('sweep', B.x, B.y, 8, N.sweepR[level(B)] + 1, {k, g: B.form === 2 ? .9 : .5, d: [.7, 0, 0, .42], e: [B.swA - N.sweepA, 2 * N.sweepA], s: .3, a: 1 - Math.max(0, k - .75) * 2.4, c: B.form === 2 ? GRN : [[74, 48, 30], [154, 164, 178], [232, 238, 244]]}); }
+    if (B && G.burn > 0) { const k = G.burn; P3.vol('fire', B.x, B.y - 2, 0, 11 + 3 * k, {c: GRN, g: 1, d: [18 + 40 * k, .45, 1.5], s: .2}); for (const s of [-1, 1]) P3.vol('fire', B.x + s * 11, B.y + 4, 0, 5, {c: GRN, g: 1, d: [8 + 20 * k, .4, 1.8], s: .5 + s * .2});} }
 
   /* ---------- on the floor, under everyone ---------- */
   function ground(t) { const B = G.B, L = level(B);
@@ -689,7 +752,7 @@
     lx.globalAlpha = 1;
     if (G.burn > 0) burnDraw(B, t);
     if (B.st === 'chained' && G.P) wrap(B, t, true);
-    if (B.st === 'sweep' && (B.sub === 1 || (B.sub === 2 && B.t < .18))) smear(B); }
+    if (B.st === 'sweep' && (B.sub === 1 || (B.sub === 2 && B.t < .18)) && !on3()) smear(B); }
   /* the potion's green fire climbing over him */
   function burnDraw(B, t) { const k = G.burn, top = Math.round(40 * k); for (let i = 0; i < 9; i++) { const hx = ((i * 37) % 17) - 8, hy = ((i * 23) % 13); if (hy > top) continue; const f = SPR.gfire[(Math.floor(t / 80) + i) % 3];
       lx.drawImage(f, Math.round(X(B.x + hx)) - 3, Math.round(Y(B.y)) - 8 - Math.round(hy * 2.6 * k + ((t / 40 + i * 5) % 6))); } glow(B.x, B.y - 18, 20, '#4fd17a', .25 * k); }
@@ -702,23 +765,24 @@
     else lx.drawImage(SPR.shvD, fx + s * 12 - 2, fy - 20);
     if ((pose === 'lamp' || pose === 'drink') && B.flame > 0) { const f = flameOf(B), fr = SPR.flame[Math.floor(performance.now() / 120) % 2]; lx.drawImage(fr, X(f[0]) - 2, Y(f[1]) - 2); } }
   function wrap(B, t, front) { const cx = B.x, cy = B.y - 16; for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + t / 900, s = Math.sin(a); if ((s >= 0) !== front) continue; const f = i % 2 ? SPR.ring : SPR.edge; lx.globalAlpha = .85; lx.drawImage(f, Math.round(X(cx + Math.cos(a) * 9)) - 1, Math.round(Y(cy + s * 3)) - 1); } lx.globalAlpha = 1; }
-  function chainDraw(t) { const Pm = G.P, B = G.B; if (!Pm || !(Pm.st === 'throw' || Pm.st === 'hold')) return; const h0 = postHand(), q3 = at3(Pm.x, Pm.y), [hx, hy] = q3(h0[0], Pm.y, Pm.y - h0[1]), [wx, wy] = q3(B.x, B.y, 16), L = Pm.st === 'throw' ? Pm.L : 1, d = Math.hypot(wx - hx, wy - hy), n = Math.max(2, Math.floor(d * L / 3));
+  function chainDraw(t) { const Pm = G.P, B = G.B; if (!Pm || on3() || !(Pm.st === 'throw' || Pm.st === 'hold')) return; const h0 = postHand(), q3 = at3(Pm.x, Pm.y), [hx, hy] = q3(h0[0], Pm.y, Pm.y - h0[1]), [wx, wy] = q3(B.x, B.y, 16), L = Pm.st === 'throw' ? Pm.L : 1, d = Math.hypot(wx - hx, wy - hy), n = Math.max(2, Math.floor(d * L / 3));
     lx.globalAlpha = .85; for (let i = 0; i <= n; i++) { const k = i / Math.max(1, Math.floor(d / 3)), x = lerp(hx, wx, k), y = lerp(hy, wy, k) + Math.sin(k * Math.PI) * (Pm.st === 'hold' ? 3 + Math.sin(t / 120) : 1), f = i % 2 ? SPR.ring : SPR.edge; lx.drawImage(f, Math.round(x) - 1, Math.round(y) - 1); } lx.globalAlpha = 1; }
   function objs(m, t) { const out = [], B = G.B;
     if (window.bossFx && bossFx.live && bossFx.objs && !in3()) bossFx.objs(out);   // (the 3D crypt's candles burn by themselves)
-    for (const q of G.mounds) { const k = Math.min(1, q.t / .3), left = q.l - q.t; if (left < .4 && Math.floor(t / 80) % 2) continue;
+    const q3 = on3(); if (q3) things3(t);
+    if (!q3) for (const q of G.mounds) { const k = Math.min(1, q.t / .3), left = q.l - q.t; if (left < .4 && Math.floor(t / 80) % 2) continue;
       out.push({img: blank, x: 0, y: 0, base: q.y + 1, ...box(q.x, q.y + 1, 12, 16), after() { const f = SPR.mound, h = Math.max(1, Math.round(f.height * k)); lx.globalAlpha = left < .8 ? .66 : 1; lx.drawImage(f, 0, 0, f.width, h, X(q.x) - 6, Y(q.y) - h + 2, f.width, h); lx.globalAlpha = 1; }}); }
     if (B) { if (B.st === 'chained' && G.P) out.push({img: blank, x: 0, y: 0, base: B.y - .5, ...box(B.x, B.y - .5, 16, 30), after() { wrap(B, t, false); }});
       if (in3()) { const a = W3Q.scr(m.x, m.y, 0), b = W3Q.scr(B.x, B.y, 0); B.see = a[1] < b[1] && a[1] > b[1] - 34 && Math.abs(a[0] - b[0]) < 14; }
       out.push({img: blank, x: 0, y: 0, base: B.y, glow: seen6(B) || (B.alpha != null && B.alpha < 1), ...box(B.x, B.y, 52, 86), after() { drawBoss(B, t); }}); }   // (see-through things are drawn in their own colours: the room's light makes them pale)
-    for (const h of G.hands) if (h.t >= 0) out.push({img: blank, x: 0, y: 0, base: h.y + (h.caught ? 1.5 : .5), ...box(h.x, h.y + (h.caught ? 1.5 : .5), 16, 18), after() { handDraw(h); }});
-    for (const r of G.rows) { const up = r.t - r.warn; if (up < 0) continue; const fi = up < .04 ? 0 : up < .08 ? 1 : up < .5 ? 2 : up < .6 ? 1 : up < .7 ? 0 : -1; if (fi < 0) continue; const f = SPR.spike[fi];
+    if (!q3) for (const h of G.hands) if (h.t >= 0) out.push({img: blank, x: 0, y: 0, base: h.y + (h.caught ? 1.5 : .5), ...box(h.x, h.y + (h.caught ? 1.5 : .5), 16, 18), after() { handDraw(h); }});
+    if (!q3) for (const r of G.rows) { const up = r.t - r.warn; if (up < 0) continue; const fi = up < .04 ? 0 : up < .08 ? 1 : up < .5 ? 2 : up < .6 ? 1 : up < .7 ? 0 : -1; if (fi < 0) continue; const f = SPR.spike[fi];
       for (const a of r.spots) { const x = r.vert ? r.c : a, y = r.vert ? a : r.c; out.push({img: blank, x: 0, y: 0, base: y + .2, ...box(x, y + .2, 8, 16), after() { lx.drawImage(f, Math.round(X(x)) - (f.width >> 1), Math.round(Y(y)) - f.height + 1); }}); } }
-    for (const f of G.flames) if (f.t >= 0) { const fr = SPR.gball[Math.floor(t / 90) % 2]; out.push({img: blank, x: 0, y: 0, base: f.y + .3, glow: true, ...box(f.x, f.y + .3, 8, 40), after() { lx.drawImage(fr, Math.round(X(f.x)) - 3, Math.round(Y(f.y) - f.z) - 7); }}); }
-    if (G.boom && G.boom.p) { const p = G.boom.p, fr = SPR.gshv[Math.floor(t / 55) % 4]; out.push({img: blank, x: 0, y: 0, base: p[1] + (in3() ? 1 : 14), glow: true, ...box(p[0], p[1] + 1, 18, 26), after() { lx.drawImage(fr, Math.round(X(p[0])) - (fr.width >> 1), Math.round(Y(p[1])) - (fr.height >> 1)); }}); }
-    for (const c of G.clods) { const k = Math.min(1, c.t / c.T), x = lerp(c.x0, c.x, k), y = lerp(c.y0, c.y, k), z = Math.sin(k * Math.PI) * 38 + (1 - k) * 18, f = SPR.clod[Math.floor(c.t * 12) % 2];
+    if (!q3) for (const f of G.flames) if (f.t >= 0) { const fr = SPR.gball[Math.floor(t / 90) % 2]; out.push({img: blank, x: 0, y: 0, base: f.y + .3, glow: true, ...box(f.x, f.y + .3, 8, 40), after() { lx.drawImage(fr, Math.round(X(f.x)) - 3, Math.round(Y(f.y) - f.z) - 7); }}); }
+    if (!q3 && G.boom && G.boom.p) { const p = G.boom.p, fr = SPR.gshv[Math.floor(t / 55) % 4]; out.push({img: blank, x: 0, y: 0, base: p[1] + (in3() ? 1 : 14), glow: true, ...box(p[0], p[1] + 1, 18, 26), after() { lx.drawImage(fr, Math.round(X(p[0])) - (fr.width >> 1), Math.round(Y(p[1])) - (fr.height >> 1)); }}); }
+    if (!q3) for (const c of G.clods) { const k = Math.min(1, c.t / c.T), x = lerp(c.x0, c.x, k), y = lerp(c.y0, c.y, k), z = Math.sin(k * Math.PI) * 38 + (1 - k) * 18, f = SPR.clod[Math.floor(c.t * 12) % 2];
       out.push({img: blank, x: 0, y: 0, base: y + (in3() ? 1 : 20), ...box(x, y + 1, 10, 66), after() { lx.drawImage(f, Math.round(X(x)) - 3, Math.round(Y(y) - z) - 5); }}); }
-    for (const p of G.sp) if (p.sort) out.push({img: blank, x: 0, y: 0, base: p.y, ...box(p.x, p.y, 12, 130), after() { spDraw(p); }});
+    if (!q3) for (const p of G.sp) if (p.sort) out.push({img: blank, x: 0, y: 0, base: p.y, ...box(p.x, p.y, 12, 130), after() { spDraw(p); }});
     if (lying(m) && !G.hideMe) { const R = youTurns(m); if (R) { const f = R[3]; out.push({img: blank, x: 0, y: 0, base: m.y + .5, ...box(m.x, m.y + .5, 24, 84), after() { if (!G.carry || G.ph === 'yank') shadow(X(m.x), Y(m.y), 7, 2, .3); lx.drawImage(f, Math.round(XP(m.x)) - (f.width >> 1), Math.round(YP(m.y)) - f.height + 1 - Math.round(G.carry)); }}); } }
     const Pm = G.P; if (Pm && IMG['nx/postman'] && G.ph !== 'throw') { const im = IMG['nx/postman'], z = Math.round(Pm.z || 8) + Math.round(Math.sin(Pm.bob * 2.2) * 1.5);
       out.push({img: blank, x: 0, y: 0, base: Pm.y, glow: true, ...(Pm.st === 'throw' || Pm.st === 'hold' ? box(Pm.x, Pm.y, 98, 100) : box(Pm.x, Pm.y, 24, z + 46)), after() { shadow(X(Pm.x), Y(Pm.y), 6, 2, .12); lx.globalAlpha = .66 + .05 * Math.sin(t * .003); lx.drawImage(im, Math.round(XP(Pm.x)) - 15, Math.round(YP(Pm.y)) - 31 - z); lx.globalAlpha = 1; chainDraw(t); }}); }
@@ -757,6 +821,7 @@
       if (B.hid) L.push([B.x, B.y, 12, .5]); if (G.F === 2) { for (const b of OS.braz) L.push([b[0], b[1] + 24, 16, .5, 24]); OS.cand.forEach((c, i) => { if (G.lit[i]) L.push([c[0], c[1] + 21, 14, .7, 21]); }); }
       darkDraw(L); }
     if (G.F === 2 && !in3()) { for (const b of OS.braz) glow(b[0], b[1] + 2, 16, '#4fd17a', .2 * fl); OS.cand.forEach((c, i) => { if (G.lit[i]) glow(c[0], c[1] + 2, 12, '#4fd17a', .16 * (.85 + .15 * Math.sin(t / 70 + i))); }); }
+    if (on3()) return;   // (lights3)
     if (!B.hid) { glow(B.x + sideOf(B) * 5, B.y, 14, '#4fd17a', (B.form === 2 ? .24 : .16) * fl * fk, 18 + (B.z || 0)); }
     if (lamp && fk > 0) { glow(f[0], B.y, 26, '#4fd17a', .3 * fl, B.y - f[1]); glow(f[0], B.y, 9, '#c8ffd8', .4 * fl, B.y - f[1]); }
     for (const c of G.cracks) if (c.open >= 0 && c.t - c.open < .5) { const p = c.pts[c.pts.length >> 1]; if (p) glow(p[0], p[1], 16, '#4fd17a', .25 * (1 - (c.t - c.open) / .5), 0); }

@@ -104,6 +104,13 @@ function jwPlace() { const J = AM.J.spots.jewel, R = JW.J.rock, im = stackFrame(
   JW.front = [J[0], J[1] + 12]; AM.items.push(JW.item);   // (3D: w3cay.js makes it solid there)
   try { const H = AMH; hallGrid(H); for (let y = -5; y <= 5; y++) for (let x = -10; x <= 10; x++) { if ((x / 10.5) ** 2 + (y / 5.5) ** 2 > 1) continue; const xi = J[0] + x, yi = J[1] + y; if (xi >= 0 && yi >= 0 && xi < H.w && yi < H.h) H.m[yi * H.w + xi] = 0; }
     for (let gy = Math.floor((J[1] - 6) / H.gs); gy <= Math.floor((J[1] + 6) / H.gs); gy++) for (let gx = Math.floor((J[0] - 11) / H.gs); gx <= Math.floor((J[0] + 11) / H.gs); gx++) { const px = Math.min(H.w - 1, gx * H.gs + 2), py = Math.min(H.h - 1, gy * H.gs + 2); H.g[gy * H.gw + gx] = H.m[py * H.w + px]; } } catch (e) { console.warn(e); } }
+/* the rock itself, in the 3D world: the same stack of slices, but weathered: cracks, moss, a rougher top, and its runes shine (24 Dec 2026) */
+function jwRock3() { const R = JW.J && JW.J.rock, im = IMG['stack/jw_rock']; if (!R || !im || !window.P3 || !P3.on()) return false; const w = R.s, n = R.n;
+  P3.model('jewelrock', w, n, w, (put, C, K) => { const c = mk(im.width, w), x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, im.width, w).data, G = [0x3a3a4e, 0x4a4a60, 0x5e5e76, 0x76768e, 0x9494aa].map(h => C(h)), M = [0x3e5a34, 0x587a40, 0x7aa04e].map(h => C(h)), DK = C(0x22202f), RU = C(0xc890ff, 7);
+    const at = (a, y, b) => a < 0 || b < 0 || a >= w || b >= w || y < 0 || y >= n ? 0 : d[((b * im.width) + y * w + a) * 4 + 3];
+    for (let y = 0; y < n; y++) for (let b = 0; b < w; b++) for (let a = 0; a < w; a++) { if (!at(a, y, b)) continue; const i = (b * im.width + y * w + a) * 4, r = d[i], g = d[i + 1], q = d[i + 2], pu = q > g + 60, lum = (r + g + q) / 3, top = !at(a, y + 1, b), v = K.n(a >> 1, y >> 1, b >> 1), cr = Math.abs(Math.sin(a * .55 + b * .4 + K.n(a >> 2, y >> 2, b >> 2) * 3 + y * .31)) < .07 && y > 3;
+      if (pu) { put(a, y, b, RU); continue; } if (lum < 34) { put(a, y, b, DK); continue; } if (top && K.n(a, y >> 2, b) < .55 || !top && y < 5 && v < .3 || K.n(a >> 1, 3, b >> 1) < .16 && y > n - 12) { put(a, y, b, M[top ? 1 + (v > .5 ? 1 : 0) : v > .6 ? 1 : 0]); continue; }
+      let t = Math.max(0, Math.min(4, Math.round((lum - 48) / 24 + (v - .5) * 1.7 + (top ? 1 : 0)))); if (cr) t = 0; put(a, y, b, G[t]); } }); return true; }
 const jwStone = t => stackFrame('crab_jewel', 0, Math.floor(t / 90) % 48);
 const jwDist = m => JW.front ? Math.hypot(m.x - JW.front[0], (m.y - JW.front[1]) * 1.3) : 1e9;
 
@@ -279,7 +286,8 @@ function jwVisionTex(w, h, grow) { const c = mk(w, h), x = c.getContext('2d'), i
     const dens = Math.min(16, q * 22), th = B4[(y & 3) * 4 + (X0 & 3)]; if (th >= dens) continue;
     const ci = q > .85 ? 0 : q > .55 ? 1 : q > .25 ? 2 : 3, k = (y * w + X0) * 4; o[k] = cols[ci][0]; o[k + 1] = cols[ci][1]; o[k + 2] = cols[ci][2]; o[k + 3] = 255; }
   x.putImageData(id, 0, 0); return c; }
-function jwVision(t, k) { if (k <= 0) return; const w = cam.lw, h = cam.lh; let V = JW.vt; if (!V || V.w !== w || V.h !== h) V = JW.vt = {w, h, a: jwVisionTex(w, h, 0), b: jwVisionTex(w, h, 1), m: []};
+/* (24 Dec 2026) Chris: "I don't like the edges that it has. There's like very sharp purple edges": vision.js's living smoke now; this ring of dots only where that can not be had */
+function jwVision(t, k, o) { if (k <= 0 && !o) return; if (window.VIS && VIS.draw({edge: k, ...o})) return; if (k <= 0) return; const w = cam.lw, h = cam.lh; let V = JW.vt; if (!V || V.w !== w || V.h !== h) V = JW.vt = {w, h, a: jwVisionTex(w, h, 0), b: jwVisionTex(w, h, 1), m: []};
   const br = .5 + .5 * Math.sin(t / 900); lx.globalAlpha = k; lx.drawImage(V.a, 0, 0); lx.globalAlpha = k * br; lx.drawImage(V.b, 0, 0);
   if (V.m.length < 14 && Math.random() < .3) { const side = Math.random(), e = Math.random(); V.m.push({x: side < .5 ? (side < .25 ? 2 + e * 14 : w - 3 - e * 14) : Math.random() * w, y: side < .5 ? Math.random() * h : (side < .75 ? 2 + e * 14 : h - 3 - e * 14), t: 0, l: 1.2 + Math.random() * 1.6, vy: -4 - Math.random() * 6}); }
   for (let i = V.m.length - 1; i >= 0; i--) { const p = V.m[i]; p.t += 1 / 60; p.y += p.vy / 60; if (p.t > p.l) { V.m.splice(i, 1); continue; } const a = Math.sin(p.t / p.l * Math.PI); lx.globalAlpha = k * a * .9; lx.fillStyle = a > .7 ? '#f4e4ff' : '#c89cff'; lx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
@@ -336,8 +344,8 @@ function jwReveal(dt, t) { const K = JW.cut, T = K.t, P = JW.P, R = JW.R, I = R.
 function jwRevealEnd(K, T, dt) {   // his words, and out
   for (let i = 0; i < JW_LINES.length; i++) if (K.said < i && T >= JW_LINES[i][0]) { K.said = i; sayLine(JW_LINES[i][1]); sfx(i === 0 ? 'jw_laugh' : 'jw_sting'); }
   if (T >= JW_END && K.out == null) K.out = 0;
-  const fin = T < .8 ? 1 - T / .8 : 0; if (fin > 0) { lx.globalAlpha = fin; lx.fillStyle = '#05030a'; lx.fillRect(0, 0, cam.lw, cam.lh); lx.globalAlpha = 1; }
-  if (K.out != null) { K.out += dt; lx.globalAlpha = Math.min(1, K.out / .5); lx.fillStyle = '#05030a'; lx.fillRect(0, 0, cam.lw, cam.lh); lx.globalAlpha = 1; if (K.out >= .55) jwToD(); } }
+  const smo = W3D_() && window.VIS && !VIS.bad(), fin = !smo && T < .8 ? 1 - T / .8 : 0; if (fin > 0) { lx.globalAlpha = fin; lx.fillStyle = '#05030a'; lx.fillRect(0, 0, cam.lw, cam.lh); lx.globalAlpha = 1; }
+  if (K.out != null) { K.out += dt; if (!smo) { lx.globalAlpha = Math.min(1, K.out / .5); lx.fillStyle = '#05030a'; lx.fillRect(0, 0, cam.lw, cam.lh); lx.globalAlpha = 1; } if (K.out >= (smo ? .9 : .55)) jwToD(); } }
 // his end of the dock: the crate of bottles at his left, the candle on the corner post, HIM (returns how cold the light has gone, 0..1)
 function jwDock(out, K, T, dt, bx, by, t) {   // (bx, by: where he stands, rotSpot('blight') nudged onto the end plank's middle)
   K.lamp = T < JW_TF.crack ? 1 : T < JW_TF.dark ? (Math.random() < .25 + .5 * ramp(T, JW_TF.crack, JW_TF.dark) ? .15 : 1) * (1 - .5 * ramp(T, JW_TF.crack, JW_TF.dark)) : 0;
@@ -346,17 +354,17 @@ function jwDock(out, K, T, dt, bx, by, t) {   // (bx, by: where he stands, rotSp
   const busy = T < JW_TF.busy, n = Math.min(3, Math.floor(Math.max(0, T - .4) / 1.8)), fly = busy ? (Math.max(0, T - .4) % 1.8) / 1.8 : 1, flying = busy && fly > .45 && n < 3;
   if (n !== K.nb) { K.nb = n; if (T > .6) sfx('jw_bottle'); }
   if (T > 4.3 && !K.sealed) { K.sealed = true; sfx('jw_seal'); K.drip = []; for (let i = 0; i < 7; i++) K.drip.push({x: bx - 5, y: by - 17, vx: Math.random() * 30 - 18, vy: -16 - Math.random() * 20, t: 0}); }
-  const SL = [[0, -1], [6, -1], [3, 0], [0, 1], [6, 1]], inCrate = 2 + n;   // (where each sits in it: two were there already)
-  out.push({img: SEA_BLANK, x: 0, y: 0, base: cyB, w3b: [cxL - 2, cyB - 26, 16, 26], w3k: 'jwcrate', after() { for (let i = 0; i < inCrate; i++) lx.drawImage(JW_BOT, X(cxL + SL[i][0]), Y(cT - 6 + SL[i][1]));
+  const SL = [[0, -1], [6, -1], [3, 0], [0, 1], [6, 1]], inCrate = 2 + n, real = !!window.jw3 && W3D_() && jw3.dock(K, {T, dt, bx, by, t, n, inCrate, fly: flying ? (fly - .45) / .55 : 0, lamp});   // (where each sits in it: two were there already)
+  if (!real) out.push({img: SEA_BLANK, x: 0, y: 0, base: cyB, w3b: [cxL - 2, cyB - 26, 16, 26], w3k: 'jwcrate', after() { for (let i = 0; i < inCrate; i++) lx.drawImage(JW_BOT, X(cxL + SL[i][0]), Y(cT - 6 + SL[i][1]));
     lx.drawImage(JW_CRATE, X(cxL), Y(cT));
     if (flying) { const k = ease((fly - .45) / .55), s = SL[inCrate] || SL[4], x = lerp(bx - 7, cxL + s[0], k), y = lerp(by - 22, cT - 6 + s[1], k) - Math.sin(k * Math.PI) * 7; lx.drawImage(n === 2 ? JW_BOT : JW_BOT_OPEN, X(x), Y(y)); } }});
   // his lantern: a candle on the dock's corner post at his right; it flickers while he changes, and dies (a thread of smoke)
   const lx0 = bx + 12, ly0 = by - 9;
-  out.push({img: SEA_BLANK, x: 0, y: 0, base: ly0, w3b: [lx0 - 6, ly0 - 16, 14, 16], w3k: 'jwcandle', glow: true, after() { lx.drawImage(JW_CANDLE, X(lx0), Y(ly0 - 5));
+  if (!real) out.push({img: SEA_BLANK, x: 0, y: 0, base: ly0, w3b: [lx0 - 6, ly0 - 16, 14, 16], w3k: 'jwcandle', glow: true, after() { lx.drawImage(JW_CANDLE, X(lx0), Y(ly0 - 5));
     if (lamp > .5) { lx.fillStyle = Math.floor(t / 120) % 3 ? '#ffd25e' : '#fff2a8'; lx.fillRect(X(lx0 + 1), Y(ly0 - 7), 1, 1); lx.fillStyle = '#e8501e'; lx.fillRect(X(lx0 + 1), Y(ly0 - 6), 1, 1); }
     if (T > JW_TF.dark && T < JW_TF.dark + 2.5) { lx.fillStyle = 'rgba(180,170,200,.55)'; const u = T - JW_TF.dark; for (let i = 0; i < 4; i++) lx.fillRect(X(lx0 + 1 + Math.round(Math.sin(u * 3 + i) * 1.2)), Y(ly0 - 8 - u * 6 - i * 3), 1, 1); } }});
-  if (K.drip) out.push({img: SEA_BLANK, x: 0, y: 0, base: by + .6, w3b: [bx - 16, by - 40, 32, 40], w3k: 'jwdrip', glow: true, after() { lx.fillStyle = '#e43b44'; for (const d of K.drip) { if (d.t > .55) continue; d.t += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 120 * dt; lx.fillRect(X(d.x), Y(d.y), 1, 1); } }});
-  if (T >= JW_TF.lit && K.creep) { const g = Math.min(16, Math.floor((T - JW_TF.lit) * 5)), hb = K.beatK || 0;   // (under him: drawn just before him)
+  if (K.drip && !real) out.push({img: SEA_BLANK, x: 0, y: 0, base: by + .6, w3b: [bx - 16, by - 40, 32, 40], w3k: 'jwdrip', glow: true, after() { lx.fillStyle = '#e43b44'; for (const d of K.drip) { if (d.t > .55) continue; d.t += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 120 * dt; lx.fillRect(X(d.x), Y(d.y), 1, 1); } }});
+  if (T >= JW_TF.lit && K.creep && !real) { const g = Math.min(16, Math.floor((T - JW_TF.lit) * 5)), hb = K.beatK || 0;   // (under him: drawn just before him)
     out.push({img: SEA_BLANK, x: 0, y: 0, base: by - .5, w3b: [bx - 20, by - 12, 40, 12], w3k: 'jwcreep', glow: true, after() { for (const P of K.creep) for (let j = 0; j < g; j++) { const [x, y] = P[j]; lx.fillStyle = j > g - 3 || (hb > .6 && j % 3 === 0) ? '#c07cff' : j % 2 ? '#5a1f9a' : '#7a32c8'; lx.fillRect(X(bx + x), Y(by + 1 + y), 1, 1); } }}); }
   // HIM: busy (his back to us, bobbing), still, turned to us; then the change frame by frame; the veins pulse with the heartbeat
   let fr = 'blight/back'; for (const [at, k] of JW_TFS) if (T >= at) fr = k;
@@ -387,12 +395,13 @@ function jwToD() { const K = JW.cut; sayOff(); K.ph = 'D'; K.t = 0; K.out = null
 
 /* ---------- D: back at the rock; the shape of his island hangs there, then goes into the quest button ---------- */
 function jwKeepDraw(dt, t) { const K = JW.cut, T = K.t, sk = JW.P.skull;
-  if (T < .45) { lx.globalAlpha = 1 - T / .45; lx.fillStyle = '#05030a'; lx.fillRect(0, 0, cam.lw, cam.lh); lx.globalAlpha = 1; }
-  if (!sk) return; const fly = ease(ramp(T, 2.3, 3.1)), a = ramp(T, .3, .8) * (1 - fly * .9), sc = lerp(2, .35, fly);
-  let tx = cam.lw / 2, ty = cam.lh * .36; const b = $('#pqBtn'), cv = $('#c'); if (fly > 0 && b && cv) { const r = b.getBoundingClientRect(), c = cv.getBoundingClientRect(); if (r.width && c.width) { tx = lerp(tx, (r.left + r.width / 2 - c.left) / c.width * cam.lw, fly); ty = lerp(ty, (r.top + r.height / 2 - c.top) / c.height * cam.lh, fly); } else ty -= fly * 80; }
+  if (W3D_() && window.VIS && !VIS.bad()) { if (T < 1.3) jwVision(t, 1 - ramp(T, .6, 1.3), {shut: 1 - ease(ramp(T, 0, 1.2))}); }
+  else if (T < .45) { lx.globalAlpha = 1 - T / .45; lx.fillStyle = '#05030a'; lx.fillRect(0, 0, cam.lw, cam.lh); lx.globalAlpha = 1; }
+  if (!sk) return; const fly = ease(ramp(T, 2.3, 3.1)), up3 = window.jw3 && W3D_() && jw3.keep(sk, T, t), a = up3 ? ramp(T, 2.3, 2.45) * (1 - fly * .8) : ramp(T, .3, .8) * (1 - fly * .9), sc = up3 ? lerp(.9, .35, fly) : lerp(2, .35, fly);
+  let tx = up3 ? up3[0] : cam.lw / 2, ty = up3 ? up3[1] : cam.lh * .36; const b = $('#pqBtn'), cv = $('#c'); if (fly > 0 && b && cv) { const r = b.getBoundingClientRect(), c = cv.getBoundingClientRect(); if (r.width && c.width) { tx = lerp(tx, (r.left + r.width / 2 - c.left) / c.width * cam.lw, fly); ty = lerp(ty, (r.top + r.height / 2 - c.top) / c.height * cam.lh, fly); } else ty -= fly * 80; }
   if (T > 2.3 && !K.kept) { K.kept = true; sfx('jw_keep'); }
-  const w = Math.round(sk.width * sc), h = Math.round(sk.height * sc), x = Math.round(tx - w / 2), y = Math.round(ty - h / 2 + Math.sin(t / 500) * 2 * (1 - fly));
-  (W3D_() ? lightsNow : lights)([[tx + cam.x, ty + cam.y, 50 * sc / 2, '170,80,255', .55 * a, 8]], t);
+  const w = Math.round(sk.width * sc), h = Math.round(sk.height * sc), x = Math.round(tx - w / 2), y = Math.round(ty - h / 2 + Math.sin(t / 500) * 2 * (1 - fly)); if (a <= 0) return;
+  if (!up3) (W3D_() ? lightsNow : lights)([[tx + cam.x, ty + cam.y, 50 * sc / 2, '170,80,255', .55 * a, 8]], t);
   lx.globalAlpha = a; lx.imageSmoothingEnabled = false; lx.drawImage(sk, x, y, w, h); lx.globalAlpha = 1; }
 
 /* ---------- the purple island (A, and fading out in D): the colour over everything, the crystals and fires turned purple (amGlows below) ---------- */
@@ -429,6 +438,7 @@ function jwStoneDraw(t) {   // the Seeing Stone: floating from you into the holl
     const K = JW.cut;
     if (K && (K.ph === 'B' || K.ph === 'C') && AM.ok && JW.ok) { try { if (!JW3() || !jw3.film(K, dt, t)) { amView(0, 0); if (K.ph === 'B') jwSeaDraw(dt, t); else jwRevealDraw(dt, t); } } catch (e) { console.error(e); } hits = new Map(); }
     else { hits = fr(m, people, dt, t, H); try { if (AM.ok && JW.ok && W3D_()) jw3.over(m, K, dt, t); else if (AM.ok && JW.ok) { jwTint(jwPurple()); if (JW.item) jwRingDraw(dt, t); if (K && K.ph === 'D') jwKeepDraw(dt, t); jwGlimpseDraw(dt, t); } } catch (e) { console.error(e); } }   // (the ring over everything: a vision, not a thing in the scene)
+    if (window.VIS && !VIS.bad()) { if (JW.ring || JW.float) VIS.warm(); else if (!K && !JW.gl) VIS.off(); }   // the smoke and the tunnel (vision.js): ready while the ring is up, given back when it is all over
     if (K || JW.gl) { hits = new Map();   // (no name tags over a vision or the cutscene)
       const F = JW.fc || (JW.fc = {n: 0, sum: 0, max: 0}), d = performance.now() - f0; F.n++; F.sum += d; F.max = Math.max(F.max, d); }
     return hits; }; }

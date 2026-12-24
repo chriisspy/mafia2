@@ -97,13 +97,26 @@ if (window.W3D) (() => {
     if (A && A.t >= TT.blaze && A.t < TT.blaze + .5) { const e = (A.t - TT.blaze) / .5, r = 28 + e * 60; for (let i = 0; i < 120; i++) { const a = i / 120 * 6.283, [x, y] = s3(408 + Math.cos(a) * r, 17, 617 + Math.sin(a) * r); px3(e < .5 ? '#ffffff' : '#8fd6ff', x, y, 2, 1); } }
     const F = TPL.fly; if (F) { const k = F.t / .42, a = w3(F.x0, F.y0 + 22), b = sock(F.i), [x0, y0] = s3(a[0], 16 + 24, a[1]), [x1, y1] = s3(...b); ksChip(Math.round(lerp(x0, x1, k)), Math.round(lerp(y0, y1, k) - Math.sin(k * Math.PI) * 16), F.i, false); }
     for (const p of TPL.pop) { const [x, y] = s3(p.x + 208 + (p.i - 1.5) * 1.4, 36 + p.h, 615 + p.y - sockAt(p.i)[1]); ksChip(x, y, p.i, false); } }
+  /* the same, really in the world (p3d.js, island/fx3.js): the light runs over the steps and up the wall, falls out of the doors over the ground, and stands in the sky */
+  const ICE3 = [[63, 134, 224], [110, 226, 255], [232, 251, 255]], pk = (a, b) => (a + 256) * 512 + b + 256, back3 = (x, z) => P[HOL3].from(x, z);
+  const line3 = (dy, w, L, k, n) => { while (L.length < 6) L.push(L[L.length - 1]); const q = L.map(e => pk(...e)), [x, y] = back3(408, w ? 540.5 : 578); P3.mark('trace', x, y, 90, {abs: 1, h: w ? dy : 20, k, n: w, a: 1, d: q.slice(0, 3), e: q.slice(3), reach: w ? 70 : 34, c: ICE3, g: 1}); };
+  function temple3(t) { const A = TPL.anim, open = tplOpen(), F = TPL.fly;
+    if (open || A && A.t > TT.line) { const n = open ? 1e3 : (A.t - TT.line) / TT.lineD * 167, g = 27, up = 71 - g; for (const s of [1, -1]) { line3(20, 0, [[-s * 25, 38], [-s * 34, 38], [-s * 34, 11], [-s * 17, 11], [-s * 17, -37]], n / 200, 0); if (n > 101) line3(50, 1, [[-s * 17, g - 50], [-s * 17, 21], [0, 21]], (n - 101) / 200, 1); } line3(20, 0, [[0, 21], [0, -37]], n / 200, 0);
+      const [lx_, ly_] = back3(408, 560); P3.light(lx_, ly_, 30, 48, 1, open ? .26 + .05 * Math.sin(t * .003) : clamp((A.t - TT.line) / 3, 0, 1) * .3); }
+    if (A && A.t >= TT.beam) { const e = A.t - TT.beam, out = clamp(e / .45, 0, 1), fade = 1 - clamp((e - TT.hold) / 1, 0, 1); if (fade > 0) { const [x, y] = back3(408, 541), [u, v] = back3(408, 533), h = clamp(e / .3, 0, 1) * 230, w = 1 + .08 * Math.sin(t * .03);
+        P3.mark('spill', x, y, 300, {abs: 1, h: 20, k: out, a: fade, d: [13, .2, 34], reach: 60, c: ICE3, g: 1, s: .4}); P3.light(x, y + 26, 40, 84, 1, .55 * fade); P3.vol('beam', u, v, 126, 7 * fade * w, {abs: 1, to: [u, v, 126 + h], c: ICE3, g: 1, a: 1, k: 1}); P3.light(u, v + 4, 120, 46, 1, .6 * fade);
+        if (Math.random() < .8 * fade) P3.part(x + Math.random() * 60 - 30, y + 10 + Math.random() * 150, 4, {vy: 20 + Math.random() * 30, l: 1.4, s: Math.random() < .3 ? 2 : 1, em: 1, c: ICE3[1 + (Math.random() * 2 | 0)]}); if (Math.random() < .7 * fade) { const a = Math.random() * 6.28; P3.part(u + Math.cos(a) * 10, v + Math.sin(a) * 10, 126 + Math.random() * h * .6, {abs: 1, vy: 90, l: .8, s: 1, em: 1, c: ICE3[2]}); } } }
+    if (A) for (let i = 0; i < 4; i++) { const e = A.t - TT.stone - i * TT.gap; if (e < 0) continue; const [x, , z] = sock(i), [u, v] = back3(x, z), k = 's3' + i; if (!A.k[k]) { A.k[k] = 1; P3.burst(u, v, 24, 16, {c: P3.PAL.ice, v: 44, up: 90, l: .7, em: 1}); } if (A.t < TT.blaze) P3.light(u, v, 26, e < .3 ? 40 : 18, 1, e < .3 ? 1.2 - e * 2 : .5); }
+    if (A && A.t >= TT.blaze && A.t < TT.blaze + .7) { const e = (A.t - TT.blaze) / .7, [u, v] = back3(408, 617); if (!A.k.b3) { A.k.b3 = 1; P3.burst(u, v, 24, 34, {c: P3.PAL.ice, v: 90, up: 130, l: 1, em: 1}); } P3.mark('ring', u, v, 100, {k: .26 + .74 * (1 - (1 - e) * (1 - e)), a: 1 - e * e, d: [7, 0, 0], reach: 30, c: ICE3, g: 1}); P3.light(u, v, 30, 90, 1, 1.3 * (1 - e)); }
+    if (F) { const k = F.t / .42, [x, , z] = sock(F.i), [u, v] = back3(x, z), X_ = lerp(F.x0, u, k), Y_ = lerp(F.y0 + 22, v, k), h = lerp(40, 38, k) + Math.sin(k * Math.PI) * 20; P3.prop('kschip' + F.i, X_, Y_, h, {abs: 1, a: -W3D.cur.H.yaw * (1 - k) + (1 - k) * 5, pit: -Math.PI / 2 * k, key: 'f'}); P3.light(X_, Y_, h - 16, 20, 1, .5); if (Math.random() < .7) P3.part(X_, Y_, h, {abs: 1, vy: 6, l: .5, s: 1, em: 1, c: ICE3[1]}); }
+    for (const p of TPL.pop) P3.prop('kschip' + p.i, p.x + (p.i - 1.5) * 1.4, 215 + p.y - sockAt(p.i)[1], 38 + p.h, {abs: 1, a: p.t * 3 * (p.i - 1.5), pit: -Math.PI / 2 + p.t * 7, rol: p.t * 2, key: p.i}); }
   let camK = 0;
   W3D.use('hollow', {t: 'temple', ...W3D.at2(208, 400), add: () => [[200, 500]], skip: () => true,
     glow: g => ({1: [200, 142, 40, g[3], g[4], 1, 40], 3: [200, 215, 24, g[3], g[4], 3, 20], 4: [200, 160, 46, g[3], g[4] * .6, 4, 24], 5: [200, 260, 90, g[3], g[4], 5]})[g[5]],
     state: () => { const n = TPL.anim || tplOpen() ? 4 : TPL.set; return {awake: tplRow(), slide: tplSlide(), n, blaze: altarRow() === 5 ? 1 : 0}; },
     /* near the temple the camera looks up at it; for the opening it goes to the doors and comes back (HOL.frame) */
     cam: m => { const A = TPL.anim; camK = clamp(camK + ((A ? 1 : 0) - camK) * Math.min(1, (W3D.dt || .016) * 2.2), 0, 1); const up = clamp((340 - m.y) / 90, 0, 1) * (LAND ? 20 : 48); return [lerp(m.x, 200, camK), lerp(m.y - up, 200, camK)]; }, shake: quake(tplShake),
-    pre: t => { lineDraw(t); beamDraw(t); altarDraw(t); }, post: t => { if (TPL.pop.length) altarDraw(t); skyDraw(t); }});
+    pre: t => { if (window.P3 && P3.on()) { temple3(t); return; } lineDraw(t); beamDraw(t); altarDraw(t); }, post: t => { if (window.P3 && P3.on()) return; if (TPL.pop.length) altarDraw(t); skyDraw(t); }});
   /* the steps are real here: you go in at the doors, not at the foot of them */
   { const jo = HOL.joy; HOL.joy = function (m, J) { return on3(HOL3) && J.y < -.5 && m.y > 156 && m.y < 200 ? true : jo.apply(this, arguments); }; }
   /* a tap on the altar's flat top is a tap on the altar, not on the steps behind it */
@@ -114,7 +127,7 @@ if (window.W3D) (() => {
     glow: g => g[5] === 41 ? [KING_AT[0], KING_AT[1], g[2], g[3], g[4], 41, 34] : null,
     state: () => ({fire: HC.fire.filter(a => hallT() >= a).length, falls: fallsLit() ? 1 : 0, cry: (crysLit(0) ? 1 : 0) + (crysLit(2) ? 1 : 0), crown: crownLit() ? 1 : 0}),
     cam: m => HALL.cut ? [KING_STAND[0], HALL.camY == null ? m.y : HALL.camY, 1] : HALL.camY != null && KING.talk ? [m.x, HALL.camY] : null});
-  { const cd = crownDraw; crownDraw = function (h, t) { if (!W3D.on) return cd.apply(this, arguments); W3D.whole(); cd.apply(this, arguments); W3D.at(WL.me.x, WL.me.y); }; }
+  { const cd = crownDraw; crownDraw = function (h, t) { if (!W3D.on) return cd.apply(this, arguments); if (window.bits3 && bits3.crown(h, t, hallT() - HC.crown)) return; W3D.whole(); cd.apply(this, arguments); W3D.at(WL.me.x, WL.me.y); }; }
   /* ================= SITTING, on the 3D seat at its own height (w3rooms.js has the same for its rooms) =================
      at = the seat in the 3D world, top = how high it is, by = where you get on and off, lift = how much of the picture hangs below it */
   const SEATS3 = {[STO3]: {tv90: {at: [272, 734], top: 25, by: [272, 752]}, tv91: {at: [300, 734], top: 25, by: [300, 752]}}, [BUS3]: {tv92: {at: [442, 584], top: 50, by: [418, 562]}}};
@@ -177,7 +190,8 @@ if (window.W3D) (() => {
   /* ---------- THE CRYPT, THE OSSUARY AND THE FIGHT ---------- gravedig.js draws the fight itself, on this floor (at3, box, W3Q.floor) */
   const FI = window.digDbg, fcam = (l, n) => () => FI.on && FI.B && FI.cam && FI.camL === l && FI.ph !== 'over' ? [FI.cam[0], FI.cam[1], n] : null, fshake = shaken(() => FI.on ? FI.shake * 6 : 0), him = () => FI.on && FI.B && !FI.B.hid ? [[FI.B.x, FI.B.y, [FI.B.x, FI.B.y - 14], [-20, -48, 20, 6]]] : [];
   let far = false; const ahead = () => { if (FI.on && FI.B && FI.F === 1 && FI.B.hp <= 9 && !far) { far = true; W3D.ready(OSS3); } if (!FI.on) far = false; };   // the bone room is made ready while you fight above it
-  W3D.use('crypt', {t: 'crypt', ...W3D.at2(281, 479), raw: true, room: [329, 471, 567, 734, 62], add: () => [HALLS[CRY3 - 100].spawn], glow: () => null, dusk: false, shake: fshake, cam: fcam(CRY3, 5), pre: ahead,
+  W3D.use('crypt', {t: 'crypt', ...W3D.at2(281, 479), raw: true, room: [329, 471, 567, 734, 62], add: () => [HALLS[CRY3 - 100].spawn], shut: () => [[0, 221, 300, 300]],   /* (below the last stair there is nothing to stand on) */
+     glow: () => null, dusk: false, shake: fshake, cam: fcam(CRY3, 5), pre: ahead,
     obj: o => o.img === IMG['nx/postman'] ? {...o, glow: true} : o,   // see-through and nearly black: the room's light would make him pale
     folk: () => Q3.CR.s === 2 ? [[79, 128, [79, 128], EMBG], [159, 128, [159, 128], EMBG]] : him()});
   W3D.use('ossuary', {t: 'ossuary', ...W3D.at2(263, 459), raw: true, room: [303, 499, 543, 715, 62], add: () => [HALLS[OSS3 - 100].spawn], glow: () => null, dusk: false, shake: fshake, cam: fcam(OSS3, 6), folk: him, state: () => ({l: FI.F === 2 ? FI.lit.slice() : [1, 1, 1, 1]})});

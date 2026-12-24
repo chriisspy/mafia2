@@ -21,6 +21,12 @@ const ksImg = k => IMG['q/' + k];
 function keysLoad() { return Promise.all(['moon', 'fang', 'hearth', 'hearth-cracked', 'ember'].map(k => load('q/' + k, `assets/quest/${k}.png`).catch(() => {}))); }
 const ksGot = (name, k) => itemGot(name, ksImg(k) || PX1, KS_GLOW);
 function ksTwinkle(cx, cy, t, i) { const k = Math.floor(t / 170 + i * 4) % 11; if (k > 3) return; const px = X(cx + [-6, 5, -2, 6][k]), py = Y(cy - [2, 9, 16, 21][k]); lx.fillStyle = '#fff'; lx.fillRect(px - 1, py, 3, 1); lx.fillRect(px, py - 1, 1, 3); }
+/* IN THE 3D WORLD (24 Dec 2026) the stones are real slabs (drops.js ICON3), their light lies on the ground, and the bits that fly are cubes (p3d.js) */
+const KS3 = {on: () => !!(window.P3 && window.ICON3 && P3.on()), g: {},
+  put(k, x, y, h, o) { const n = ICON3(ksImg(k), 'ks' + k, {thick: 2, plain: 1, glow: '#6ee2ff', mid: o && o.mid}); return !!n && P3.prop(n, x, y, h, o || {}); },
+  face: d => { const R = W3D.now(); return (R && R.H ? -R.H.yaw : 0) + (d || 0); },
+  glint(x, y, t, i) { const n = Math.floor(t / 420 + i * 1.7); if (KS3.g[i] === n) return; KS3.g[i] = n; const a = Math.random() * 6.28; P3.part(x + Math.cos(a) * 9, y + Math.sin(a) * 5 + 3, 4 + Math.random() * 24, {vy: 5, l: .55, s: Math.random() < .3 ? 2 : 1, c: [232, 251, 255], em: 1}); },
+  bit(p, y0, em) { if (!KS3.on()) return false; if (!p.p3) { p.p3 = 1; const c = hexRGB(p.c), b = y0 == null ? p.y : y0; P3.part(p.x, b, Math.max(1, b - p.y), {vx: p.vx * 1.3, vz: (Math.random() - .5) * 26, vy: -p.vy * 1.6, g: (p.g || 0) * 2.4, l: p.l * 1.5, s: Math.random() < .4 ? 2 : 1, c, em, b: 1}); } return true; }};
 // one ask at a time for each stone; the server's answer sets the flags (mine.js qop), and the card comes up only when it really was handed over
 function ksAsk(op, d, name, k, then) { const now = performance.now(); if (KEYS.ask[op] === true || now < KEYS.ask[op]) return; KEYS.ask[op] = true;   // (refused or no signal: not asked again for a few seconds, however long you stand there)
   qop(op, d).then(r => { KEYS.ask[op] = 0; if (then) then(r); if (r && r.got) ksGot(name, k); }, e => { KEYS.ask[op] = performance.now() + 4000; if (then) then(null); wlSay(e.message, 'bad'); }); }
@@ -43,6 +49,10 @@ function moonTick(dt, t, m, press) {   // true = this step of the fishing was th
 }
 function moonDraw(t, m, px, py) {
   const F = FISH, M = F.moon, B = F.bob, q = Math.floor(t / 120) % 2;
+  if (KS3.on() && F.R3) { const b = F.R3.bob, U = M.up;   /* the light comes up under the float, then the stone out of the water and over your head */
+    if (b && F.ph !== 'fly') { const k = clamp((M.t - 2) / 1.4, 0, 1), r = F.ph === 'bite' ? 11 + Math.sin(t * .02) : 3 + k * 7; P3.mark('pool', b.x, b.y, r, {k: 1, a: F.ph === 'bite' ? .8 : .2 + k * .45, c: 'ice', g: 1, abs: 1, h: fish3.WH, reach: 3}); P3.light(b.x, b.y, 4, 16 + k * 30, 1, .3 + k * .6); }
+    if (U) { const k = Math.min(1, U.t / .8), p = fish3.rise(F.R3.m.x, F.R3.m.y, null, 0, -58), a = [0, fish3.WH - 12]; { const h = lerp(a[1], p[2], k) + Math.sin(k * Math.PI) * 26, x = lerp(U.x0, p[0], k), y = lerp(U.y0, p[1], k); KS3.put('moon', x, y, h, {mid: 1, abs: 1, a: KS3.face((1 - k) * 7), key: 'moon'}); P3.light(x, y, h - (P3.at(x, y, 0) || a)[1], 44, 1, .8); if (k < 1 && Math.random() < .6) P3.part(x, y, h - (P3.at(x, y, 0) || a)[1], {vy: -8, g: 160, l: .6, s: 1, c: P3.PAL.water[1 + (Math.random() * 2 | 0)]}); } }
+    return; }
   if (B && F.ph !== 'fly') { const bx = X(B.x), by = Y(B.y) + 4, k = clamp((M.t - 2) / 1.4, 0, 1), r = F.ph === 'bite' ? 6 + q : Math.round(k * 6);
     if (r > 0) { lx.globalAlpha = F.ph === 'bite' ? .6 : .2 + k * .3; lx.fillStyle = '#bfe9ff'; for (let dy = -r; dy <= r; dy++) { const w = Math.round(Math.sqrt(r * r - dy * dy)); lx.fillRect(bx - w, by + dy, w * 2 + 1, 1); } lx.globalAlpha = 1; }   // the round stone, coming up under the float
     lx.fillStyle = '#8ff2e0'; lx.fillRect(bx - 1, by - 1, 3, 1); lx.fillRect(bx, by - 2, 1, 3); if (q) { lx.fillStyle = '#eaffd0'; lx.fillRect(bx, by - 1, 1, 1); } }   // the bait's own glow, just under the float
@@ -64,10 +74,12 @@ function fangShown(G) { const step = FANG.lit + FANG.gap, cyc = FANG.n * step + 
 const hearthOut = () => !!QUEST.fang && !QUEST.hc && !QUEST.hearth;
 function keyForestObjs(out, m, t) {
   if (QUEST.s < 4) return;
-  const hc = ksImg('hearth-cracked'); if (hc && hearthOut()) out.push({img: hc, x: F_HEARTH.x - (hc.width >> 1), y: F_HEARTH.y - hc.height, base: F_HEARTH.y - 1, after: () => ksTwinkle(F_HEARTH.x, F_HEARTH.y, t, 3)});
+  const hc = ksImg('hearth-cracked'); if (hc && hearthOut() && KS3.on() && KS3.put('hearth-cracked', F_HEARTH.x, F_HEARTH.y - 2, 0, {a: KS3.face(.25), pit: -.12, key: 'ksh'})) KS3.glint(F_HEARTH.x, F_HEARTH.y, t, 3); else if (hc && hearthOut()) out.push({img: hc, x: F_HEARTH.x - (hc.width >> 1), y: F_HEARTH.y - hc.height, base: F_HEARTH.y - 1, after: () => ksTwinkle(F_HEARTH.x, F_HEARTH.y, t, 3)});
   const G = KEYS.fang; if (!G || !fangOn()) return;
-  for (let i = 0; i < FANG.n; i++) { const [x, y] = fangSpot(i); out.push({img: fangRing(), x: x - 8, y: y - 8, base: 0, w3g: true}); }
+  const r3 = KS3.on(), show3 = G.rise == null ? fangShown(G) : -1;
+  for (let i = 0; i < FANG.n; i++) { const [x, y] = fangSpot(i), hot = show3 === i, lit = hot || G.seq.indexOf(i) < G.n; if (r3 && P3.prop('ringcaps', x, y, 0, {a: i * 1.3, key: 'ring' + i, tint: lit ? [255, 236, 130, hot ? .55 : .3] : null})) continue; out.push({img: fangRing(), x: x - 8, y: y - 8, base: 0, w3g: true}); }
   const im = ksImg('fang'); if (G.rise == null || !im) return; const k = clamp(G.rise / FANG.rise, 0, 1), h = Math.max(1, Math.round(k * im.height)), cx = F_GLADE.x, fy = F_GLADE.y;
+  if (r3) { P3.mark('hole', cx, fy, 15, {k: Math.min(1, k * 4), c: 'earth', s: 3}); if (KS3.put('fang', cx, fy, (k - 1) * (im.height + 2), {a: KS3.face(k < 1 ? Math.sin(t * .05) * .06 : 0), rol: k < 1 ? Math.sin(t * .037) * .05 : 0, key: 'ksf'})) { for (let i = 0; i < 7; i++) { const a = i * .9 + .4, r = 11 + i * 1.7 % 3; P3.prop('clod', cx + Math.cos(a) * r, fy + Math.sin(a) * r * .8, 1 + Math.min(1, k * 5) - (k < .08 ? 4 : 0), {a: i * 1.7, s: 1 + i % 3 * .25, key: 'kc' + i, ns: 1}); } if (k >= 1) KS3.glint(cx, fy, t, 1); return; } }
   out.push({img: PX1, x: cx, y: fy - 1, base: fy - 1, w3b: [cx - 15, fy - im.height - 4, 30, im.height + 4], after: () => { const sx = k < 1 ? Math.round(Math.sin(t * .05) * 1) : 0;   // it comes up out of the ground top first, shaking a little; broken earth round its foot
     lx.fillStyle = '#131d4a'; for (let dy = -2; dy <= 2; dy++) { const w = Math.round(13 * Math.sqrt(1 - (dy / 2.6) ** 2)); lx.fillRect(X(cx) - w, Y(fy) + dy, w * 2, 1); }
     lx.drawImage(im, 0, 0, im.width, h, X(cx - (im.width >> 1)) + sx, Y(fy - h), im.width, h);
@@ -76,12 +88,12 @@ function keyForestObjs(out, m, t) {
 }
 function keyForest(dt, t, m, L) {   // called by the forest's frame once the scene is drawn: the rules, the fireflies, the light
   if (QUEST.s < 4) return;
-  if (hearthOut()) { L.push([F_HEARTH.x, F_HEARTH.y - 14, 18, KS_GLOW, .2, 51]); if (Math.hypot(m.x - F_HEARTH.x, m.y - F_HEARTH.y) < 16 && !document.querySelector('.modal.on')) ksAsk('qhcrack', {at: FOREST}, 'CRACKED STONE', 'hearth-cracked'); }
-  for (let i = KEYS.fx.length - 1; i >= 0; i--) { const p = KEYS.fx[i]; p.t += dt; if (p.t > p.l) { KEYS.fx.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g || 0) * dt; if (p.t >= 0) { W3at(p.x, p.y); lx.fillStyle = p.t / p.l < .5 ? p.c : p.d; lx.fillRect(X(p.x), Y(p.y), 1, 1); } }
+  const r3 = KS3.on(); if (hearthOut()) { if (!r3 || !P3.light(F_HEARTH.x, F_HEARTH.y, 14, 34, 1, .55)) L.push([F_HEARTH.x, F_HEARTH.y - 14, 18, KS_GLOW, .2, 51]); if (Math.hypot(m.x - F_HEARTH.x, m.y - F_HEARTH.y) < 16 && !document.querySelector('.modal.on')) ksAsk('qhcrack', {at: FOREST}, 'CRACKED STONE', 'hearth-cracked'); }
+  for (let i = KEYS.fx.length - 1; i >= 0; i--) { const p = KEYS.fx[i]; p.t += dt; if (p.t > p.l) { KEYS.fx.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g || 0) * dt; if (p.t >= 0 && !KS3.bit(p, p.b ?? (p.vy < 0 || p.p3 ? p.y : p.y + 6), p.c === '#e8fbff' || p.c === '#b8c0d8')) { W3at(p.x, p.y); lx.fillStyle = p.t / p.l < .5 ? p.c : p.d; lx.fillRect(X(p.x), Y(p.y), 1, 1); } }
   if (!fangOn()) { KEYS.fang = null; return; }
   const G = KEYS.fang || (KEYS.fang = fangNew()); G.t += dt;
   if (G.rise != null) { const was = G.rise; G.rise += dt; if (G.rise < FANG.rise) { if (Math.random() < dt * 22) KEYS.fx.push({x: F_GLADE.x + Math.random() * 22 - 11, y: F_GLADE.y - 1, vx: Math.random() * 30 - 15, vy: -18 - Math.random() * 26, g: 90, t: 0, l: .5, c: '#5a78c8', d: '#2a3a78'}); }
-    else { if (was < FANG.rise) sfx('rare'); L.push([F_GLADE.x, F_GLADE.y - 14, 20, KS_GLOW, .3, 52]);
+    else { if (was < FANG.rise) sfx('rare'); if (!r3 || !P3.light(F_GLADE.x, F_GLADE.y, 14, 40, 1, .8)) L.push([F_GLADE.x, F_GLADE.y - 14, 20, KS_GLOW, .3, 52]);
       if (Math.hypot(m.x - F_GLADE.x, m.y - F_GLADE.y) < 16 && !document.querySelector('.modal.on')) ksAsk('qfang', {at: FOREST}, 'FANG STONE', 'fang'); } }
   let on = -1; for (let i = 0; i < FANG.n; i++) { const [x, y] = fangSpot(i); if (Math.hypot(m.x - x, m.y - y) < FANG.hit) on = i; }
   if (on !== G.on) { G.on = on; const at = G.seq.indexOf(on);
@@ -90,6 +102,10 @@ function keyForest(dt, t, m, L) {   // called by the forest's frame once the sce
     else { G.n = 0; G.t = -1.2; sfx('kfizz'); for (let i = 0; i < FANG.n; i++) { const [x, y] = fangSpot(i); for (let k = 0; k < 4; k++) KEYS.fx.push({x: x + Math.random() * 10 - 5, y: y - 5 - Math.random() * 6, vx: Math.random() * 16 - 8, vy: 6 + Math.random() * 12, g: 50, t: 0, l: .45 + Math.random() * .2, c: '#b8c0d8', d: '#5a6488'}); } } }   // wrong: the lights drop out of the air, and the show starts over
   const show = G.rise == null ? fangShown(G) : -1;
   for (let i = 0; i < FANG.n; i++) { const [x, y] = fangSpot(i), done = G.seq.indexOf(i) < G.n, hot = show === i, bright = done || hot;
+    if (r3) { if (bright) P3.light(x, y, 9, hot ? 46 : 32, 0, hot ? 1 : .6);
+      for (let f = 0; f < (hot ? 5 : 3); f++) { const ph = i * 2.1 + f * 2.4, a = t * .0016 * (f % 2 ? 1 : -1.3) + ph; if (!bright && (G.t < 0 || Math.floor(t / 260 + ph * 3) % 5 < 2)) continue;
+        P3.prop(bright ? 'fireflyb' : 'firefly', x + Math.cos(a) * (6 + f * 1.4), y + Math.sin(a) * (6 + f * 1.4), 11 + Math.sin(a * 1.3) * 4 + f * 2.2, {a: -a, ns: 1, s: hot ? 1.3 : 1, key: 'ff' + i + '_' + f}); }
+      continue; }
     if (bright) L.push([x, y - 7, hot ? 20 : 15, '255,238,140', hot ? .42 : .26, 60 + i]); W3at(x, y);
     for (let f = 0; f < (hot ? 5 : 3); f++) { const ph = i * 2.1 + f * 2.4, a = t * .0016 * (f % 2 ? 1 : -1.3) + ph, fx = X(x + Math.cos(a) * (4 + f)), fy = Y(y - 7 + Math.sin(a * 1.3) * 3 - f);
       if (!bright && (G.t < 0 || Math.floor(t / 260 + ph * 3) % 5 < 2)) continue;   // idle ones wink; none at all for a breath after a wrong ring
@@ -167,8 +183,8 @@ function emberSlab(full) {   // straight down: a flat dark slab | from far off o
 }
 { const mh = mineHazObjs; mineHazObjs = function (objs, t) { mh(objs, t); if (!emberOn()) return; const E = MN.ember, m = WL.me, all = E.shown || QUEST.ember;
     for (const i of E.stones) { const gx = i % MGW, gy = (i / MGW) | 0, near = all || (!!m && Math.hypot(m.x - gx * CS - 8, m.y - 3 - gy * CS - 8) < EMB.near); objs.push({img: emberSlab(near ? 1 : 0), x: gx * CS + 2, y: gy * CS + 3, base: .05}); }
-    const im = ksImg('ember'), cx = E.gx * CS + 8, fy = E.gy * CS + 9; if (im && !QUEST.ember) objs.push({img: im, x: cx - (im.width >> 1), y: fy - im.height, base: fy, after: () => ksTwinkle(cx, fy, t, 2)}); }; }
-{ const mg = mineGlow; mineGlow = function (L, t) { mg(L, t); if (emberOn() && !QUEST.ember) L.push([MN.ember.gx * CS + 8, MN.ember.gy * CS - 5, 20, KS_GLOW, .34, 91]); }; }
+    const im = ksImg('ember'), cx = E.gx * CS + 8, fy = E.gy * CS + 9; if (im && !QUEST.ember && KS3.on() && KS3.put('ember', cx, fy - 3, 0, {a: KS3.face(-.2), pit: -.1, key: 'kse'})) KS3.glint(cx, fy, t, 2); else if (im && !QUEST.ember) objs.push({img: im, x: cx - (im.width >> 1), y: fy - im.height, base: fy, after: () => ksTwinkle(cx, fy, t, 2)}); }; }
+{ const mg = mineGlow; mineGlow = function (L, t) { mg(L, t); if (emberOn() && !QUEST.ember && !(KS3.on() && P3.light(MN.ember.gx * CS + 8, MN.ember.gy * CS + 6, 14, 40, 1, .8))) L.push([MN.ember.gx * CS + 8, MN.ember.gy * CS - 5, 20, KS_GLOW, .34, 91]); }; }
 function emberTick() {   // on the ledge: the stone is yours, and the way back shows itself
   const m = WL.me; if (!m || m.loc !== MINE || !emberOn() || QUEST.ember || MN.busy || MN.out) return; const E = MN.ember;
   if (Math.floor(m.x / CS) === E.gx && Math.floor((m.y - 3) / CS) === E.gy) ksAsk('qember', undefined, 'EMBER STONE', 'ember', r => { if (r) E.shown = true; });

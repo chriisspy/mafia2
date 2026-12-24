@@ -152,6 +152,26 @@ function aim3() { if (A3.f === BF.frame) return; const m = WL.me, P = W3D.places
 const pt = (x, y, z) => { if (!in3()) return [X(x), Y(y) - Math.round(z || 0)]; const u = x - A3.x, v = y - A3.y; return [Math.round(A3.a + u * A3.A + v * A3.C), Math.round(A3.b + u * A3.B + v * A3.D - (z || 0) * A3.U)]; };
 const spot3 = (sx, sy) => { const p = sx - A3.a, q = sy - A3.b, d = A3.A * A3.D - A3.B * A3.C; return [A3.x + (p * A3.D - q * A3.C) / d, A3.y + (q * A3.A - p * A3.B) / d]; };
 const blocks = f => f.map && in3() && !!W3D.places[WL.me.loc].bfires;
+/* ---------- REAL IN THE WORLD (24 Dec 2026, p3d.js; Chris: "the effects look really 2D in the 3D world. We need to make it all 3D") ---------- fires are bodies of flame on a charred bed, with a light of their
+   own; sparks, smoke, ash and spray are bits that fly by themselves from the moment they start; the fog stands at the arena's sides; rain falls through the air and rings the water; lightning strikes down out of
+   the sky. What stays on the glass: the red edges and the flash of a hit. */
+const fx3 = () => !!(window.P3 && in3() && P3.on()), RGB = P => P._3 || (P._3 = P.map(rgb)), F3C = {fire: 'fire', rot: [[74, 22, 128], [164, 60, 240], [246, 214, 255]]};
+function em3(e) { if (!fx3()) return false; const C = RGB(e.P); P3.part(e.x, e.y, e.z || 0, {vx: e.vx, vy: e.vz, vz: e.vy, g: Math.max(0, e.g), drag: .5, l: e.l, s: e.vz > 60 && Math.random() < .3 ? 2 : 1, c: C[1 + (Math.random() * 2.6 | 0)], em: 1, b: e.g > 0 ? 1 : 0, wob: e.sw ? 4 : 0, wa: e.sw ? 30 : 0, ph: e.sw || 0}); return true; }
+const em = e => { if (!em3(e)) BF.em.push(e); };
+function fires3(t) { let n = 0; const me = WL.me; const L = BF.fires.filter(f => f.dsz >= 0 && !blocks(f)).map(f => { const p = fireAt(f); return [f, p, Math.hypot(p[0] - me.x, p[1] - me.y)]; }).filter(q => onScr(q[1][0], q[1][1], 50)).sort((a, b) => a[2] - b[2]);
+  for (const [f, p] of L) { if (n >= 9) break; const z = f.dsz, r = [4.5, 6.5, 9][z], h = [17, 26, 38][z], bob = f.water ? Math.sin(t / 420 + f.seed * 9) * 1.4 - .5 : 0, c = F3C[f.kind], k = BF.fade * Math.min(1, .35 + f.on), hue = f.kind === 'rot' ? 5 : 0;
+    P3.prop(f.water ? 'fireplank' : f.kind === 'rot' ? 'firebedR' : 'firebed', p[0], p[1], bob, {a: f.seed * 6.28 + (f.water ? Math.sin(t / 900 + f.seed * 7) * .3 : 0), s: [.7, .9, 1.15][z], rol: f.water ? Math.sin(t / 510 + f.seed * 5) * .12 : 0, key: 'bf' + f.seed});
+    P3.vol('fire', p[0], p[1], bob + 2, r, {c, g: 1, k, s: f.seed, d: [h, .5, 1.1]}); if (n < 5) P3.light(p[0], p[1], 12, [34, 46, 62][z], hue, k * (.8 + .2 * Math.sin(t / 97 + f.seed * 20) * Math.sin(t / 41 + f.seed * 7)));
+    if (!f.water && n < 4) P3.mark('scorch', p[0], p[1], r * 2.2, {c, k: .5, a: BF.fade, s: f.seed, g: 1, reach: 2}); n++; } }
+function world3(t) { const T = BF.T, F = BF.fade, I = BF.I, A = BF.arena;
+  if (T.edge && A) for (let i = 0; i < 2; i++) { const x = A.x + (i ? A.w + 16 - 16 * I : -16 + 16 * I), y = A.y + A.h / 2; if (Math.abs(x - spot3(cam.lw / 2, cam.lh / 2)[0]) < cam.lw * .6 + 40) P3.vol('mist', x, y, 14, 26, {c: [[96, 56, 140], [140, 92, 190], [196, 150, 236]], g: .7, s: .2 + i * .5, k: 1.25, a: F * (.5 + .25 * I), d: [34 + 14 * I, 17, A.h / 2 + 14, i ? 5 : -5]}); }
+  if (T.rain) { const c = spot3(cam.lw / 2, cam.lh / 2), k = T.rain * (.55 + .45 * I) * F, q = [[60, 84, 130], [120, 150, 200], [196, 214, 244]]; P3.vol('rain', c[0], c[1], 0, 420, {c: q, d: [170, .09 + .13 * k, 3 + I, .1 + .1 * I], a: F}); P3.mark('drops', c[0], c[1], 420, {c: q, k: .25 + .4 * k, a: F, reach: 70}); }
+  if (BF.bolt) { const b = BF.bolt, u = b.t, f = u < .05 ? 1 : u < .09 ? .25 : u < .14 ? .8 : Math.max(0, .8 - (u - .14) * 2.4), v = BF.theme === 'rot';
+    if (!b.w) { b.w = spot3(b.seg[0][0], cam.lh * (v ? .02 : rnd(.05, .4))); b.d = [rnd(-60, 60), rnd(-30, 30)]; b.q = Math.random(); b.h = [70, 130].map(h => [h, rnd(-70, 70), rnd(-26, 26)]); if (!v) { P3.burst(b.w[0], b.w[1], 2, 16, {c: P3.PAL.water, v: 60, up: 150, l: .8}); BF.rg = {p: b.w, t: 0}; } }
+    if (f > 0) { const c = v ? [[92, 50, 190], [150, 116, 255], [226, 210, 255]] : [[70, 100, 210], [140, 176, 255], [230, 240, 255]], at = h => [b.w[0] + b.d[0] * h / 260, b.w[1] + b.d[1] * h / 260];
+      if (u < .24) { P3.vol('beam', b.w[0] + b.d[0], b.w[1] + b.d[1], 260, 2.6, {c, g: 1, a: f, s: b.q, e: [.6], jag: 26, to: [b.w[0], b.w[1], 0]}); for (const [h, x, y] of b.h) { const q = at(h); P3.vol('beam', q[0], q[1], h, 1.5, {c, g: 1, a: f, s: b.q + h, e: [.3], jag: 12, to: [q[0] + x, q[1] + y, h * .45]}); } }
+      P3.light(b.w[0], b.w[1], 60, v ? 260 : 340, v ? 5 : 1, f * F); } }
+  if (BF.rg) { const g = BF.rg; g.t += .016; if (g.t > .9) BF.rg = null; else P3.mark('ripple', g.p[0], g.p[1], 34, {c: 'water', k: g.t / .9, a: 1 - g.t / .9}); } }
 /* the picture's shake, for a place's shake() (w3d.js moves the whole of it; the sea has a kick of its own) */
 BF.shake3 = () => { if (!BF.live || BF.shk <= 0) return null; const a = Math.max(1, Math.round(BF.shkA * Math.min(1, BF.shk / .12))); return [Math.round(rnd(-a, a)), Math.round(rnd(-a, a))]; };
 function addFire(x, y, sz, o) { if (BF.fires.length >= CAP.fires) return null; const T = BF.T, f = Object.assign({x, y, sz: sz | 0, kind: T.fire, water: T.water, map: false, th: 0, lit: false, on: 0, life: Infinity, t: 0, seed: Math.random(), emA: 0, smA: 0, dsz: -1}, o || {}); BF.fires.push(f); return f; }
@@ -170,15 +190,15 @@ BF.hit = (kind, x, y, o) => { if (!BF.live) return; o = o || {}; const big = kin
   if (o.shake !== false) { BF.shk = Math.max(BF.shk, big ? .32 : .14); BF.shkA = Math.max(BF.shk > 0 ? BF.shkA : 0, big ? 2 : 1); if (typeof sea3 === 'function' && sea3() && WL.me && WL.me.loc === SEA) OC.kick = Math.max(OC.kick || 0, big ? 2.4 : 1.1); }
   BF.fl = Math.max(BF.fl, big ? .5 : .16); BF.flCol = th === 'rot' ? '220,170,255' : th === 'fire' ? '255,210,150' : '225,235,255'; if (big) BF.freeze = Math.max(BF.freeze, .05);
   if (x == null) return; const P = PAL[BF.T.fire], n = big ? 30 : 12;
-  for (let i = 0; i < n && BF.em.length < CAP.em; i++) { const a = rnd(-Math.PI, 0), v = rnd(30, big ? 130 : 80); BF.em.push({x: x + rnd(-4, 4), y, z: rnd(2, 10), vx: Math.cos(a) * v, vy: Math.sin(a) * v * .3, vz: -Math.sin(a) * v * .8 + 20, t: 0, l: rnd(.6, 1.5), g: 60, P: P.em}); }
+  for (let i = 0; i < n && BF.em.length < CAP.em; i++) { const a = rnd(-Math.PI, 0), v = rnd(30, big ? 130 : 80); em({x: x + rnd(-4, 4), y, z: rnd(2, 10), vx: Math.cos(a) * v, vy: Math.sin(a) * v * .3, vz: -Math.sin(a) * v * .8 + 20, t: 0, l: rnd(.6, 1.5), g: 60, P: P.em}); }
   if (BF.T.spray && BF.T.water) spray(x, y, big ? 16 : 7);
   if (big && o.fire !== false && BF.on && Math.random() < .3 + .45 * BF.I) catchAt(x + rnd(-10, 10), y + rnd(-6, 6), Math.random() < .3 + BF.I * .4 ? 1 : 0); };
 function catchAt(x, y, sz) { const A = BF.arena; if (A && (x < A.x || y < A.y || x > A.x + A.w || y > A.y + A.h)) return null; if (BF.T.water && typeof seaMode === 'function' && typeof SEA !== 'undefined' && WL && WL.me && WL.me.loc === SEA && seaMode(x, y) !== 'swim') return null;
   if (!BF.T.water && BF.ok && !BF.ok(x, y)) return null; if (BF.fires.filter(f => !f.map).length >= CAP.temp) return null; for (const f of BF.fires) { const p = fireAt(f); if (Math.hypot(p[0] - x, p[1] - y) < 14) return null; }
   const f = addFire(x, y, sz, {life: rnd(7, 13) * (BF.T.water ? 1.5 : 1), lit: true, on: 0}); if (f) { ign(f); } return f; }
-function ign(f) { const p = fireAt(f), P = PAL[f.kind]; for (let i = 0; i < 10 && BF.em.length < CAP.em; i++) BF.em.push({x: p[0] + rnd(-3, 3), y: p[1], z: rnd(1, 6), vx: rnd(-25, 25), vy: 0, vz: rnd(30, 70), t: 0, l: rnd(.5, 1.1), g: 30, P: P.em});
+function ign(f) { const p = fireAt(f), P = PAL[f.kind]; for (let i = 0; i < 10 && BF.em.length < CAP.em; i++) em({x: p[0] + rnd(-3, 3), y: p[1], z: rnd(1, 6), vx: rnd(-25, 25), vy: 0, vz: rnd(30, 70), t: 0, l: rnd(.5, 1.1), g: 30, P: P.em});
   if (onScr(p[0], p[1], 30) && typeof sfx === 'function') sfx('bfx_ignite'); }
-function spray(x, y, n) { for (let i = 0; i < n && BF.spr.length < CAP.spr; i++) { const a = rnd(-Math.PI * .85, -Math.PI * .15), v = rnd(30, 80); BF.spr.push({x: x + rnd(-5, 5), y, z: 1, vx: Math.cos(a) * v * .6, vz: -Math.sin(a) * v, t: 0, l: rnd(.4, .8)}); } }
+function spray(x, y, n) { if (fx3()) { P3.burst(x, y, 1, Math.min(9, Math.ceil(n * .6)), {c: P3.PAL.water, v: 34, up: 95, l: .7, b: 0}); return; } for (let i = 0; i < n && BF.spr.length < CAP.spr; i++) { const a = rnd(-Math.PI * .85, -Math.PI * .15), v = rnd(30, 80); BF.spr.push({x: x + rnd(-5, 5), y, z: 1, vx: Math.cos(a) * v * .6, vz: -Math.sin(a) * v, t: 0, l: rnd(.4, .8)}); } }
 const onScr = (x, y, pad) => in3() ? (aim3(), (p => p[0] > -pad && p[0] < cam.lw + pad && p[1] > -pad && p[1] < cam.lh + pad * 2)(pt(x, y, 0))) : typeof cam !== 'undefined' && x > cam.x - pad && x < cam.x + cam.lw + pad && y > cam.y - pad && y < cam.y + cam.lh + pad * 2;
 
 /* ---------- each frame (the first call of a frame runs it) ---------- */
@@ -197,7 +217,7 @@ function tick() { const now = performance.now(); if (BF.tf === BF.frame && now -
     const left = f.life - f.t; if (left <= 0) { const p = fireAt(f); smoke(p[0], p[1], 4, f.kind, 3); BF.fires.splice(i, 1); continue; }
     f.dsz = !f.lit ? -1 : f.on < .35 ? Math.max(0, f.sz - 1) : left < .4 ? f.sz - 2 : left < 1 ? f.sz - 1 : f.sz; if (BF.stopping && BF.fade < .5) f.dsz = Math.min(f.dsz, f.sz - 1);
     if (f.dsz < 0 || !dt || blocks(f)) continue; const p = fireAt(f), H = FSZ[f.dsz][1], W = FSZ[f.dsz][0];
-    f.emA += dt * [3, 6, 10][f.dsz] * (.45 + I) * (onScr(p[0], p[1], 40) ? 1 : 0); while (f.emA > 1) { f.emA--; if (BF.em.length < CAP.em) BF.em.push({x: p[0] + rnd(-W / 3, W / 3), y: p[1], z: H * rnd(.4, .9), vx: rnd(-8, 8), vy: 0, vz: rnd(16, 38), t: 0, l: rnd(1, 2.4), g: -4, sw: rnd(0, 6), P: PAL[f.kind].em}); }
+    f.emA += dt * [3, 6, 10][f.dsz] * (.45 + I) * (onScr(p[0], p[1], 40) ? 1 : 0); while (f.emA > 1) { f.emA--; if (BF.em.length < CAP.em) em({x: p[0] + rnd(-W / 3, W / 3), y: p[1], z: H * rnd(.4, .9), vx: rnd(-8, 8), vy: 0, vz: rnd(16, 38), t: 0, l: rnd(1, 2.4), g: -4, sw: rnd(0, 6), P: PAL[f.kind].em}); }
     f.smA += dt * [.5, .9, 1.5][f.dsz] * (.6 + I * .6) * (onScr(p[0], p[1], 40) ? 1 : 0); while (f.smA > 1) { f.smA--; smoke(p[0] + rnd(-2, 2), p[1], H * .8, f.kind, 1); } }
   // late in a fight, small fires start by themselves where the fight allows
   if (!BF.stopping && BF.ok && BF.arena && !T.water && I > .55 && Math.random() < dt * (I - .5) * .7) { const A = BF.arena, x = A.x + Math.random() * A.w, y = A.y + Math.random() * A.h, m = typeof WL !== 'undefined' && WL.me;
@@ -208,15 +228,15 @@ function tick() { const now = performance.now(); if (BF.tf === BF.frame && now -
   for (let i = BF.spr.length - 1; i >= 0; i--) { const s = BF.spr[i]; s.t += dt; s.vz -= 220 * dt; s.x += s.vx * dt; s.z += s.vz * dt; if (s.t >= s.l || s.z < 0) { BF.spr[i] = BF.spr[BF.spr.length - 1]; BF.spr.pop(); } }
   for (let i = BF.spl.length - 1; i >= 0; i--) { const s = BF.spl[i]; s.t += dt; if (s.t > .16) { BF.spl[i] = BF.spl[BF.spl.length - 1]; BF.spl.pop(); } }
   if (in3()) { aim3(); const on = () => spot3(rnd(-10, cam.lw + 10), rnd(-10, cam.lh + 60));   /* (ash comes down out of the air, embers go up from the floor, wherever you look) */
-    if (T.ash && !BF.stopping) { BF.amb += dt * 16 * (.45 + I) * T.ash; while (BF.amb > 1) { BF.amb--; if (BF.ash.length < CAP.ash) { const q = on(); BF.ash.push({x: q[0], y: q[1], z: rnd(60, 150), vy: rnd(12, 24) * sp, vx: rnd(-7, 3), sw: rnd(0, 6), t: 0, c: Math.random() < .2 ? 2 : Math.random() < .5 ? 1 : 0}); } } }
+    if (T.ash && !BF.stopping) { BF.amb += dt * 16 * (.45 + I) * T.ash; while (BF.amb > 1) { BF.amb--; if (fx3()) { const q = on(), z = rnd(50, 130), v = rnd(14, 24) * sp; P3.part(q[0], q[1], z, {vx: rnd(-7, 3), vy: -v, g: 0, l: z / v, f: .4, s: Math.random() < .25 ? 2 : 1, wob: 2, wa: 14, ph: rnd(0, 6), bias: 20, c: [[92, 76, 110], [136, 120, 152], [84, 62, 104]][Math.random() * 3 | 0]}); continue; } if (BF.ash.length < CAP.ash) { const q = on(); BF.ash.push({x: q[0], y: q[1], z: rnd(60, 150), vy: rnd(12, 24) * sp, vx: rnd(-7, 3), sw: rnd(0, 6), t: 0, c: Math.random() < .2 ? 2 : Math.random() < .5 ? 1 : 0}); } } }
     for (let i = BF.ash.length - 1; i >= 0; i--) { const a = BF.ash[i]; a.t += dt; a.z = (a.z || 0) - a.vy * dt; a.x += (a.vx + Math.sin(a.t * 1.7 + a.sw) * 6) * dt; if (a.z < 0 || a.t > 30) { BF.ash[i] = BF.ash[BF.ash.length - 1]; BF.ash.pop(); } }
-    if (T.embers && !BF.stopping) { BF.amb += dt * 9 * (.35 + I); while (BF.amb > 1) { BF.amb--; if (BF.em.length < CAP.em) { const q = on(); BF.em.push({x: q[0], y: q[1], z: 0, vx: rnd(-6, 10), vy: 0, vz: rnd(22, 48) * sp, t: 0, l: rnd(1.6, 3), g: -2, sw: rnd(2, 9), P: PAL.fire.em}); } } }
+    if (T.embers && !BF.stopping) { BF.amb += dt * 9 * (.35 + I); while (BF.amb > 1) { BF.amb--; if (BF.em.length < CAP.em) { const q = on(); em({x: q[0], y: q[1], z: 0, vx: rnd(-6, 10), vy: 0, vz: rnd(22, 48) * sp, t: 0, l: rnd(1.6, 3), g: -2, sw: rnd(2, 9), P: PAL.fire.em}); } } }
     if (T.spray && !BF.stopping && Math.random() < dt * .9 * T.spray * (.3 + I)) { const q = on(); spray(q[0], q[1], Math.round(rnd(6, 13))); }
-    if (T.rain && !BF.stopping) { const k = T.rain * (.55 + .45 * I) * cam.lw * cam.lh / 2600; let a = dt * k; while (a > 0 && BF.spl.length < CAP.spl) { if (Math.random() < a) BF.spl.push({x: Math.round(rnd(0, cam.lw)), y: Math.round(rnd(cam.lh * .1, cam.lh)), t: 0}); a--; } } }
+    if (T.rain && !fx3() && !BF.stopping) { const k = T.rain * (.55 + .45 * I) * cam.lw * cam.lh / 2600; let a = dt * k; while (a > 0 && BF.spl.length < CAP.spl) { if (Math.random() < a) BF.spl.push({x: Math.round(rnd(0, cam.lw)), y: Math.round(rnd(cam.lh * .1, cam.lh)), t: 0}); a--; } } }
   else if (typeof cam !== 'undefined') {
     if (T.ash && !BF.stopping) { BF.amb += dt * 16 * (.45 + I) * T.ash; while (BF.amb > 1) { BF.amb--; if (BF.ash.length < CAP.ash) BF.ash.push({x: cam.x + rnd(-30, cam.lw + 30), y: cam.y - rnd(2, 20), vy: rnd(7, 15) * sp, vx: rnd(-7, 3), sw: rnd(0, 6), t: 0, c: Math.random() < .2 ? 2 : Math.random() < .5 ? 1 : 0}); } }
     for (let i = BF.ash.length - 1; i >= 0; i--) { const a = BF.ash[i]; a.t += dt; a.y += a.vy * dt; a.x += (a.vx + Math.sin(a.t * 1.7 + a.sw) * 6) * dt; if (a.y > cam.y + cam.lh + 4 || a.t > 30) { BF.ash[i] = BF.ash[BF.ash.length - 1]; BF.ash.pop(); } }
-    if (T.embers && !BF.stopping) { BF.amb += dt * 9 * (.35 + I); while (BF.amb > 1) { BF.amb--; if (BF.em.length < CAP.em) BF.em.push({x: cam.x + rnd(0, cam.lw), y: cam.y + cam.lh + 6, z: 0, vx: rnd(-6, 10), vy: 0, vz: rnd(22, 48) * sp, t: 0, l: rnd(2.5, 5), g: -2, sw: rnd(2, 9), P: PAL.fire.em}); } }
+    if (T.embers && !BF.stopping) { BF.amb += dt * 9 * (.35 + I); while (BF.amb > 1) { BF.amb--; if (BF.em.length < CAP.em) em({x: cam.x + rnd(0, cam.lw), y: cam.y + cam.lh + 6, z: 0, vx: rnd(-6, 10), vy: 0, vz: rnd(22, 48) * sp, t: 0, l: rnd(2.5, 5), g: -2, sw: rnd(2, 9), P: PAL.fire.em}); } }
     if (T.spray && !BF.stopping && Math.random() < dt * .9 * T.spray * (.3 + I)) spray(cam.x + rnd(10, cam.lw - 10), cam.y + rnd(cam.lh * .3, cam.lh - 10), Math.round(rnd(6, 13)));
     if (T.rain && !BF.stopping) { const k = T.rain * (.55 + .45 * I) * cam.lw * cam.lh / 2600; let a = dt * k; while (a > 0 && BF.spl.length < CAP.spl) { if (Math.random() < a) BF.spl.push({x: Math.round(rnd(0, cam.lw)), y: Math.round(rnd(cam.lh * .1, cam.lh)), t: 0}); a--; } } }
   // lightning: a flash, a bolt, the thunder after (the further off, the later)
@@ -230,7 +250,7 @@ function tick() { const now = performance.now(); if (BF.tf === BF.frame && now -
   // the fires' sound: one soft fire bed (bossFx.fireLoop), louder the more fires are on screen and the hotter the fight (7 Dec: the old clicky crackle is gone)
   { let n = 0; for (const f of BF.fires) if (f.dsz >= 0 && !blocks(f)) { const p = fireAt(f); if (onScr(p[0], p[1], 20)) n += f.dsz + 1; } BF.fireLoop('bossfx', BF.stopping ? 0 : Math.min(1, n / 6) * BF.fade, I); }
   auTick(); }
-function smoke(x, y, z, kind, n) { for (let i = 0; i < n && BF.sm.length < CAP.sm; i++) BF.sm.push({x: x + rnd(-2, 2), y, z: z + rnd(0, 3), vx: rnd(3, 9) * (BF.theme === 'rot' ? -1 : 1), vz: rnd(9, 16), t: 0, l: rnd(2.2, 3.8), r0: rnd(1.5, 3), k: kind}); }
+function smoke(x, y, z, kind, n) { if (fx3()) { const C = RGB(PAL[kind].smoke); for (let i = 0; i < n; i++) { const l = rnd(1.6, 2.6); P3.part(x + rnd(-2, 2), y, z + rnd(0, 3), {vx: rnd(3, 9), vy: rnd(11, 18), g: 0, drag: .25, l, f: .9, s: 2, grow: rnd(2, 4), soft: 1, mix: .7, bias: 20, c: C[Math.random() * 3 | 0]}); } return; } for (let i = 0; i < n && BF.sm.length < CAP.sm; i++) BF.sm.push({x: x + rnd(-2, 2), y, z: z + rnd(0, 3), vx: rnd(3, 9) * (BF.theme === 'rot' ? -1 : 1), vz: rnd(9, 16), t: 0, l: rnd(2.2, 3.8), r0: rnd(1.5, 3), k: kind}); }
 function bolt() { if (typeof cam === 'undefined') return; const W = cam.lw, H = cam.lh, r = Math.random; let x = W * rnd(.12, .88), y = -2; const seg = [[x, y]], end = H * (BF.theme === 'rot' ? rnd(.08, .17) : rnd(.3, .62)), br = [];   // (rot: far off, in the sky over the ship)
   while (y < end) { y += rnd(3, 6); x += rnd(-4, 4); seg.push([x, y]); if (r() < .12 && br.length < 2) { let bx = x, by = y; const b = [[bx, by]], d = r() < .5 ? -1 : 1; for (let j = 0; j < 5; j++) { by += rnd(2, 5); bx += d * rnd(1, 4); b.push([bx, by]); } br.push(b); } }
   BF.bolt = {t: 0, seg, br}; BF.flash = .45; const far = rnd(.15, 1.4); if (typeof sfx === 'function') setTimeout(() => { if (BF.live) sfx(far < .45 ? 'bfx_crack' : 'bfx_thunder'); }, far * 1000); }
@@ -247,6 +267,7 @@ const GLOW = {};   // a fire's light: a soft round glow painted at art size (so 
 function glow(kind, r) { const k = kind + r; if (GLOW[k]) return GLOW[k]; const n = 2 * r, c = can(n, n), g = c.getContext('2d'), gr = g.createRadialGradient(r, r, 0, r, r, r), col = PAL[kind].light;
   gr.addColorStop(0, `rgba(${col},1)`); gr.addColorStop(.35, `rgba(${col},.45)`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; g.fillRect(0, 0, n, n); return GLOW[k] = c; }
 BF.objs = out => { if (!BF.live || !out) return; tick(); const t = performance.now(); BF.objF = BF.frame;
+  if (fx3()) { aim3(); fires3(t); return; }
   const w3 = in3(); BF.fires.forEach(f => { if (f.dsz < 0 || w3 && blocks(f)) return; const p = fireAt(f); if (w3 && !onScr(p[0], p[1], 50)) return; out.push({img: BLANK, x: -9999, y: -9999, base: p[1] + (f.water ? -2 : 0), ...(w3 ? {glow: true, w3k: f, w3b: [p[0] - 40, p[1] - 56, 80, 84]} : {}), after() { const a = performance.now(); fireDraw(f, t); BF.msF += performance.now() - a; }}); }); };
 // whole-art-pixel rows of the finished picture slid sideways: the air above a fire wobbles
 const SHC = can(8, 8), SHX = SHC.getContext('2d');   // (the patch is copied out once, then its rows laid back shifted: never the canvas onto itself row by row)
@@ -255,7 +276,7 @@ function shimmer(x, y, w, h, t, s) { const L = lx.canvas, k = cam.hi ? S : 1; if
   lx.save(); lx.setTransform(1, 0, 0, 1, 0, 0); lx.globalAlpha = 1;
   for (let r = 0; r < h; r++) { const o = Math.round(Math.sin(t / 120 + r * .9 + s) * (r < h * .35 ? .4 : .75)); if (!o) continue; lx.drawImage(SHC, 0, r * k, W, k, (x + o) * k, (y + r) * k, W, k); } lx.restore(); }
 function drawWorld(t) { const T = BF.T, F = BF.fade, W = cam.lw, H = cam.lh, I = BF.I;
-  const w3 = in3(); if (w3) aim3(); if (BF.objF !== BF.frame && !w3) for (const f of BF.fires) fireDraw(f, t);   // (the fight did not sort them in)
+  const w3 = in3(), r3 = fx3(); if (w3) aim3(); if (r3) { for (const e of BF.em) em3(e); for (const q of BF.spr) P3.part(q.x, q.y, 1, {vx: q.vx, vy: q.vz * 1.2, g: 220, l: q.l, c: Math.random() < .5 ? [244, 251, 255] : [168, 200, 232]}); BF.em.length = BF.spr.length = BF.sm.length = BF.ash.length = 0; world3(t); } if (BF.objF !== BF.frame && !w3) for (const f of BF.fires) fireDraw(f, t);   // (the fight did not sort them in)
   // the fires' light on the ground and on whoever stands near
   // (each fire's light is stamped in fireDraw, UNDER its flame, so the flame keeps its colours)
   // heat shimmer over the bigger fires
@@ -265,7 +286,7 @@ function drawWorld(t) { const T = BF.T, F = BF.fade, W = cam.lw, H = cam.lh, I =
   // embers: hot when young, cooling to dark red; they wink
   for (const e of BF.em) { const u = e.t / e.l, P = e.P, c = P[Math.min(4, Math.floor(u * 4.6))]; if (u > .5 && ((e.t * 13 + e.x) | 0) % 3 === 0) continue; lx.fillStyle = c; const [x, y] = pt(e.x, e.y, e.z); lx.fillRect(x, y, 1, 1); if (u < .25 && e.vz > 30) lx.fillRect(x, y + 1, 1, 1); }
   // fog / smoke banks, rolling across (two layers, a third late in the fight)
-  if (T.fog) { const tt = t / 1000, ky = typeof cam.y === 'number' ? cam.y : 0, sp = .6 + .9 * I, sets = T.fog === 'rot' ? [[.62, 7, .3, 11], [.06, -4.5, .24, 23], [.84, 11, .24, 37]] : [[-.1, 5, .32, 51], [.7, -3, .18, 61]];
+  if (T.fog && !r3) { const tt = t / 1000, ky = typeof cam.y === 'number' ? cam.y : 0, sp = .6 + .9 * I, sets = T.fog === 'rot' ? [[.62, 7, .3, 11], [.06, -4.5, .24, 23], [.84, 11, .24, 37]] : [[-.1, 5, .32, 51], [.7, -3, .18, 61]];
     if (!w3) sets.forEach(([fy, v, a, sd], i) => { if (i === 2 && I < .55) return; const tex = fogTex(T.fog, sd), off = Math.round(((-cam.x * (.35 + i * .15) + tt * v * sp) % 256 + 256) % 256), y = Math.round(H * fy + Math.sin(tt * .23 + i) * 5 - (ky * .05 % 8));
       lx.globalAlpha = a * F * (i === 2 ? (I - .55) / .45 : 1) * (T.fog === 'rot' ? 1.25 + .35 * I : 1); for (let x = off - 256; x < W; x += 256) lx.drawImage(tex, x, y); });
     // (3 Dec, HA) rot: walls of fog piled up at the arena's two sides, rolling and lumpy, thicker as the fight goes on
@@ -276,7 +297,7 @@ function drawWorld(t) { const T = BF.T, F = BF.fade, W = cam.lw, H = cam.lh, I =
   // falling ash
   if (BF.ash.length) { const C = ['#5c4c6e', '#887898', '#3a2c4a']; for (let c = 0; c < 3; c++) { lx.fillStyle = C[c]; for (const a of BF.ash) if (a.c === c) { const [x, y] = pt(a.x, a.y, a.z); lx.fillRect(x, y, c === 1 && (a.t * 4 | 0) % 2 ? 2 : 1, 1); } } }
   // rain: two sheets of slanted streaks (a moving pattern, no particles), splashes where it lands
-  if (T.rain) { const tt = t / 1000, k = T.rain * (.55 + .45 * I), sp = 1 + I * .5;
+  if (T.rain && !r3) { const tt = t / 1000, k = T.rain * (.55 + .45 * I), sp = 1 + I * .5;
     lx.fillStyle = 'rgba(170,190,235,.28)'; let n = Math.round(W * H / 700 * k); for (let i = 0; i < n; i++) { const h = (i * 7919) % 997, x = Math.round(((h * 13 + tt * 70 * sp) % (W + 40)) - 20), y = Math.round(((h * 31 + tt * 300 * sp) % (H + 40)) - 20); lx.fillRect(x, y, 1, 3); }
     lx.fillStyle = 'rgba(215,228,255,.5)'; n = Math.round(W * H / 1500 * k); for (let i = 0; i < n; i++) { const h = (i * 4801 + 13) % 991, x = Math.round(((h * 17 + tt * 120 * sp) % (W + 40)) - 20), y = Math.round(((h * 29 + tt * 520 * sp) % (H + 40)) - 20); lx.fillRect(x, y, 1, 3); lx.fillRect(x - 1, y + 3, 1, 3); }
     lx.fillStyle = 'rgba(220,235,255,.6)'; for (const s of BF.spl) { const o = s.t < .08 ? 0 : 1; lx.fillRect(s.x - 1 - o, s.y - o, 1, 1); lx.fillRect(s.x + 1 + o, s.y - o, 1, 1); if (!o) lx.fillRect(s.x, s.y, 1, 1); } }
@@ -292,8 +313,8 @@ function drawScreen(t) { const T = BF.T, F = BF.fade, W = cam.lw, H = cam.lh, I 
   else { lx.globalCompositeOperation = 'multiply'; lx.globalAlpha = F * (th === 'storm' ? .2 + .12 * I : .1 + .08 * I); lx.fillStyle = '#a6b2d8'; lx.fillRect(0, 0, W, H); }
   lx.globalCompositeOperation = 'source-over'; lx.globalAlpha = 1;
   // lightning: the sky flashes twice, the bolt (pixels: a white core, a violet edge)
-  if (BF.bolt) { const u = BF.bolt.t, f = u < .05 ? 1 : u < .09 ? .25 : u < .14 ? .8 : Math.max(0, .8 - (u - .14) * 2.4); lx.globalAlpha = (th === 'rot' ? .14 : .4) * f * f * F; lx.fillStyle = th === 'rot' ? '#d8c8ff' : '#e6e8ff'; lx.fillRect(0, 0, W, H); lx.globalAlpha = F;
-    if (u < .22) { const ln = (P, w) => { for (let i = 1; i < P.length; i++) { const [x0, y0] = P[i - 1], [x1, y1] = P[i], n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))); for (let j = 0; j <= n; j++) { const x = Math.round(x0 + (x1 - x0) * j / n), y = Math.round(y0 + (y1 - y0) * j / n); lx.fillStyle = '#9c90ff'; lx.fillRect(x - 1, y, w + 2, 1); lx.fillStyle = '#ffffff'; lx.fillRect(x, y, w, 1); } } };
+  if (BF.bolt) { const u = BF.bolt.t, f = u < .05 ? 1 : u < .09 ? .25 : u < .14 ? .8 : Math.max(0, .8 - (u - .14) * 2.4); lx.globalAlpha = (th === 'rot' ? .14 : .4) * (fx3() ? .3 : 1) * f * f * F; lx.fillStyle = th === 'rot' ? '#d8c8ff' : '#e6e8ff'; lx.fillRect(0, 0, W, H); lx.globalAlpha = F;
+    if (u < .22 && !fx3()) { const ln = (P, w) => { for (let i = 1; i < P.length; i++) { const [x0, y0] = P[i - 1], [x1, y1] = P[i], n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))); for (let j = 0; j <= n; j++) { const x = Math.round(x0 + (x1 - x0) * j / n), y = Math.round(y0 + (y1 - y0) * j / n); lx.fillStyle = '#9c90ff'; lx.fillRect(x - 1, y, w + 2, 1); lx.fillStyle = '#ffffff'; lx.fillRect(x, y, w, 1); } } };
       ln(BF.bolt.seg, 1); for (const b of BF.bolt.br) ln(b, 1); }
     lx.globalAlpha = 1; }
   // low health: colour drains away, the red edges creep in, beat, and crack into veins

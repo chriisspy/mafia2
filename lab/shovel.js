@@ -45,10 +45,14 @@
       .catch(e => { D.dig = null; if (e && /left to dig/.test(e.message)) { D.k = today(); D.n = DIGS; } else wlSay((e && e.message) || 'Try again.', 'bad'); }).then(() => { D.busy = false; }); }
 
   /* the mounds, sorted with the people; the earth that flies */
+  const earth3 = (x, y, n, k = 1) => { const C = P3.PAL.earth; for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = (12 + Math.random() * 30) * k; P3.part(x + Math.cos(a) * 4, y + Math.sin(a) * 3, 4, {vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: (40 + Math.random() * 50) * Math.sqrt(k), g: 240, b: 1, l: .6 + Math.random() * .5, s: Math.random() < .45 ? 3 : 2, c: C[Math.random() * 3 | 0]}); } };
   { const dob = decorObjs; decorObjs = function (where) { const r = dob.apply(this, arguments) || [];
       try { if (where === 'out') { const t = performance.now();
-          for (const q of left()) { const dg = D.dig && D.dig.i === q.i, im = dg && D.dig.t > .45 ? LOW : MOUND, sh = dg ? Math.round(Math.sin(t / 45)) : 0; r.push({img: im, x: q.p[0] - 6 + sh, y: q.p[1] - im.height + 2, base: q.p[1] + 1, k: 'yndig' + q.i}); }
-          for (const f of D.fx) r.push({img: CLOD, x: Math.round(f.x) - 2, y: Math.round(f.y) - 2, base: window.W3D && W3D.on ? Math.max(f.y0, f.y) + 2 : f.y + 30, flat: true, k: 'ynclod'}); } } catch (e) {}
+          const in3 = !!(window.P3 && P3.on());
+          for (const q of left()) { const dg = D.dig && D.dig.i === q.i;
+            if (in3 && P3.prop(dg && D.dig.t > .45 ? 'moundlow' : 'mound', q.p[0], q.p[1], 0, {a: q.i * 1.7, rol: dg ? Math.sin(t / 45) * .05 : 0, key: q.i})) { if (dg) { const n = Math.floor((D.dig.t + .02) / .33); if (D.dig.th !== n) { D.dig.th = n; earth3(q.p[0], q.p[1], 7); } } continue; }   /* a real heap of earth: every thrust of the shovel throws some */
+            const im = dg && D.dig.t > .45 ? LOW : MOUND, sh = dg ? Math.round(Math.sin(t / 45)) : 0; r.push({img: im, x: q.p[0] - 6 + sh, y: q.p[1] - im.height + 2, base: q.p[1] + 1, k: 'yndig' + q.i}); }
+          for (const f of D.fx) if (in3) { if (!f.p3) { f.p3 = 1; earth3(f.x, f.y0, 2, 1.5); } } else r.push({img: CLOD, x: Math.round(f.x) - 2, y: Math.round(f.y) - 2, base: window.W3D && W3D.on ? Math.max(f.y0, f.y) + 2 : f.y + 30, flat: true, k: 'ynclod'}); } } catch (e) {}
       return r; }; }
   const btn = rndBtn('shovelBtn', 'chat', 'Dig'); btn.dataset.ic = 'shovel'; btn.innerHTML = ic('shovel', 5, 'solo');
   btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); dig(nearest()); });

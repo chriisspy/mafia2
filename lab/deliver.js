@@ -96,7 +96,13 @@
       f.dl = 1; if (p && p.hn) f.hn = 1; window.pwNet = f; last = f; }; hook(); setInterval(hook, 3000); }   // (powers.js and haunt.js sit in the same chain: stay in it)
 
   /* what is drawn: the shadow on the ground (its own thing, so the gap shows the letter is in the air: his ask), the letter over everything, the paper bits */
-  function draw3(F, out) { const add = (x, y, up, im, dy) => out.push({img: BIT[0], x: 0, y: 0, base: y + .5, glow: true, w3b: [x - 20, y - up - 26, 40, up + 30], after() { lx.drawImage(im, Math.round(X(x) - im.width / 2), Math.round(Y(y) - up) - dy); }});   // the 3D world: how high it flies is height, not further up the map
+  /* in the 3D world: a real black letter with its red seal, nose first, rocking on the air, its shadow on the ground under it; the paper bits are little sheets that flutter down (p3d.js, island/prdaily.js) */
+  const BC3 = [[250, 248, 240], [208, 44, 50], [96, 96, 112]];
+  function real3(F) { const g0 = F.s === 9 || !F.s ? (F.ey == null ? null : F.ey + 1) : F.y + 1;
+    for (const b of F.bits) if (!b.p3) { b.p3 = 1; const gy = g0 == null ? b.y + 14 : Math.max(b.y, g0); P3.part(b.x, gy, Math.max(2, gy - b.y), {vx: b.vx, vz: (Math.random() - .5) * 40, vy: Math.max(-6, -b.vy), g: 60, drag: 1.6, l: b.life * 2.2, s: 2, b: 1, c: BC3[b.k]}); }
+    if (!F.s || F.s === 9 || !F.hide || (F === D && D.s === 4 && WL.me.loc !== D.loc)) return; const t = NOW(), k = F.s === 2 ? Math.cos(Math.min(1, F.t / F.dur) * Math.PI) : 0;
+    P3.prop('letter', F.x, F.y, F.z + 8 + Math.sin(t * .006) * 1.4, {a: F.ex === F.fx && F.ey === F.fy ? 0 : P3.yaw(F.ex - F.fx, F.ey - F.fy), pit: -.12 - k * .3 + Math.sin(t * .011) * .08, rol: Math.sin(t * .0085) * .42, hide: 1, key: F === D ? 'me' : 'o' + F.fx}); }
+  function draw3(F, out) { if (window.P3 && P3.on()) { real3(F); return; } const add = (x, y, up, im, dy) => out.push({img: BIT[0], x: 0, y: 0, base: y + .5, glow: true, w3b: [x - 20, y - up - 26, 40, up + 30], after() { lx.drawImage(im, Math.round(X(x) - im.width / 2), Math.round(Y(y) - up) - dy); }});   // the 3D world: how high it flies is height, not further up the map
     const gone = !F.s || F.s === 9 || !F.hide || (F === D && D.s === 4 && WL.me.loc !== D.loc); for (const b of F.bits) { const gy = F.s === 9 || !F.s ? Math.max(b.y, (F.ey == null ? b.y : F.ey) + 1) : F.y + 1; add(b.x, gy, Math.max(0, gy - b.y), BIT[b.k], 0); } if (gone) return;
     const s3 = window.W3Q ? W3Q.turnd(F.ex - F.fx, F.ey - F.fy)[0] : F.ex - F.fx, side = Math.abs(s3) < 2 ? (F.side || 'r') : s3 < 0 ? 'l' : 'r'; F.side = side; const f = LET[side][(NOW() / 130 | 0) % 2], sh = SHADOW[F.z > 28 ? 1 : 0];
     out.push({img: sh, x: Math.round(F.x - sh.width / 2), y: Math.round(F.y) - 2, base: F.y - 1}); add(F.x, F.y, F.z, f, 10); }

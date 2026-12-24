@@ -87,8 +87,10 @@
   function townDraw(people, objs, t) {
     const m = WL.me; if (!on(ID.ribbon) || W.done || W.a <= 0) return people;
     const f = Math.floor(t / 180) % 2, bob = Math.round(Math.sin(t * .004) * 1.5), lift = 11 + bob, im = WISP[f];
-    objs.push({img: im, x: Math.round(W.x) - 2, y: Math.round(W.y) - lift - im.height, base: Math.round(W.y), flat: true, glow: true, alpha: W.a < 1 ? W.a : undefined});
-    glow('town', {x: W.x, y: W.y - lift - 3, r: 15, col: '255,196,120', a: .34 * W.a * (.9 + .1 * Math.sin(t * .02))});
+    if (window.P3 && P3.prop('nxwisp' + f, W.x, W.y, lift + 5, {a: t * .002, ns: 1, s: .35 + .65 * W.a, key: 'nxwisp'})) {   // (the 3D world: a real little light, sparks fall off it)
+      P3.light(W.x, W.y, lift + 5, 30, 0, .8 * W.a * (.9 + .1 * Math.sin(t * .02))); if (W.a > .5 && t > (W.sp || 0)) { W.sp = t + (W.go ? 70 : 170); P3.part(W.x + (Math.random() - .5) * 5, W.y + (Math.random() - .5) * 5, lift + 3, {vx: (Math.random() - .5) * 8, vz: (Math.random() - .5) * 8, vy: 4 - Math.random() * 12, g: 6, l: .9, f: .5, em: 1, c: Math.random() < .5 ? [255, 184, 74] : [255, 240, 180]}); } }
+    else { objs.push({img: im, x: Math.round(W.x) - 2, y: Math.round(W.y) - lift - im.height, base: Math.round(W.y), flat: true, glow: true, alpha: W.a < 1 ? W.a : undefined});
+    glow('town', {x: W.x, y: W.y - lift - 3, r: 15, col: '255,196,120', a: .34 * W.a * (.9 + .1 * Math.sin(t * .02))}); }
     const M = H.m; if (M) { const dx = m.x - M.x, dy = m.y - M.y, side = Math.abs(dx) * 1.2 > Math.abs(dy);
       people = people.concat([{name: SP.creep ? 'creep' : 'mafia', dir: side ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'back' : 'front'), x: M.x, y: M.y, t, phase: 3.3, walk: !!M.walk && !M.out, noName: true, alpha: Math.max(0, Math.min(1, M.a)), tint: SP.creep ? undefined : (typeof SHADOW_TINT !== 'undefined' ? SHADOW_TINT : undefined)}]); }
     return people; }
@@ -107,8 +109,9 @@
   const ringName = () => { const I = typeof OC !== 'undefined' && OC.J && OC.J.isles && OC.J.isles[RING_ISLE]; return (I && I.name) || 'Coconut Cay'; };
   { const se = window.seaExtra; window.seaExtra = (out, m, dt, t, onScr) => { if (se) se(out, m, dt, t, onScr);
       try { if (!on(ID.ring) || !night() || !m || m.loc !== SEA) return; const P = ringXY(); if (!P) return; const [x, y] = P, im = RING[Math.floor(t / 160) % 9 === 0 ? 1 : 0];
-        if (onScr(x - 8, y - 8, 16, 16)) out.push({img: im, x: x - 4, y: y - 4, base: y - 3, flat: true, after() { const f = Math.floor(t / 150 + 3) % 10, sx = X(x + 2), sy = Y(y - 6); if (f < 3) { lx.fillStyle = '#ffffff'; lx.fillRect(sx - f, sy, 1 + f * 2, 1); lx.fillRect(sx, sy - f, 1, 1 + f * 2); } }});
-        glow('sea', {x, y: y - 2, r: 14, col: '210,235,255', a: .3 + .06 * Math.sin(t * .004)});
+        if (window.P3 && P3.prop('nxring', x, y, -1, {a: W3D.now().H.yaw * -1 + .35, rol: .22, key: 'nxring'})) { P3.light(x, y + 6, 14, 24, 0, .3 + .06 * Math.sin(t * .004)); const f = (t / 1500) % 1; if (f < .3) P3.prop('mnglint' + (f < .08 || f > .22 ? 1 : f > .12 && f < .18 ? 3 : 2), x, y, 13, {a: -W3D.now().H.yaw, ns: 1, off: [1, 0, 3]}); }
+        else { if (onScr(x - 8, y - 8, 16, 16)) out.push({img: im, x: x - 4, y: y - 4, base: y - 3, flat: true, after() { const f = Math.floor(t / 150 + 3) % 10, sx = X(x + 2), sy = Y(y - 6); if (f < 3) { lx.fillStyle = '#ffffff'; lx.fillRect(sx - f, sy, 1 + f * 2, 1); lx.fillRect(sx, sy - f, 1, 1 + f * 2); } }});
+        glow('sea', {x, y: y - 2, r: 14, col: '210,235,255', a: .3 + .06 * Math.sin(t * .004)}); }
         if (!OC.sail && !(typeof seaBusy === 'function' && seaBusy()) && !m.ko && Math.hypot(m.x - x, m.y - (y - 1)) < 9) { m.path = []; m.todo = null; m.walk = false; m.dir = 'front'; give(ID.ring); } } catch (e) { console.warn('nexterr sea', e); } }; }
 
   /* ================= THE MINER'S LAMP: mine level 6 ================= */
@@ -127,7 +130,8 @@
   function mineHooks() { if (typeof liftObjs !== 'function' || typeof mineGlow !== 'function') return false;
   { const lo = liftObjs; liftObjs = function (objs, dt) { const r = lo.apply(this, arguments);
       try { const m = WL.me; if (on(ID.lamp) && m && m.loc === MINE && !MN.den) { const P = lampXY(), ic = P && lampIcon(); if (P && ic) { const [x, y] = P;
-          objs.push({img: ic, x: x - 8, y: y - 15, base: y - 4, after() { lx.fillStyle = '#3a3248'; lx.fillRect(X(x - 6), Y(y), 2, 1); lx.fillRect(X(x + 4), Y(y), 3, 1); lx.fillStyle = '#5a5068'; lx.fillRect(X(x - 5), Y(y) - 1, 1, 1); lx.fillRect(X(x + 5), Y(y) - 1, 1, 1); }});   // a few stones round its foot
+          if (window.P3 && P3.prop('nxlan' + Math.floor(performance.now() / 220) % 2, x, y, 0, {a: .3, s: 1.7, tint: [255, 206, 104, .13], key: 'nxlamp', off: [0, 0, 6]})) { P3.light(x, y + 4, 18, 44, 0, .7); P3.prop('nxpeb', x, y, 0, {s: 1.6, key: 'nxpeb', off: [0, 0, 6]}); }
+          else objs.push({img: ic, x: x - 8, y: y - 15, base: y - 4, after() { lx.fillStyle = '#3a3248'; lx.fillRect(X(x - 6), Y(y), 2, 1); lx.fillRect(X(x + 4), Y(y), 3, 1); lx.fillStyle = '#5a5068'; lx.fillRect(X(x - 5), Y(y) - 1, 1, 1); lx.fillRect(X(x + 5), Y(y) - 1, 1, 1); }});   // a few stones round its foot
           if (!MN.busy && !WL.fading && Math.hypot(m.x - x, m.y - (y + 2)) < 10) { m.path = []; m.todo = null; m.walk = false; if (typeof DIG !== 'undefined') DIG.on = null; give(ID.lamp); } } } } catch (e) { console.warn('nexterr mine', e); }
       return r; }; }
   { const mg = mineGlow; mineGlow = function (L, t) { try { const m = WL.me; if (on(ID.lamp) && m && m.loc === MINE && !MN.den) { const P = lampXY(); if (P) L.push([P[0], P[1] - 8, 34, '255,196,120', .34, 777]); } } catch (e) {} return mg.apply(this, arguments); }; }

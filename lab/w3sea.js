@@ -47,7 +47,7 @@ window.SEA3F = typeof SEA3D === 'undefined' || !SEA3D || !window.W3D ? null : ((
   /* ---------- just before each picture: the boats, the camera ---------- */
   function before(f, m) { const q = f.H.sea, H = f.H, dt = Math.min(.05, W3.dt || .016), L = [], C = OC.cut;
     const put = B => { if (B && !L.some(o => o.o === B)) L.push({o: B, k: kind(B), x: B.x, y: B.y, a: B.a, v: B.v || 0, me: B === OC.boat && sailing(), still: B.still3, ...(B.s3 || {})}); };
-    if (sailing() || OC.hop) put(OC.boat); for (const B of OC.fleet) if (Math.hypot(B.x - m.x, B.y - m.y) < 620) put(B); for (const B of S3.cur.keys()) if (Math.hypot(B.x - m.x, B.y - m.y) < 760) put(B);
+    if (!S3.bare) { if (sailing() || OC.hop) put(OC.boat); for (const B of OC.fleet) if (Math.hypot(B.x - m.x, B.y - m.y) < 620) put(B); for (const B of S3.cur.keys()) if (Math.hypot(B.x - m.x, B.y - m.y) < 760) put(B); }   /* (S3.bare: no boat at all, the film after the wreck) */
     q.boats(L, dt); q.run(C && !OC.cutS ? C.u : 0);
     if (!sailing()) { const h = OC.hop ? S3.cy : OC.mode === 'swim' ? 10 : seaHigh(m.x, m.y); S3.cy += (h - S3.cy) * Math.min(1, dt * 6); H.me.cy = S3.cy; } else S3.cy = H.me.cy;
     const l = S3.look; if (l) { H.look = to(l[0], l[1]); if (l[2] != null) H.me.cy = l[2]; q.follow(); if (S3.snap) { S3.snap = false; H.snap(); } } else H.look = null;
@@ -61,12 +61,12 @@ window.SEA3F = typeof SEA3D === 'undefined' || !SEA3D || !window.W3D ? null : ((
   function hopping(p) { const h = OC.hop, k = Math.min(1, h.t / h.d), B = OC.boat, hi = (q, sea) => sea ? seat(B) : [q[0], q[1], up(q[0], q[1])], a = hi(h.from, h.out), b = hi(h.to, !h.out); p.x = lerp(a[0], b[0], k); p.y = lerp(a[1], b[1], k); p.up3 = lerp(a[2], b[2], k) + Math.sin(k * Math.PI) * 13; p.lift = 0; p.walk = false; p.noShadow = true; p.dir = dirFrom(b[0] - a[0], b[1] - a[1]); }
 
   /* ---------- where the camera looks, when that is not simply at you ---------- */
-  function focus(m, C, fz) { let c = null; S3.zoom = 0; const D = OC.dock;
+  function focus(m, C, fz) { let c = null; S3.zoom = 1; const D = OC.dock;   /* on foot: as near as in the town */
+   
     if (C) { const S = OC.cutS || OC.ship, a = ease(ramp(C.t, 0, 2.6)), b = ease(ramp(C.t, CUT_T - 3, CUT_T - .8)), x = S.x + S.w / 2; if (b < 1) c = [lerp(x, m.x, b), lerp(lerp(S.y - 190, S.y + S.h * .42, a), m.y, b), 18]; S3.zoom = b < .35 ? -1 : 1; }
     else if (D && D.film) { const k = Math.min(1, D.t / .8), B = OC.boat; c = [lerp(B.x, (B.x + D.q.foot[0]) / 2, k), lerp(B.y, (B.y + D.q.foot[1]) / 2, k), 16]; S3.zoom = ves(B).big ? 0 : 1; }
     /* (24 Dec 2026, his call: "zoom it in a little for the big ship and the small boat, but for the pirate ship make it slightly zoomed out") */
     else if (sailing()) S3.zoom = ves(OC.boat).big ? -1 : 1;
-    else { const S = OC.ship; if (S && m.x > S.x - 12 && m.x < S.x + S.w + 12 && m.y > S.y - 12 && m.y < S.y + S.h + 12) S3.zoom = 1; }
     if (!C && window.seaCam) try { const q = seaCam(m.x, m.y, m); if (q && (Math.abs(q[0] - m.x) > .5 || Math.abs(q[1] - m.y) > .5)) c = [q[0], q[1], q[2] == null ? 16 : q[2]]; } catch (e) {}
     const F = typeof FISH !== 'undefined' && FISH.on ? FISH : null; if (fz && F) { const B = F.ph === 'charge' && F.tg ? F.tg : F.ph === 'fly' && F.bob ? [F.bob.x1, F.bob.y1] : F.hook ? [F.hook.x, F.hook.y] : F.bob ? [F.bob.x, F.bob.y] : null; if (B) c = [m.x + (B[0] - m.x) * .5, m.y + (B[1] - m.y) * .5, 14]; }
     /* it glides there, and glides back to you */
@@ -107,10 +107,17 @@ window.SEA3F = typeof SEA3D === 'undefined' || !SEA3D || !window.W3D ? null : ((
     if (C.slam > 0 && Math.random() < dt * 30) for (const sd of [-1, 1]) q.spray(mx + sd * 22, s.y + 22, 3); }
 
   /* gulls and rain, on the glass. (The clouds' shadows and the storm's dark patch were whole screens of see-through paint: the 3D sea darkens by itself.) */
+  /* (24 Dec 2026: "it has to be 3D in the new world") a gull that is really up there over the sea: gx, gy = its spot on the glass, way 1 = to the right. Its shadow runs over the water under it */
+  const GH = 74;
+  /* which spot of the map lies under a spot of the glass, at that height */
+  window.glass3 = (gx, gy, h) => { const m = WL.me, o = scr(m.x, m.y, h), a = scr(m.x + 100, m.y, h), b = scr(m.x, m.y + 100, h), A = (a[0] - o[0]) / 100, B = (a[1] - o[1]) / 100, D = (b[0] - o[0]) / 100, E = (b[1] - o[1]) / 100, q = A * E - B * D; if (Math.abs(q) < 1e-4) return null; const p = gx - o[0], r = gy - o[1]; return [m.x + (p * E - r * D) / q, m.y + (r * A - p * B) / q]; };
+  const gull3 = window.gull3 = (gx, gy, way, t, g) => { if (!window.P3 || !P3.on()) return false; const m = WL.me, o = scr(m.x, m.y, GH), a = scr(m.x + 100, m.y, GH), b = scr(m.x, m.y + 100, GH), A = (a[0] - o[0]) / 100, B = (a[1] - o[1]) / 100, D = (b[0] - o[0]) / 100, E = (b[1] - o[1]) / 100, q = A * E - B * D; if (Math.abs(q) < 1e-4) return false; const p = gx - o[0], r = gy - o[1], x = m.x + (p * E - r * D) / q, y = m.y + (r * A - p * B) / q;
+    const ph = g.ph * 7, w = (t / 1000 + ph) % 4.2, f = w < 1.5 ? ['gullUp', 'gullMid', 'gullDn', 'gullMid'][Math.floor(w * 9) % 4] : 'gullMid'; P3.prop(f, x, y, GH, {abs: 1, a: P3.yaw(E * way / q, -B * way / q), rol: Math.sin(t / 900 + ph) * .16, pit: -.06, s: .9, key: 'gl' + g.ph}); return true; };
   const BD = []; function sky(dt, t, C) { const F = seaFxEnsure(), R = OC.R || 0, p = scr(3500, 2700, 10), d = S3.sk ? [p[0] - S3.sk[0], p[1] - S3.sk[1]] : [0, 0]; S3.sk = p; OC.birdT = (OC.birdT == null ? 6 : OC.birdT) - dt;
     if (OC.birdT <= 0 && !C) { OC.birdT = 14 + Math.random() * 22; if (R < .6 && BD.length < 6) { const dir = Math.random() < .5 ? 1 : -1, n = 1 + (Math.random() * 3.2 | 0), y0 = cam.lh * (.12 + Math.random() * .5), v = 30 + Math.random() * 12; for (let i = 0; i < n; i++) BD.push({x: dir > 0 ? -20 - i * 14 : cam.lw + 20 + i * 14, y: y0 + (i % 2 ? 8 : -4) * Math.ceil(i / 2), v: v * dir, ph: Math.random() * 6, t: 0}); if (Math.random() < .75) sfx('sea_gull'); } }
-    for (let i = BD.length - 1; i >= 0; i--) { const g = BD[i]; g.t += dt; g.x += g.v * dt + (Math.abs(d[0]) < 60 ? d[0] : 0); g.y += Math.abs(d[1]) < 60 ? d[1] : 0; const x = Math.round(g.x), y = Math.round(g.y + Math.sin(g.t * 1.6 + g.ph) * 3); if (x < -90 || x > cam.lw + 90 || g.t > 30) { BD.splice(i, 1); continue; } const im = SEA_GULL[Math.floor(t / 210 + g.ph) % 2]; if (g.v < 0) { lx.save(); lx.translate(x * 2 + im.width, 0); lx.scale(-1, 1); lx.drawImage(im, x, y); lx.restore(); } else lx.drawImage(im, x, y); }
-    const Rn = OC.rain || (OC.rain = []), want = R > .5 ? Math.round((R - .5) / .5 * 90) : 0; while (Rn.length < want) Rn.push({x: Math.random() * cam.lw, y: Math.random() * cam.lh, v: 230 + Math.random() * 90}); if (Rn.length > want) Rn.length = want;
+    for (let i = BD.length - 1; i >= 0; i--) { const g = BD[i]; g.t += dt; g.x += g.v * dt + (Math.abs(d[0]) < 60 ? d[0] : 0); g.y += Math.abs(d[1]) < 60 ? d[1] : 0; const x = Math.round(g.x), y = Math.round(g.y + Math.sin(g.t * 1.6 + g.ph) * 3); if (x < -90 || x > cam.lw + 90 || g.t > 30) { BD.splice(i, 1); continue; } if (gull3(x + 4, y + 2, Math.sign(g.v), t, g)) continue; const im = SEA_GULL[Math.floor(t / 210 + g.ph) % 2]; if (g.v < 0) { lx.save(); lx.translate(x * 2 + im.width, 0); lx.scale(-1, 1); lx.drawImage(im, x, y); lx.restore(); } else lx.drawImage(im, x, y); }
+    const r3 = window.P3 && P3.on(); if (r3 && R > .5 && !(typeof KRA !== 'undefined' && KRA.A) && !(window.bossFx && bossFx.on)) { const m = WL.me, k = (R - .5) * 2; P3.vol('rain', m.x, m.y, 0, 420, {c: [[120, 150, 190], [168, 196, 224], [214, 232, 246]], d: [170, .05 + .15 * k, 3.4, .16], a: .8}); P3.mark('drops', m.x, m.y, 420, {c: 'water', k: .2 + .4 * k, a: .9, reach: 70}); }
+    const Rn = OC.rain || (OC.rain = []), want = R > .5 && !r3 ? Math.round((R - .5) / .5 * 90) : 0; while (Rn.length < want) Rn.push({x: Math.random() * cam.lw, y: Math.random() * cam.lh, v: 230 + Math.random() * 90}); if (Rn.length > want) Rn.length = want;
     if (Rn.length) { lx.fillStyle = '#a8c4e0'; lx.globalAlpha = .75; for (const o of Rn) { o.y += o.v * dt; o.x += 55 * dt; if (o.y > cam.lh) { o.y -= cam.lh + 4; o.x = Math.random() * cam.lw; } if (o.x > cam.lw) o.x -= cam.lw; const x = Math.round(o.x), y = Math.round(o.y); lx.fillRect(x, y, 1, 2); lx.fillRect(x + 1, y + 2, 1, 2); } lx.globalAlpha = 1; } }
 
   window.fishFar = (a, x, y) => { if (!SEA3F.live()) return false; const p = scr(a.x, a.y, 14), q = scr(x, y, 11); return Math.abs(p[0] - q[0]) > cam.lw - 52 || Math.abs(p[1] - q[1]) > cam.lh * .5; };

@@ -239,9 +239,9 @@ function hoTry() { const m = WL.me, H = ROT.J && ROT.J.hoard; if (!m || m.loc !=
   rtOp('hoardOpen').then(r => { if (HO.run) HO.run.r = r || {}; }, e => { HO.run = null; coinFree(); hoChip(0, false); wlSay((e && e.message) || 'Try again.', 'bad'); }); }
 function hoWalkUp(m, J) { const H = ROT.J && ROT.J.hoard; if (!H || !ROT.hOk || hoOpened()) return false; const [hx, hy] = H.at;
   if (J.y < -.5 && Math.abs(m.x - hx) < 17 && m.y < hy + 7) { hoTry(); return !!HO.run; } return false; }
-function hoShards() { const H = ROT.J.hoard, [hx, hy] = H.at; for (let i = 0; i < 9; i++) { const a = rtR(-2.6, -.5);
+function hoShards() { const H = ROT.J.hoard, [hx, hy] = H.at; if (ho3()) { P3.burst(hx, hy + 13, 8, 16, {c: [[168, 28, 40], [220, 58, 58], [255, 154, 128]], v: 45, up: 120, l: 1.3}); return; } for (let i = 0; i < 9; i++) { const a = rtR(-2.6, -.5);
     HO.parts.push({kind: 'bit', c: i % 3 ? '#a81c28' : '#dc3a3a', s: i % 2 ? 2 : 1, x: hx + rtR(-2, 2), gy: hy + 3, h: 4, vx: Math.cos(a) * rtR(20, 55), vy: rtR(2, 14), vh: rtR(60, 130), g: 420, t: 0, life: rtR(1.2, 2.2)}); } }
-function hoDust() { const H = ROT.J.hoard, [hx, hy] = H.at; for (let i = 0; i < 12; i++) HO.parts.push({kind: 'dust', x: hx + rtR(-15, 15), gy: hy + rtR(3, 7), h: rtR(0, 3), vx: rtR(-14, 14), vy: rtR(-2, 3), vh: rtR(6, 16), g: 0, t: 0, life: rtR(.6, 1.1)}); }
+function hoDust() { const H = ROT.J.hoard, [hx, hy] = H.at; if (ho3()) { for (let i = 0; i < 14; i++) P3.part(hx + rtR(-17, 17), hy + rtR(10, 17), rtR(0, 4), {vx: rtR(-16, 16), vz: rtR(-2, 8), vy: rtR(6, 16), g: 0, drag: 1.2, l: rtR(.7, 1.3), f: .8, s: 2, grow: 2, soft: 1, c: [122, 106, 100]}); return; } for (let i = 0; i < 12; i++) HO.parts.push({kind: 'dust', x: hx + rtR(-15, 15), gy: hy + rtR(3, 7), h: rtR(0, 3), vx: rtR(-14, 14), vy: rtR(-2, 3), vh: rtR(6, 16), g: 0, t: 0, life: rtR(.6, 1.1)}); }
 function hoSpawn(i) { const H = ROT.J.hoard, [hx, hy] = H.at, R = HO.run, gem = (i * HO_CRY) % HO_N < HO_CRY;
   const val = gem ? 1 : Math.round((R.ci + 1) * HO_C / HO_COINS) - Math.round(R.ci * HO_C / HO_COINS); if (!gem) R.ci++;
   let tx = hx, ty = hy + 40; for (let n = 0; n < 30; n++) { const a = rtR(-.1, Math.PI + .1), d = rtR(24, 86); const x = Math.round(hx + Math.cos(a) * d * 1.3), y = Math.round(hy + 3 + Math.sin(a) * d * .8); if (hoFloor(x, y)) { tx = x; ty = y; break; } }
@@ -251,6 +251,7 @@ function hoSpawn(i) { const H = ROT.J.hoard, [hx, hy] = H.at, R = HO.run, gem = 
 function hoFloor(x, y) { const G = ROTH; if (x < 16 || x > 284 || y < 96 || y > 206 || !G.m || !G.w) return false; if (!G.m[y * G.w + x]) return false;
   for (const p of ROT.hp || []) { const w = p.img.width; if (x >= p.q.x - 2 && x < p.q.x + w + 2 && y >= p.q.y && y <= p.q.base + 2) return false; } return true; }
 function hoGot(p) { const R = HO.run; if (!R) return; if (p.kind === 'coin') { R.gotC += p.val; coinHold(R.c0 + R.gotC); sfx('rt_coin'); } else { R.gotY++; hoChip(R.y0 + R.gotY, true); sfx('rt_gem'); }
+  if (ho3()) { P3.burst(p.x, p.gy, p.h + 3, 4, {c: p.kind === 'gem' ? [[223, 248, 255], [143, 230, 255]] : HO3G, v: 26, up: 30, l: .3, em: 1, b: 0}); return; }
   HO.parts.push({kind: 'pop', x: p.x, gy: p.gy, h: p.h, vx: 0, vy: 0, vh: 0, g: 0, t: 0, life: .16, gem: p.kind === 'gem'}); }
 function hoParts(dt) { const m = WL.me; for (let i = HO.parts.length - 1; i >= 0; i--) { const p = HO.parts[i]; p.t += dt;
     if (p.life) { p.x += p.vx * dt; p.gy += p.vy * dt; p.vh -= p.g * dt; p.h += p.vh * dt; if (p.h <= 0 && p.g) { p.h = 0; p.vx *= .4; p.vy *= .4; p.vh = p.vh < -50 ? -p.vh * .3 : 0; } if (p.t > p.life) HO.parts.splice(i, 1); continue; }
@@ -274,7 +275,22 @@ function hoTick(dt) { hoParts(dt); if (HO.rattle > 0) HO.rattle -= dt; const R =
   if (k >= 2.55 && R.spawned < HO_N) { const want = Math.min(HO_N, Math.floor((k - 2.55) / 1.3 * HO_N) + 1); while (R.spawned < want) hoSpawn(R.spawned++); }
   R.k0 = k; if (k > 11 || (R.spawned >= HO_N && !HO.parts.some(p => p.kind === 'coin' || p.kind === 'gem'))) hoEnd(); }
 // what is drawn: the chest (one row of its strip, or two: the chains over it, the heap in front), sorted with you by its foot
-function hoObjs(out) { const H = ROT.J && ROT.J.hoard; if (!H || !IMG['stack/rt_hoard']) return; const [hx, hy] = H.at, [fx, fy] = H.foot, R = HO.run, lay = []; let dx = 0;
+/* (24 Dec 2026, p3d.js) in the 3D room the hoard is really there: the chest with its lid on a hinge, his chains, the gold heaped in it, every coin and crystal turning through the air */
+const ho3 = () => !!(window.P3 && P3.on() && ROT.J && ROT.J.hoard && ROT.hOk), HS = .72, HM = 1, HO3G = [[255, 168, 56], [255, 214, 110], [255, 248, 200]];
+function hoObjs3() { const [hx, hy] = ROT.J.hoard.at, R = HO.run, k = R && R.tc >= 0 ? R.t - R.tc : -1, open = !R && hoOpened(), now = performance.now(), tt = now / 1000; let dx = 0, rol = 0, lid = 0, lock = 0, fall = 0;
+  if (k >= 0) { const e = Math.max(0, Math.min(1, (k - 1) / 1.3)); lid = e * e * (3 - 2 * e); lock = k < .8 ? 1 : 0; fall = k < .35 ? 0 : 450 * (k - .35) * (k - .35); }
+  else if (open) lid = 1; else { lock = 1; const sh = R ? R.t > .12 && R.t < .95 : HO.rattle > 0; if (sh) { dx = Math.floor(now / 55) % 2 ? .8 : -.8; rol = dx * .025; } }
+  P3.prop('hoBox', hx + dx, hy, 0, {rol, s: HS, key: 'hoB', hide: 1}); P3.prop('hoLid', hx + dx, hy - 9.5 * HS / HM, 17 * HS, {rol, s: HS, pit: -1.85 * lid, key: 'hoL', hide: 1});
+  if (lock) P3.prop('hoChain', hx + dx, hy, -fall, {rol, s: HS, key: 'hoC'}); if (open || k >= .5) P3.prop('hoHeap', hx + 1, hy + 16 * HS / HM, 0, {s: HS, key: 'hoH'});
+  if (lid > .02) { if (k >= 0 && k < 3.25) P3.prop('hoGold', hx, hy, 9 * HS, {s: HS, key: 'hoG'}); else if (k >= 0 && k < 3.75) P3.prop('hoGoldH', hx, hy, 7 * HS, {s: HS, key: 'hoG2'}); else P3.prop('hoGoldE', hx, hy, 3 * HS, {s: HS, key: 'hoG3'}); }
+  if (k >= 0) { const a = k < 1.25 ? 0 : k < 2.35 ? (k - 1.25) / 1.1 * .5 : k < 3.2 ? 1 : Math.max(0, 1 - (k - 3.2) / 2.6);
+    if (a > 0) for (let i = 0; i < 7; i++) { const off = (i - 3) * 2.4, len = (34 + 18 * Math.sin(tt * 2.1 + i * 1.7)) * (.4 + .6 * a); P3.vol('beam', hx + off, hy - 1, 14, (.5 + .5 * (i % 2)) * (.3 + a), {c: HO3G, g: 1, a: .55 + .3 * a, s: i, e: [.1], to: [hx + off * 2.1, hy - 3, 14 + len]}); }
+    const g = k < 1 ? 0 : k < 2.35 ? .55 * (k - 1) / 1.35 : k < 3 ? 1 : Math.max(.3, 1 - (k - 3) * .28); if (g > 0) P3.light(hx, hy + 4, 24, 36 + 44 * g, 0, g * .8); else P3.light(hx, hy + 14, 8, 24, 2, .6 * Math.max(0, 1 - k * 2)); }
+  else if (open) { P3.light(hx, hy + 2, 20, 30, 0, .3); if (Math.random() < .035) P3.part(hx + rtR(-12, 12), hy + rtR(-5, 5), 6, {l: .4, em: 1, c: HO3G[2], blink: 1}); }
+  else P3.light(hx, hy + 14, 8, 24, 2, .4);
+  const L = HO.parts.filter(p => p.kind === 'coin' || p.kind === 'gem'); if (L.length > 60) L.sort((a, b) => (a.st === 'air') - (b.st === 'air')); L.forEach((p, i) => { p.p3 = i < 60; if (!p.p3) return; if (p.k3 == null) { p.k3 = Math.random(); p.a3 = Math.random() * 6.28; } const gem = p.kind === 'gem', rest = p.st === 'rest';
+    P3.prop(gem ? 'hoGem' : 'hoCoin', p.x, p.gy, p.h + (rest && !gem ? 1.4 : 3), rest && !gem ? {a: p.a3, pit: 1.45, s: .52, key: p.k3} : {a: p.a3 + p.t * (gem ? 5 : 8), pit: gem ? 0 : p.t * 6 * (p.k3 - .5), s: .52, key: p.k3}); if (rest && Math.random() < .012) P3.part(p.x, p.gy, p.h + 5, {l: .22, em: 1, c: [255, 255, 255], blink: 1}); }); }
+function hoObjs(out) { const H = ROT.J && ROT.J.hoard; if (!H || !IMG['stack/rt_hoard']) return; if (ho3()) { hoObjs3(); return; } const [hx, hy] = H.at, [fx, fy] = H.foot, R = HO.run, lay = []; let dx = 0;
   if (R && R.tc >= 0) { const k = R.t - R.tc;
     if (k < 1) lay.push(['shut', 0]); else if (k < 2.3) { const e = Math.min(1, (k - 1) / 1.3), s = e * e * (3 - 2 * e), i = Math.min(7, Math.floor(s * 8)); lay.push([i ? 'lid' + i : 'shut', 0]); }
     else lay.push([k < 3.25 ? 'full' : k < 3.75 ? 'half' : 'empty', 0]);
@@ -285,7 +301,7 @@ function hoObjs(out) { const H = ROT.J && ROT.J.hoard; if (!H || !IMG['stack/rt_
   else if (R || !hoOpened()) { lay.push(['shut', 0], ['chains', 0]); const sh = R ? (R.t > .12 && R.t < .95) : HO.rattle > 0; if (sh) dx = Math.floor(performance.now() / 55) % 2 ? 1 : -1; }
   else lay.push(['empty', 0], ['heap', 0]);
   lay.forEach(([k, oy], i) => { const im = typeof k === 'string' ? hoFr(k) : k; if (im) out.push({img: im, x: hx - fx + dx, y: hy - fy + oy, base: hy + i * .01}); }); }
-function hoLights() { const H = ROT.J && ROT.J.hoard; if (!H || !ROT.hOk) return []; const [hx, hy] = H.at, my = hy - (H.foot[1] - H.mouth[1]), R = HO.run;
+function hoLights() { const H = ROT.J && ROT.J.hoard; if (!H || !ROT.hOk || ho3()) return []; const [hx, hy] = H.at, my = hy - (H.foot[1] - H.mouth[1]), R = HO.run;
   if (R && R.tc >= 0) { const k = R.t - R.tc, a = k < 1 ? 0 : k < 2.35 ? .28 * (k - 1) / 1.35 : k < 3 ? .5 : Math.max(.16, .5 - (k - 3) * .14);
     return a > 0 ? [[hx, my - 2, 22 + 22 * Math.min(1, a / .5), '255,168,56', a, 41], [hx, my - 3, 8, '255,226,140', a * .5, 42]] : [[hx, hy - 8, 8, '230,40,40', .3 * Math.max(0, 1 - k * 2), 43]]; }
   if (R || !hoOpened()) return [[hx, hy - 8, 9, '230,40,40', .17, 43]];   // (his seal glows a little in the dark)
@@ -293,7 +309,7 @@ function hoLights() { const H = ROT.J && ROT.J.hoard; if (!H || !ROT.hOk) return
 // over the gloom: the light pouring out, the flash, every coin and crystal, the dust glinting in the empty chest
 function hoDraw(t, p3) { const H = ROT.J && ROT.J.hoard; if (!H) return; const [hx, hy] = H.at, my = hy - (H.foot[1] - H.mouth[1]), R = HO.run, tt = t / 1000;   // (p3: the 3D room's own dots: a spot of the floor and how high over it)
   const at = p3 || ((x, y, h) => [Math.round(X(x)), Math.round(Y(y - (h || 0)))]), C0 = at(hx, hy, 0), CX = C0[0], CY = C0[1] - (hy - my);   // (the chest's open mouth on the screen)
-  if (R && R.tc >= 0) { const k = R.t - R.tc, a = k < 1.25 ? 0 : k < 2.35 ? (k - 1.25) / 1.1 * .5 : k < 3.2 ? 1 : Math.max(0, 1 - (k - 3.2) / 2.6);
+  const r3 = ho3(); if (r3) ; else if (R && R.tc >= 0) { const k = R.t - R.tc, a = k < 1.25 ? 0 : k < 2.35 ? (k - 1.25) / 1.1 * .5 : k < 3.2 ? 1 : Math.max(0, 1 - (k - 3.2) / 2.6);
     if (a > 0) { lx.save(); lx.globalCompositeOperation = 'lighter'; lx.fillStyle = '#ffd884';
       for (let i = 0; i < 9; i++) { const off = (i - 4) * 3.2, w = i % 3 ? 2 : 1, len = (30 + 18 * Math.sin(tt * 2.1 + i * 1.7)) * (.4 + .6 * a), x0 = CX + off, y0 = CY;
         for (let j = 0; j < len; j += 2) { lx.globalAlpha = a * .2 * (1 - j / len); lx.fillRect(Math.round(x0 + off * j / 26), Math.round(y0 - j - 1), w, 2); } }
@@ -301,7 +317,7 @@ function hoDraw(t, p3) { const H = ROT.J && ROT.J.hoard; if (!H) return; const [
     if (R.flash > 0 && !p3) { lx.save(); lx.globalCompositeOperation = 'lighter'; lx.globalAlpha = R.flash * .28; lx.fillStyle = '#ffd890'; lx.fillRect(Math.round(X(0)), Math.round(Y(0)), ROTH.w || 300, ROTH.h || 232); lx.restore(); lx.globalAlpha = 1; } }
   else if (!R && hoOpened()) { const s = Math.floor(tt * 2.2); for (let i = 0; i < 2; i++) { const q = (s * 7 + i * 13) % 17, ph = (tt * 2.2) % 1; if (ph > .45) continue;
       const gx = Math.round(CX - 10 + q * 1.25), gy = CY - 2 + (q % 3); lx.fillStyle = ph < .2 ? '#fff4b8' : '#ffd85a'; lx.fillRect(gx, gy, 1, 1); if (ph < .2) { lx.globalAlpha = .6; lx.fillRect(gx - 1, gy, 3, 1); lx.fillRect(gx, gy - 1, 1, 3); lx.globalAlpha = 1; } } }
-  for (const p of HO.parts) { const [sx, sy] = at(p.x, p.gy, p.h), gy = at(p.x, p.gy, 0)[1];
+  for (const p of HO.parts) { if (r3 && (p.p3 || p.life)) continue; const [sx, sy] = at(p.x, p.gy, p.h), gy = at(p.x, p.gy, 0)[1];
     if (p.kind === 'bit') { lx.globalAlpha = Math.min(1, (p.life - p.t) * 3); lx.fillStyle = p.c; lx.fillRect(sx, sy, p.s, 1 + (p.s > 1)); lx.globalAlpha = 1; continue; }
     if (p.kind === 'dust') { const f = p.t / p.life; lx.globalAlpha = .5 * (1 - f); lx.fillStyle = '#7a6a64'; lx.fillRect(sx, sy, f < .5 ? 2 : 1, 1); lx.globalAlpha = 1; continue; }
     if (p.kind === 'pop') { const f = p.t / p.life; lx.fillStyle = p.gem ? '#dff8ff' : '#fff4b8'; const r = f < .5 ? 1 : 2; lx.fillRect(sx - r, sy - 2, 1, 1); lx.fillRect(sx + r, sy - 2, 1, 1); lx.fillRect(sx, sy - 2 - r, 1, 1); lx.fillRect(sx, sy - 2 + r, 1, 1); continue; }

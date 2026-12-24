@@ -497,12 +497,52 @@ $('#fishStopBtn').onclick=()=>{sfx('close');fishStop();const P=FISH.P;if(P&&P.st
      ... drawScene(S.rest ...) ...
      fishHost.drawOthers(S.fishers, t, dt, hits)   the others' rods, lines, floats and catches
    fishHost.tap(e, m, x, y) = a tap on the place (true = it was fishing's); fishHost.leave() when you walk out. */
+/* IN THE 3D WORLD (24 Dec 2026) the line, the float, the fish under the water, the rings, the splashes and the catch are really there (p3d.js; models: island/prdaily.js, the fish: ICON3 in drops.js).
+   w3more.js hands the drawing below a copy of everything in screen dots, for the rod in your hands; F.R3 is the same as it is on the map. Heights are the world's own, the water lies at WH */
+const fish3=(()=>{const WH=11,on=()=>!!(window.P3&&P3.on()&&FISH.R3),RGB=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+  /* a dot of a person's picture (dx, dy from the feet) as a spot in the world: their picture stands upright and square to the camera */
+  const rise=(x,y,h,dx,dy)=>{const R=W3D.now(),H=R.H,P=R.P,q=P.to(x,y),y0=h==null?(P.gy?P.gy(x,y):H.gy(q[0],q[1])):h,o=H.at(q[0],y0,q[1]),a=H.at(q[0]+20,y0,q[1]),b=H.at(q[0],y0,q[1]+20),u=H.at(q[0],y0+20,q[1]),ax=a[0]-o[0],ay=a[1]-o[1],bx=b[0]-o[0],by=b[1]-o[1],D=ax*by-bx*ay||1,i=dx*by/D*20,j=-dx*ay/D*20,m=P.from(q[0]+i,q[1]+j);return[m[0],m[1],y0-dy*20/((o[1]-u[1])||20)];};
+  const face=()=>-W3D.now().H.yaw,W=(x,y,h)=>{const q=W3D.now().P.to(x,y);return[q[0],h,q[1]];};
+  /* the line: a = the rod's tip, b = the float; sag: how far it hangs */
+  const line=(a,b,sag,col,dash,wob)=>{const c=typeof col==='string'?RGB(col):col,v=W((a[0]+b[0])/2+(wob||0),(a[1]+b[1])/2,(a[2]+b[2])/2-sag*2);P3.vol('cord',a[0],a[1],a[2],.62,{abs:1,k:1,g:.45,c:[c,c,c],d:[...v,dash||0],e:[...W(b[0],b[1],b[2]),0]});};
+  const float=(x,y,h,key,rol)=>P3.prop('bobber',x,y,h,{abs:1,key,rol:rol||0,pit:.12});
+  const fishM=k=>ICON3(IMG['fish/sheet'],'fish'+k,{sx:k*48,w:48,h:32,fat:4.6});
+  const ring=(x,y,r,k,a)=>P3.mark('ripple',x,y,r,{abs:1,h:WH,k,a,c:'water',reach:3});
+  const water=t=>{const Q=FISH.R3,F=FISH;let n=0;
+    for(const s of Q.shad){const f=FISHES[s.kind],z=[8,11,15,46][s.s],b=[4.4,5.8,7.8,13][s.s];if(n++<16)P3.mark('fin',s.x,s.y,z*.78,{abs:1,h:WH,n:s.a,a:(s.shark?1.5:1.05)*s.born,d:[b,s.wig*Math.PI],reach:3});
+      if(!s.shark&&s.st!=='hook'&&(f.rar==='secret'||f.rar==='legendary')&&Math.random()<(f.rar==='secret'?.07:.025))P3.part(s.x+Math.random()*8-4,s.y+Math.random()*5-2,WH+.6,{abs:1,vy:3,l:.35,s:1,em:1,c:f.rar==='secret'?[191,233,255]:[255,233,138]});}
+    n=0;for(const r of Q.rip){if(n++>8)break;const k=r.t/r.life;ring(r.x,r.y,r.max+3,.2+.8*k,1.15-k);}
+    n=0;for(const s of Q.spl){if(!s.p3){s.p3=1;P3.burst(s.x,s.y,WH,12,{c:P3.PAL.water,v:34,up:62,g:190,b:0,l:.62,abs:1});}if(n++<3&&s.t<.5)P3.vol('wave',s.x,s.y,WH,2.5+s.t*17,{abs:1,k:Math.min(.95,s.t*1.9),d:[4.6,.35],c:'water',s:(s.x*7+s.y)%1});}
+    for(const d of Q.dr||[])if(!d.p3){d.p3=1;P3.part(d.x,d.y,WH+d.z,{abs:1,vx:d.vx,vz:d.vy*1.6,vy:d.vz,g:150,l:Math.max(.2,(d.vz+Math.sqrt(d.vz*d.vz+300*Math.max(0,d.z)))/150),s:d.b,c:RGB(d.c)});}
+    if(F.on&&F.ph==='charge'&&Q.tg){const q=(t/900)%1;ring(Q.tg[0],Q.tg[1],10,1,.9);ring(Q.tg[0],Q.tg[1],10,.25+q*.6,1-q);}};
+  /* where a dot of your picture is, M being you in screen dots */
+  const from=(raw,M,p)=>rise(raw[0],raw[1],raw[2],p[0]-M[0],p[1]-M[1]);
+  const you=(t,M,R,tip,T0)=>{const F=FISH,Q=F.R3,raw=Q.rid||[Q.m.x,Q.m.y,null],c0=R||[M.x,M.y],a=from(raw,c0,T0||tip),B=Q.bob,deep=fDeep();
+    if(F.ph==='charge'&&Q.tg){const g=Q.tg;line(a,[g[0],g[1],WH+1],-Math.max(14,(a[2]-WH)*.5),'#cfe6ff',9);}
+    if(B&&F.ph==='fly'){const k=Math.min(1,F.t/.55),x=lerp(a[0],B.x1,k),y=lerp(a[1],B.y1,k),h=lerp(a[2],WH,k)+Math.sin(k*Math.PI)*34;float(x,y,h,'me',F.t*14);line(a,[x,y,h],-4*Math.sin(k*3.1),'#eef6ff');}
+    else if(B&&F.ph!=='fight'){const dip=Math.min(2,F.dip),sw=deep?Math.sin(t*.0024)*1.4:0,h=WH+.4-(dip>=1.9?5:dip*1.7)+sw+Math.sin(t*.004)*.5,rl=Math.sin(t*.0031)*.16+(F.ph==='bite'?Math.sin(t*.05)*.5:0);float(B.x,B.y,h,'me',rl);line(a,[B.x,B.y,h+5],5,'#eef6ff');if(dip>=1.9&&Math.random()<.4)P3.part(B.x+Math.random()*6-3,B.y+Math.random()*5-2,WH,{abs:1,vy:9,g:20,l:.3,s:1,c:[238,250,255]});}
+    if(F.ph==='fight'&&Q.hook){const h=Q.hook,ten=clamp(F.ten,0,1),sl=F.held?0:clamp(1-ten*1.4,0,1);line(a,[h.x,h.y,WH],.4+sl*8,fishTenCol(ten,t),0,ten>.6?Math.sin(t*.045)*(ten-.6)*4.5:0);if((F.burst>0||F.shark)&&Math.random()<.5)P3.burst(h.x,h.y,WH,2,{c:P3.PAL.water,v:26,up:44,g:180,b:0,l:.45,abs:1});}};
+  /* a catch: out of the water and up over their head. k: how far, L: {x0, y0, kind, bottle, rar} */
+  const catch_=(L,k,x,y,h0,up,arc,t,key)=>{const top=rise(x,y,h0,0,-up),n=L.bottle?'notebottle':fishM(L.kind),q=k<1?0:Math.sin(t*.006)*1.1,X_=lerp(L.x0,top[0],k),Y_=lerp(L.y0,top[1],k),h=lerp(WH,top[2],k)+Math.sin(k*Math.PI)*arc+q;if(!n)return;
+    P3.prop(n,X_,Y_,h,{abs:1,key,a:face()+(L.bottle?t*.0016+k*5:k<1?Math.sin(L.t*26)*.8:Math.sin(t*.0032)*.75),rol:L.bottle?.25:k<1?Math.sin(L.t*19)*.5:Math.sin(t*.012)*.09,off:[0,L.bottle?0:-10,0]});
+    if(k<1&&Math.random()<.5)P3.part(X_,Y_,h-4,{abs:1,vy:-8,g:120,l:.5,s:1,c:[190,226,250]});
+    const m={rare:4,epic:6,legendary:9,secret:9}[L.rar]||0;if(m&&!L.bottle){const c=RGB(FISH_RC[L.rar]);if(Math.random()<m*.045){const a=Math.random()*6.283,r=14+Math.random()*9;P3.part(X_+Math.cos(a)*r,Y_+Math.sin(a)*r*.5,h+Math.random()*14-5,{abs:1,vy:7,l:.5,s:Math.random()<.4?2:1,em:1,c:Math.random()<.3?[255,255,255]:c});}}};
+  const mine=t=>{const Q=FISH.R3,L=Q.land,m=Q.m;if(L)catch_(L,Math.min(1,L.t/.6),m.x,m.y,Q.rid?Q.rid[2]:null,52,30,t,'land');};
+  /* another player: re = them on the map, e and tip = the same in screen dots */
+  const other=(re,e,tip,t,dt,i)=>{const V=re.fv,a=rise(re.x,re.y,null,tip[0]-e.x,tip[1]-e.y),k3='o'+i;if(!V||V.bx==null)return;const v={right:[1,0],left:[-1,0],front:[0,1]}[re.fish.fc]||[0,-1];
+    if(V.ph==='fly'){const k=Math.min(1,V.t/.55),x=lerp(a[0],V.bx,k),y=lerp(a[1],V.by,k),h=lerp(a[2],WH,k)+Math.sin(k*Math.PI)*24;float(x,y,h,k3,V.t*14);line(a,[x,y,h],-3,'#eef6ff');}
+    else if(V.ph==='wait'||V.ph==='bite'){const b=V.ph==='bite',h=WH+.4+(b?(Math.floor(t/90)%2?-3:0):Math.sin(t*.004+i)*.5);float(V.bx,V.by,h,k3,b?Math.sin(t*.05)*.5:Math.sin(t*.003+i)*.16);line(a,[V.bx,V.by,h+5],5,'#eef6ff');}
+    else if(V.ph==='fight'){const G=V.g3||(V.g3=[V.bx,V.by]),gx=lerp(V.bx,re.x+v[0]*16,.6),gy=lerp(V.by,re.y+v[1]*16,.6);G[0]+=(gx-G[0])*Math.min(1,dt*.3);G[1]+=(gy-G[1])*Math.min(1,dt*.3);const x=G[0]+Math.sin(t*.008)*3,y=G[1]+Math.cos(t*.011)*1.5;line(a,[x,y,WH],.5,'#ffd25e');if(Math.random()<.22)P3.burst(x,y,WH,2,{c:P3.PAL.water,v:20,up:36,g:180,b:0,l:.4,abs:1});}};
+  const otherLand=(re,L,t,i)=>catch_({...L,x0:re.fland.x0,y0:re.fland.y0,rar:null},Math.min(1,L.t/.6),re.x,re.y,null,44,26,t,'ol'+i);
+  /* what it all is on the map, before anything is turned into screen dots */
+  const note=m=>{const F=FISH;F.R3={bob:F.bob,hook:F.hook,shad:F.shad,rip:F.rip,spl:F.spl,dr:F.dr,tg:F.tg,land:F.land,m,rid:fishRider(m)};};
+  return{on,water,you,mine,other,otherLand,note,rise,face,WH};})();
 const fishHost=window.fishHost={
-  tick(dt,t,m){const F=FISH;fishHere(m);F.dtl=dt;if(!F.hud||!$('#townHud').classList.contains('lake')){F.hud=1;$('#townHud').classList.add('lake');paintCoins();if(!F.on)fishSay('');}fishTick(dt,t,m);},
+  tick(dt,t,m){const F=FISH;fishHere(m);F.dtl=dt;if(!F.hud||!$('#townHud').classList.contains('lake')){F.hud=1;$('#townHud').classList.add('lake');paintCoins();if(!F.on)fishSay('');}fishTick(dt,t,m);fish3.note(m);},
   button(m){const F=FISH,can=!!fishFace(m)&&!m.walk,b=$('#fishRodBtn'),show=!F.on&&$('#joy').classList.contains('on');if(b.disabled===can)b.disabled=!can;
     if(!F.pbSet){const v=$('#punchBtn').style.getPropertyValue('--pb');if(v){b.style.setProperty('--pb',v);F.pbSet=1;}}
     if(show)b.style.bottom=(parseFloat($('#joy').style.bottom)+23)+'px';if(b.classList.contains('on')!==show)b.classList.toggle('on',show);},   /* the rod button is grey wherever you cannot fish from */
-  drawWater(t){const F=FISH,m=F.m;
+  drawWater(t){const F=FISH,m=F.m;if(fish3.on()){fish3.water(t);return;}
     /* the fish under the water */
     for(const s of F.shad){const im=fishShadow(s.s,s.a,Math.floor(s.wig)%2);lx.globalAlpha=(s.shark?.62:.44)*s.born;lx.drawImage(im,X(s.x)-(im.width>>1),Y(s.y)-(im.height>>1));lx.globalAlpha=1;if(s.shark)continue;
       if(FISHES[s.kind].rar==='secret'&&s.st!=='hook'&&Math.floor(t/110+s.wig)%4===0){lx.fillStyle='#bfe9ff';lx.fillRect(X(s.x)+Math.round(Math.cos(s.wig*1.7)*4),Y(s.y)+Math.round(Math.sin(s.wig*1.3)*2),1,1);}
@@ -516,7 +556,7 @@ const fishHost=window.fishHost={
      float's spot come over the network, so each phase is played out here: the swing back, the cast flying out in an arc, the float bobbing
      with a ring now and then, the bite shaking it with a "!", the reel dragging a splashing fish in towards them, and the catch flying up. */
   split(people,m){const F=FISH,dt=F.dtl||0,t=F.fr,me0=people.find(p=>p.e===m),rest=people.filter(p=>p!==me0),me=me0&&F.on&&!fishRider(m)?me0:null;if(me0&&!me)rest.push(me0);   /* fishing, you are drawn by drawMe and not in the sorted scene */
-    const fishers=rest.filter(p=>p.e&&p.e.remote&&p.e.loc===m.loc&&(p.e.fish||p.e.fland));
+    const fishers=rest.filter(p=>p.e&&p.e.remote&&p.e.loc===m.loc&&(p.e.fish||p.e.fland));if(F.R3)F.R3.fs=fishers.map(p=>p.e);
     for(const p of fishers){const e=p.e,f=e.fish;if(f){p.dir=f.fc||'back';p.walk=false;}
       if(f){let V=e.fv;if(!V||V.ph!==f.ph||V.bx!==f.bx||V.by!==f.by){const o=V;V=e.fv={ph:f.ph,t:0,bx:f.bx,by:f.by,fx:o&&o.fx!=null&&f.ph==='fight'?o.fx:f.bx,fy:o&&o.fy!=null&&f.ph==='fight'?o.fy:f.by};}V.t+=dt;}
       else e.fv=null;}
@@ -537,50 +577,52 @@ const fishHost=window.fishHost={
       const G=ROD_GLINT[KIT.rod];if(G&&Math.floor(t/110)%G[1]===0){lx.fillStyle=G[0][Math.floor(t/330)%G[0].length];lx.fillRect(X(tip[0])+(Math.floor(t/770)%3)-1,Y(tip[1])-1+(Math.floor(t/770)%2),1,1);}   /* the Golden Rod glints (and the three above it, each in its own light) */hits.set(me,{cx:px,top:py-36});}
     else{const fr=F.face==='front',hx=fishSide()?m.x+fishSide()*5:fr?m.x-8:m.x+8,ry=m.y-9-fishUp(),air=(STACK[fishLook()]||{}).hover>0||fr,rod=()=>{fishLine(X(hx),Y(ry),X(tip[0]),Y(tip[1]),'#3a2413');fishLine(X(hx)+1,Y(ry),X(tip[0])+1,Y(tip[1]),ROD_COL[KIT.rod]||ROD_COL.twig);};   /* (his note, 21 Nov) an outfit with no rod pictures of its own: the rod is drawn BEHIND them, so it comes out from behind the body like a held rod (in front it cut across them and looked like a bug). Only the hovering Alien keeps it in front, as he asked for that one (and anyone facing you, fishing down the screen) */if(!air)rod();const h=drawChar({...me,dir:F.face||'back',walk:false});if(h)hits.set(me,h);if(air)rod();}
     /* the line, the float, the fish on the end of it */
-    if(B&&F.ph!=='fight'){const dip=Math.round(Math.min(2,F.dip)),sw=fDeep()?Math.round(Math.sin(t*.0024)*1.4):0,bx=X(B.x),by=Y(B.y-B.z)+(F.ph==='fly'?0:dip+sw+Math.round(Math.sin(t*.004)*.6));   /* (8 Dec) out at sea the float rides the swell */
+    const in3=fish3.on();if(in3)fish3.you(t,m,R,tip,F.tipB);
+    if(B&&F.ph!=='fight'&&!in3){const dip=Math.round(Math.min(2,F.dip)),sw=fDeep()?Math.round(Math.sin(t*.0024)*1.4):0,bx=X(B.x),by=Y(B.y-B.z)+(F.ph==='fly'?0:dip+sw+Math.round(Math.sin(t*.004)*.6));   /* (8 Dec) out at sea the float rides the swell */
       fishLine(X(tip[0]),Y(tip[1]),bx,by-2,'#eef6ff',F.ph==='fly'?0:5);
       if(dip<2){lx.fillStyle='#14203c';lx.fillRect(bx-2,by-3,4,5);lx.fillStyle='#e4544f';lx.fillRect(bx-1,by-2,2,2);lx.fillStyle='#fff';lx.fillRect(bx-1,by,2,1);}
       else if(F.ph==='bite'){lx.fillStyle='#ffffff';const q=Math.floor(t/70)%3;lx.fillRect(bx-2+q,by-1-q,1,1);lx.fillRect(bx+1-q,by-3+q%2,1,1);}}   /* it has gone under: bubbles where it was */
     if(F.ph==='fight'&&F.hook){const h=F.hook,ten=clamp(F.ten,0,1),T0=F.tipB||tip,slack=F.held?0:clamp(1-ten*1.4,0,1);   /* (8 Dec) the line: bowed when slack, straight when taut, buzzing under strain */
       if(F.tipB){lx.fillStyle=ROD_COL[KIT.rod]||ROD_COL.twig;fishLine(X(tip[0]),Y(tip[1]),X(T0[0]),Y(T0[1]),ROD_COL[KIT.rod]||ROD_COL.twig,0);}
-      fishLineT(X(T0[0]),Y(T0[1]),X(h.x),Y(h.y),fishTenCol(ten,t),slack*6,ten>.6?(ten-.6)*4.5:0,t*.045);
-      const fz=Math.floor(t/80)%3;lx.fillStyle='#ffffff';if(F.burst>0||F.shark){lx.fillRect(X(h.x)-3+fz,Y(h.y)-2-fz,1,1);lx.fillRect(X(h.x)+2-fz,Y(h.y)-3+(fz&1),1,1);}   /* white water where it fights */
+      if(!in3)fishLineT(X(T0[0]),Y(T0[1]),X(h.x),Y(h.y),fishTenCol(ten,t),slack*6,ten>.6?(ten-.6)*4.5:0,t*.045);
+      const fz=Math.floor(t/80)%3;lx.fillStyle='#ffffff';if(!in3&&(F.burst>0||F.shark)){lx.fillRect(X(h.x)-3+fz,Y(h.y)-2-fz,1,1);lx.fillRect(X(h.x)+2-fz,Y(h.y)-3+(fz&1),1,1);}   /* white water where it fights */
       F.top.push(()=>fishBar(px,py-68,t));}   /* the bar goes on last of all (present(), below): nothing in the place (a ship's lantern, a tree) is ever drawn over it */
     if(F.ph==='bite'){const x=X(B?B.x:m.x),y=Y(B?B.y:m.y-30)-16;   /* the "!" pops up over the fish on the hook, not over you (his call, 17 Nov) */
       fishBang(x,y,Math.max(0,(t-(F.bang0||t))/1000),F.shark?'#ff4a3d':F.cand&&FISH_TOUGH[FISHES[F.cand.kind].rar]?'#ff7ac8':'#ffd25e');}   /* yellow, or PINK when what is on the hook is rare or better (his call, 18 Nov); RED for the shark */
-    if(F.land)F.top.push(()=>{const L=F.land;if(!L)return;const k=Math.min(1,L.t/.6),fx=lerp(X(L.x0),px,k),fy=lerp(Y(L.y0),py-52,k)-Math.sin(k*Math.PI)*30+(k>=1?Math.round(Math.sin(t*.012)):0),flip=k<1?Math.floor(L.t/.08)%2:Math.floor(t/260)%2;   /* (8 Dec) it comes out flapping */
+    if(F.land&&in3)fish3.mine(t);else if(F.land)F.top.push(()=>{const L=F.land;if(!L)return;const k=Math.min(1,L.t/.6),fx=lerp(X(L.x0),px,k),fy=lerp(Y(L.y0),py-52,k)-Math.sin(k*Math.PI)*30+(k>=1?Math.round(Math.sin(t*.012)):0),flip=k<1?Math.floor(L.t/.08)%2:Math.floor(t/260)%2;   /* (8 Dec) it comes out flapping */
       if(L.bottle)lx.drawImage(PQ_BOTTLE,Math.round(fx)-8,Math.round(fy)-8);
       else{const sh=IMG['fish/sheet'],gx=Math.round(clamp(fx,25,cam.lw-25)),gy=Math.round(Math.max(fy,18));if(flip){lx.save();lx.translate(gx,0);lx.scale(-1,1);lx.drawImage(sh,L.kind*48,0,48,32,-24,gy-16,48,32);lx.restore();}else lx.drawImage(sh,L.kind*48,0,48,32,gx-24,gy-16,48,32);
         const n={rare:4,epic:6,legendary:9,secret:9}[L.rar]||0;if(n){const col=FISH_RC[L.rar];for(let i=0;i<n;i++){const ph=Math.floor(t/90+i*2.3)%4;if(ph===3)continue;const a=i*2.39+t*.0016,r=16+((i*7+Math.floor(t/60))%9),sx=gx+Math.round(Math.cos(a)*r*1.2),sy=gy+Math.round(Math.sin(a)*r*.8);
           lx.fillStyle=ph===1?'#ffffff':col;lx.fillRect(sx,sy,1,1);if(ph===1){lx.fillRect(sx-1,sy,3,1);lx.fillRect(sx,sy-1,1,3);}}}}});   /* a rare one or better sparkles in its colour */
-    if(F.dr)for(const d of F.dr){lx.fillStyle=d.c;lx.fillRect(X(d.x),Y(d.y-d.z),d.b,d.b);}   /* the drops in the air */
+    if(F.dr&&!in3)for(const d of F.dr){lx.fillStyle=d.c;lx.fillRect(X(d.x),Y(d.y-d.z),d.b,d.b);}   /* the drops in the air */
     if(F.moon&&window.moonDraw)moonDraw(t,m,px,py);   /* the Glow Bait's light under the float, and the Moon stone coming up (keystones.js) */
   },
   /* THE OTHERS FISHING (his ask, 18 Nov): they face the water with a rod out, the line runs to their float, bobbing */
   drawOthers(fishers,t,dt,hits){
     for(const p of fishers)if(p.sh){const e=p.e,q=p.sh,im=IMG[q.k],px=XP(e.x),py=YP(e.y);shadow(px,py,6,2,.28);
       if(q.sd<0){lx.save();lx.translate(px,0);lx.scale(-1,1);lx.drawImage(im,q.c*64,0,64,64,-32,py-56,64,64);lx.restore();}else lx.drawImage(im,q.c*64,0,64,64,px-32,py-56,64,64);hits.set(p,{cx:px,top:py-36});}
-    for(const p of fishers){const e=p.e,f=e.fish,V=e.fv;
+    const in3=fish3.on()&&FISH.R3.fs&&FISH.R3.fs.length===fishers.length;fishers.forEach((p,n3)=>{const e=p.e,f=e.fish,V=e.fv,re=in3&&FISH.R3.fs[n3];
       if(f&&V){const sd=f.fc==='right'?1:f.fc==='left'?-1:0,fr=f.fc==='front',k=V.ph==='charge'?Math.min(1,V.t/.7):0;
         let tip=sd?[e.x+sd*(16-24*k),e.y-30-1*k]:fr?[e.x-11+22*k,e.y-32+3*k]:[e.x+11-22*k,e.y-34+5*k];
         if(V.ph==='fight')tip=[tip[0]+Math.round(Math.sin(t*.02)*1),tip[1]+Math.round(Math.sin(t*.031)*1)];   /* the rod shakes as they reel */
         if(p.sh)tip=p.sh.tip;else{const hx=sd?e.x+sd*5:fr?e.x-8:e.x+8;   /* no sheet for that outfit: a rod drawn here */
         fishLine(X(hx),Y(e.y-9),X(tip[0]),Y(tip[1]),'#3a2413');fishLine(X(hx)+1,Y(e.y-9),X(tip[0])+1,Y(tip[1]),ROD_COL[f.rd]||ROD_COL.twig);}
+        if(in3){if(re.fish)fish3.other(re,e,tip,t,dt,n3);}
         if(V.bx!=null){
-          if(V.ph==='fly'){const q=Math.min(1,V.t/.55),bx=lerp(tip[0],V.bx,q),by=lerp(tip[1],V.by,q)-Math.sin(q*Math.PI)*24;fishLine(X(tip[0]),Y(tip[1]),X(bx),Y(by),'#eef6ff',0);
-            lx.fillStyle='#14203c';lx.fillRect(X(bx)-2,Y(by)-3,4,5);lx.fillStyle='#e4544f';lx.fillRect(X(bx)-1,Y(by)-2,2,2);
+          if(V.ph==='fly'){const q=Math.min(1,V.t/.55),bx=lerp(tip[0],V.bx,q),by=lerp(tip[1],V.by,q)-Math.sin(q*Math.PI)*24;if(!in3){fishLine(X(tip[0]),Y(tip[1]),X(bx),Y(by),'#eef6ff',0);
+            lx.fillStyle='#14203c';lx.fillRect(X(bx)-2,Y(by)-3,4,5);lx.fillStyle='#e4544f';lx.fillRect(X(bx)-1,Y(by)-2,2,2);}
             if(q>=1&&!V.sp){V.sp=1;fishSplash(V.bx,V.by);fishRipple(V.bx,V.by,6,.8);}}
           else if(V.ph==='wait'||V.ph==='bite'){const bite=V.ph==='bite',bx=X(V.bx)+(bite?Math.round(Math.sin(t*.05)*1):0),by=Y(V.by)+(bite?(Math.floor(t/90)%2?2:0):Math.round(Math.sin(t*.004+e.i)*.6));
-            fishLine(X(tip[0]),Y(tip[1]),bx,by-2,'#eef6ff',5);
+            if(!in3)fishLine(X(tip[0]),Y(tip[1]),bx,by-2,'#eef6ff',5);
             if(!bite&&V.t%2.6<dt){fishRipple(V.bx,V.by,5,1);}
-            lx.fillStyle='#14203c';lx.fillRect(bx-2,by-3,4,5);lx.fillStyle='#e4544f';lx.fillRect(bx-1,by-2,2,2);lx.fillStyle='#fff';lx.fillRect(bx-1,by,2,1);
+            if(!in3){lx.fillStyle='#14203c';lx.fillRect(bx-2,by-3,4,5);lx.fillStyle='#e4544f';lx.fillRect(bx-1,by-2,2,2);lx.fillStyle='#fff';lx.fillRect(bx-1,by,2,1);}
             if(bite&&Math.floor(t/90)%2){const qx=bx-3,qy=by-20;lx.fillStyle='#14203c';lx.fillRect(qx-1,qy-1,8,11);lx.fillStyle='#ffd25e';lx.fillRect(qx,qy,6,9);lx.fillStyle='#14203c';lx.fillRect(qx+2,qy+1,2,5);lx.fillRect(qx+2,qy+7,2,1);}}
           else if(V.ph==='fight'){const ex=e.x+(sd?sd*16:2),ey=e.y-(sd?6:fr?-14:22),gx=lerp(V.bx,ex,.6),gy=lerp(V.by,ey,.6);V.fx+=(gx-V.fx)*Math.min(1,dt*.3);V.fy+=(gy-V.fy)*Math.min(1,dt*.3);   /* the fish is dragged part of the way in, never onto them */
-            const wx=V.fx+Math.sin(t*.008)*3,wy=V.fy+Math.cos(t*.011)*1.5;fishLine(X(tip[0]),Y(tip[1]),X(wx),Y(wy),'#ffd25e',0);
-            if(V.t%.3<dt)fishRipple(wx,wy,4,.5);   /* little rings round the struggling fish */lx.fillStyle='#eef6ff';lx.fillRect(X(wx)-1+(Math.floor(t/80)%3)-1,Y(wy)-1,2,1);}}}
+            const wx=V.fx+Math.sin(t*.008)*3,wy=V.fy+Math.cos(t*.011)*1.5;if(!in3)fishLine(X(tip[0]),Y(tip[1]),X(wx),Y(wy),'#ffd25e',0);
+            if(V.t%.3<dt)fishRipple(wx,wy,4,.5);   /* little rings round the struggling fish */if(!in3){lx.fillStyle='#eef6ff';lx.fillRect(X(wx)-1+(Math.floor(t/80)%3)-1,Y(wy)-1,2,1);}}}}
       /* their catch flies out of the water, up over their head, and hangs there a moment */
-      const L=e.fland;if(L){L.t+=dt;if(L.t>1.25){e.fland=null;continue;}const q=Math.min(1,L.t/.6),fx=lerp(X(L.x0),X(e.x),q),fy=lerp(Y(L.y0),Y(e.y)-44,q)-Math.sin(q*Math.PI)*26,sh=IMG['fish/sheet'];
-        if(sh)lx.drawImage(sh,L.kind*48,0,48,32,Math.round(fx)-24,Math.round(fy)-16+(q>=1?Math.round(Math.sin(t*.01)*1):0),48,32);}}},
+      const L=e.fland;if(L){L.t+=dt;if(L.t>1.25){e.fland=null;return;}if(in3&&re.fland){fish3.otherLand(re,L,t,n3);return;}const q=Math.min(1,L.t/.6),fx=lerp(X(L.x0),X(e.x),q),fy=lerp(Y(L.y0),Y(e.y)-44,q)-Math.sin(q*Math.PI)*26,sh=IMG['fish/sheet'];
+        if(sh)lx.drawImage(sh,L.kind*48,0,48,32,Math.round(fx)-24,Math.round(fy)-16+(q>=1?Math.round(Math.sin(t*.01)*1):0),48,32);}});},
   tap(e,m,x,y){return fishTap(e,m,x,y);},
   leave(){fishStop();FISH.hud=0;$('#townHud').classList.remove('lake');$('#fishRodBtn').classList.remove('on');}};
 

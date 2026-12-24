@@ -47,7 +47,8 @@ const HOST=!window.HOSTQ?null:(()=>{
   /* the ship's own lamps light the people aboard too (23 Dec) */
   const shipLamp=(x,y,z)=>{let k=0;if(typeof VEH!=='undefined')for(const v of VEH){const g=v.glow;if(!g)continue;const t=Math.hypot(g[0]-x,g[1]-y,g[2]-z)/(g[3]%1024),w=t<.3?1:t<.58?.62:t<.9?.3:0;if(w>k)k=w;}return k;};
   H.light=(x,y,z)=>{const U=Ucur;let sh=0;if(U.kd>.12)for(const[a,b]of[[-4,8],[4,8],[0,22]])sh+=occl(x+a,y+b,z,U.L[0],U.L[1],U.L[2],200)?1:0;const tn=sh>1?U.tone[0].map((v,i)=>v+(U.tone[2][i]-v)*.32):U.tone[2],wl=U.kd<.9?Math.max(lightAt(x,y+10,z+1,1,1,0),shipLamp(x,y+10,z)):0;
-    return[0,1,2].map(i=>{const n=U.night[i]+(LM_[i]-U.night[i])*wl;return n+(tn[i]-n)*U.kd;});};
+    let fh=null,fw=0;if(U.kd<.9)for(const l of FX3.L){const t=Math.hypot(l[0]-x,l[1]-y-12,l[2]-z)/l[3],w=t<.3?1:t<.58?.66:t<.9?.33:0;if(w>fw){fw=w;fh=LHUE[l[4]|0]||[255,140,120];}}
+    return[0,1,2].map(i=>{let n=U.night[i]+(LM_[i]-U.night[i])*wl;if(fh)n=Math.max(n,n+(fh[i]/255*1.05-n)*fw);return n+(tn[i]-n)*U.kd;});};
   /* HOW HIGH THE WORLD IS AT EACH DOT OF THE SCREEN, remembered (Chris, 23 Dec 2026: "a lot of frame lag in the town and south"). Along the line of sight through a dot everything lower than the first thing you
      see is hidden, everything higher is not. So a dot is looked up once, coming down from the sky, and then known for everybody who walks past it. SEE_ = tiles of 64 x 64 dots: [0] how high the first thing is, [1] how high the first block near it is (a square of 4 x 2 dots) */
   let seeK='';const SEE_=new Map();
@@ -60,7 +61,7 @@ const HOST=!window.HOSTQ?null:(()=>{
   /* is there any block at all near the line through this little square of 4 x 2 dots? */
   const nearAt=(px,py,X,Y,Z,tx,tz)=>{const q=seeT(px,py)[1],i=(py&63)>>1<<4|(px&63)>>2;if(q[i]===-99)q[i]=downTo(X,Y,Z,tx,tz,true);return Y<=q[i]?1:0;};
   /* which dots of a picture w x h are behind something. Its foot is at (ax, ay) in it and stands at x, y, z. null = none of them */
-  H.hide=(x,y,z,w,h,ax,ay)=>{const tx=-yaw.s*tilt.k,tz=yaw.c*tilt.k,VN=ROOM?[]:VEH.filter(v=>!v.ghost&&Math.hypot(v.x-x,v.z-z)<130),one=(i,j)=>{const r=(i-ax)/tilt.s,d=ay-j,up=d>0?d/tilt.b+.6:.6,f=d<0?-d/tilt.a:0;const X_=x+yaw.c*r-yaw.s*f+tx*2.5,Y_=y+up+2.5,Z_=z+yaw.s*r+yaw.c*f+tz*2.5;if(Y_<0)return 1;/* down a hole, under all there is */return VN.length&&vehHides(VN,X_,Y_,Z_,tx,1,tz)?2:rayHit(X_,Y_,Z_,tx,1,tz);};
+  H.hide=(x,y,z,w,h,ax,ay)=>{const tx=-yaw.s*tilt.k,tz=yaw.c*tilt.k,VN=(ROOM?[]:VEH.filter(v=>!v.ghost&&Math.hypot(v.x-x,v.z-z)<130)).concat(PROPS.filter(v=>v.hd&&Math.hypot(v.x-x,v.z-z)<130)),one=(i,j)=>{const r=(i-ax)/tilt.s,d=ay-j,up=d>0?d/tilt.b+.6:.6,f=d<0?-d/tilt.a:0;const X_=x+yaw.c*r-yaw.s*f+tx*2.5,Y_=y+up+2.5,Z_=z+yaw.s*r+yaw.c*f+tz*2.5;if(Y_<0)return 1;/* down a hole, under all there is */return VN.length&&vehHides(VN,X_,Y_,Z_,tx,1,tz)?2:rayHit(X_,Y_,Z_,tx,1,tz);};
     if(still()){const O=proj(x,y,z),px=Math.floor(O[0]-ax),py=Math.floor(O[1]-ay),a0=px>>2,b0=py>>1,cw=(px+w-1>>2)-a0+2,ch=(py+h-1>>1)-b0+4,N=new Uint8Array(cw*ch);let m=null,any=false;
       const at_=(i,j,F)=>{const d=ay-j,Y_=y+(d>0?d/tilt.b+.6:.6)+2.5,f=d<0?-d/tilt.a:0,r=(i-ax)/tilt.s;return F(px+i,py+j,x-yaw.s*f+tx*2.5+yaw.c*r,Y_,z+yaw.c*f+tz*2.5+yaw.s*r,tx,tz);};
       for(let b=0;b<ch;b++)for(let a=0;a<cw;a++)if(at_((a0+a)*4-px,(b0+b-1)*2-py,nearAt)){N[b*cw+a]=1;any=true;}
@@ -100,7 +101,9 @@ const HOST=!window.HOSTQ?null:(()=>{
   H.seat=()=>seatIs(HERE==='lake'&&typeof lkNear==='function'&&lkNear()||seatNear());
   H.seatAt=(x,z)=>{for(const y of[1,2])for(const[a,b]of[[0,0],[0,6],[0,-6]]){const X=x+a>>4,Z=z+b>>4;if(inG(X,y,Z)&&SEATS.test(nameIn(ci(X,y,Z))))return seatIs({i:ci(X,y,Z),x:X,y,z:Z});}return null;};
   /* THE PARKVILLE BUS (w3bus.js): where it is, its door, whether you can get on; off it goes with you; back it comes. Solid, and in front of whoever is behind it (Chris, 23 Dec 2026: "i cant get on the bus. it just makes me walk on top of it") */
-  H.vk=(x,z)=>{let k='';for(const v of VEH)if(!v.ghost&&Math.hypot(v.x-x,v.z-z)<130)k+=v.x.toFixed(1)+v.m+(v.boat?v.a.toFixed(2)+v.y.toFixed(1)+v.z.toFixed(1):'')+',';return k;};
+  H.vk=(x,z)=>{let k='';for(const v of VEH)if(!v.ghost&&Math.hypot(v.x-x,v.z-z)<130)k+=v.x.toFixed(1)+v.m+(v.boat?v.a.toFixed(2)+v.y.toFixed(1)+v.z.toFixed(1):'')+',';for(const v of PROPS)if(v.hd&&Math.hypot(v.x-x,v.z-z)<130)k+=v.x.toFixed(1)+v.m+v.y.toFixed(1)+v.z.toFixed(1)+v.a.toFixed(2)+',';return k;};
+  /* loose things and effects, for the next picture (p3d.js) */
+  H.fx=PR3;
   H.bus=()=>{const b=BUS;if(!b||b.ghost)return null;const D=busDoor();return{x:b.x,z:b.z,door:D,open:!!b.open,on:!!b.open&&!b.ride&&b.s<B_WAIT-2.5,s:b.s};};
   H.bump=(x,z)=>{for(const v of VEH)if(!v.ghost&&inVeh(v,x,z,3)){const l=locOf(v,x,z),m=VMOD[v.m],a=m.hw+4.5-Math.abs(l[0]),b=m.hd+4.5-Math.abs(l[1]);return a<b?wldOf(v,(l[0]>0?1:-1)*(m.hw+4.5),l[1]):wldOf(v,l[0],(l[1]>0?1:-1)*(m.hd+4.5));}return null;};
   H.busHit=(x,z)=>!!BUS&&!BUS.ghost&&vehHides([BUS],x,17,z,-yaw.s*tilt.k,1,yaw.c*tilt.k);

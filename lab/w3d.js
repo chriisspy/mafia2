@@ -23,7 +23,7 @@ window.W3D = (() => {
   W3.at2 = at; W3.use = (k, o) => { const l = typeof k === 'number' ? k : K(k); if (l != null) PL[l] = {...PL[l], ...o}; };
   /* y does not run evenly everywhere: pts = [[game y, 3D z], ...], straight lines between them */
   W3.bend = (ox, pts) => { const L = (v, a, b) => { let i = 0; while (i < pts.length - 2 && v > pts[i + 1][a]) i++; const p = pts[i], q = pts[i + 1]; return p[b] + (v - p[a]) * (q[b] - p[b]) / (q[a] - p[a]); }; return {to: (x, y) => [x + ox, L(y, 0, 1)], from: (x, z) => [x - ox, L(z, 1, 0)]}; };
-  W3.places = PL; W3.pace = l => !W3.dead && PL[l] && PL[l].pace || 1; W3.big = l => W3.pace(l) !== 1;
+  W3.now = () => R; W3.places = PL; W3.pace = l => !W3.dead && PL[l] && PL[l].pace || 1; W3.big = l => W3.pace(l) !== 1;
 
   /* ---------- the frames: one for each place you were in lately ---------- */
   let KEEP = 2; const box = document.createElement('div');
@@ -31,7 +31,7 @@ window.W3D = (() => {
   const fit = f => { const w = cv.clientWidth, h = cv.clientHeight; if (f.w === w && f.h === h && f.d === DPR) return; f.w = w; f.h = h; f.d = DPR; f.el.style.width = w + 'px'; f.el.style.height = h + 'px'; try { Object.assign(f.el.contentWindow, {HOSTDPR: DPR, HOSTW: w, HOSTH: h}); f.el.contentWindow.dispatchEvent(new Event('resize')); } catch (e) {} };
   /* on the first screen, before you have picked a world: the big files of the 3D town come in quietly, so its door opens at once (23 Dec 2026) */
   W3.fetchTown = () => { if (W3.dead || /^(localhost|127\.)/.test(location.hostname) && !/[?&]ft\b/.test(location.search)) return null; const q = '?v=' + JSV, g = u => fetch(u).then(r => r.arrayBuffer()).catch(() => {});
-    return Promise.all(['town.png', 'town-map.png', 'town-parts.png', 'town.json', 'tex.png', 'cabins.json', 'ship3d.png', 'me.png', 'me.json', 'agent.png', 'agent.json', ...'core more house smart furnish render view3d town play inside actors wreck park folk free cabins south life fish use decor3d projects3d looks3d cabins3d homes places spinwheel fire doors host ui camset'.split(' ').map(n => n + '.js')].map(n => g('island/' + n + q))); };
+    return Promise.all(['town.png', 'town-map.png', 'town-parts.png', 'town.json', 'tex.png', 'cabins.json', 'ship3d.png', 'me.png', 'me.json', 'agent.png', 'agent.json', ...'core more house smart furnish render fx3 view3d town play inside actors props3 prbase prblight prcrab prgrave prdaily wreck park folk free cabins south life fish use decor3d projects3d looks3d cabins3d homes places spinwheel fire doors host ui camset'.split(' ').map(n => n + '.js')].map(n => g('island/' + n + q))); };
   /* a place is put away: the memory of its picture goes back at once (24 Dec 2026: with the town coming in behind Blight's ending an iPhone held three of them, and took the picture away from the one you were in) */
   const drop = W3.drop = f => { f.gone = true; f.ok = false; try { if (f.H && f.H.drop) f.H.drop(); } catch (e) {} f.el.remove(); if (W3.F[f.t] === f) delete W3.F[f.t]; };
   /* THE PHONE TOOK THE PICTURE AWAY (Chris, 24 Dec 2026: "this part of the quest just went black and froze"): short of memory, or the game lay in the background. The place comes in again behind the loader while the story waits.
@@ -78,7 +78,7 @@ window.W3D = (() => {
     if (W3.camFix) W3.camFix(f);
     if (P.before) P.before(f, m); const jx = cx - m.x, jy = cy - m.y;
     { const q = WL.fading ? 10 : 0; if (f.hy !== q) H.hurry(f.hy = q); }   /* back in a place where the light has changed since: the new picture is made behind the fade */
-    H.tick(performance.now());
+    if (window.P3) P3.send(H, P); H.tick(performance.now());
     const p = H.pic(); R.pic = p; let q3 = null; { const q = q3 = P.shake ? P.shake(performance.now()) : WL.shake > 0 ? [Math.sin(performance.now() * .09) * 8 * WL.shake, 0] : null; if (q) { p.x += Math.round(q[0]) * p.s; p.y += Math.round(q[1]) * p.s; } } R.S = S = p.s; R.z = p.z; cam.hi = true; cam.img = img; cam.lw = Math.ceil(W / S); cam.lh = Math.ceil(H1() / S); cam.void = '#07060f'; cam.fx = cam.fy = 0;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; R.n = (R.n || 0) + 1; R.fast = W3.fast && !P.glow && !(typeof drunkL === 'function' && drunkL() > 0); R.shown = performance.now();
     if (R.fast) { under(f); const k = q3 ? `translate(${Math.round(q3[0]) * -p.s / DPR}px,${Math.round(q3[1]) * -p.s / DPR}px)` : ''; if (f.sh !== k) f.el.style.transform = f.sh = k; ctx.clearRect(0, 0, W, H1()); }

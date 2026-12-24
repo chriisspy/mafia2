@@ -190,7 +190,7 @@
     for (const i in LOGS) LOGS[i].forEach((p, n) => { if (p.tk || p.t < 0) return; const k = clamp(p.t / .32, 0, 1), f = p.fx != null; put(f ? p.fx + (p.x - p.fx) * k : p.x, f ? p.fy + (p.y - p.fy) * k : p.y, !f ? 0 : k < 1 ? Math.sin(Math.PI * k) * 16 : p.t < .46 ? Math.sin(Math.PI * (p.t - .32) / .14) * 3 : 0, i * 1.7 + n * 1.1 + (1 - k) * 4); });
     for (let i = FLY.length - 1; i >= 0; i--) { const p = FLY[i]; p.t += FX.dt; if (p.t > .2) { FLY.splice(i, 1); continue; } const k = p.t / .2; put(p.x + (m.x - p.x) * k, p.y + (m.y - p.y) * k, 14 * k + Math.sin(Math.PI * k) * 7, k * 3); }
     t3().logs(Q);
-    if (c && (c.ph === 'swing' || c.t < SW)) { const P = pose(Math.min(1, c.t / SW)), st = ((Math.round(P.a / (Math.PI * 2) * 64) % 64) + 64) % 64; out.push({img: axeImg(st, c.dir < 0), w3k: AXE, x: Math.round(m.x + c.dir * (P.ox + 5)) - 18, y: Math.round(m.y - 8 - P.lift) - 18, base: m.y + .5}); }
+    if (c && (c.ph === 'swing' || c.t < SW)) { const P = pose(Math.min(1, c.t / SW)), st = ((Math.round(P.a / (Math.PI * 2) * 64) % 64) + 64) % 64; if (window.bits3 && bits3.axe(m, c.dir, P, out)) return out; out.push({img: axeImg(st, c.dir < 0), w3k: AXE, x: Math.round(m.x + c.dir * (P.ox + 5)) - 18, y: Math.round(m.y - 8 - P.lift) - 18, base: m.y + .5}); }
     return out; }
   { const so = southObjs; southObjs = function (m, dt) { const out = so(m, dt), c = CH; if (t3()) return objs3(m, out, c);
       if (SHAKE.i >= 0) { const q = S_PROPS[SHAKE.i], k = performance.now() - SHAKE.t; if (q && k < 220) { const o = out.find(o => o.x === q.x && o.y === q.y && o.img === propImg(q)); if (o) o.x += Math.round(Math.sin(k * .09) * 2); } }   // the tree shudders on each hit

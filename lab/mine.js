@@ -829,19 +829,42 @@ const in3 = () => !!(window.W3D && W3D.big && W3D.big(MINE)), M3at = (x, y) => {
 /* THE SHINE (23 Dec 2026, his ask: "make the gold have a subtle glimmer and the crystals have sparkles coming from it"), in the 3D mine: now and then a small star on the gold,
    and out of the crystals bright flashes and little motes that float up. No clock of its own: everything comes out of the time and the spot. */
 const gh = (a, b, c) => { const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return v - Math.floor(v); };
-function glint(x, y, h, k, col, big) { if (k <= 0 || k >= 1 || W3D.hid(x, y, h)) return; W3D.at(x, y, h); const a = Math.sin(k * Math.PI), n = Math.round(a * (big ? 3 : 1.4)), px = X(x), py = Y(y);
+function glint(x, y, h, k, col, big) { if (k <= 0 || k >= 1) return; if (on3m()) { MN3.glint(x, y, h, k, col, big); return; } if (W3D.hid(x, y, h)) return; W3D.at(x, y, h); const a = Math.sin(k * Math.PI), n = Math.round(a * (big ? 3 : 1.4)), px = X(x), py = Y(y);
   if (px < 0 || py < 0 || px > cam.lw || py > cam.lh) return; lx.globalAlpha = Math.min(1, a * 1.3); lx.fillStyle = col; if (n) { lx.fillRect(px - n, py, n * 2 + 1, 1); lx.fillRect(px, py - n, 1, n * 2 + 1); } lx.fillStyle = '#fff'; lx.fillRect(px, py, 1, 1); if (big && n > 2) lx.fillRect(px - 1, py, 3, 1), lx.fillRect(px, py - 1, 1, 3); lx.globalAlpha = 1; }
 function glints(t) { const M = MN, m = WL.me, near = (x, y) => Math.abs(x - m.x) < 110 && Math.abs(y - m.y) < 150;
   const gold = (x, y, h0, h1, w, id) => { for (let i = 0; i < 2; i++) { const T = t / 1000 / 3.4 + gh(id, i, 1), n = Math.floor(T), k = (T - n) / .17; if (k < 1) glint(x + (gh(id, i, n) - .5) * w, y, h0 + gh(id, n, i + 5) * (h1 - h0), k, '#ffe382'); } };
   const cry = (x, y, k, id) => { const C = GEM_COL[k] || GEM_COL.d;
     for (let i = 0; i < 2; i++) { const T = t / 1000 / 1.5 + gh(id, i, 2), n = Math.floor(T), q = (T - n) / .4; if (q < 1) glint(x + (gh(id, i, n) - .5) * 11, y + 5, 21 + gh(id, n, i + 7) * 14, q, C[1], true); }
-    for (let i = 0; i < 4; i++) { const T = t / 1000 / 2.2 + i / 4 + gh(id, 3, 3), n = Math.floor(T), q = T - n, h = 24 + q * 30; const sx = x + (gh(id, i, n + 9) - .5) * 14 + Math.sin(q * 6 + i * 2) * 1.6, sy = y + 4; if (W3D.hid(sx, sy, h)) continue; W3D.at(sx, sy, h); lx.globalAlpha = Math.sin(q * Math.PI) * .95; lx.fillStyle = C[1 + (n + i) % 2]; const z = q > .2 && q < .6 && i % 2 ? 2 : 1; lx.fillRect(X(sx), Y(sy), z, z); } lx.globalAlpha = 1; };
+    for (let i = 0; i < 4; i++) { const T = t / 1000 / 2.2 + i / 4 + gh(id, 3, 3), n = Math.floor(T), q = T - n, h = 24 + q * 30; if (on3m()) { MN3.mote(id * 4 + i, n, q, x + (gh(id, i, n + 9) - .5) * 14, y + 4, C[1 + (n + i) % 2]); continue; } const sx = x + (gh(id, i, n + 9) - .5) * 14 + Math.sin(q * 6 + i * 2) * 1.6, sy = y + 4; if (W3D.hid(sx, sy, h)) continue; W3D.at(sx, sy, h); lx.globalAlpha = Math.sin(q * Math.PI) * .95; lx.fillStyle = C[1 + (n + i) % 2]; const z = q > .2 && q < .6 && i % 2 ? 2 : 1; lx.fillRect(X(sx), Y(sy), z, z); } lx.globalAlpha = 1; };
   for (const r of M.rocks) { const x = r.gx * CS + 8, y = r.gy * CS + 8; if (!near(x, y)) continue; const id = r.gx * 7 + r.gy * 31; if (isCry(r.k)) cry(x, y, r.k, id); else if (r.k !== 's') gold(x, y + 5.5, 20, 32, 9, id); }
   for (const i of M.veins.keys()) { const gx = i % MGW, gy = i / MGW | 0, x = gx * CS + 8, y = gy * CS + 17; if (M.cell[i] && !M.cell[i + MGW] && near(x, y)) gold(x, y, 20, 52, 14, i); }
   if (M.den) for (const [gx, gy] of DEN_GEMS) cry(gx * CS + 8, gy * CS + 8, 'd', gx * 7 + gy * 31); }
+/* THE MINE'S LOOSE THINGS, IN THREE DIMENSIONS (24 Dec 2026). Chris: "Even the small props, even the small effects". P3: p3d.js, the models: island/prgrave.js, new kinds of effect: rails, steam, gloom (island/fx3.js).
+   Same spots, same sizes, same beat as the little pictures (they still draw the old flat mine): only what is there is a real thing now. */
+const on3m = () => !!(window.P3 && in3() && P3.on()), hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const MN3 = (() => { const RED = [[20, 2, 6], [255, 43, 43], [255, 154, 138]], seen = new Map(), dust = [], falls = new Set(); let gl = 0, last = 0;
+  const near = (x, y) => { const m = WL.me; return Math.abs(x - m.x) < 100 && Math.abs(y - m.y) < 130; };
+  return {near, RED,
+    glint(x, y, h, k, col, big) { if (gl > 16 || !near(x, y)) return; gl++; const a = Math.sin(k * Math.PI); const n = Math.round(a * (big ? 3 : 1.6)); P3.prop(n ? 'mnglint' + n : 'mndot', x, y, h, {ns: 1, a: -W3D.now().H.yaw, tint: [...hexRgb(col), .6 - a * .45], off: [0, 3, 6]}); },
+    mote(id, n, q, x, y, col) { if (q > .2 || seen.get(id) === n) return; seen.set(id, n); if (near(x, y)) P3.part(x, y, 24, {vx: (Math.random() - .5) * 5, vy: 14, vz: (Math.random() - .5) * 3, g: 0, l: 2, s: n % 2 ? 2 : 1, em: 1, c: hexRgb(col)}); },
+    /* the pop spikes: out of their holes on the beat of popState, down again in a blink */
+    pop(gx, gy, h, t) { const x = gx * CS + 8, y = gy * CS + 9; if (!near(x, y)) return; const P = Math.max(2.2, 3.4 - MN.lv * .1), u = (t / 1000 / P + h.ph) % 1, st = popState(h, t); let up = st === 2 ? 5 + 15 * Math.min(1, (u - .68) * P / .05) : st === 1 ? 5 * Math.min(1, (u - .5) * P / .12) : 20 - 20 * u * P / .13;
+      if (st === 1 && u > .6) up += Math.sin(t * .09) * .7; if (up > 0) P3.prop('mnpop', x, y, up - 20, {key: gx + '.' + gy, ns: st === 2 ? 0 : 1});
+      if (st === 1 && h.b3 !== 1) { h.b3 = 1; P3.burst(x, y, 1, 4, {v: 18, up: 24, c: STONE3[1].slice(0, 3).map(hexRgb), l: .35}); } if (st === 2 && h.b3 !== 2) { h.b3 = 2; P3.burst(x, y, 2, 9, {v: 42, up: 70, c: STONE3[1].slice(0, 3).map(hexRgb), l: .45}); } if (!st) h.b3 = 0; },
+    ring(x, y, r, k, o) { P3.mark('gloom', x, y, r, {k, c: RED, e: [o || 1], d: [2.4, ringEdge() ? 1 : 0], reach: 3}); },
+    /* what comes off the roof: the red ring closes in, grit runs down, then the stone itself */
+    falls(M) { for (const f of M.falls) { const k = clamp(f.t / f.l, 0, 1); falls.add(f); this.ring(f.x, f.y + 3, (14 - 5 * k) * 2, k, 1 / .78); if (Math.random() < .25) P3.part(f.x + (Math.random() - .5) * 6, f.y + (Math.random() - .5) * 5, 60 + Math.random() * 40, {vy: -30, g: 260, l: .62, s: 1, c: hexRgb(STONE3[1][Math.random() * 3 | 0])});
+        if (f.t > f.l - .26) { const q = (f.t - (f.l - .26)) / .26; P3.prop('mnstal', f.x, f.y + 1, (1 - q * q) * 150, {a: f.x, rol: .05, tint: [...hexRgb(spikeCols()[1]), .42], key: 'st' + f.x}); } }
+      for (const f of falls) if (!M.falls.includes(f)) { falls.delete(f); if (f.t >= f.l) { dust.push({x: f.x, y: f.y + 1, t: 0}); P3.burst(f.x, f.y + 1, 4, 18, {v: 95, up: 90, c: [...STONE3[0], ...STONE3[1].slice(0, 2)].map(hexRgb), l: .8}); } } },
+    /* once a picture: the bits of stone and gold go off by themselves, dust hangs for a moment */
+    tick(dt, m) { gl = 0; const F = MN.fx; for (let i = F.length - 1; i >= 0; i--) { const f = F[i]; if (f.k === 'chip') { P3.part(f.x, f.y, f.z, {vx: f.vx * 1.8, vz: f.vy * 2.2, vy: f.vz * 1.15, g: 320, b: 1, l: f.l * 1.25, s: f.sz, c: hexRgb(f.col)}); F.splice(i, 1); }
+        else if (f.k === 'slice') { for (let j = 0; j < 4; j++) P3.part(f.x + (Math.random() - .5) * 12, f.y, f.h + Math.random() * 20, {vx: f.vx * 1.6, vz: f.vy * 2, vy: f.vh + 30, g: 320, b: 1, l: .9, s: 2 + j % 3, c: hexRgb(STONE3[1][j])}); F.splice(i, 1); } }
+      for (let i = dust.length - 1; i >= 0; i--) { const q = dust[i]; q.t += dt; if (q.t > .5) { dust.splice(i, 1); continue; } P3.vol('puff', q.x, q.y, 5 + q.t * 10, 9 + q.t * 14, {k: q.t * 1.7, a: 1 - q.t, s: q.x % 1, c: [STONE3[1][2], STONE3[1][0], STONE3[0][0]].map(hexRgb)}); } },
+    fly(f, k, m) { const q = k * k, n = window.ICON3 && ICON3(f.img, 'mn' + (f.img === GOLD_ICON ? 'gold' : 'cry'), {fat: 2.6, mid: 1}); if (!n) return false; return P3.prop(n, f.x + (m.x - f.x) * q, f.y + (m.y + 1 - f.y) * q, 14 + 6 * q + Math.sin(k * Math.PI) * 22, {a: f.t * 8 + f.x, s: 1 - q * .35, tint: f.img === GOLD_ICON ? [255, 214, 94, .4] : [150, 226, 255, .4], key: 'mf' + MN.fx.indexOf(f)}); }}; })();
 function mineFx(dt, m) {
+  if (on3m()) MN3.tick(dt, m);
   const F = MN.fx, rk = IMG['mine/rocks'], wl = IMG['mine/walls'];
-  for (let i = F.length - 1; i >= 0; i--) { const f = F[i]; f.t += dt; if (f.t < 0) continue; if (f.t > f.l) { F.splice(i, 1); continue; } const k = f.t / f.l; if (f.k === 'fly') W3at(m.x, m.y); else M3at(f.x, f.y);
+  for (let i = F.length - 1; i >= 0; i--) { const f = F[i]; f.t += dt; if (f.t < 0) continue; if (f.t > f.l) { F.splice(i, 1); continue; } const k = f.t / f.l; if (f.k === 'fly' && on3m() && MN3.fly(f, k, m)) continue; if (f.k === 'fly') W3at(m.x, m.y); else M3at(f.x, f.y);
     if (f.k === 'chip') { f.vz -= 320 * dt; f.z += f.vz * dt; f.x += f.vx * dt; f.y += f.vy * dt; if (f.z < 0) { f.z = 0; f.vz *= -.35; f.vx *= .5; f.vy *= .5; } lx.globalAlpha = k > .7 ? 1 - (k - .7) / .3 : 1; lx.fillStyle = f.col; lx.fillRect(X(f.x), Y(f.y - f.z), f.sz, f.sz); lx.globalAlpha = 1; }
     else if (f.k === 'slice') { f.vh -= 300 * dt; f.h += f.vh * dt; if (f.h < 0) { f.h = 0; f.vh *= -.3; f.vx *= .6; f.vy *= .6; f.va *= .5; } f.x += f.vx * dt; f.y += f.vy * dt; f.a += f.va * dt;
       const S0 = f.rock ? RS : WS, im = f.rock ? rk : wl; if (!im) continue; lx.save(); lx.globalAlpha = k > .6 ? 1 - (k - .6) / .4 : 1; lx.translate(X(f.x), Y(f.y - f.h)); lx.scale(1, f.rock ? R_SQ : .8); lx.rotate(f.a); const sc = 1 - k * .35; lx.scale(sc, sc);
@@ -957,14 +980,15 @@ function fallShadow(f) {   // the warning where a rock will land: a bold red rin
   lx.fillStyle = '#d8d0c8'; for (let i = 0; i < 3; i++) { const q = (f.t * 2.2 + i * .37) % 1; lx.fillRect(cx - 3 + i * 3, cy - 3 - Math.round((1 - q) * 34), 1, 1); } }
 const FALL_BOX = mk(68, 76);
 function mineHazObjs(objs, t) {
-  const M = MN; if (!M.haz.size && !M.falls.length) return; const fr = Math.floor(t / 240) % 4;
+  const M = MN; const r3 = on3m(); if (r3) MN3.falls(M); if (!M.haz.size && !M.falls.length) return; const fr = Math.floor(t / 240) % 4;
   for (const [i, h] of M.haz) { const gx = i % MGW, gy = (i / MGW) | 0;
     if (h.k === 'pit' || h.k === 'slab') continue;   // minedeep.js draws those
     if (h.k === 'lava') objs.push({img: lavaTile(gx, gy, fr), x: gx * CS, y: gy * CS, base: 0});
     else if (h.k === 'ledge') continue;
     else if (h.k === 'sp') objs.push({img: spikeSprite(h.v), x: gx * CS - 1, y: gy * CS, base: gy * CS + 12});
+    else if (r3) MN3.pop(gx, gy, h, t);
     else { const st = popState(h, t); objs.push({img: popSprite(st), x: gx * CS - 1, y: gy * CS, base: st === 2 ? gy * CS + 12 : 0}); } }
-  for (const f of M.falls) objs.push({img: FALL_BOX, w3k: f, x: f.x - 34, y: f.y - 38, base: .5, after: () => fallShadow(f)});   // (23 Dec 2026) the room it is drawn in: with a dot for a picture the 3D world cut the ring off to a square
+  if (!r3) for (const f of M.falls) objs.push({img: FALL_BOX, w3k: f, x: f.x - 34, y: f.y - 38, base: .5, after: () => fallShadow(f)});   // (23 Dec 2026) the room it is drawn in: with a dot for a picture the 3D world cut the ring off to a square
 }
 
 /* ---------- getting hurt ---------- */
@@ -1044,9 +1068,9 @@ function mineAmb(dt, t, m) {   // drawn over the cave, every frame: a handful of
     lx.fillRect(X(e.x), Y(e.y), small ? 1 : 2, 1); lx.fillRect(X(e.x) + (small ? 2 : 4), Y(e.y), small ? 1 : 2, 1); }
   for (const d of M.drips) { const p = (s + d.s % 53) % (3.1 + d.s % 3); lx.fillStyle = lv >= 7 ? '#d2b0ff' : '#9fd4ff';
     if (p < .5) lx.fillRect(X(d.x), Y(d.y + p * p * 4 * 22), 1, 2); else if (p < .7) { const q = Math.round((p - .5) * 20); lx.fillRect(X(d.x - q), Y(d.y + 22), 1, 1); lx.fillRect(X(d.x + q), Y(d.y + 22), 1, 1); } }
-  if (M.pools.length) { if (M.emb.length < 14 && Math.random() < dt * 1.6 * M.pools.length) { const P = M.pools[Math.floor(Math.random() * M.pools.length)]; M.emb.push({x: P[0] + (Math.random() - .5) * 22, y: P[1] + (Math.random() - .5) * 10, t: 0, l: .8 + Math.random() * .7, w: Math.random() * 6}); }
+  if (M.pools.length) { if (M.emb.length < 14 && Math.random() < dt * 1.6 * M.pools.length) { const P = M.pools[Math.floor(Math.random() * M.pools.length)]; const e = {x: P[0] + (Math.random() - .5) * 22, y: P[1] + (Math.random() - .5) * 10, t: 0, l: .8 + Math.random() * .7, w: Math.random() * 6}; if (on3m()) P3.part(e.x, e.y, 1, {vx: (Math.random() - .5) * 10, vy: 18 + Math.random() * 14, vz: (Math.random() - .5) * 6, g: -6, l: e.l, s: Math.random() < .3 ? 2 : 1, em: 1, c: Math.random() < .5 ? [255, 240, 160] : [255, 150, 60]}); else M.emb.push(e); }
     for (let i = M.emb.length - 1; i >= 0; i--) { const e = M.emb[i]; e.t += dt; if (e.t > e.l) { M.emb.splice(i, 1); continue; } M3at(e.x, e.y); const k = e.t / e.l; lx.fillStyle = k < .4 ? '#fff0a0' : k < .75 ? '#ffb24a' : '#c8361a'; lx.fillRect(X(e.x + Math.sin(e.t * 5 + e.w) * 2), Y(e.y - e.t * 16), 1, 1); } }   // embers off the lava
-  for (const f of M.falls) if (f.t > f.l - .2) { const q = (f.t - (f.l - .2)) / .2, im = stalSprite(); M3at(f.x, f.y); lx.drawImage(im, X(f.x) - 5, Y(f.y - (1 - q) * 120) - 14); }   // the rock itself, the last moment
+  if (!on3m()) for (const f of M.falls) if (f.t > f.l - .2) { const q = (f.t - (f.l - .2)) / .2, im = stalSprite(); M3at(f.x, f.y); lx.drawImage(im, X(f.x) - 5, Y(f.y - (1 - q) * 120) - 14); }   // the rock itself, the last moment
 }
 function mineGlow(L, t) {   // the lava and the mushrooms light the cave
   const M = MN; for (const [x, y, n] of M.pools) L.push([x, y, 26 + n * 4, '255,104,36', .3, x + y]);

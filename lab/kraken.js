@@ -936,11 +936,13 @@ function krKoralSea(o, st) { const tt = o.t / 1000, dt = Math.min(.05, Math.max(
 function krClose(A, dt, t) { const T = A.t, tt = t / 1000, W = cam.lw, H = cam.lh, m = WL.me, kp = A.ph === 'koral' ? T : A.ph === 'close' ? KRN.T.koral + 1.5 + T : -1;
   const gl = kp < 0 ? 0 : ramp(kp, 0, 2.2), up = kp < 0 ? 0 : ease(ramp(kp, 3.6, 8.0));   // his glow from below | how far out of the water he has risen
   const rk = A.ph === 'close' ? ease(ramp(T, KRN.T.reach[0], KRN.T.reach[0] + KRN.T.reach[1])) : -1;   // he lifts his claw and comes a little nearer (0 .. 1)
-  cam.x = 3200 - (W >> 1); cam.y = 1700 - (H >> 1); seaWater(t * .5, 0); lx.fillStyle = `rgba(4,3,14,${(.7 - .22 * gl).toFixed(3)})`; lx.fillRect(0, 0, W, H);
+  cam.x = 3200 - (W >> 1); cam.y = 1700 - (H >> 1); if (!KRA.sea3) seaWater(t * .5, 0); lx.fillStyle = `rgba(4,3,14,${((KRA.sea3 ? .62 : .7) - .22 * gl).toFixed(3)})`; lx.fillRect(0, 0, W, H);
   const cx = W >> 1, cy = Math.round(H * (LAND ? .7 : .6)), ky = Math.round(H * (LAND ? .5 : .36)); krWaveSet(ky, cx, 61, t, KRA.ks && KRA.ks.mo || 0);   // (the swell his rings ride; krKoralSea sets it again for him) (8 Dec: sideways the screen is short and the black bars eat its top: you and his waterline lower, so his crown clears the bar)
   // 1  THE WATER GLOWS PURPLE FROM BELOW, BULGES; rings spread from it
   const gy0 = ky + Math.round(44 * (1 - ease(ramp(kp, 2.5, 7))));   // (the light is down where he is, and comes up with him)
-  if (gl > 0) { lights([[cam.x + cx, cam.y + gy0 + 6, 84 * gl, '150,70,255', .55 * gl, 3], [cam.x + cx, cam.y + gy0 + 4, 30 * gl, '230,190,255', .5 * gl, 4]], t);
+  if (gl > 0 && KRA.sea3) { const q = glass3(cx, ky, 10), V = [[90, 42, 184], [164, 104, 244], [236, 214, 255]]; if (q) { P3.light(q[0], q[1], 14, 130 * gl, 5, gl); P3.mark('pool', q[0], q[1], 34 + 50 * gl, {k: 1, a: .55 * gl, s: .3, c: V, g: 1, reach: 20}); for (let i = 0; i < 4; i++) { const u = (kp - .5 - i * .7) / 2.8; if (u >= 0) P3.mark('ripple', q[0], q[1], 16 + (u % 1) * 100, {k: .9, a: (1 - u % 1) * gl, s: i * .21, c: V, g: 1, reach: 20}); }
+      if (Math.random() < .3 * gl) { const a = Math.random() * TAU2, r = 80 * Math.random(); P3.part(q[0] + Math.cos(a) * r, q[1] + Math.sin(a) * r, 11, {abs: 1, vy: 14 + Math.random() * 16, l: 1.2, s: 1, c: V[1 + (Math.random() * 2 | 0)], em: 1}); } } }
+  else if (gl > 0) { lights([[cam.x + cx, cam.y + gy0 + 6, 84 * gl, '150,70,255', .55 * gl, 3], [cam.x + cx, cam.y + gy0 + 4, 30 * gl, '230,190,255', .5 * gl, 4]], t);
     const bul = gl * (1 - up), br = 14 + 36 * gl; if (bul > .02) { lx.fillStyle = `rgba(150,110,230,${(.22 * bul).toFixed(3)})`; lx.beginPath(); lx.ellipse(cx, ky, br, br * .42, 0, 0, 7); lx.fill();
       lx.fillStyle = `rgba(215,195,255,${(.3 * bul).toFixed(3)})`; lx.beginPath(); lx.ellipse(cx, ky - Math.round(3 * bul), br * .5, br * .17, 0, 0, 7); lx.fill(); krRipple(cx, ky - Math.round(2 * bul), br * .7, '#e8dcff', .6 * bul, true); }
     for (let i = 0; i < 4; i++) { const u = (kp - .5 - i * .7) / 2.8; if (u < 0) continue; const v = u % 1; krRipple(cx, ky, 14 + v * 88, '#d8c8ff', (1 - v) * .65 * gl * (kp < 9 ? 1 : .5), true); } }
@@ -966,7 +968,7 @@ function krClose(A, dt, t) { const T = A.t, tt = t / 1000, W = cam.lw, H = cam.l
   if (reach && KO && me) { const sh = clamp((rk - .2) / .8, 0, 1); if (sh > 0) { lx.fillStyle = `rgba(4,2,16,${(.32 * sh).toFixed(3)})`; lx.beginPath(); lx.ellipse(me.x, Math.round(me.y - 6 + 4 * sh), 14 + 12 * sh, (14 + 12 * sh) * .42, 0, 0, 7); lx.fill(); }
     lights([[cam.x + me.x, cam.y + me.y - 4, 18 + 16 * rk, '160,80,255', .32 * rk, 14]], t); }
   // rain, the red at the edges with the heartbeat, the fade
-  lx.fillStyle = 'rgba(200,215,255,.3)'; for (let i = 0; i < 40; i++) { const h = (i * 7919) % 997, x = ((h * 13 + tt * 40) % (W + 20)) - 10, y = ((h * 31 + tt * 200) % (H + 20)) - 10; lx.fillRect(Math.round(x), Math.round(y), 1, 3); }
+  lx.fillStyle = 'rgba(200,215,255,.3)'; if (!KRA.sea3) for (let i = 0; i < 40; i++) { const h = (i * 7919) % 997, x = ((h * 13 + tt * 40) % (W + 20)) - 10, y = ((h * 31 + tt * 200) % (H + 20)) - 10; lx.fillRect(Math.round(x), Math.round(y), 1, 3); }
   const sb = A.beat != null ? T - A.beat : 9, pulse = sb < .14 ? 1 : sb < .3 ? .5 : sb > .21 && sb < .36 ? .8 : 0, red = (A.ph === 'dark' ? .35 + .45 * ramp(T, 0, KRN.T.dark) : A.ph === 'koral' ? .8 * (1 - ramp(T, 0, 3)) : 0);
   if (red > 0) { const vg = lx.createRadialGradient(W / 2, H / 2, H * .18, W / 2, H / 2, H * .72); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(${Math.round(120 + 90 * pulse)},0,10,${(red * (.55 + .4 * pulse)).toFixed(3)})`); lx.fillStyle = vg; lx.fillRect(0, 0, W, H); }
   vignette(.5 + (rk > 0 ? .25 * rk : 0));
@@ -1002,6 +1004,8 @@ function krLie(dset, cx, cy, t) { const A = krLieArt(dset), tt = t / 1000, sw = 
 const krDebWet = im => { let c = KRA.debW; if (c && c.of === im) return c; c = mk(im.width, im.height); const x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(14,40,80,.35)'; x.fillRect(0, 0, c.width, c.height); c.of = im; return KRA.debW = c; };   // the same pieces, wet (made once)
 // her wreckage on the swell: each piece rides the wave where it floats, drifts a little and turns a little, wet at its edges, foam round it
 function krDebrisDraw(t, cy) { const tt = t / 1000, im = IMG['kr/deb'], R = KRA.J.debris, W = cam.lw, cx = W >> 1, sc = W / 200;
+  if (KRA.sea3) { KRA.deb.forEach((d, i) => { const q = glass3(cx + d.x * sc + Math.sin(tt * .13 * d.sp + d.ph) * 6 + d.vx * (t - (KRA.d0 || t)) / 1000 * .5, cy + d.y + Math.sin(tt * .1 + d.ph * 2) * 2, 10); if (!q) return; const M_ = [['wplank', 3.5], ['wraft', 5], ['wmast', 4], ['wbarrel', 2.5], ['crate', -6], ['wrope', 0], ['wlamp', -5], ['whull', -7]][Math.max(0, d.k) % 8];
+      P3.prop(M_[0], q[0], q[1], SEA3F.wave(q[0], q[1]) + M_[1], {abs: 1, a: d.ph * 1.7 + tt * .04 * d.sp, rol: Math.sin(tt * d.sp * 2 + d.ph) * .08, pit: Math.sin(tt * d.sp * 1.6 + d.ph * 2) * .06, key: 'deb' + i}); }); return; }
   for (const d of KRA.deb) { const x = Math.round(cx + d.x * sc + Math.sin(tt * .13 * d.sp + d.ph) * 6 + d.vx * (t - (KRA.d0 || t)) / 1000 * .5), y = Math.round(cy + d.y + Math.sin(tt * .1 + d.ph * 2) * 2), b = Math.round(seaSwellH(cam.x + x, cam.y + y, t * .5, true) * 1.6), a = Math.sin(tt * d.sp + d.ph) * .06;
     const r = R && im && d.k >= 0 ? R[d.k] : null, w = r ? r[2] : 16, h = r ? r[3] : 4;
     lx.fillStyle = 'rgba(4,10,30,.35)'; lx.beginPath(); lx.ellipse(x, y + b + Math.round(h * .3), w * .55, Math.max(2, h * .3), 0, 0, 7); lx.fill();   // its shadow in the water

@@ -29,7 +29,7 @@ HERE_.build=()=>{for(let i=0;i<GX*GZ*2;i++)if(W[i]&&M[W[i]])M[W[i]].mat='stone';
 /* no fireflies down here */
 {const f=parts.push;parts.push=function(q){return q&&q.life?0:f.apply(parts,arguments);};}
 /* nobody climbs on the coffins, the candles or the walls */
-{const tm=tryMove;tryMove=function(x,z){const X=me.x,Z=me.z,Y=me.y;if(!tm(x,z))return false;if(me.y>35&&me.y>Y||z>745||x<330||x>471||z>694&&Math.abs(x-400)>14){me.x=X;me.z=Z;me.y=Y;return false;}return true;};}
+{const tm=tryMove;tryMove=function(x,z){const X=me.x,Z=me.z,Y=me.y;if(!tm(x,z))return false;if(me.y>35&&me.y>Y||z>(window.HOSTQ?698:745)||x<330||x>471||z>694&&Math.abs(x-400)>14){me.x=X;me.z=Z;me.y=Y;return false;}return true;};}
 HERE_.step=dt=>{
   /* the flames */
   for(const c of CY.cand)if(Math.random()<dt*10&&!blk())parts.push({x:c[0]+(Math.random()-.5)*1.4,y:c[1]-1,z:c[2]+1.2,vx:(Math.random()-.5)*3,vy:9+Math.random()*12,vz:0,l:.18+Math.random()*.34,f:.2,c:Math.random()<.5?[255,226,130]:[255,158,62],s:1,em:1,bias:30});

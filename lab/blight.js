@@ -88,7 +88,17 @@ function blArt(JA, JF) {
 const BL_WH = new WeakMap(); function blWh(c) { let w = BL_WH.get(c); if (!w) { w = blWhite(c); BL_WH.set(c, w); } return w; }
 /* SPRITE PARTICLES (bottle wisps, shards, splinters, the splash, flash, smoke, sparks, impacts): {k, x, y, z, vx, vy, vz, g, t, l, fps} */
 function bSp(k, x, y, z, o) { if (!BL.FX || !BL.FX[k] || BL.sp.length > 140) return; BL.sp.push(Object.assign({k, x, y, z: z || 0, vx: 0, vy: 0, vz: 0, g: 0, t: 0, l: .4, fps: 0, sort: k === 'splash' || k === 'impact'}, o || {})); }
-function bSpDraw(dt) { if (B3) B3.pen(); for (let i = BL.sp.length - 1; i >= 0; i--) { const p = BL.sp[i]; p.t += dt; if (p.t >= p.l) { BL.sp[i] = BL.sp[BL.sp.length - 1]; BL.sp.pop(); continue; }
+/* (24 Dec 2026, p3d.js) in the 3D world every bit flies by itself, really there: what was thrown since the last picture is handed over. Only the star of a parry stays on the glass, it is in front of the two of you */
+const bP3 = () => !!(B3 && window.P3 && P3.on()), bC3 = {shard: [[143, 230, 200], [232, 226, 207], [63, 154, 134], [176, 104, 236]], splinter: [[78, 60, 46], [107, 84, 64], [160, 124, 88]], wisp: [[178, 92, 255], [226, 176, 255], [108, 42, 142]]};
+function bSp3(p) { const C = bC3[p.k], c = C && C[Math.random() * C.length | 0], z = Math.max(1, p.z);
+  if (p.k === 'wisp') P3.part(p.x, p.y, z, {vx: p.vx, vy: p.vz * .6, g: 0, l: .6, f: .3, s: 2, c, em: 1, soft: 1});
+  else if (C) P3.part(p.x, p.y, z, {vx: p.vx, vy: p.vz, vz: p.vy, g: p.g, b: 1, l: p.l + .5, f: .25, s: Math.random() < .45 ? 2 : 1, c});
+  else if (p.k === 'spark') P3.burst(p.x, p.y, z, 8, {c: [[255, 255, 255], [255, 224, 130], [226, 190, 255]], v: 90, up: 80, l: .35, em: 1});
+  else if (p.k === 'impact') { P3.burst(p.x, p.y, 1, 9, {c: P3.PAL.earth, v: 60, up: 90, l: .7}); P3.burst(p.x, p.y, 1, 4, {c: [[255, 214, 110]], v: 70, up: 60, l: .3, em: 1}); }
+  return !(p.k === 'spark' && p.z >= 10); }
+function bFx3(p) { const c = [1, 3, 5].map(i => parseInt(p.c.slice(i, i + 2), 16)), lit = /^(rot|light|spark|bubble)$/.test(p.k), dust = p.k === 'dust' && p.s > 1; return P3.part(p.x, p.y, Math.max(1, p.z), {vx: p.vx, vy: p.vz, vz: p.vy, g: p.g, b: p.g > 60 && !dust ? 1 : 0, l: p.l + .2, f: .3, s: p.s, c, em: lit && c[0] + c[2] > 200 ? 1 : 0, soft: dust ? 1 : 0, grow: dust ? 2 : 0, drag: dust ? 1.5 : 0}); }
+function bSpDraw(dt) { if (bP3()) for (let i = BL.sp.length - 1; i >= 0; i--) { const p = BL.sp[i]; if (!p.d3) { p.d3 = 1; if (bSp3(p)) { BL.sp[i] = BL.sp[BL.sp.length - 1]; BL.sp.pop(); } } }
+  if (B3) B3.pen(); for (let i = BL.sp.length - 1; i >= 0; i--) { const p = BL.sp[i]; p.t += dt; if (p.t >= p.l) { BL.sp[i] = BL.sp[BL.sp.length - 1]; BL.sp.pop(); continue; }
     p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= p.g * dt; if (p.z < 0 && p.g) { p.z = 0; p.vz = -p.vz * .25; p.vx *= .4; p.vy *= .4; if (p.stop) { p.vx = p.vy = p.vz = 0; p.g = 0; } }
     const F = BL.FX[p.k], i0 = p.fps ? Math.floor(p.t * p.fps + (p.f0 || 0)) % F.length : Math.min(F.length - 1, Math.floor(p.t / p.l * F.length)), f = F[i0];
     if (p.sort || (p.fade && p.t > p.l * .6 && ((Math.floor(p.x) + Math.floor(p.y)) & 1))) continue;
@@ -118,7 +128,7 @@ const BFX = {   // particles: [colours], size
   glass: ['#8fe6c8', '#e8e2cf', '#3f9a86'], rock: ['#3a3448', '#5a5068', '#8a8098'], drop: ['#e8fbff', '#7fd0d8', '#3f9aa8'], light: ['#ffffff', '#eabcff', '#c080ff'], bubble: ['#c080ff', '#eabcff', '#6c2a8e']};
 function bFx(k, x, y, z, vx, vy, vz, l, g, s) { if (BL.fx.length < 180) BL.fx.push({k, c: BFX[k][(Math.random() * 3) | 0], x, y, z, vx, vy, vz, t: 0, l, g: g == null ? 260 : g, s: s || 1}); }
 function bBurst(k, x, y, z, n, sp, up, s) { for (let i = 0; i < n; i++) { const a = Math.random() * bTAU, v = sp * (.35 + Math.random() * .65); bFx(k, x, y, z, Math.cos(a) * v, Math.sin(a) * v * bQ(.6), up * (.4 + Math.random() * .6), .5 + Math.random() * .5, null, s); } }
-function bFxDraw(dt) { if (B3) B3.pen(); for (let i = BL.fx.length - 1; i >= 0; i--) { const p = BL.fx[i]; p.t += dt; if (p.t >= p.l) { BL.fx[i] = BL.fx[BL.fx.length - 1]; BL.fx.pop(); continue; }
+function bFxDraw(dt) { if (bP3()) { for (const p of BL.fx) bFx3(p); BL.fx.length = 0; return; } if (B3) B3.pen(); for (let i = BL.fx.length - 1; i >= 0; i--) { const p = BL.fx[i]; p.t += dt; if (p.t >= p.l) { BL.fx[i] = BL.fx[BL.fx.length - 1]; BL.fx.pop(); continue; }
     p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= p.g * dt; if (p.z < 0) { p.z = 0; p.vz = -p.vz * .3; p.vx *= .5; p.vy *= .5; }
     const s = p.s > 1 && p.t > p.l * .6 ? p.s - 1 : p.s; lx.fillStyle = p.c; if (B3) { const q = B3.dot(p.x, p.y, p.z); lx.fillRect(q[0] - (s >> 1), q[1] - (s >> 1), s, s); continue; } lx.fillRect(X(p.x) - (s >> 1), Y(p.y) - Math.round(p.z) - (s >> 1), s, s); } }
 
@@ -790,9 +800,11 @@ function blFrame(B, t) { const P = BL.P, side = B.face === 'left' ? 'b/sideL' : 
   if (B.st === 'change') { const k = ramp(B.t, 0, 3.4); return B.t > 2.4 && Math.floor(t / (90 - 50 * k)) % 2 ? 'b/mon' : Math.floor(t / (200 - 160 * k)) % 2 ? 'b/pulse' : 'b/front'; }
   if (B.face === 'front' || B.st === 'jar' || B.st === 'drink' || B.st === 'taunt' || B.st === 'wait') return pul ? 'b/pulse' : 'b/front';
   return pul ? side.replace('side', 'sidep') : side; }
+/* something heavy lands: light, a ring of dust that runs out, stones. Asked for every picture; it starts by itself the first time */
+function blBoom3(o, x, y, c) { if (!(window.P3 && P3.on())) return false; const n = performance.now(); if (o.bm == null) { o.bm = n; P3.burst(x, y, 3, 22, {c: c || [[90, 80, 104], [58, 52, 72], [138, 128, 152]], v: 120, up: 190, l: 1}); P3.burst(x, y, 6, 8, {c: [[255, 236, 170], [255, 190, 90]], v: 130, up: 120, l: .35, em: 1}); } const k = (n - o.bm) / 600; if (k < 1) { P3.vol('wave', x, y, 0, 8 + 22 * Math.sqrt(k), {c: [[66, 56, 78], [104, 92, 114], [156, 144, 160]], d: [6 - 3 * k, .5], k: k * .95, a: Math.min(1, 1.5 - 1.5 * k), s: .3}); if (k < .35) P3.light(x, y, 14, 80, 0, 1 - k / .35); } return true; }
 function blBlightObj(out, t, loc) { const B = BL.B; if (!B || (BL.M && BL.ph !== 'pin' && BL.ph !== 'end' && BL.ph !== 'tf' && BL.ph !== 'fall') || (BL.ph === 'tf' && BL.sub >= 6) || (BL.ph === 'pin' && BL.sub < 8)) return;
   const k = blFrame(B, t), im = BL.P[k] || BL.P['b/front'], white = B.flash > 0 && Math.floor(t / 50) % 2, bob = B.st === 'walk' && B.step ? 1 : 0, jit = (B.st === 'sweep' && B.sub === 2 && B.open < .45) || B.st === 'change' ? (Math.floor(t / 45) % 2 ? 1 : -1) : 0;
-  const up3 = B3 ? B3.lift(B) : 0, sm3 = B3 && (B.st === 'sweep' && (B.sub === 1 || (B.sub === 2 && B.t < .16))); if (sm3) for (const far of [true, false]) out.push({img: SEA_BLANK_BL, x: 0, y: 0, base: B.y + (far ? -.1 : .1), ...bB('blSmear' + far, B.x, B.y, 54, 40, 54), glow: true, after() { blSmear(B, far); }});
+  const up3 = B3 ? B3.lift(B) : 0, sm3 = B3 && !bP3() && (B.st === 'sweep' && (B.sub === 1 || (B.sub === 2 && B.t < .16))); if (sm3) for (const far of [true, false]) out.push({img: SEA_BLANK_BL, x: 0, y: 0, base: B.y + (far ? -.1 : .1), ...bB('blSmear' + far, B.x, B.y, 54, 40, 54), glow: true, after() { blSmear(B, far); }});
   if (B3) B.dk3 = 1.5;
   out.push({img: SEA_BLANK_BL, x: 0, y: 0, base: B3 ? B.y : B.y + (B.dy || 0), ...bB(B, B.x + (B.dx || 0), B.y, 30, 56 + up3 - (B.dy || 0), 30), glow: !!B.glow || (B.alpha != null && B.alpha < 1), after() { const bx = Math.round(XP(B.x + (B.dx || 0)) - (im.width >> 1)) + jit, by = Math.round(YP(B.y + (B.dy || 0)) - im.height + 1 - bob) - up3, sink = Math.round(B.sink || 0), hgt = im.height - sink;
       if (sink && BL.ph === 'end' && blSea()) { blInSea(im, 'blB|' + k, bx, by + sink, by + im.height - 2, X(B.x + (B.dx || 0)), clamp(1 - sink / 40, 0, 1), 0, t, .016, B.ks || (B.ks = {}), true); return; }
@@ -820,17 +832,28 @@ function blWeapon(B, t, bx, by, im) {   // the cutlass / pistol / bottle / jar, 
   if (B.st === 'drink') { const k = ramp(B.t, 0, .4); if (!B.dropped) lx.drawImage(S.jar, Math.round(lerp(hx - 3, bx + 9, k)), Math.round(lerp(hy - 13, by + 16, k))); return; }
   if (B.st === 'walk' || B.st === 'wait' || B.st === 'taunt') lx.drawImage(L ? S.cutL : S.cut, L ? hx - S.cut.width + 3 : hx - 3, hy - 1);   // (held low, at his side)
 }
+const bJwOver = () => BL.ph === 'end' && BL.K && Math.abs(BL.jw.x - BL.K.x) < 58;   // (the Stone in front of the King, who is a picture over the place: drawn over him there)
+/* his blade in the planks, the bottles in the air, the crawlers, the Stone: models of cubes in the place itself (island/prblight.js) */
+function blObjs3(t) { const B = BL.B;
+  if (B && B.st === 'sweep' && B.sub === 2 && BL.ph === 'duel') { const p = blTip(B), tug = B.open < .45 ? Math.sin(t / 22) * .1 : 0; P3.prop('cutlass', p[0], p[1], -1.5, {a: P3.yaw(-Math.cos(B.dir), -Math.sin(B.dir)), s: .62, pit: .3 + tug, rol: tug * .6, key: 'cut'}); }
+  for (const b of BL.bots) { const k = Math.min(1, b.t / BN.botFly), x = lerp(b.x0, b.x, k), y = lerp(b.y0 + 30, b.y, k), z = Math.sin(k * Math.PI) * 34 + (1 - k) * 30, w = b.t * 15 * (b.sp || 1); if (Math.floor(b.t * 24) !== b.w3) { b.w3 = Math.floor(b.t * 24); bSp3({k: 'wisp', x, y, z, vx: bRnd(-6, 6), vz: 10}); }
+    if (b.k3 == null) b.k3 = Math.random(); P3.prop('rotflask', x, y, z + 4, {a: P3.yaw(b.x - b.x0, b.y - b.y0 - 30), pit: w, key: b.k3}); P3.light(x, y, z + 4, 30, 5, .5); }
+  for (const c of BL.crawl) { if (c.k3 == null) c.k3 = Math.random(); if (c.dead) { P3.mark('pool', c.x, c.y, 11, {c: [[44, 14, 66], [106, 40, 162], [220, 144, 255]], k: Math.min(1, .5 + c.dead * 3), a: Math.min(1, (.75 - c.dead) * 4), s: c.k3, g: .4, reach: 1.2}); P3.prop('bugD', c.x, c.y, 0, {a: c.a3 || 0, key: c.k3, fade: Math.max(0, c.dead - .35) * 2.4}); continue; }
+    if (c.t < .74) { const u = Math.min(1, c.t / .5), o = c.t < .5 ? 1 : 1 - (c.t - .5) / .24; P3.mark('pool', c.x, c.y, 12, {c: [[44, 14, 66], [106, 40, 162], [220, 144, 255]], k: Math.min(1, .3 + u), a: Math.min(1, o * 2), s: c.k3, g: .5, reach: 1.2}); if (c.t < .5) { P3.prop('rotblob', c.x, c.y, -1, {s: .25 + .75 * u + .05 * Math.sin(t / 40), a: c.k3 * 6, key: 'b' + c.k3}); continue; } }
+    const up = c.t < .74 ? (1 - (c.t - .5) / .24) * -9 : Math.abs(Math.sin(c.ph * 25)) * 1.2, x0 = c.x3 == null ? c.x : c.x3, y0 = c.y3 == null ? c.y : c.y3, dx = c.x - x0, dy = c.y - y0; if (c.a3 == null) c.a3 = P3.yaw(c.vx, .4); if (Math.hypot(dx, dy) > .3) { const d = bAngd(P3.yaw(dx, dy), c.a3); c.a3 += d * .3; } c.x3 = c.x; c.y3 = c.y;
+    P3.prop(Math.floor(c.ph * 14) % 2 ? 'bug0' : 'bug1', c.x, c.y, up, {a: c.a3, key: c.k3, hide: 1}); }
+  const J = BL.jw; if (J && !bJwOver()) P3.prop('rotstone', J.x, J.y, J.z + 7 + Math.sin(t / 300) * 1.5, {a: t / 535, s: .6, key: 'jw'}); }
 function blObjs(m, dt, t) {
   const out = []; blBlightObj(out, t); if (BL.bfx && window.bossFx && bossFx.live && bossFx.objs) bossFx.objs(out);
   if (!B3 && BL.FX && BL.part === 1 && (BL.ph === 'intro' || BL.ph === 'duel' || BL.ph === 'taunt' || BL.ph === 'tf' || BL.ph === 'lost')) for (const [k, x, y] of BL_PROPS) { const f = BL.FX[k][0]; out.push({img: SEA_BLANK_BL, x: 0, y: 0, base: y, after() { lx.drawImage(f.c, Math.round(X(x)) - f.ax, Math.round(Y(y)) - f.ay); }}); }
-  for (const p of BL.sp) if (p.sort) out.push({img: SEA_BLANK_BL, x: 0, y: 0, base: p.y - bE(0, 2), ...bB(p, p.x, p.y, 24, 30), glow: true, after() { const F = BL.FX[p.k], f = F[Math.min(F.length - 1, Math.floor(p.t / p.l * F.length))]; lx.drawImage(f.c, Math.round(X(p.x)) - f.ax, Math.round(Y(p.y) - p.z) - f.ay); }});   // (the splash and the shot's splinters sort with you)
-  const B0 = BL.B; if (B0 && BL.FX && B0.st === 'sweep' && B0.sub === 2 && BL.ph === 'duel') { const p = blTip(B0), ca = Math.cos(B0.dir), f = BL.FX.stuck[ca > .3 ? 0 : ca < -.3 ? 2 : 1], tug = B0.open < .45 && Math.floor(t / 80) % 2 ? (ca > 0 ? -1 : 1) : 0;
+  const r3 = bP3(); if (r3) blObjs3(t); else for (const p of BL.sp) if (p.sort) out.push({img: SEA_BLANK_BL, x: 0, y: 0, base: p.y - bE(0, 2), ...bB(p, p.x, p.y, 24, 30), glow: true, after() { const F = BL.FX[p.k], f = F[Math.min(F.length - 1, Math.floor(p.t / p.l * F.length))]; lx.drawImage(f.c, Math.round(X(p.x)) - f.ax, Math.round(Y(p.y) - p.z) - f.ay); }});   // (the splash and the shot's splinters sort with you)
+  const B0 = BL.B; if (!r3 && B0 && BL.FX && B0.st === 'sweep' && B0.sub === 2 && BL.ph === 'duel') { const p = blTip(B0), ca = Math.cos(B0.dir), f = BL.FX.stuck[ca > .3 ? 0 : ca < -.3 ? 2 : 1], tug = B0.open < .45 && Math.floor(t / 80) % 2 ? (ca > 0 ? -1 : 1) : 0;
     out.push({img: SEA_BLANK_BL, x: 0, y: 0, base: p[1] - .5, ...bB('blStuck', p[0], p[1], 16, 24), after() { lx.drawImage(f.c, Math.round(X(p[0])) - f.ax + tug, Math.round(Y(p[1])) - f.ay); }}); }
-  for (const b of BL.bots) { const k = Math.min(1, b.t / BN.botFly), x = lerp(b.x0, b.x, k), y = lerp(b.y0 + 30, b.y, k), z = Math.sin(k * Math.PI) * 34 + (1 - k) * 30;
+  if (!r3) for (const b of BL.bots) { const k = Math.min(1, b.t / BN.botFly), x = lerp(b.x0, b.x, k), y = lerp(b.y0 + 30, b.y, k), z = Math.sin(k * Math.PI) * 34 + (1 - k) * 30;
     if (BL.FX) { if (Math.floor(b.t * 30) !== Math.floor((b.t - .016) * 30)) bSp('wisp', x, y, z, {l: .42, vz: 10, vx: bRnd(-6, 6)}); const F = BL.FX.bottle, f = F[((Math.floor(b.t * 20) * (b.sp || 1)) % 8 + 8) % 8];
       out.push({img: SEA_BLANK_BL, x: 0, y: 0, base: y + bE(0, 30), ...bB(b, x, y, 14, 90), glow: true, after() { lx.drawImage(f.c, Math.round(X(x)) - f.ax, Math.round(Y(y) - z) - f.ay); }}); continue; }
     out.push({img: SEA_BLANK_BL, x: 0, y: 0, base: y + 30, after() { lx.drawImage(BSP.bot, X(x) - 2, Y(y) - Math.round(z) - 6); }}); }
-  if (BL.FX) for (const c of BL.crawl) { const FX = BL.FX, L = c.vx < 0 ? 'L' : '';
+  if (r3) ; else if (BL.FX) for (const c of BL.crawl) { const FX = BL.FX, L = c.vx < 0 ? 'L' : '';
     if (B3) c.dk3 = 1.6; out.push({img: SEA_BLANK_BL, x: 0, y: 0, base: c.y, ...bB(c, c.x, c.y, 22, 34), after() { const x = Math.round(X(c.x)), y = Math.round(Y(c.y));
       if (c.dead) { const f = FX.bug_die[Math.min(5, Math.floor(c.dead / .75 * 6))]; lx.drawImage(f.c, x - f.ax, y - f.ay); return; }
       if (c.t < .5) { const f = FX.bug_spawn[Math.min(5, Math.floor(c.t / .5 * 6))]; lx.drawImage(f.c, x - f.ax, y - f.ay); return; }
@@ -839,10 +862,10 @@ function blObjs(m, dt, t) {
       if (h > 0) lx.drawImage(f.c, 0, 0, f.c.width, h, x - f.ax, y - f.ay + up, f.c.width, h); }}); }
   else for (const c of BL.crawl) { const im = c.dead ? BSP.crD : Math.floor(c.ph * 6) % 2 ? BSP.cr0 : BSP.cr1, h = Math.round(im.height * (c.dead ? 1 : c.up)); if (h <= 0) continue;
     out.push({img: SEA_BLANK_BL, x: 0, y: 0, base: c.y, after() { if (c.dead && c.dead > .3) lx.globalAlpha = 1 - (c.dead - .3) / .2; lx.drawImage(im, 0, 0, im.width, h, X(c.x) - 4, Y(c.y) - h + 1, im.width, h); lx.globalAlpha = 1; }}); }
-  for (const T of BL.tend) if (T.t >= 0) out.push({img: SEA_BLANK_BL, x: 0, y: 0, base: T.y, ...bB(T, T.x, T.y, 14, 34), glow: true, after() { blTendDraw(T, t); }});
+  if (!r3) for (const T of BL.tend) if (T.t >= 0) out.push({img: SEA_BLANK_BL, x: 0, y: 0, base: T.y, ...bB(T, T.x, T.y, 14, 34), glow: true, after() { blTendDraw(T, t); }});
   const M = BL.M; if (M && !M.gone) { const f0 = mFrame(M.pose || 'idle0', mPic(M)), f = (M.scale || 1) < 1 ? blScaled(f0, M.scale) : f0, jit = M.flinch > 0 || (M.st === 'slam' && M.sub === 2 && M.t > M.hold - .45) || (BL.ph === 'pin' && BL.sub === 7) ? (Math.floor(t / 45) % 2 ? 1 : -1) : 0, lift = Math.round(M.lift || 0), ln = B3 ? B3.lean(M, t) : [0, 0], Mx = M.x + ln[0], My = M.y + ln[1];
     out.push({img: SEA_BLANK_BL, x: 0, y: 0, base: My + 2, ...bB(M, Mx, My, 101, 170), glow: true, after() { const bx = Math.round(XP(Mx)) - f.ax + jit, by = Math.round(YP(My)) - f.ay - lift;
-        const sk = lift ? Math.max(.15, 1 - lift / 320) : 1; shadow(X(Mx), Y(My) + 2, 48 * sk, 20 * sk, .38 * sk + .05);
+        const sk = lift ? Math.max(.15, 1 - lift / 320) : 1; if (!bP3() || !P3.mark('shade', Mx, My, 44 * sk, {a: .55 * sk + .1, reach: 1.2})) shadow(X(Mx), Y(My) + 2, 48 * sk, 20 * sk, .38 * sk + .05);
         const me = WL.me, v = me && (B3 ? W3Q.turnd(me.x - Mx, me.y - My) : [me.x - M.x, me.y - M.y]), hid = me && !BL.grab && v[1] < 0 && v[1] > -bE(140, 90) && Math.abs(v[0]) * bE(1.173, 1) < f.c.width / 2 - 6; M.see = clamp((M.see == null ? 1 : M.see) + (hid ? -1 : 1) * .08, .5, 1);   // (you, behind him: he goes see-through, as the crab cove's pillars do)
         lx.globalAlpha = M.see * (M.flinch > 0 && Math.floor(t / 50) % 2 ? .6 : 1); lx.drawImage(f.c, bx, by); lx.globalAlpha = 1;
         if (M.burn > 0) { lx.save(); lx.globalCompositeOperation = 'lighter'; lx.globalAlpha = Math.min(.85, M.burn * .9) * (.7 + .3 * Math.sin(t / 60)); lx.drawImage(blTint(f.c, '#c880ff'), bx, by); lx.restore(); }
@@ -851,7 +874,7 @@ function blObjs(m, dt, t) {
     out.push({img: SEA_BLANK_BL, x: 0, y: 0, base: K.y + (BL.ph === 'pin' ? -10 : 2), ...bB('blKing', K.x, K.y, 101, 180), glow: true, after() { const bx = Math.round(XP(K.x)) - f.ax, by = Math.round(YP(K.y)) - f.ay + (B3 ? B3.sea : 0), hgt = f.c.height - sink;
         if (BL.ph === 'end' && blSea()) { blInSea(f.c, 'blK|' + K.pose + '|' + kAi(K), bx, by + sink, by + f.c.height - 6, X(K.x), clamp(1 - sink / 96, 0, 1), K.pour || 0, t, dt, K.ks || (K.ks = {}), false); if (B3) B3.kingEyes(K, f, by + sink, t); return; }
         if (hgt <= 0) return;
-        const dz = sink && hgt > 8; if (!sink) shadow(X(K.x), Y(K.y) + 2, 46, 21, .34);
+        const dz = sink && hgt > 8; if (!sink && !(bP3() && P3.mark('shade', K.x, K.y, 42, {a: .6, reach: 1.2}))) shadow(X(K.x), Y(K.y) + 2, 46, 21, .34);
         if (dz) { lx.save(); lx.beginPath(); lx.rect(bx - 2, by + sink, f.c.width + 4, hgt - 6); if (typeof seaDitherRows === 'function') seaDitherRows(bx - 2, f.c.width + 4, by + sink + hgt - 6, [14, 11, 8, 5, 3, 1]); lx.clip(); }
         lx.drawImage(f.c, 0, 0, f.c.width, hgt, bx, by + sink, f.c.width, hgt); if (dz) lx.restore();
         if (sink) { const water = BL.ph === 'end'; lx.fillStyle = water ? '#bfeff2' : '#2a2638'; for (let i = 0; i < 18; i++) { const a = i / 18 * bTAU + (water ? t / 500 : 0); lx.fillRect(Math.round(X(K.x) + Math.cos(a) * 44), Math.round(by + f.c.height + Math.sin(a) * 7 - 8), 2, water ? 1 : 2); } } }}); }
@@ -869,7 +892,7 @@ function blObjs(m, dt, t) {
     out.push({img: SEA_BLANK_BL, x: 0, y: 0, base: g.y, ...bB(g, g.x, g.y, 20, 50), glow: true, after() { const vis = Math.round(im.height * ease(g.up)) - Math.round(g.sink || 0), bob = Math.round(Math.sin(t / 600 + g.ph) * 1.5), x0 = Math.round(X(g.x) - im.width / 2), top = Math.round(Y(g.y) - vis + bob); if (vis < 2) return;
         lx.save(); lx.globalAlpha = .82; lx.beginPath(); lx.rect(x0 - 1, top, im.width + 2, vis - 3); if (typeof seaDitherRows === 'function') seaDitherRows(x0 - 1, im.width + 2, top + vis - 3, [12, 8, 4, 2]); lx.clip(); lx.drawImage(im, x0, top); lx.restore();
         lx.fillStyle = 'rgba(200,250,240,.5)'; for (let i = 0; i < 8; i++) { const a = i / 8 * bTAU + t / 400 + g.ph; lx.fillRect(Math.round(X(g.x) + Math.cos(a) * 9), Math.round(Y(g.y) + Math.sin(a) * 2), 1, 1); } }}); }
-  const J = BL.jw; if (J && typeof stackFrame === 'function') { const jm = stackFrame('crab_jewel', 0, Math.floor(t / 70) % 48); if (jm) out.push({img: SEA_BLANK_BL, x: 0, y: 0, base: J.y + bE(4, 60), ...bB('blStone', J.x, J.y, 20, 150), glow: true, after() { lx.drawImage(jm, X(J.x) - (jm.width >> 1), Y(J.y) - jm.height - Math.round(J.z) + Math.round(Math.sin(t / 300) * 1.5)); }}); }
+  const J = BL.jw; if (J && (!r3 || bJwOver()) && typeof stackFrame === 'function') { const jm = stackFrame('crab_jewel', 0, Math.floor(t / 70) % 48); if (jm) out.push({img: SEA_BLANK_BL, x: 0, y: 0, base: J.y + bE(4, 60), ...bB('blStone', J.x, J.y, 20, 150), glow: true, after() { lx.drawImage(jm, X(J.x) - (jm.width >> 1), Y(J.y) - jm.height - Math.round(J.z) + Math.round(Math.sin(t / 300) * 1.5)); }}); }
   return out;
 }
 /* (2 Dec, his rule: never a flat straight line where something meets the water) at the dock the King, Koral and Blight going under all use kraken.js's own
@@ -903,7 +926,9 @@ function blLights(t) { if (B3) return;   /* (BL3.glow: laid on the floor before 
   lights(L, t);
 }
 function blRays(t) {   // the Stone blazing: rays out of it (the pin), pixel lines turning
-  const J = BL.jw; if (!J || !(BL.ph === 'pin' && BL.sub === 7)) return; W3at(J.x, J.y); const k = ramp(BL.t, 0, 3), cx = X(J.x), cy = Y(J.y) - Math.round(J.z) - 6, n = 12;
+  const J = BL.jw; if (!J || !(BL.ph === 'pin' && BL.sub === 7)) return;
+  if (bP3()) { const k = ramp(BL.t, 0, 3), z = J.z + 10; for (let i = 0; i < 10; i++) { const a = i / 10 * bTAU + t / 2400, l = (24 + 120 * k) * (i % 2 ? .75 : 1), e = .35 + .5 * Math.sin(i * 2.4 + t / 900); P3.vol('beam', J.x + Math.cos(a) * 7, J.y + Math.sin(a) * 7, z, 1.4 + 1.2 * k, {c: [[106, 40, 162], [192, 128, 255], [246, 226, 255]], g: 1, a: .45 + .4 * k, s: i, e: [.12], to: [J.x + Math.cos(a) * l, J.y + Math.sin(a) * l, z + e * l]}); } P3.vol('orb', J.x, J.y, z, 11 + 16 * k, {c: [[106, 40, 162], [192, 128, 255], [246, 226, 255]], g: 1, d: [.1], s: .2, a: .8}); return; }
+  W3at(J.x, J.y); const k = ramp(BL.t, 0, 3), cx = X(J.x), cy = Y(J.y) - Math.round(J.z) - 6, n = 12;
   lx.save(); lx.globalCompositeOperation = 'lighter'; for (let i = 0; i < n; i++) { const a = i / n * bTAU + t / 2400, len = 30 + 150 * k; lx.globalAlpha = .25 + .25 * k; lx.fillStyle = i % 2 ? '#c080ff' : '#f4d8ff';
     for (let d = 6; d < len; d += 2) lx.fillRect(Math.round(cx + Math.cos(a) * d), Math.round(cy + Math.sin(a) * d * .7), d > len * .7 ? 1 : 2, 1); } lx.restore(); }
 let blHx = 6, blHt = 0;
@@ -957,6 +982,7 @@ function blhMe(F, t) {   // F: {x, y (the ground under you), z (up), r: quarter 
   if (F.st && (F.vx || F.vy || F.vz)) { const vx = F.vx || 0, vy = (F.vy || 0) - (F.vz || 0), L = Math.hypot(vx, vy) || 1, ux = -vx / L, uy = -vy / L;   // motion streaks behind you
     for (let k = -1; k <= 1; k++) { const ox = -uy * k * 4, oy = ux * k * 4, n = k ? 10 : 16; for (let i = 6; i < 6 + n; i++) { if ((i + k) % 2 && i > 10) continue; lx.fillStyle = i < 10 ? '#ffffff' : '#c8c0e8'; lx.fillRect(Math.round(gx + ux * i + ox), Math.round(cy + uy * i + oy), 1, 1); } } }
   lx.drawImage(c, gx - (c.width >> 1), cy - (c.height >> 1)); }
+const blh3 = () => !!(window.P3 && P3.on());
 function blhStar(x, y, k) {   // the impact: a hard white star, its rays thrown out
   const n = 10, L = 6 + 16 * k; lx.fillStyle = k < .4 ? '#ffffff' : '#ffd25e'; for (let i = 0; i < n; i++) { const a = i / n * bTAU + .3, l = L * (i % 2 ? .6 : 1); for (let d = 3 + k * 6; d < l; d++) if (k < .5 || d % 2) lx.fillRect(Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d * .8), 1, 1); }
   if (k < .35) { lx.fillStyle = '#ffffff'; lx.fillRect(Math.round(x) - 3, Math.round(y) - 1, 7, 3); lx.fillRect(Math.round(x) - 1, Math.round(y) - 3, 3, 7); } }
@@ -982,7 +1008,7 @@ function blhA(dt) {   // PART A, a frame of it (called from present: the sea map
   const fk = H.side > 0 ? 's' : 'l', k0 = Math.min(1, T / H.walkT), sx = lerp(P[0], H.S[0], k0), sy = lerp(P[1], H.S[1], k0);
   let fr; if (T < H.walkT) fr = A['walk_' + fk][Math.floor(T * 24) % 8];   // a few quick steps: his walk, fast
   else if (!H.hit) fr = A['punch_' + fk][0]; else fr = A['punch_' + fk][T - H.hitT < .3 ? 1 : 2];   // the fist drawn back low; the UPPERCUT
-  if (T >= H.walkT + .22 && !H.hit) { H.hit = 1; H.hitT = T; H.stop = .15; H.shk = .55; sfx('bl_whack'); sfx('punch'); sfx('bl_hit');   // (no screen flash: his rule; a small star at the blow)
+  if (T >= H.walkT + .22 && !H.hit) { H.hit = 1; H.hitT = T; H.hb = 0; H.bm = null; H.stop = .15; H.shk = .55; sfx('bl_whack'); sfx('punch'); sfx('bl_hit');   // (no screen flash: his rule; a small star at the blow)
     H.hx = m.x; H.hy = m.y; H.fl = {x: m.x, y: m.y, z: 4, vx: 0, vy: 0, vz: 520, r: 0, st: 1, x0: m.x, y0: m.y}; }
   const F = H.fl; if (F && dt && !F.down) { const ft = T - H.hitT; F.z += F.vz * dt; F.vz -= 560 * dt; F.r = Math.floor(ft * 14);   // straight up, spinning, and back down...
     const k = clamp((ft - .6) / 1.26, 0, 1); F.x = lerp(F.x0, H.tgt[0], k); F.y = lerp(F.y0, H.tgt[1], k);   // ...drifting in over the rock as you fall
@@ -996,9 +1022,11 @@ function blhA(dt) {   // PART A, a frame of it (called from present: the sea map
   const him = () => { blhPen(sx, sy); shadow(Math.round(X(sx)), Math.round(Y(sy)), 7, 2.5, .35); lx.drawImage(fr, Math.round(XP(sx)) - BL.anc[0], Math.round(YP(sy)) - BL.anc[1]); };
   if (H.hole) blhHoleDraw(H.hole);
   if (rt3() ? W3Q.turnd((F ? F.x : m.x) - sx, (F ? F.y : m.y) - sy)[1] >= 0 : (F ? F.y : m.y) >= sy) { him(); me(); } else { me(); him(); }
-  if (H.hit && T - H.hitT < .3) { blhPen(H.hx, H.hy); blhStar(Math.round(X(H.hx)), Math.round(Y(H.hy)) - 22, (T - H.hitT) / .3); }
+  if (H.hit && T - H.hitT < .34 && blh3()) { const k = (T - H.hitT) / .34, W = [[255, 190, 70], [255, 232, 150], [255, 255, 255]]; if (!H.hb) { H.hb = 1; P3.burst(H.hx, H.hy, 20, 14, {c: W, v: 120, up: 90, l: .4, em: 1}); } P3.vol('orb', H.hx, H.hy, 20, 9 * (1 - k * .7), {c: W, g: 1, d: [.3], s: .4}); for (let i = 0; i < 6; i++) { const a = i * 1.05 + .4, e = .5 * Math.sin(i * 2.1), r0 = 5 + 13 * k, r1 = 9 + 18 * Math.sqrt(k), u = [Math.cos(a) * Math.cos(e), Math.sin(a) * Math.cos(e), Math.sin(e)]; P3.vol('beam', H.hx + u[0] * r0, H.hy + u[1] * r0, 20 + u[2] * r0, 1.5 - k, {c: W, g: 1, s: i, e: [.2], to: [H.hx + u[0] * r1, H.hy + u[1] * r1, 20 + u[2] * r1]}); } P3.light(H.hx, H.hy, 20, 70, 0, 1 - k); }
+  else if (H.hit && T - H.hitT < .3) { blhPen(H.hx, H.hy); blhStar(Math.round(X(H.hx)), Math.round(Y(H.hy)) - 22, (T - H.hitT) / .3); }
   if (F) blhPen(F.x, F.y);
-  if (F && F.down && T - F.down < .26) blhStar(Math.round(X(F.x)), Math.round(Y(F.y)) - 3, (T - F.down) / .26);
+  if (F && F.down && blh3()) blBoom3(H, F.x, F.y); else if (F && F.down && T - F.down < .26) blhStar(Math.round(X(F.x)), Math.round(Y(F.y)) - 3, (T - F.down) / .26);
+  if (blh3()) { for (const p of H.pp) if (!p.puff) P3.part(p.x, p.y, 2, {vx: p.vx, vy: p.vz * 1.15, vz: p.vy * 1.6, g: 380, b: 1, l: p.l + .5, s: p.s, c: [1, 3, 5].map(i => parseInt(p.c.slice(i, i + 2), 16))}); H.pp.length = 0; }
   for (let i = H.pp.length - 1; i >= 0; i--) { const p = H.pp[i]; p.t += dt; if (p.t >= p.l) { H.pp.splice(i, 1); continue; } if (p.t < 0) continue;
     if (p.puff) { const Fp = BL.FX && BL.FX.puff; if (Fp) { const f = Fp[Math.min(Fp.length - 1, Math.floor(p.t / p.l * Fp.length))]; lx.drawImage(f.c, Math.round(X(p.x)) - f.ax, Math.round(Y(p.y) - p.z - p.t * 14) - f.ay); } continue; }
     p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= 380 * dt; if (p.z < 0) { p.z = 0; p.vz *= -.25; p.vx *= .5; p.vy *= .5; } lx.fillStyle = p.c; lx.fillRect(Math.round(X(p.x)), Math.round(Y(p.y) - p.z), p.s, p.s); }
@@ -1006,7 +1034,8 @@ function blhA(dt) {   // PART A, a frame of it (called from present: the sea map
   if (F && F.down && T - F.down > .5) blhCut(); }   // the cut: straight onto his dock, under the rubble
 /* the hole you smash in his island: a dark pit, a broken lighter lip, cracks running out through the rock */
 function blhHole(x, y) { const cr = []; for (let i = 0; i < 8; i++) { let a = i / 8 * bTAU + Math.random() * .5, px = 0, py = 0; const pts = []; const L = 6 + Math.random() * 10; for (let d = 0; d < L; d++) { a += (Math.random() - .5) * .8; px += Math.cos(a); py += Math.sin(a) * .5; pts.push([Math.round(px * 1 + Math.cos(a) * 9), Math.round(py + Math.sin(a) * 3)]); } cr.push(pts); } return {x, y, cr}; }
-function blhHoleDraw(Hh) { blhPen(Hh.x, Hh.y); const x = Math.round(X(Hh.x)), y = Math.round(Y(Hh.y)); lx.fillStyle = '#140e1c'; for (const pts of Hh.cr) for (const [dx, dy] of pts) lx.fillRect(x + dx, y + dy, 1, 1);
+function blhHoleDraw(Hh) { if (blh3()) { P3.mark('crack', Hh.x, Hh.y, 34, {c: [[14, 9, 20], [26, 18, 36], [44, 34, 58]], d: [3.6], s: .37, k: 1}); P3.mark('hole', Hh.x, Hh.y, 13, {c: [[26, 20, 36], [70, 60, 88], [138, 128, 152]], d: [15], s: .6}); [[15, 4], [-13, 7], [-6, -12], [9, 13]].forEach((q, i) => P3.prop((i % 2 ? 'amrock' : 'rock') + i % 3, Hh.x + q[0], Hh.y + q[1], 3, {a: i * 1.7, s: .45 + i * .08, key: 'hh' + i})); return; }
+  blhPen(Hh.x, Hh.y); const x = Math.round(X(Hh.x)), y = Math.round(Y(Hh.y)); lx.fillStyle = '#140e1c'; for (const pts of Hh.cr) for (const [dx, dy] of pts) lx.fillRect(x + dx, y + dy, 1, 1);
   lx.fillStyle = '#6a6078'; for (const pts of Hh.cr) for (let i = 0; i < pts.length; i += 3) lx.fillRect(x + pts[i][0], y + pts[i][1] - 1, 1, 1);
   blEll(x, y, 10, 4, '#3a3448'); blEll(x, y, 9, 3, '#0c0812'); blEll(x, y + 1, 6, 2, '#05030a'); lx.fillStyle = '#8a8098'; for (const i of [-8, -5, -2, 3, 6]) lx.fillRect(x + i, y - 4 + (i % 2 ? 0 : 1), 2, 1); }
 function blhCut() { const H = BLH; H.ph = 'b'; setTimeout(blhBtns, 1200); if (typeof rotBlight === 'function') rotBlight(true); if (typeof OC !== 'undefined') { OC.shx = OC.shy = 0; }
@@ -1088,9 +1117,9 @@ function blHallFrame(m, people, dt, t, H, img) {
   blGround(t);
   if (BL.inv > 0 && (ph === 'duel' || ph === 'mon') && BL.hp > 0) for (const p of people) if (p.e === m && Math.floor(t / 70) % 2) p.alpha = .45;
   if (BL.grab) for (const p of people) if (p.e === m) { p.sortY = (BL.M ? BL.M.y : m.y) + 6; if (B3 && BL.M) p.up3 = B3.grip(BL.M)[2]; }
-  blBfx(ph); const hits = drawScene(people, null, img, blObjs(m, dt, t)); wlFx(dt, m.loc); drawPuffs(dt); bFxDraw(sdt || dt * .2); if (BLH.hide && BLH.ph === 'b' && BLH.fl) blhMe(BLH.fl, t); if (BL.rub && BL.rub.heap && BL.FX && BL.part === 1) { const f = BL.FX.rubble[0], f2 = BL.FX.rubbleL ? BL.FX.rubbleL[0] : f; W3at(BL.rub.x, BL.rub.y); lx.drawImage(f2.c, Math.round(X(BL.rub.x - 8)) - f2.ax, Math.round(Y(BL.rub.y - 3)) - f2.ay); lx.drawImage(f.c, Math.round(X(BL.rub.x + 7)) - f.ax, Math.round(Y(BL.rub.y + 1)) - f.ay); }   /* (the heap over you: two mounds of the island's rock) */
-  if (ph === 'crash' && BL.sub === 1 && BL.t < .24 && BLH.fl && BLH.fl.fx != null) blhStar(Math.round(X(BLH.fl.fx)), Math.round(Y(BLH.fl.fy)) - 4, BL.t / .24);   /* (the crash: a small radial flash where you hit the planks) */
-  if (BL.FX) { bSpDraw(sdt || dt * .2); const B = BL.B; if (ph === 'duel' && B && B.st === 'pistol' && B.sub === 0) blReticle(B, t, B.t >= BN.aimT[bPhase(B)]); }
+  blBfx(ph); const hits = drawScene(people, null, img, blObjs(m, dt, t)); wlFx(dt, m.loc); drawPuffs(dt); bFxDraw(sdt || dt * .2); if (BLH.hide && BLH.ph === 'b' && BLH.fl) blhMe(BLH.fl, t); if (BL.rub && BL.rub.heap && BL.FX && BL.part === 1 && !bP3()) { const f = BL.FX.rubble[0], f2 = BL.FX.rubbleL ? BL.FX.rubbleL[0] : f; W3at(BL.rub.x, BL.rub.y); lx.drawImage(f2.c, Math.round(X(BL.rub.x - 8)) - f2.ax, Math.round(Y(BL.rub.y - 3)) - f2.ay); lx.drawImage(f.c, Math.round(X(BL.rub.x + 7)) - f.ax, Math.round(Y(BL.rub.y + 1)) - f.ay); }   /* (the heap over you: two mounds of the island's rock) */
+  if (ph === 'crash' && BL.sub === 1 && BL.t < .24 && BLH.fl && BLH.fl.fx != null && !blBoom3(BLH.fl, BLH.fl.fx, BLH.fl.fy)) blhStar(Math.round(X(BLH.fl.fx)), Math.round(Y(BLH.fl.fy)) - 4, BL.t / .24);   /* (the crash: a small radial flash where you hit the planks) */
+  if (BL.FX) { bSpDraw(sdt || dt * .2); const B = BL.B; if (ph === 'duel' && B && B.st === 'pistol' && B.sub === 0 && !bP3()) blReticle(B, t, B.t >= BN.aimT[bPhase(B)]); }
   blLights(t); blRays(t);
   if (!B3) { lx.fillStyle = BL.part === 2 ? 'rgba(40,10,70,.18)' : 'rgba(8,10,40,.22)'; lx.fillRect(0, 0, cam.lw, cam.lh); vignette(.55); }   /* (the 3D night has its own dark) */
   if (BL.bfx && window.bossFx && bossFx.live) { bossFx.draw('world'); if (bossFx.light) bossFx.light(); }   // (fog, ash, embers over the night tint; the fires lit again on top of it)

@@ -85,7 +85,7 @@ const decorSrc=id=>id[0]==='@'?((DECOR.by[id]||{}).png||''):(DECOR.by[id]||{}).t
 function decorObj(p,where,slot,pond){const im=decorIm(p[0],p[3],p[1]),d=DECOR.by[p[0]];if(!im||!d){decorNeed(p[0]);return null;}if(d.code&&pond)return pondObj(p,pond);
   let base=d.flat?p[2]-im.height:p[2];
   if(d.wall){const h=where==='out'&&decorHut(slot);base=h?h.base+.5:p[2]-im.height-40;}   /* on the wall: behind anyone stood there */
-  return{x:p[1]-Math.floor(im.width/2),y:p[2]-im.height,img:im,base,shadow:d.shadow||null};}
+  return{x:p[1]-Math.floor(im.width/2),y:p[2]-im.height,img:im,base,shadow:d.shadow||null,p3:p};}
 /* your cabin's own picture in the town (where its walls are) */
 function decorHut(slot){try{return(dayImg('cabins')||[]).find(o=>o.ci===slot)||null;}catch(e){return null;}}
 /* the ghost: the thing tinted green where it can go, red where it cannot (his call) */
@@ -106,10 +106,10 @@ function decorObjs(where,loc){decorSync();if(!NET.world)return[];const out=[],li
   for(const[uid,m]of Object.entries(WORLD.members||{})){if(where==='in'&&+m.s!==loc)continue;
     const list=DECOR.on&&uid===NET.uid&&DECOR.where===where?DECOR.list:((DECOR.all[uid]||{})[where]||[]);
     pondFix(list,where,+m.s);lists.push([list,+m.s]);for(const p of list)if(p[0]==='water')pond.add((p[1]-PGRID/2)+','+(p[2]-PGRID));}
-  for(const[list,sl]of lists)for(const p of list){const o=decorObj(p,where,sl,pond);if(o)out.push(o);}   /* every pond square knows its neighbours, whoever dug them */
+  for(const[list,sl]of lists)for(const p of list){const o=decorObj(p,where,sl,pond);if(o){o.p3=p;out.push(o);}}   /* every pond square knows its neighbours, whoever dug them */
   if(DECOR.on&&DECOR.where===where&&(where==='out'||loc===NET.slot)){out.push(decorGrid());
-    const g=DECOR.ghost,o=g&&decorObj([g.id,g.x,g.y,g.r],where,NET.slot);if(o){o.img=decorTint(g.id,decorOk(where,g.x,g.y),g.r);o.alpha=.8;o.base=1e6;out.push(o);}}   /* the grid under everything; the ghost on top, fainter where it cannot go */
-  return out;}
+    const g=DECOR.ghost,o=g&&decorObj([g.id,g.x,g.y,g.r],where,NET.slot);if(o){o.img=decorTint(g.id,decorOk(where,g.x,g.y),g.r);o.alpha=.8;o.base=1e6;o.p3=[g.id,g.x,g.y,g.r,decorOk(where,g.x,g.y)?1:2];out.push(o);}}   /* the grid under everything; the ghost on top, fainter where it cannot go */
+  return window.decor3?decor3(out,where):out;}   /* (24 Dec) in the 3D world they are real things (drops.js) */
 /* the ground you may decorate, as a grid of little squares (drawn under the people) */
 const DBLANK=mk(1,1);
 const decorWall=()=>{const g=DECOR.ghost,d=g&&DECOR.by[g.id];return!!(d&&d.wall);};
