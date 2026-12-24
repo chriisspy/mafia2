@@ -116,6 +116,34 @@ const HOST=!window.HOSTQ?null:(()=>{
   H.hear=(ctx,n,o)=>{const a=AC;AC=ctx;try{if(!SND.out){SND.out=ctx.createGain();SND.out.connect(ctx.destination);}unpack();return snd(n,o);}catch(e){return false;}finally{AC=a;}};H.sfx=null;
   busDoors=(b,o)=>{if(H.sfx)H.sfx(o?'bus_open':'bus_shut',{x:b.x,z:b.z});};busAir=b=>{if(H.sfx)H.sfx('bus_air',{x:b.x,z:b.z});};
   H.sea=window.SEAH||null;
+  /* WHAT THE TOWN HAS BUILT TOGETHER (build.js: the fountain, the bakery and the rest), as real blocks out of projects3d.js (24 Dec 2026: the 3D town had left them out). L = [{id, x, z (the middle of its front edge), k (how much of it is paid for)}].
+     It stands on the blocks' own grid, as near to its spot as there is room: trees and bushes make way, houses, water and lamps do not, and nobody's door may end up shut in. Everybody has the same town, so it stands in the same place for all.
+     Gives back how far each one moved */
+  {const PN={fountain:'Town fountain',bakery:'Bakery',fishhut:'Fishing Hut',clock:'Clock Tower',miner:"Miner's Statue",monument:'Crystal Monument'},BX=new Map(),FRM=new Map();let ops=[],base=null;
+    const box=id=>{let b=BX.get(id);if(b)return b;const it=IT(PN[id]);if(!it)return null;const L=(it.bigs?it.bigs[0]:it.big).cells,mn=i=>Math.min(...L.map(c=>c[i])),mx=i=>Math.max(...L.map(c=>c[i])),x0=mn(0),z0=mn(2);b={L:L.map(c=>[c[0]-x0,c[1],c[2]-z0,c[3]]),w:mx(0)-x0+1,d:mx(2)-z0+1,h:mx(1)+1};BX.set(id,b);return b;};
+    const land=(x,z)=>inG(x,1,z)&&z<65&&[[1,1],[14,1],[1,14],[14,14],[8,8]].every(([a,b])=>solidW(x*16+a,14,z*16+b)&&!pondAt(x*16+a,z*16+b)),leafy=id=>!id||!!M[id].soft||M[id].mat==='leaf';
+    const room=(b,X,Z)=>{for(let z=Z;z<Z+b.d;z++)for(let x=X;x<X+b.w;x++){if(!land(x,z))return false;for(let y=1;y<=b.h;y++)if(inG(x,y,z)&&!leafy(W[ci(x,y,z)]))return false;}
+      for(const D of H.doors())if(D.x+20>X*16&&D.x-20<(X+b.w)*16&&D.at+44>Z*16&&D.at-8<(Z+b.d)*16)return false;return true;};
+    /* the squares you can walk to from the square in the middle of town; b, X, Z: with that building there */
+    const reach=(b,X,Z)=>{const G=new Uint8Array(GX*GZ),q=[17+31*GX],go=(x,z)=>x>=0&&z>=0&&x<GX&&z<GZ&&!G[x+z*GX]&&!(b&&x>=X&&x<X+b.w&&z>=Z&&z<Z+b.d)&&W[ci(x,0,z)]&&leafy(W[ci(x,1,z)])&&leafy(W[ci(x,2,z)]);G[q[0]]=1;for(let n=0;n<q.length;n++){const x=q[n]%GX,z=q[n]/GX|0;for(const[a,c]of[[1,0],[-1,0],[0,1],[0,-1]])if(go(x+a,z+c)){G[x+a+(z+c)*GX]=1;q.push(x+a+(z+c)*GX);}}return{G,n:q.length};};
+    const open=(b,X,Z)=>{base=base||reach();const r=reach(b,X,Z);let in_=0;for(let z=Z;z<Z+b.d;z++)for(let x=X;x<X+b.w;x++)in_+=base.G[x+z*GX];const fx=X+(b.w>>1),fz=Z+b.d;return r.n>base.n-in_-8&&fz<GZ&&!!r.G[fx+fz*GX];};
+    /* how much of the wood would have to go for it: open ground a little further off is better */
+    const wood=(b,X,Z)=>{let n=0;for(let z=Z-1;z<=Z+b.d;z++)for(let x=X-1;x<=X+b.w;x++)if(inG(x,2,z)&&(W[ci(x,2,z)]||W[ci(x,1,z)]&&!M[W[ci(x,1,z)]].soft))n++;return n;};
+    const cell=(b,x,z)=>[Math.round((x-b.w*8)/16),Math.round(z/16)-b.d];
+    const spot=(b,x,z)=>{const[cx,cz]=cell(b,x,z),L=[];for(let j=-20;j<=20;j++)for(let i=-20;i<=20;i++)if(room(b,cx+i,cz+j))L.push([Math.hypot((cx+i+b.w/2)*16-x,(cz+j+b.d)*16-z)+wood(b,cx+i,cz+j)*5,cx+i,cz+j]);L.sort((p,q)=>p[0]-q[0]);for(const[,X,Z]of L)if(open(b,X,Z))return[X,Z];return null;};
+    /* not paid for yet: a wooden frame as big as it will be. m: which edges (1 left, 2 right, 4 back, 8 front), t: beams along the top */
+    const frame=(m,t)=>{const k=m+(t?16:0);let id=FRM.get(k);if(!id){id=model((x,y,z)=>{const l=(m&1)&&x<4,r=(m&2)&&x>11,b=(m&4)&&z<4,f=(m&8)&&z>11,p=(l||r)&&(b||f);if(!(p||t&&y>11&&(l||r||b||f)))return 0;const e=p?(x&3)===0||(z&3)===3:y===15;return p&&y%8===7?TIMD:e?TIM2:TIM;},{mat:'wood'});FRM.set(k,id);}return id;};
+    H.projFit=(id,x,z)=>{const b=box(id);if(!b)return null;base=null;const[X,Z]=cell(b,x,z);return{ok:room(b,X,Z)&&open(b,X,Z),x:(X+b.w/2)*16,z:(Z+b.d)*16,d:b.d*16};};
+    H.proj=L=>{const cells=new Set(),out={};for(let i=ops.length-1;i>=0;i--){const[c,w,o,v]=ops[i];W[c]=w;OBJ[c]=o;v?COV.set(c,v):COV.delete(c);cells.add(c);}ops=[];
+      for(const q of L){const b=box(q.id);if(!b)continue;base=null;const s=spot(b,q.x,q.z);if(!s){console.warn('no room for',q.id);continue;}const[X,Z]=s,op=[],o=objN++,n=q.k>=1?b.h:Math.floor(q.k*b.h),put=(x,y,z,id)=>{const c=ci(x,y,z);setCell(c,id,o,op);cells.add(c);};
+        for(let y=1;y<=b.h&&y<GY;y++)for(let z=Z;z<Z+b.d;z++)for(let x=X;x<X+b.w;x++){const c=ci(x,y,z);if(W[c])for(const e of breakAt(c,op))cells.add(e);}
+        for(const[x,y,z,id]of b.L)if(y<n&&inG(X+x,1+y,Z+z))put(X+x,1+y,Z+z,id);
+        if(n<b.h){for(let y=n;y<b.h&&1+y<GY;y++)for(let z=0;z<b.d;z++)for(let x=0;x<b.w;x++){const m=(x?0:1)|(x===b.w-1?2:0)|(z?0:4)|(z===b.d-1?8:0),t=y===b.h-1||(y-n)%3===2;if(m&&(t||(m&3)&&(m&12)))put(X+x,1+y,Z+z,frame(m,t));}
+          if(!n)for(const[x,z,k]of[[1,1,'Crate'],[2,1,'Barrel'],[b.w-2,1,'Crate']])if(b.w>3)put(X+x,1,Z+z,pickId(IT(k),X+x,1,Z+z,0));}
+        for(const e of op)ops.push(e);out[q.id]=[(X+b.w/2)*16-q.x,(Z+b.d)*16-q.z,b.d*16];}
+      if(cells.size)refresh([...cells],true);return out;};
+    /* and as one loose thing, for whoever is looking for a place for it */
+    H.projModel=id=>{const n='pj_'+id,it=IT(PN[id]);if(!it)return null;if(PR3.has(n))return n;const B=it.bigs?it.bigs[0]:it.big;PR3.def(n,B.w,B.h,B.d,(put,C)=>{for(let y=0;y<B.h;y++)for(let z=0;z<B.d;z++)for(let x=0;x<B.w;x++){const v=B.at(x,y,z);if(!v)continue;const m=v>>8,c=inBox(m)?pal2At(m,v&255):PAL[v&255];put(x,y,z,C((c[0]&240)<<16|(c[1]&240)<<8|c[2]&240));}});return n;};}
   H.world=[MX,MZ];H.WADE=WADE;H.wade=wadeFx;
   {const g=go;go=()=>{g();if(!G3)H.err='no 3D';H.ready=true;};}
   return H;})();

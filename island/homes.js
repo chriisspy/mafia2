@@ -92,7 +92,7 @@ function hmPlan(f){const p=new Set(),all=new Set(),fl=f?1:0;for(const k of HIN.R
 /* a home, on its way in: d = the door you came through and which way */
 function hmRoom(d,dx,dz,own,look,who){return{f:0,plan:null,home:1,
   swap(){landAll();if(saveT)saveNow();const s=hmStash();HIN={own:true,who,look:HMLOOK[look],R:[new Set([HMMID]),new Set([HMMID])],s};undo.length=redo.length=0;
-    let kept=own?HMS:null;if(who){const i=INGAME.inside(who);kept=i?homeOpen(i):null;}
+    let kept=own?HMS:null;if(who){const i=INGAME.inside(who);HIN.seen=i;kept=i?homeOpen(i):null;}
     if(kept)hmBack(kept);else{hmShells(HIN.look);hmBelow(HIN.look);hmAbove(HIN.look);}hmSettle();[this.plan,this.was]=hmPlan(0);if(own&&!HMS){HMS=hmKept();hmWrite();}HIN.own=own;
     document.body.classList.toggle('nobuild',!own);const e={x:HMX0+HMDOOR,y:1,z:HMZ0+HMD};me.x=e.x*16+8;me.z=e.z*16+5;me.y=16;if(TRIP){TRIP.dx=0;TRIP.dz=-1;TRIP.st=1;TRIP.next=e;}},
   back(){landAll();hmShut();if(HMRISE)hmRiseEnd();if(own){HMS=hmKept();hmWrite();}const s=HIN.s;HIN=null;hmRestore(s);undo.length=redo.length=0;clearTimeout(saveT);saveT=0;
@@ -129,7 +129,13 @@ if(!TOWN){const td0=tryDoor;let kn=0;tryDoor=(jx,jz)=>{
 }
 
 /* ---------- up and down ---------- */
-if(!TOWN){const rs0=roomStep;roomStep=dt=>{if(HIN&&ROOM&&!TRIP&&mode==='play'){const f=ROOM.f?(me.y<=48?0:4):(me.y>=56?4:0);if(f!==ROOM.f){ROOM.f=f;[ROOM.plan,ROOM.was]=hmPlan(f);undo.length=redo.length=0;roomShow();findLights();V3.touch(false);}}rs0(dt);if(HIN){hmRiseStep(dt);hmPlus();}};
+/* a friend's home, while you stand in it: what they put down or take away shows (24 Dec 2026). Looked at every 4 seconds, drawn again only when it is not the same */
+function hmGuest(){const i=INGAME.inside(HIN.who,6000);if(!i||i===HIN.seen)return;HIN.seen=i;const s=homeOpen(i);if(!s)return;const f=ROOM.f;W.fill(0);OBJ.fill(0);COV.clear();DOPEN.clear();hmBack(s);hmSettle();[ROOM.plan,ROOM.was]=hmPlan(f);
+  /* something now stands where you stand: to the nearest free square */
+  const X=me.x>>4,Z=me.z>>4;if(!ROOM.plan.has(cc(X,Z))){let b=null,bd=1e9;for(const q of ROOM.plan){const x=q%GX,z=q/GX|0,d=Math.hypot(x-X,z-Z);if(d<bd){bd=d;b=[x,z];}}if(b){me.x=b[0]*16+8;me.z=b[1]*16+8;}}
+  roomShow();findLights();V3.touch(false);}
+let hmGt=0;
+if(!TOWN){const rs0=roomStep;roomStep=dt=>{if(HIN&&ROOM&&!TRIP&&mode==='play'){const f=ROOM.f?(me.y<=48?0:4):(me.y>=56?4:0);if(f!==ROOM.f){ROOM.f=f;[ROOM.plan,ROOM.was]=hmPlan(f);undo.length=redo.length=0;roomShow();findLights();V3.touch(false);}}rs0(dt);if(HIN){hmRiseStep(dt);hmPlus();if(HIN&&HIN.who&&!HIN.own&&ROOM&&!TRIP&&INGAME&&(hmGt+=dt)>4){hmGt=0;hmGuest();}}};
   /* upstairs you see the stairs going down through the hole */
   const sh0=roomShow;roomShow=()=>{sh0();if(!HIN||!ROOM.f)return;const N=nearDirs();if(N[0]||N[2])return;for(let b=0;b<5;b++)for(let y=1;y<4;y++)for(let a=-1;a<2;a++){const i=ci(HMX0+a,y,HMZ0+b);WR[i]=W[i];}};if(HUT_){const s1=roomShow;roomShow=()=>{s1();HUT_.edge();};}
   /* how much of it is on the screen: walking about the camera stays as close as the first room needs and goes along with you; building, the whole floor is there with room round it */

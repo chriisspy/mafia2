@@ -42,7 +42,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 /* (his ask, 18 Nov) each world's card shows a faded picture of that world behind its name, in the middle */
 .wcard.shot{position:relative;overflow:hidden;min-height:118px;flex-direction:column;justify-content:center;gap:7px;text-align:center;isolation:isolate}
 .wcard.shot::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--shot) center 30%/cover no-repeat;image-rendering:pixelated;opacity:.5}
-.wcard.shot.map::before{background-size:300%;background-position:50% 8%}
+.wcard.shot.map::before{background-position:center 20%;background-size:cover}
 .wcard.shot .wt{flex:none;max-width:70%}.wcard.shot .wt b{font-size:22px;text-shadow:0 0 6px #fff,0 0 3px #fff,0 0 2px #fff}.wcard.shot small{opacity:.85;text-shadow:0 0 4px #fff,0 0 2px #fff}
 .wcard.shot .wt{max-width:90%}.wcard.shot .wgo{padding:5px 22px 8px}
 .wcard .wgo{flex:none;padding:5px 12px 8px;border:3px solid #6b1416;border-radius:5px;background:#e4544f;color:#fff;font:700 15px "Pixelify Sans";box-shadow:inset 0 -4px 0 #a92b2c}
@@ -76,7 +76,7 @@ function worldHome(){const box=$('#homeWorlds');if(!box)return;const u=acctUser(
   const all={...WORLD.mine};if(u&&WORLD.owned&&WORLD.mineOk&&!all[WORLD.owned])all[WORLD.owned]={name:'Your world',own:true};   /* (22 Dec 2026) the world you made is always on your home screen, even if its entry was lost: going in writes the entry back */
   const mine=Object.entries(all).sort((a,b)=>(b[1].own?1:0)-(a[1].own?1:0));
   box.innerHTML=Object.entries(WORLD.inv).filter(([w])=>!WORLD.mine[w]).map(([w,v])=>`<div class="wcard inv" data-w="${w}"><span class="wt"><b>${esc(v.name||'A world')}</b><small>${esc(v.by||'A friend')} invited you</small></span><button class="btn red" data-a="yes">Join</button><button class="btn" data-a="no">${ic('cross',2,'solo')}</button></div>`).join('')
-    +mine.map(([w,v])=>{const sh=worldShotOf(w);return`<button class="wcard shot${v.own?' mine':''}${sh?'':' map'}" data-w="${w}" style="--shot:url('${sh||(XMAS?'assets/xmas/day-big-s.webp':'assets/town4/day.png')}')"><span class="wt"><b>${esc(v.name||'World')}</b>${v.own?'':'<small>Member</small>'}</span><span class="wgo">Enter</span></button>`;}).join('');
+    +mine.map(([w,v])=>{const sh=worldShotOf(w);return`<button class="wcard shot${v.own?' mine':''}${sh?'':' map'}" data-w="${w}" style="--shot:url('${sh||WCARD()}')"><span class="wt"><b>${esc(v.name||'World')}</b>${v.own?'':'<small>Member</small>'}</span><span class="wgo">Enter</span></button>`;}).join('');
   $('#homeCreate').classList.toggle('gone',!!(u&&WORLD.owned));}
 $('#homeWorlds').onclick=e=>{const c=e.target.closest('.wcard');if(!c||NET.busy)return;const w=c.dataset.w,b=e.target.closest('button[data-a]');
   if(c.classList.contains('inv')){if(!b)return;if(b.dataset.a==='no'){sfx('click');if(wEmail())NET.db.ref('invitesByEmail/'+ekey(wEmail())+'/'+w).remove().catch(()=>{});NET.db.ref('invitesByUid/'+NET.uid+'/'+w).remove().catch(()=>{});return;}
@@ -135,8 +135,16 @@ function worldOff(){if(WORLD.seenRef){try{WORLD.seenRef.set(TS()).catch(()=>{});
 
 /* ---- the world's own box at the top of the town, and its window ---- */
 /* THE WORLD'S PICTURE for its card on the home screen: every so often while you walk round the town, the screen is saved (small) on this phone */
-function worldShotOf(w){try{return LABSTORE.getItem('m2shot:'+w)||'';}catch(e){return'';}}
+function worldShotOf(w){try{return LABSTORE.getItem('m2shot3:'+w)||'';}catch(e){return'';}}
+/* (24 Dec 2026) in the 3D town the picture is what the 3D town drew (no people, no tags are in it), taken by day while your cabin is in view. The flat town's old pictures are let go. */
+const WCARD=()=>window.W3D&&!W3D.dead?'assets/home/town3d.webp':XMAS?'assets/xmas/day-big-s.webp':'assets/town4/day.png';
+function worldSnap3(p,look,m){if(m.loc>=0||!NET.on||!NET.world)return;W3D.snap=null;const c=TOWN.cabins[NET.slot],hut=(dayImg('cabins')||[]).find(o=>o.ci===NET.slot);if(!c||!hut)return;
+  const f=gameClock().f;if((f<.28||f>.76)&&worldShotOf(NET.world))return;
+  const w=Math.floor(p.w/p.s),h=Math.floor(p.h/p.s),q=look(c.cx,hut.base||c.y||hut.y+90),x=q[0]+p.x/p.s,y=q[1]+p.y/p.s-6,W0=Math.min(w,330),H0=Math.round(W0*132/366);if(x<W0*.3||x>w-W0*.3||y<H0*.45||y>h-H0*.45)return;
+  const sx=Math.round(Math.max(0,Math.min(w-W0,x-W0/2))),sy=Math.round(Math.max(0,Math.min(h-H0,y-H0/2))),o=mk(W0,H0),g=o.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(p.c,sx*p.s,sy*p.s,W0*p.s,H0*p.s,0,0,W0,H0);
+  LABSTORE.setItem('m2shot3:'+NET.world,o.toDataURL('image/jpeg',.85));LABSTORE.removeItem('m2shot:'+NET.world);worldHome();}
 function worldShot(){try{if(!(NET.on&&NET.world&&scene===scenes.town&&WL.me&&WL.me.loc<0&&!GAME.on&&!(typeof DECOR!=='undefined'&&DECOR.on)&&document.visibilityState==='visible'))return;
+  if(window.W3D&&!W3D.dead){W3D.snap=worldSnap3;return;}
   /* (his note) the whole cabin, with the cabins beside it: the town is drawn again into a wide picture round your cabin (no people, no tags), then the screen is put back */
   const c=TOWN.cabins[NET.slot],hut=(dayImg('cabins')||[]).find(o=>o.ci===NET.slot);if(!c||!hut)return;const W0=366,H0=132,img=dayImg('ground');   /* the card's own shape */if(!img)return;
   const sv={w:lo.width,h:lo.height,x:cam.x,y:cam.y,fx:cam.fx,fy:cam.fy,lw:cam.lw,lh:cam.lh,hi:cam.hi,img:cam.img,dm:dayMode};let url='';
@@ -146,7 +154,7 @@ function worldShot(){try{if(!(NET.on&&NET.world&&scene===scenes.town&&WL.me&&WL.
     drawScene([],TOWN.occ,img,[wheelObj(),...dayImg('cabins'),...bldObjs(WL.me,0),...treeObjs(WL.me,0),...(XMAS?[stallObj()]:[]),...(typeof decorObjs==='function'?decorObjs('out'):[])]);
     const o=mk(W0,H0);o.getContext('2d').drawImage(lo,0,0);url=o.toDataURL('image/jpeg',.8);}
   finally{lo.width=sv.w;lo.height=sv.h;Object.assign(cam,{x:sv.x,y:sv.y,fx:sv.fx,fy:sv.fy,lw:sv.lw,lh:sv.lh,hi:sv.hi,img:sv.img});dayMode=sv.dm;}
-  if(url){LABSTORE.setItem('m2shot:'+NET.world,url);worldHome();}}catch(e){}}
+  if(url){LABSTORE.setItem('m2shot3:'+NET.world,url);worldHome();}}catch(e){}}
 setInterval(worldShot,15000);
 function worldPaint(){const box=$('#townCodeBox');if(!box)return;const on=!!(NET.on&&NET.world);box.classList.toggle('world',on);$('#townHud').classList.toggle('inworld',on);   /* (his call, 18 Nov) in a world the name box is in the menu, not on screen */
   box.querySelector('small').textContent=on?'WORLD':'LOBBY CODE';if(on&&!box.classList.contains('ok'))$('#townCodeT').textContent=(WORLD.meta&&WORLD.meta.name)||'';
@@ -242,7 +250,7 @@ $('#townStart').addEventListener('click',()=>$('#mafiaModal').classList.remove('
   const show = (name, sub, shot) => { $('#wbShot').style.backgroundImage = `url('${shot}')`; $('#wbName').textContent = name; $('#wbSub').textContent = sub; M.classList.add('on'); };
   const hide = () => { M.classList.remove('on'); B.ask = false; };
   const forget = () => { try { LABSTORE.removeItem('m2_lobby'); } catch (e) {} };
-  const shotOf = w => worldShotOf(w) || (XMAS ? 'assets/xmas/day-big-s.webp' : 'assets/town4/day.png');
+  const shotOf = w => worldShotOf(w) || WCARD();
   // the game has just opened and you were in this world last time: load it, show it, and wait to be told
   window.worldBack = async wid => { B.wid = wid; B.ask = B.bad = false; $('#wbYes').textContent = 'Join'; hide();
     try { const [u, w] = await ldWait((async () => { await netLoad(); let u = acctUser(); for (let i = 0; i < 40 && !u; i++) { await new Promise(r => setTimeout(r, 150)); u = acctUser(); }   // signing back in takes a moment

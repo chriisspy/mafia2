@@ -44,7 +44,7 @@ window.W3D = (() => {
     f.p = new Promise((ok, no) => { const t0 = performance.now(), iv = setInterval(() => { if (f.gone) { clearInterval(iv); no(new Error('left')); return; } let H = null; const w = f.el.contentWindow;
       try { Object.assign(w, {HOSTDPR: DPR, HOSTW: f.w || cv.clientWidth, HOSTH: f.h || cv.clientHeight}); H = w.eval('typeof HOST!=="undefined"?HOST:null'); } catch (e) {}
       if (H && H.err) { clearInterval(iv); f.bad = true; W3.dead = true; stalls(false); if (window.flatsBack) flatsBack(); no(new Error(H.err)); return; }
-      if (H && H.ready) { try { if (!f.H) { f.H = H; f.w = 0; fit(f); H.time(gameClock().f); if (W3.camFix) W3.camFix(f, true); H.hurry(10); } for (let i = 0; i < 3; i++) H.tick(performance.now()); } catch (e) { console.warn('w3d', t, e); } if (H.n > 8 && !H.busy) { f.t1 = f.t1 || performance.now(); if (H.full || performance.now() - f.t1 > 2500) { H.hurry(0); clearInterval(iv); f.ok = true; f.tl = Math.round(performance.now() - f.t1); ok(f); } } return; }
+      if (H && H.ready) { try { if (!f.H) { f.H = H; f.w = 0; fit(f); H.time(gameClock().f); if (W3.camFix) W3.camFix(f, true); if (t === '1') W3.build(f); H.hurry(10); } for (let i = 0; i < 3; i++) H.tick(performance.now()); } catch (e) { console.warn('w3d', t, e); } if (H.n > 8 && !H.busy) { f.t1 = f.t1 || performance.now(); if (H.full || performance.now() - f.t1 > 2500) { H.hurry(0); clearInterval(iv); f.ok = true; f.tl = Math.round(performance.now() - f.t1); ok(f); } } return; }
       if (performance.now() - t0 > 25000 || !H && w && w.HOSTFAIL) { clearInterval(iv); f.bad = true; no(new Error('offline')); } }, 60); });
     f.p.catch(() => {});
     const L = Object.values(W3.F).sort((a, b) => b.used - a.used); for (const o of L.slice(KEEP)) if (o !== f && o !== W3.cur && (o.ok || o.bad || L.length > KEEP + 1)) drop(o);   /* (one that is still on its way is kept a little longer: somebody may be at its door) */
@@ -79,7 +79,7 @@ window.W3D = (() => {
     if (P.before) P.before(f, m); const jx = cx - m.x, jy = cy - m.y;
     { const q = WL.fading ? 10 : 0; if (f.hy !== q) H.hurry(f.hy = q); }   /* back in a place where the light has changed since: the new picture is made behind the fade */
     if (window.P3) P3.send(H, P); H.tick(performance.now());
-    const p = H.pic(); R.pic = p; let q3 = null; { const q = q3 = P.shake ? P.shake(performance.now()) : WL.shake > 0 ? [Math.sin(performance.now() * .09) * 8 * WL.shake, 0] : null; if (q) { p.x += Math.round(q[0]) * p.s; p.y += Math.round(q[1]) * p.s; } } R.S = S = p.s; R.z = p.z; cam.hi = true; cam.img = img; cam.lw = Math.ceil(W / S); cam.lh = Math.ceil(H1() / S); cam.void = '#07060f'; cam.fx = cam.fy = 0;
+    const p = H.pic(); R.pic = p; if (W3.snap) try { W3.snap(p, look, m); } catch (e) { W3.snap = null; } let q3 = null; { const q = q3 = P.shake ? P.shake(performance.now()) : WL.shake > 0 ? [Math.sin(performance.now() * .09) * 8 * WL.shake, 0] : null; if (q) { p.x += Math.round(q[0]) * p.s; p.y += Math.round(q[1]) * p.s; } } R.S = S = p.s; R.z = p.z; cam.hi = true; cam.img = img; cam.lw = Math.ceil(W / S); cam.lh = Math.ceil(H1() / S); cam.void = '#07060f'; cam.fx = cam.fy = 0;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; R.n = (R.n || 0) + 1; R.fast = W3.fast && !P.glow && !(typeof drunkL === 'function' && drunkL() > 0); R.shown = performance.now();
     if (R.fast) { under(f); const k = q3 ? `translate(${Math.round(q3[0]) * -p.s / DPR}px,${Math.round(q3[1]) * -p.s / DPR}px)` : ''; if (f.sh !== k) f.el.style.transform = f.sh = k; ctx.clearRect(0, 0, W, H1()); }
     else { under(null); ctx.fillStyle = '#07060f'; ctx.fillRect(0, 0, W, H1()); }
@@ -157,7 +157,7 @@ window.W3D = (() => {
   const VEC = {front: [0, 1], back: [0, -1], left: [-1, 0], right: [1, 0]};
   const seen = d => { const v = VEC[d]; if (!v) return d; const a = -R.H.yaw, x = Math.cos(a) * v[0] - Math.sin(a) * v[1], y = Math.sin(a) * v[0] + Math.cos(a) * v[1]; return Math.abs(x) > Math.abs(y) ? (x < 0 ? 'left' : 'right') : y < 0 ? 'back' : 'front'; };
   /* what the 3D place has of its own */
-  let own = null; const mine = o => { if (o.ci != null || (o.fw != null && o.fade != null && o.solid != null)) return true; if (!own) { own = new WeakSet(); for (const b of BUILDINGS) if (IMG['bld/' + b.k]) own.add(IMG['bld/' + b.k]); } return own.has(o.img) || (IMG['fish/stall'] && o.img === IMG['fish/stall'] ? R.P.t === 'lake' ? 'after' : true : R.P.skip ? R.P.skip(o) : false); };
+  let own = null; const mine = o => { if (o.img.pj3) return true; if (o.ci != null || (o.fw != null && o.fade != null && o.solid != null)) return true; if (!own) { own = new WeakSet(); for (const b of BUILDINGS) if (IMG['bld/' + b.k]) own.add(IMG['bld/' + b.k]); } return own.has(o.img) || (IMG['fish/stall'] && o.img === IMG['fish/stall'] ? R.P.t === 'lake' ? 'after' : true : R.P.skip ? R.P.skip(o) : false); };
   W3.scene = (people, objs) => { nf++; const items = [], hits = new Map(), H = R.H;
     CAST = (people || []).map(p => ({p, e: p.e, dx: p.e ? p.x - p.e.x : 0, dy: p.e ? p.y - p.e.y : 0, no: R.P.raw && p.e && p.e.h3c != null || p.up3 != null || !!p.wet3 || p.pose === 'sit' || p.pose === 'dead' || p.head || !!p.cover || p.a != null && p.a < .5 || p.alpha != null && p.alpha < .7})); castAt = WL.me && WL.me.loc;
     for (const p of people || []) { if (W3.aboard && p.e === WL.me) continue; const q = R.P.to(p.x, p.y); items.push({d: H.deep(q[0], q[1]) + (p.sortY != null ? (p.sortY - p.y) : 0), p}); }
@@ -195,6 +195,11 @@ window.W3D = (() => {
     return f.g; };
   /* can somebody stand there? null = ask the flat map */
   W3.ok = (loc, x, y) => { if (loc >= 0 && loc < 100 || scene !== scenes.town || !WL.me || WL.me.loc !== loc) return null; const H = loc >= 100 ? hallOf(loc) : null, gw = H ? H.gw : TGW, gh = H ? H.gh : W3.town.rows, gs = H ? H.gs || TG : TG, X0 = H ? 0 : MAPX; if (!gw || !gh) return null; const g = W3.grid(loc, gw, gh, gs, X0); if (!g) return null; const i = Math.floor((x + X0) / gs), j = Math.floor(y / gs); return i >= 0 && j >= 0 && i < gw && j < gh && !!g[j * gw + i]; };
+  /* what the world has built together (build.js): L = [{id, x, y (the middle of its front edge on the map), k}]. off: how far from there it stands in blocks, and how deep it is */
+  W3.pj = {L: [], sig: '[]', off: {}};
+  W3.build = f => { const J = W3.pj; if (!f.H || !f.H.proj || (f.pj || '[]') === J.sig) return; f.pj = J.sig; const P = PL[-1]; try { J.off = f.H.proj(J.L.map(q => { const w = P.to(q.x, q.y); return {id: q.id, x: w[0], z: w[1], k: q.k}; })); f.g = null; } catch (e) { console.warn('w3d build', e); } };
+  /* the town in 3D, if that is where you are: for placing one */
+  W3.placing = () => { const l = live(); return l && l.P === PL[-1] ? l : null; };
   /* two fingers, the wheel, the right button: the 3D camera's own moves */
   { const ids = new Map(), send = (k, e) => { const l = live(); if (!l) return; const r = cv.getBoundingClientRect(), w = W3.F[l.P.t].el.contentWindow; l.H.cv.dispatchEvent(new w.PointerEvent(k, {pointerId: e.pointerId, clientX: e.clientX - r.left, clientY: e.clientY - r.top, button: 0, buttons: 1, pointerType: e.pointerType})); };
     /* TWO FINGERS ARE THE CAMERA AND NOTHING ELSE (Chris, 23 Dec 2026, on his phone: "when I'm pinching, trying to adjust the camera angle, it's moving my character"). A finger on the world waits a blink
@@ -231,7 +236,7 @@ if (window.W3D) {
   /* the town's own: the wheel turns there in blocks (island/spinwheel.js), the bench stands there already */
   JETTY[0] = 610;   /* the 3D jetty is shorter: the ship lies past its end */
   W3D.use(-1, {add: () => [[280, 436]], skip: o => o.img === IMG['fish/stall'] || o.img && o.img === IMG['npc/bench'] || o.x === WHEEL_AT[0] - 21 && o.y === WHEEL_AT[1] - 51,
-    before(f) { const w = f.el.contentWindow; if (f.wh === undefined) f.wh = w.eval('WHEEL3'); if (!f.wh) return; f.el.contentWindow.eval('SHIP3').mine(typeof tbMine === 'function' && tbMine()); if (!f.wc) { f.wc = 1; f.wh.colours(WSEG.map(s => [s.w, '#' + s.rgb.map(v => v.toString(16).padStart(2, '0')).join('')])); } f.wh.turn(WL.wheel.a); }});
+    before(f) { const w = f.el.contentWindow; W3D.build(f); if (f.wh === undefined) f.wh = w.eval('WHEEL3'); if (!f.wh) return; f.el.contentWindow.eval('SHIP3').mine(typeof tbMine === 'function' && tbMine()); if (!f.wc) { f.wc = 1; f.wh.colours(WSEG.map(s => [s.w, '#' + s.rgb.map(v => v.toString(16).padStart(2, '0')).join('')])); } f.wh.turn(WL.wheel.a); }});
   W3D.use('south', {t: 'south', ...W3D.at2(0, 224), add: () => [[400, 60]], shut: () => S_STALLS.map(([x, y]) => [x - 2, y + 24, x + 50, y + 57]), skip: o => { const n = i => IMG[i] && o.img === IMG[i]; if (n('bld/blacksmith') || n('s/mine') || n('s/sign') || n('s/rocks') || n('s/rocks-shut') || n('nx/shack')) return true;
     for (const c of S_STALL_COL) { const im = IMG['s/stall-' + c]; if (im && (o.img === im || o.img === im.__sh)) return o.after ? 'after' : true; } return !!S_PROPS.some(q => propImg(q) === o.img); }});
   W3D.use('forest', {t: 'forest', ...W3D.at2(0, 224), add: () => [[770, 394]], skip: o => o.img === IMG['f/mural'] || F_PROPS.some(q => propImg(q) === o.img)});

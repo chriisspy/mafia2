@@ -323,7 +323,9 @@
   /* ---------- 1. PLACING: the whole town is a grid, the ghost follows your finger ---------- */
   const snap = (x, y) => [Math.round(x / GRID) * GRID, Math.round(y / GRID) * GRID];
   const walkable = (px, py) => { const gx = Math.floor((px + MAPX) / TG), gy = Math.floor(py / TG); return gx >= 0 && gy >= 0 && gx < TGW && gy < TGH && typeof TOWNG !== 'undefined' && TOWNG && TOWNG[gy * TGW + gx] === 1; };
-  function fits(id, x, y) { const im = pim(id); if (!im) return false; const w = im.width, h = im.height;
+  /* in the 3D town: the blocks say where it can stand (host.js) */
+  const fit3 = (id, x, y) => { const l = window.W3D && W3D.placing && W3D.placing(), im = pim(id); if (!l || !im) return null; const q = l.P.to(x + im.width / 2, y + im.height), r = l.H.projFit(id, q[0], q[1]); if (!r) return null; const m = l.P.from(r.x, r.z); return {ok: r.ok, x: m[0], y: m[1], d: r.d, n: l.H.projModel(id)}; };
+  function fits(id, x, y) { const im = pim(id); if (!im) return false; const w = im.width, h = im.height, f3 = fit3(id, x, y); if (f3) return f3.ok;
     for (let yy = y + Math.round(h * .45); yy <= y + h + 4; yy += TG) for (let xx = x + 3; xx <= x + w - 3; xx += TG) if (!walkable(xx, yy)) return false;   // its footprint stands on ground you can walk on
     let hit = false; try { for (const o of dayImg('cabins')) if (x < o.x + o.img.width - 6 && x + w > o.x + 6 && y < o.y + o.img.height && y + h > o.y + 20) hit = true; } catch (e) {}
     for (const b of BUILDINGS) if (x < b.x + b.w && x + w > b.x && y < b.y + b.h + 12 && y + h > b.y) hit = true;   // never across a cabin, the Tavern, the Casino or another project
@@ -346,7 +348,7 @@
   /* ---------- 2. THE SITE AND THE FINISHED BUILDINGS: they join the town's own BUILDINGS, so it draws them and makes them solid ---------- */
   const SITE = {};   // id -> the canvas the town draws for a building that is not finished yet
   function sitePic(id, k) { const im = pim(id); if (!im) return null; const c = SITE[id] || (SITE[id] = mk(im.width, im.height)), x = c.getContext('2d'), cut = Math.round(im.height * (1 - k));
-    x.clearRect(0, 0, c.width, c.height); x.globalAlpha = .3; x.drawImage(im, 0, 0); x.globalAlpha = 1;                     // all of it, faint: the plan
+    c.pj3 = 1; x.clearRect(0, 0, c.width, c.height); x.globalAlpha = .3; x.drawImage(im, 0, 0); x.globalAlpha = 1;                     // all of it, faint: the plan
     if (cut < im.height) x.drawImage(im, 0, cut, im.width, im.height - cut, 0, cut, im.width, im.height - cut);              // solid from the ground up, as far as it is paid for
     return c; }
   function sync() { if (typeof BUILDINGS === 'undefined') return; const want = [], up = PJ.ghost && PJ.ghost.move ? PJ.ghost.id : null;   // up = the one being carried: off the ground
@@ -355,26 +357,32 @@
     const sig = JSON.stringify(want.map(w => [w.id, w.x, w.y, Math.round(w.k * 100)])); if (sig === PJ.sig) return; const moved = JSON.stringify(want.map(w => [w.id, w.x, w.y])) !== PJ.msig;
     PJ.sig = sig; PJ.msig = JSON.stringify(want.map(w => [w.id, w.x, w.y]));
     for (let i = BUILDINGS.length - 1; i >= 0; i--) if (BUILDINGS[i].proj) BUILDINGS.splice(i, 1);
-    for (const w of want) { const im = pim(w.id), key = 'p_' + w.id; IMG['bld/' + key] = w.k >= 1 ? im : sitePic(w.id, w.k); BUILDINGS.push({k: key, name: PROJECTS[w.id][0], x: w.x, y: w.y, w: im.width, h: im.height, proj: w.id, fade: 0}); }
+    if (window.W3D && W3D.pj) { const ids = Object.keys(PROJECTS); W3D.pj.L = want.map(w => ({id: w.id, x: w.x + pim(w.id).width / 2, y: w.y + pim(w.id).height, k: Math.round(w.k * 100) / 100})).sort((a, b) => (b.k >= 1) - (a.k >= 1) || ids.indexOf(a.id) - ids.indexOf(b.id)); W3D.pj.sig = JSON.stringify(W3D.pj.L); }   /* real blocks in the 3D town */
+    for (const w of want) { const im = pim(w.id), key = 'p_' + w.id; im.pj3 = 1; IMG['bld/' + key] = w.k >= 1 ? im : sitePic(w.id, w.k); BUILDINGS.push({k: key, name: PROJECTS[w.id][0], x: w.x, y: w.y, w: im.width, h: im.height, proj: w.id, fade: 0}); }
     if (moved) { try { if (typeof DAYIMG !== 'undefined') delete DAYIMG.town; if (typeof buildTownGrid === 'function' && typeof TOWNG !== 'undefined' && TOWNG) buildTownGrid(); } catch (e) {} } }
 
+  // where it would stand is only worked out again when it is somewhere else
+  let g3 = null; const ghost3 = () => { const g = PJ.ghost, k = g.id + g.x + ',' + g.y; if (!window.P3 || !P3.on()) return null; if (!g3 || g3.k !== k || performance.now() - g3.t > 1000) { const f = fit3(g.id, g.x, g.y); g3 = f && {...f, k, t: performance.now()}; } return g3; };
   // the grid and the ghost, drawn over the town while the owner is placing
   { const ds = drawScene; drawScene = function (people, occ, img, objs) { const m = WL.me;
-      if (PJ.ghost && m && m.loc < 0 && scene === scenes.town) { const g = PJ.ghost, im = pim(g.id), ok = fits(g.id, g.x, g.y);
+      const f3 = PJ.ghost && m && m.loc < 0 && scene === scenes.town && ghost3(); if (f3) P3.prop(f3.n, f3.x, f3.y - f3.d / 2, 16, {abs: 1, ns: 1, key: 'ghost', tint: f3.ok ? [70, 224, 110, .45] : [255, 60, 60, .55]});
+      if (!f3 && PJ.ghost && m && m.loc < 0 && scene === scenes.town) { const g = PJ.ghost, im = pim(g.id), ok = fits(g.id, g.x, g.y);
         objs = [...(objs || []), {x: 0, y: 0, img: mk(1, 1), base: -1e6, after() { lx.fillStyle = 'rgba(255,255,255,.16)'; const x0 = Math.floor(cam.x / GRID) * GRID, y0 = Math.floor(cam.y / GRID) * GRID;
             for (let x = x0; x <= cam.x + cam.lw; x += GRID) lx.fillRect(X(x), 0, 1, cam.lh); for (let y = y0; y <= cam.y + cam.lh; y += GRID) lx.fillRect(0, Y(y), cam.lw, 1); }},
           {x: g.x, y: g.y, img: im, base: 1e6, alpha: .62, after() { lx.fillStyle = ok ? 'rgba(95,196,111,.4)' : 'rgba(228,84,79,.45)'; lx.fillRect(X(g.x), Y(g.y + Math.round(im.height * .45)), im.width, Math.round(im.height * .55)); }}]; }
       return ds.call(this, people, occ, img, objs); }; }
 
   /* ---------- 3. WALK UP TO THE SITE: the panel pops up; walk away and it goes ---------- */
-  function pop() { const el = $('#pjPop'), m = WL.me, cur = PJ.cur, im = cur && pim(cur.id);
+  /* in 3D it stands on the blocks' own grid: a little to the side of its spot on the map */
+  const here = c => { const o = c && W3D.placing && W3D.placing() && W3D.pj.off[c.id]; return o ? {...c, x: (c.x | 0) + o[0], y: (c.y | 0) + o[1]} : c; };
+  function pop() { const el = $('#pjPop'), m = WL.me, cur = window.W3D ? here(PJ.cur) : PJ.cur, im = cur && pim(cur.id);
     const near = !!(cur && im && m && m.loc < 0 && scene === scenes.town && inWorld() && !PJ.ghost && !document.querySelector('.modal.on') && !(typeof DECOR !== 'undefined' && DECOR.on) && !(typeof GAME !== 'undefined' && GAME.on)
       && m.x > cur.x - 18 && m.x < cur.x + im.width + 18 && m.y > cur.y + im.height * .4 && m.y < cur.y + im.height + 30);
     if (!near) { if (el.classList.contains('on')) { el.classList.remove('on'); el.dataset.h = ''; } return; }
     const h = `<b>${PROJECTS[cur.id][0]}</b><small>${PROJECTS[cur.id][1]}</small>${rows(cur)}${tools()}`; if (el.dataset.h !== h && !el.querySelector('.sure')) { el.dataset.h = h; el.innerHTML = h; } el.classList.add('on'); }
   $('#pjPop').addEventListener('click', e => { const t = e.target.closest('button[data-t]'); if (t) tool(t); else give(e.target.closest('button[data-g]')); });
   // tapping the site walks you up to it
-  { const tapWrap = () => { if (typeof cv === 'undefined') return; cv.addEventListener('pointerdown', e => { const cur = PJ.cur, m = WL.me, im = cur && pim(cur.id); if (!cur || !im || !m || PJ.ghost || m.loc >= 0 || scene !== scenes.town || (typeof DECOR !== 'undefined' && DECOR.on)) return;
+  { const tapWrap = () => { if (typeof cv === 'undefined') return; cv.addEventListener('pointerdown', e => { const cur = window.W3D ? here(PJ.cur) : PJ.cur, m = WL.me, im = cur && pim(cur.id); if (!cur || !im || !m || PJ.ghost || m.loc >= 0 || scene !== scenes.town || (typeof DECOR !== 'undefined' && DECOR.on)) return;
         const [x, y] = wxy(e); if (x > cur.x + 4 && x < cur.x + im.width - 4 && y > cur.y + 10 && y < cur.y + im.height) { e.stopImmediatePropagation(); e.preventDefault(); wlGo(m, cur.x + im.width / 2, cur.y + im.height + 10); } }, true); }; tapWrap(); }
 
   // the world's project is watched while you are in that world; walking in also picks up the perks of what it has already built
