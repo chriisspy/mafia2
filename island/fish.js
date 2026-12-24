@@ -154,7 +154,7 @@ function fsOff(){const F=FS;if(!ROD)return;ROD=null;F.held=F.press=false;F.bob=F
   document.body.classList.remove('fishing');fsLineE.textContent='';fsCardE.classList.remove('on');}
 /* IN PARKVILLE, INSIDE THE GAME (24 Dec 2026): a real cast. The server picks the fish, takes the bait and puts the catch in your bag, as at the lake (fishing.js); the rod is your own (park.js, look) */
 const fsReal=()=>typeof INGAME!=='undefined'&&!!INGAME,fsDrop=()=>{const F=FS;if(fsReal()&&F.sk!=null){F.sk=null;INGAME.fish('flose').catch(()=>{});}};
-function fsAsk(z){const F=FS,n=F.no=(F.no||0)+1;INGAME.fish('fcast',{z,rod:FS_ROD.id,gb:0,deep:0}).then(r=>{if(n===F.no&&F.ph==='wait')F.sk=r.k;},e=>{if(n===F.no&&F.ph==='wait')fsLose(e.message);});}
+function fsAsk(z){const F=FS,n=F.no=(F.no||0)+1;INGAME.fish('fcast',{z,rod:FS_ROD.id,gb:0,deep:0,...(fsPond(F.body)?{pond:1}:null)}).then(r=>{if(n===F.no&&F.ph==='wait')F.sk=r.k;},e=>{if(n===F.no&&F.ph==='wait')fsLose(e.message);});}
 function fsBring(){const F=FS,no=m=>{F.land=null;F.sk=null;fsToast(m);fsPh('idle');};F.land.ask=1;INGAME.fish('fland').then(r=>{if(!F.land){INGAME.fishGot(r);return;}if(r.full)return no('Backpack full');F.land=null;F.sk=null;F.log[r.k]=INGAME.fishLog(r.k);fsPh('card');fsCard(r.k,r.cm);const w=document.createElement('span');w.className='fsW';w.innerHTML='worth '+INGAME.icon('coin',2)+INGAME.fishGot(r).toLocaleString('en-AU');fsCardE.querySelector('p').append(w);},e=>{if(F.land)no(e.message);});}
 function fsLose(msg){const F=FS;fsDrop();if(F.cand){F.cand.st='flee';F.cand.t=0;F.cand=null;}if(F.hook){F.hook.st='flee';F.hook.t=0;F.hook=null;}F.bob=null;fsToast(msg);fsPh('idle');}
 
@@ -184,10 +184,12 @@ function fsSpot(nx,nz,r,b){for(let k=0;k<60;k++){const x=nx+(Math.random()*2-1)*
 const fsZone=(x,z)=>{const d=Math.hypot(x-me.x,z-me.z);return Math.min(FS_ROD.range<.85?1:2,d<95?0:d<175?1:2);};
 /* the chance of each rarity: B = the odds for that distance, L = the rod's luck */
 function fsRar(B,L){const O={common:B.common-7*L,rare:B.rare+3.5*L,epic:B.epic+2.5*L,legendary:B.legendary+L};let r=Math.random()*100;for(const q of['legendary','epic','rare','common']){if(r<O[q])return q;r-=O[q];}return'common';}
-const fsPick=rar=>{const P=FS_L.map((f,i)=>i).filter(i=>FS_L[i].rar===rar);return P[Math.floor(Math.random()*P.length)];};
+/* (24 Dec 2026, Chris: "in the small ponds, you can only catch the smaller to medium fish. the bigger the ocean or the lake the bigger the fish") a pond is anything under 140 blocks of water: nothing in it ever grows past 70 cm (the server has the same rule: functions/index.js fcast) */
+const fsPond=b=>{const q=WATER.list.find(q=>q.id&&q.id===b);return !!q&&q.id!==WATER.edge&&q.blocks<140;};
+const fsPick=(rar,pond)=>{const P=FS_L.map((f,i)=>i).filter(i=>FS_L[i].rar===rar&&(!pond||FS_L[i].max<=70));return P[Math.floor(Math.random()*P.length)];};
 /* the fish this cast brings (the server does this in the game) */
-function fsCastRoll(z){return FS.next??(Math.random()*100<Math.max(1,FS_JUNK[z]-FS_ROD.luck)?fsPick('junk'):fsPick(fsRar(FS_ODDS[z],FS_ROD.luck)));}
-function fsSpawn(){const F=FS,p=fsSpot(me.x,me.z,150,ROD?F.body:0);if(!p||F.bob&&Math.hypot(p[0]-F.bob.x,p[1]-F.bob.z)<50)return;const kind=fsPick(fsRar(FS_ODDS[fsZone(p[0],p[1])],FS_ROD.luck));
+function fsCastRoll(z){return FS.next??(Math.random()*100<Math.max(1,FS_JUNK[z]-FS_ROD.luck)?fsPick('junk',fsPond(FS.body)):fsPick(fsRar(FS_ODDS[z],FS_ROD.luck),fsPond(FS.body)));}
+function fsSpawn(){const F=FS,p=fsSpot(me.x,me.z,150,ROD?F.body:0);if(!p||F.bob&&Math.hypot(p[0]-F.bob.x,p[1]-F.bob.z)<50)return;const kind=fsPick(fsRar(FS_ODDS[fsZone(p[0],p[1])],FS_ROD.luck),fsPond(p[2]));
   F.shad.push({x:p[0],z:p[1],b:p[2],hx:p[0],hz:p[1],tx:p[0],tz:p[1],a:Math.random()*6.28,kind,s:FS_L[kind].s,st:'swim',t:Math.random()*3,sp:7+Math.random()*7,wig:Math.random()*9,born:0});}
 function fsSwim(dt){const F=FS,n=F.shad.length;F.shad=F.shad.filter(s=>s===F.cand||s===F.hook||s.st!=='swim'||Math.abs(s.x-me.x)<230&&Math.abs(s.z-me.z)<230);if(F.shad.length<n)F.spawnT=Math.min(F.spawnT,.2);
   F.spawnT-=dt;if(F.shad.length<6&&F.spawnT<=0){fsSpawn();F.spawnT=F.shad.length<4?.2:2.5;}

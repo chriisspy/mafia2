@@ -92,7 +92,7 @@ function unstick(){const p=freeSpot(me.x,me.z);if(p[0]!==me.x||p[1]!==me.z){me.x
 function goOut(){if(ROOM.back)ROOM.back();ROOM=null;WS=W;sig='';document.body.classList.remove('inroom');trims();cam.zt=0;zoom=OUT.zoom;setView(OUT.yaw,OUT.tilt);yaw.t=yaw.p;yaw.v=0;tilt.t=tilt.p;size();cam.mode=OUT.mode==='free'?'free':'follow';const p=proj(me.x,me.y,me.z);cam.x.p=cam.ax=p[0]+OUT.cx;cam.y.p=cam.ay=p[1]+OUT.cy;cam.x.v=cam.y.v=0;parts.length=0;setCat(0);if(saveT)saveNow();}
 /* the white boards along the floor and the ceiling only show in a room: every painted side looks again */
 function trims(){for(const i of COV.keys())reshape(i%GX,(i/COLS)|0,((i/GX)|0)%GZ);if(ROOM)roomShow();findLights();V3.touch(false);}
-function setCat(c){cat=c;if(typeof drawTabs==='function'){drawTabs();if(ITEMS[cur].cat!==c&&ITEMS[cur].also!==c){const i=ITEMS.findIndex(it=>it.cat===c);if(i>=0){cur=i;rot=0;manual=false;}}shown=-1;}}
+function setCat(c){cat=c;if(typeof drawTabs==='function'){drawTabs();if(ITEMS[cur].cat!==c&&ITEMS[cur].also!==c){let i=PARK?ITEMS.findIndex(it=>it.cat===c&&!lockOf(it)):-1;if(i<0)i=ITEMS.findIndex(it=>it.cat===c);if(i>=0){cur=i;rot=0;manual=false;}}shown=-1;}}
 /* every frame: turn the camera past a corner and the walls that are now in the way go down, the others come up */
 function roomStep(dt){stepTrip(dt);if(ROOM&&nearDirs().join()!==sig){roomShow();V3.touch(false);}
   /* walked out through a hole in the wall */

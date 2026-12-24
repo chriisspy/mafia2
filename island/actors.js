@@ -150,11 +150,11 @@ const ACT_ICO={car:['..........','..KKKKKK..','.KLWLLLBK.','.KLLLLBBK.','KKKKKKK
   out:['KKKKKK....','KOOOOK.K..','KOOOOK.KK.','KOOOKKKKEK','KOOOKEEEEE','KOOYKEEEEE','KOOOKKKKEK','KOOOOK.KK.','KoooooK.K.','KKKKKK....']};
 ACT_ICO.out=['KKKKKK.....'.slice(0,10),'KOOOOKKK..','KOOOOKFEK.','KOOKKKKEEK','KOOKFFFEEK','KOYKEEEEEK','KOOKKKKEEK','KOOOOKEEK.','KooooKKK..','KKKKKK....'];
 function actTick(){let a=null;if(!TALK&&!CUT&&!TRIP&&mode==='play'){if(DRV)a=DRV.boat?DRV.out():{ic:'out',go:getOut};else{for(const f of ACTS){if(ROOM&&!f.room)continue;a=f();if(a)break;}
-      if(!a&&!ROOM){let bd=15,b=null;for(const v of VEH)if(v.car&&!v.lane){const l=locOf(v,me.x,me.z),m=VMOD[v.m],d=Math.hypot(Math.max(0,Math.abs(l[0])-m.hw),Math.max(0,Math.abs(l[1])-m.hd));if(d<bd){bd=d;b=v;}}if(b)a={ic:'car',go:()=>getIn(b)};}}}
+      if(!a&&!ROOM){let bd=15,b=null;for(const v of VEH)if(v.car&&!v.lane&&!v.by){const l=locOf(v,me.x,me.z),m=VMOD[v.m],d=Math.hypot(Math.max(0,Math.abs(l[0])-m.hw),Math.max(0,Math.abs(l[1])-m.hd));if(d<bd){bd=d;b=v;}}if(b)a={ic:'car',go:()=>getIn(b)};}}}
   const k=a?a.ic:'';if(k!==actTick.k){actTick.k=k;actB.classList.toggle('on',!!a);if(a){const x=actC.getContext('2d');x.clearRect(0,0,10,10);rows(x,ACT_ICO[k],UP_,0,0);}}ACT_=a;}
 const ACTS=[];actB.onclick=()=>{audio();if(ACT_)ACT_.go();};
 
 /* ---------- every frame, before anything is drawn. Gives back true when the stick is not for walking ---------- */
 function actorsStep(dt,jx,jz){if(RUN&&!auto){const q=Math.round(T*192);T=(T+dt/2880)%1;if(Math.round(T*192)!==q)relight();if((actorsStep.c=(actorsStep.c||0)-dt)<0){actorsStep.c=.4;timeEl.value=Math.round(T*1000);clock();}}
-  const dark=Ucur.kd<.55?1:0;for(const v of VEH)v.lamp=(v===DRV||v===BUS||v.lane)&&!v.blind?dark:0;busStep(dt);wreckStep(dt);if(typeof parkStep==='function')parkStep(dt);if(typeof folkStep==='function')folkStep(dt);sayStep(dt);actTick();
+  const dark=Ucur.kd<.55?1:0;for(const v of VEH)v.lamp=(v===DRV||v===BUS||v.lane||v.by)&&!v.blind?dark:0;busStep(dt);wreckStep(dt);if(typeof parkStep==='function')parkStep(dt);if(typeof folkStep==='function')folkStep(dt);sayStep(dt);actTick();
   const lock=!!(TALK||CUT);if(DRV){if(mode==='play')driveStep(dt,lock?0:jx,lock?0:jz);return true;}return lock;}

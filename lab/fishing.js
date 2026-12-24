@@ -250,10 +250,10 @@ function glimPaint(){const c=$('#glimChip');if(!c)return;const n=glimN();if(!n)F
 function fop(op,d){return typeof LABLOCAL!=='undefined'&&LABLOCAL?Promise.resolve().then(()=>fishLocal(op,d||{})):srv(op,d);}
 function fishLocal(op,d){const W=LABF,bad=m=>{throw new Error(m);},save=()=>{try{LABSTORE.setItem('m2lab_fish',JSON.stringify(W));}catch(e){}};W.bag=W.bag||[];W.fc=W.fc||{};
   const sync=()=>{KIT.bag=W.bag.map(b=>[...b]);save();};
-  if(op==='fcast'){const deep=!!d.deep;if(W.pend&&!!W.pend.d===deep)return W.pend.shark?{k:W.pend.k,shark:1}:W.pend.bottle?{k:W.pend.k,bottle:1}:{k:W.pend.k};
-    const rod=RODS.find(r=>r.id===d.rod&&KIT.rods.includes(r.id))||RODS[0];if(deep&&!rod.deep)bad('You need a Titanium Rod.');let z=Math.max(0,Math.min(2,d.z|0));if(rod.range<.85)z=Math.min(z,1);const glim=!!d.gb&&!deep;
+  if(op==='fcast'){const deep=!!d.deep,pond=!deep&&!!d.pond;if(W.pend&&!!W.pend.d===deep&&!!W.pend.p===pond)return W.pend.shark?{k:W.pend.k,shark:1}:W.pend.bottle?{k:W.pend.k,bottle:1}:{k:W.pend.k};
+    const rod=RODS.find(r=>r.id===d.rod&&KIT.rods.includes(r.id))||RODS[0];if(deep&&!rod.deep)bad('You need a Titanium Rod.');let z=Math.max(0,Math.min(2,d.z|0));if(rod.range<.85)z=Math.min(z,1);const glim=!!d.gb&&!deep&&!pond;
     if(glim){if(glimN()<=0)bad('No Glimmer Bait.');if(!fishNight())bad('The Glimmer Bait only glows at night.');LABM.gb=(LABM.gb|0)-1;try{LABSTORE.setItem('m2lab_mine',JSON.stringify(LABM));}catch(e){}}
-    const here=i=>FISHES[i].rar==='junk'||FISHES[i].rar==='secret'||!!FISHES[i].deep===deep,pool=r=>FISHES.map((f,i)=>i).filter(i=>FISHES[i].rar===r&&here(i)),pick=a=>a[Math.floor(Math.random()*a.length)];let k,shark=0,bottle=0;   /* deep fish only out at sea, lake fish only at the lake; the junk is shared */
+    const here=i=>(FISHES[i].rar==='junk'||FISHES[i].rar==='secret'||!!FISHES[i].deep===deep)&&(!pond||FISHES[i].max<=70),pool=r=>FISHES.map((f,i)=>i).filter(i=>FISHES[i].rar===r&&here(i)),pick=a=>a[Math.floor(Math.random()*a.length)];let k,shark=0,bottle=0;   /* deep fish only out at sea, lake fish only at the lake; the junk is shared */
     if(W.next!=null&&FISHES[W.next]&&(FISHES[W.next].rar!=='secret'||glim)&&here(W.next)){k=W.next|0;}   /* the lab only: LABF.next = a fish's place in FISHES makes it the next catch (the Koi still needs the Glimmer Bait; a deep fish still needs the sea) */
     else if(deep&&window.pirateBottleRoll&&pirateBottleRoll()){bottle=1;k=pick(pool('junk'));}   /* THE MESSAGE IN A BOTTLE (pirate.js, the same roll as functions/index.js fcast): only while the pirate quest is not started */
     else if(deep&&(W.shark||Math.random()*FISH_SHARK<1)){shark=1;delete W.shark;k=pick(pool('legendary'));}   /* THE SHARK (the lab only: LABF.shark = 1 makes the next deep cast the shark) */
@@ -261,7 +261,7 @@ function fishLocal(op,d){const W=LABF,bad=m=>{throw new Error(m);},save=()=>{try
     else if(Math.random()*100<Math.max(1,FISH_JUNK[z]-rod.luck))k=pick(pool('junk'));
     else k=pick(pool(fishRar(deep?FISH_ODDS_DEEP[z]:FISH_ODDS[z],deep?Math.max(0,rod.luck-FISH_DEEP_LUCK):rod.luck)));
     if(window.invAnyFish&&!invAnyFish())bad('Backpack full.');   /* (4 Dec) THE BACKPACK (inv.js), the same as functions/index.js fcast */
-    W.pend={k,t:Date.now()};if(deep)W.pend.d=1;if(shark)W.pend.shark=1;if(bottle)W.pend.bottle=1;save();return shark?{k,shark:1}:bottle?{k,bottle:1}:{k};}
+    W.pend={k,t:Date.now()};if(deep)W.pend.d=1;if(pond)W.pend.p=1;if(shark)W.pend.shark=1;if(bottle)W.pend.bottle=1;save();return shark?{k,shark:1}:bottle?{k,bottle:1}:{k};}
   if(op==='fland'){const p=W.pend;if(!p||p.shark)bad('Nothing on the line.');if(p.bottle){W.pend=null;save();return{bottle:1,pq:window.pirateBottleGot?pirateBottleGot():1};}if(window.invFits&&!invFits({fish:[p.k]})){W.pend=null;save();return{full:1,k:p.k};}const F=FISHES[p.k],pct=Math.random(),cm=Math.round(F.min+(F.max-F.min)*(pct*pct*.6+pct*.4)),g=F.rar==='junk'?F.val:Math.max(1,Math.round(F.val*(.75+.6*pct)));
     W.bag.push([p.k,cm,g]);W.pend=null;if(W.next===p.k)delete W.next;W.fc[F.id]=1;let plaque=false;if(!W.fp&&FISHES.every(f=>f.deep||W.fc[f.id])){W.fp=1;plaque=true;WALLET.dec=WALLET.dec||{};WALLET.dec.goldfishplaque=(WALLET.dec.goldfishplaque||0)+1;}sync();return{k:p.k,cm,g,plaque};}   /* the plaque is for the lake's list: no deep fish is asked for */
   if(op==='flose'){W.pend=null;save();return{};}

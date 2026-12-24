@@ -111,7 +111,7 @@ function tryMove(nx,nz){if(FLO.box.length&&footBox(nx,nz)&&!footBox(me.x,me.z))r
   if((TOWN?!PLC.in:PARK&&!ROOM&&!(LOT&&inLot(LOT,gx>>4,gz>>4,2)))&&g>me.y&&g>18&&g<=32&&!TRIP&&inG(gx>>4,0,gz>>4)){if(!floorAt(gx,gz))return false;}else if(TOWN&&g>me.y&&g>18&&!TRIP&&inG(gx>>4,0,gz>>4)&&(g-me.y>1||g>18&&groundAt(nx+(nx-me.x)*5,nz+(nz-me.z)*5,g)-me.y>3)&&!(me.y===WADE&&g<17)&&lumpy(gx,g,gz,nx,nz))return false;
   if(g<=SEA&&g!==WADE||g-(me.y===WADE?SEA:me.y)>8&&!(g-me.y<=11&&easyUp(gx,gz))||me.y-g>16||(!TRIP&&doorAt(nx|0,nz|0)&&!doorAt(me.x|0,me.z|0)))return false;for(const h of[10,18,26])for(let a=-3;a<4;a++)if(solidW((nx+a)|0,g+h,nz|0))return false;if(VEH.length&&vehSolid(nx,nz,g))return false;if(!bankOk(nx,nz))return false;me.x=nx;me.z=nz;me.y=g;return true;}
 /* drawn on a little layer of its own, so it can glide between pixels while the camera does; still hidden pixel by pixel behind whatever is nearer */
-function drawPeople(t,rx,ry){const L=BODY.filter(p=>{let s=p.spr&&!p.off&&!(ROOM&&p!==me);if(s&&p!==me&&G3){const q=proj(p.x,p.y,p.z);s=q[0]>rx-30&&q[0]<rx+VW+30&&q[1]>ry-10&&q[1]<ry+VH+50;}p.cv.style.visibility=s?'':'hidden';return s;}).sort((a,b)=>toView(a.x,a.z)[1]-toView(b.x,b.z)[1]);L.forEach((p,i)=>{if(L.length>1&&p.zi!==i)p.cv.style.zIndex=p.zi=i;drawBody(p,t,rx,ry);});}
+function drawPeople(t,rx,ry){const L=BODY.filter(p=>{let s=p.spr&&!p.off&&!(ROOM&&p!==me&&!p.in);if(s&&p!==me&&G3){const q=proj(p.x,p.y,p.z);s=q[0]>rx-30&&q[0]<rx+VW+30&&q[1]>ry-10&&q[1]<ry+VH+50;}p.cv.style.visibility=s?'':'hidden';return s;}).sort((a,b)=>toView(a.x,a.z)[1]-toView(b.x,b.z)[1]);L.forEach((p,i)=>{if(L.length>1&&p.zi!==i)p.cv.style.zIndex=p.zi=i;drawBody(p,t,rx,ry);});}
 function drawBody(p,t,rx,ry){const fc=facing(p),fr=p.fr&&p.spr[p.fr]?p.fr:p.walk?'walk_'+fc+'_'+(Math.floor(t/(p===BODY[0]?68:85))%8):fc,s=p.spr[fr]||p.spr[fc],PW=p.cv.width,PH=p.cv.height,P=proj(p.x,p.y,p.z),bob=0,VN=ROOM?[]:VEH.filter(v=>Math.hypot(v.x-p.x,v.z-p.z)<(v.car?70:110)),vk=VN.map(v=>v.x.toFixed(1)+v.z.toFixed(1)+v.a.toFixed(3)+v.m).join(),me=p,sunk=p.y===WADE?Math.round((SEA-WADE)*tilt.b):0,key=[fr,p.x.toFixed(1),p.y,p.z.toFixed(1),yaw.p,tilt.p,tilt.s,V3.ver,Ucur.T.toFixed(3),vk].join();
   if(sunk&&G3&&!blk())wadeFx(p,p.x,p.z);
   if(key!==p.k){p.k=key;const D=p.im.data,U=Ucur,ix=(PW-s.w)>>1,iy=PH-s.h-bob,so=(a,b)=>occl(me.x+a,me.y+b,me.z,U.L[0],U.L[1],U.L[2],200)||VN.length&&vehHides(VN,me.x+a,me.y+b,me.z,U.L[0],U.L[1],U.L[2])?1:0,sh=U.kd>.12&&so(-4,8)+so(4,8)+so(0,22)>1,tn=sh?U.tone[0].map((v,i)=>v+(U.tone[2][i]-v)*(me.desk||me.soft?.8:.32)):U.tone[2],wl=U.kd<.9?Math.max(me.desk?.72:me.ride===2?.55:0,lightAt(me.x,me.y+10,me.z+1,1,1,0)):0,tx_=-yaw.s*tilt.k,tz=yaw.c*tilt.k,bx=Math.round(P[0]),by=Math.round(P[1]);D.fill(0);
@@ -260,9 +260,9 @@ function turn(){const it=ITEMS[cur];if(it.ids.length<2&&!it.bigs)return sfx('bad
 function setTool(k){tool=k;document.getElementById('tBuild').classList.toggle('on',k==='build');document.getElementById('tBreak').classList.toggle('on',k==='break');ghost=null;turnable();}
 /* the turn button is only there for things that turn */
 const turnable=()=>{const it=ITEMS[cur];document.getElementById('tTurn').style.visibility=tool==='build'&&(it.bigs||it.ids.length>1&&!it.vars)?'':'hidden';};
-function select(i,quiet){cur=i;rot=0;manual=false;if(ITEMS[i].also!==cat)cat=ITEMS[i].cat;if(ROOM){roomShow();V3.touch(false);}setTool('build');drawTabs();drawBar(true);if(!quiet)sfx('tab');}
+function select(i,quiet){if(PARK&&lockOf(ITEMS[i])){lockCard(i);return;}cur=i;rot=0;manual=false;if(ITEMS[i].also!==cat)cat=ITEMS[i].cat;if(ROOM){roomShow();V3.touch(false);}setTool('build');drawTabs();drawBar(true);if(!quiet)sfx('tab');}
 /* press and hold on a block: that block becomes your brush */
-function eyedrop(ev){const k=pick(ev);if(!k||!k.hit)return false;const wn=covAt(k.hit.x,k.hit.y,k.hit.z,sideOf(k.a,k.s));if(wn){const j=ITEMS.findIndex(q=>q.skin===wn);if(j>=0){select(j,true);sfx('pick');buzz(12);return true;}}const id=W[ci(k.hit.x,k.hit.y,k.hit.z)],i=id?ITEM_OF[baseOf(id)]:-1;if(i<0)return false;select(i,true);
+function eyedrop(ev){const k=pick(ev);if(!k||!k.hit)return false;const wn=covAt(k.hit.x,k.hit.y,k.hit.z,sideOf(k.a,k.s));if(wn){const j=ITEMS.findIndex(q=>q.skin===wn);if(j>=0){if(PARK&&lockOf(ITEMS[j])){lockCard(j);return true;}select(j,true);sfx('pick');buzz(12);return true;}}const id=W[ci(k.hit.x,k.hit.y,k.hit.z)],i=id?ITEM_OF[baseOf(id)]:-1;if(i<0)return false;if(PARK&&lockOf(ITEMS[i])){lockCard(i);return true;}select(i,true);
   const r=ITEMS[i].bigs?M[id].rot|0:ITEMS[i].door||M[id].ax!==undefined?M[id].ax|0:ITEMS[i].ids.indexOf(baseOf(id));if(r>0){rot=r;manual=true;drawBar();}flashes.push({S:G3?null:sprOf(id),L:[[k.hit.x*16,k.hit.y*16,k.hit.z*16,id]],ox:k.hit.x*16,oy:k.hit.y*16,oz:k.hit.z*16,a:.9});sfx('pick');buzz(12);return true;}
 
 /* fingers */
@@ -289,7 +289,7 @@ function dropStroke(){const s=stroke;if(!s)return;clearTimeout(s.hold);stroke=nu
 cv.addEventListener('pointerdown',e=>{audio();try{cv.setPointerCapture(e.pointerId);}catch(x){}ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});lastEv=e;
   if(ptr.size===2){dropStroke();const[a,b]=[...ptr.values()];gest={x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)||1,an:Math.atan2(b.y-a.y,b.x-a.x),tw:0,rot:false,w:0,t:performance.now()};return;}
   if(ptr.size>2||gest)return;if(e.button===1){gest={x:e.clientX,y:e.clientY,d:0,mid:1};e.preventDefault();return;}
-  if(mode!=='build')return;
+  if(mode!=='build')return;if(PARK&&e.button===0&&tool==='build'&&lockOf(ITEMS[cur])){lockCard(cur);return;}
   /* a mouse: hold the right button and move to turn the camera, just click it to break */
   if(e.button===2){gest={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,d:0,mid:1,rb:1,rot:false,w:0,t:performance.now()};return;}
   const t=tool;stroke={id:e.pointerId,x0:e.clientX,y0:e.clientY,t0:performance.now(),tool:t,paint:false,done:false,moved:false,op:[],last:null,end:null,plane:null,k0:aim(e,t)};

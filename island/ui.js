@@ -48,7 +48,7 @@ Object.assign(ICO,{c8:['KKKKKKKKK.','KRRRRRRRK.','KTRRRRRRKK','KRRRRRRRKK','KKKK
   c12:[E_,'KK........','KOK.......','KOKKKKKKK.','KOKWWKTTTK','KOKWWKRRRK','KOOOOOOOOK','KoooooooOK','KKKKKKKKOK','KK.....KKK'],
   c13:['KKKKKKKKKK','KGGGGGGGGK','KGLLLLYYGK','KGLLLLYYGK','KGLFLLLLGK','KGFEFLFFGK','KGEEEFEEGK','KGGGGGGGgK','KKKKKKKKKK',E_]});
 const USED={};{const s0=select;select=function(i,q){s0(i,q);USED[cat]=i;turnable();};}
-CATS.forEach((n,i)=>{const b=document.createElement('button');artBtn(b,'c'+i);b.title=n;b.onclick=()=>{audio();const L=USED[i],k=L!==undefined?L:ITEMS.findIndex(it=>it.cat===i||it.also===i);cat=i;shown=-1;if(k>=0){cur=k;rot=0;manual=false;setTool('build');if(ROOM){roomShow();V3.touch(false);}}drawTabs();bar.scrollLeft=0;drawBar(true);sfx('tab');};tabs.appendChild(b);});
+CATS.forEach((n,i)=>{const b=document.createElement('button');artBtn(b,'c'+i);b.title=n;b.onclick=()=>{audio();const L=USED[i],in_=it=>it.cat===i||it.also===i,f=PARK?ITEMS.findIndex(it=>in_(it)&&!lockOf(it)):-1,k=L!==undefined?L:f>=0?f:ITEMS.findIndex(in_);cat=i;shown=-1;if(k>=0){cur=k;rot=0;manual=false;setTool('build');if(ROOM){roomShow();V3.touch(false);}}drawTabs();bar.scrollLeft=0;drawBar(true);sfx('tab');};tabs.appendChild(b);});
 /* in a house the drawers for the inside come first, and the ones for outdoors are away */
 const hasCat=i=>ROOM?i>=8||i<2:i<8||(i===8&&!QS.get('town'));
 function drawTabs(){[...tabs.children].forEach((b,i)=>{b.classList.toggle('on',i===cat);b.style.display=hasCat(i)?'':'none';b.style.order=ROOM&&i<8?1:0;});turnable();const b=tabs.children[cat];if(b&&tabs.scrollWidth>tabs.clientWidth)tabs.scrollTo({left:b.offsetLeft-tabs.clientWidth/2+24,behavior:'smooth'});}
@@ -70,8 +70,8 @@ function itemIcon(it,r){if(/sofa$/i.test(it.n))return duo(it);const id=it.big?0:
 let shown=-1;
 /* what a block is called when its saved name would be unclear next to its neighbours */
 const SAYN={Cobweb:'Left cobweb',Mailbox:'Red mailbox',Letterbox:'House letterbox',Fountain:'Big fountain','Street lamp':'Old street lamp',Rug:'Fireside rug'};
-function drawBar(pop){if(shown!==cat){shown=cat;bar.innerHTML='';ITEMS.forEach((it,i)=>{if(it.cat!==cat&&it.also!==cat)return;const b=document.createElement('button');b.className='it';b.dataset.i=i;b.title=SAYN[it.n]||it.n;b.onclick=()=>{audio();select(i);};bar.appendChild(b);});}
-  for(const b of bar.children){const i=+b.dataset.i,on=i===cur,ic=itemIcon(ITEMS[i],on?rot:0);b.classList.toggle('on',on);if(b.firstChild!==ic){b.innerHTML='';b.appendChild(ic);}
+function drawBar(pop){if(shown!==cat){shown=cat;bar.innerHTML='';/* what you can use comes first (Parkville, estate.js) */const LK=PARK?ITEMS.map(it=>it.cat===cat||it.also===cat?(q=>q?q.p?1:2:0)(lockOf(it)):0):null,IX=ITEMS.map((it,i)=>i);if(LK)IX.sort((a,b)=>LK[a]-LK[b]||a-b);IX.forEach(i=>{const it=ITEMS[i];if(it.cat!==cat&&it.also!==cat)return;const b=document.createElement('button');b.className='it';b.dataset.i=i;b.title=SAYN[it.n]||it.n;b.onclick=()=>{audio();select(i);};bar.appendChild(b);});}
+  for(const b of bar.children){const i=+b.dataset.i,on=i===cur,ic=itemIcon(ITEMS[i],on?rot:0);b.classList.toggle('on',on);if(b.firstChild!==ic){b.innerHTML='';b.lk='';b.appendChild(ic);}if(PARK)lockMark(b,ITEMS[i]);
     if(on&&pop){b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');const l=b.offsetLeft,W_=bar.clientWidth;if(l<bar.scrollLeft+30||l+82>bar.scrollLeft+W_)bar.scrollTo({left:l-W_/2+26,behavior:'smooth'});}}}
 /* the test clock */
 const timeEl=document.getElementById('time'),clk=document.getElementById('clk');

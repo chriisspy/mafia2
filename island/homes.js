@@ -77,8 +77,8 @@ function hmBack(s){const up=objN;let hi=0;HIN.R=s.rooms.map(r=>new Set(r));const
   /* a block that is not in the game any more never leaves a hole in the house */
   HIN.R.forEach((r,fl)=>{for(const k of r)hmBuild(fl,k,'Plank',0);});hmStairs();if(!isDoor(at(HMX0+HMDOOR,1,HMZ0+HMD))){for(let y=1;y<3;y++){const i=ci(HMX0+HMDOOR,y,HMZ0+HMD);W[i]=0;OBJ[i]=0;}hmPut('Door',HMDOOR,1,HMD);}}
 /* every coin here is pretend. In Parkville the purse is kept with the block of land */
-function hmWrite(){if(!HMKEY||QS.get('test')||!HMS)return true;try{const o={...HMS};if(PARK)o.lot=LOTS.indexOf(LOT);else o.coins=COINS;localStorage.setItem(HMKEY,JSON.stringify(o));if(PARK&&HIN){const p=JSON.parse(localStorage.getItem(PKEY)||'null');if(p&&p.coins!==COINS){p.coins=COINS;p.purse=PURSE;localStorage.setItem(PKEY,JSON.stringify(p));}}return true;}catch(e){unsaved();return false;}}
-function hmLoad(){if(HMS||!HMKEY||QS.get('test'))return;try{const s=JSON.parse(localStorage.getItem(HMKEY)||'null');if(!s||s.v!==HMV||!Array.isArray(s.rooms)||!s.c||!s.n||PARK&&s.lot!==LOTS.indexOf(LOT))return hmOld();HMS=s;if(!PARK&&s.coins>=0)COINS=s.coins;}catch(e){console.warn('home',e);}}
+function hmWrite(){if(!HMKEY||QS.get('test')||!HMS)return true;try{const o={...HMS};if(PARK)o.lot=LOTS.indexOf(LOT);else o.coins=COINS;localStorage.setItem(HMKEY,JSON.stringify(PARK?esKeep('i',HMKEY,o,homePack):o));if(PARK&&HIN){const p=JSON.parse(localStorage.getItem(PKEY)||'null');if(p&&p.coins!==COINS){p.coins=COINS;p.purse=PURSE;localStorage.setItem(PKEY,JSON.stringify(p));}}return true;}catch(e){unsaved();return false;}}
+function hmLoad(){if(HMS||!HMKEY||QS.get('test'))return;try{if(PARK)esPull('i',HMKEY,homeOpen);const s=JSON.parse(localStorage.getItem(HMKEY)||'null');if(!s||s.v!==HMV||!Array.isArray(s.rooms)||!s.c||!s.n||PARK&&(INGAME&&s.u!==undefined?s.u!==INGAME.uid():s.lot!==LOTS.indexOf(LOT)))return hmOld();HMS=s;if(!PARK&&s.coins>=0)COINS=s.coins;}catch(e){console.warn('home',e);}}
 
 /* ---------- the world makes way, and comes back ---------- */
 function hmStash(){const s={W:W.slice(),O:OBJ.slice(),C:new Map(COV),V:VEH.splice(0)};W.fill(0);OBJ.fill(0);COV.clear();DOPEN.clear();return s;}
@@ -90,25 +90,28 @@ const hmSettle=()=>{for(let k=0;k<2;k++)for(let y=0;y<HMH;y++)for(let z=0;z<26;z
 function hmPlan(f){const p=new Set(),all=new Set(),fl=f?1:0;for(const k of HIN.R[fl]){const[x0,x1,z0,z1]=hmRect(k);for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){const id=at(x,f+1,z),q=cc(x,z);if(hmShell(fl,x,z))continue;if(id&&SOLIDK(id)){if(x>x0&&x<x1&&z>z0&&z<z1)all.add(q);}else p.add(q);}}
   for(const q of p)all.add(q);return[p,all];}
 /* a home, on its way in: d = the door you came through and which way */
-function hmRoom(d,dx,dz,own,look){return{f:0,plan:null,home:1,
-  swap(){landAll();if(saveT)saveNow();const s=hmStash();HIN={own:true,look:HMLOOK[look],R:[new Set([HMMID]),new Set([HMMID])],s};undo.length=redo.length=0;
-    if(own&&HMS)hmBack(HMS);else{hmShells(HIN.look);hmBelow(HIN.look);hmAbove(HIN.look);}hmSettle();[this.plan,this.was]=hmPlan(0);if(own&&!HMS){HMS=hmKept();hmWrite();}HIN.own=own;
+function hmRoom(d,dx,dz,own,look,who){return{f:0,plan:null,home:1,
+  swap(){landAll();if(saveT)saveNow();const s=hmStash();HIN={own:true,who,look:HMLOOK[look],R:[new Set([HMMID]),new Set([HMMID])],s};undo.length=redo.length=0;
+    let kept=own?HMS:null;if(who){const i=INGAME.inside(who);kept=i?homeOpen(i):null;}
+    if(kept)hmBack(kept);else{hmShells(HIN.look);hmBelow(HIN.look);hmAbove(HIN.look);}hmSettle();[this.plan,this.was]=hmPlan(0);if(own&&!HMS){HMS=hmKept();hmWrite();}HIN.own=own;
     document.body.classList.toggle('nobuild',!own);const e={x:HMX0+HMDOOR,y:1,z:HMZ0+HMD};me.x=e.x*16+8;me.z=e.z*16+5;me.y=16;if(TRIP){TRIP.dx=0;TRIP.dz=-1;TRIP.st=1;TRIP.next=e;}},
   back(){landAll();hmShut();if(HMRISE)hmRiseEnd();if(own){HMS=hmKept();hmWrite();}const s=HIN.s;HIN=null;hmRestore(s);undo.length=redo.length=0;clearTimeout(saveT);saveT=0;
     me.x=d.x*16+8-dx*3;me.z=d.z*16+8-dz*3;me.y=d.y*16;if(TRIP){TRIP.dx=-dx;TRIP.dz=-dz;TRIP.st=(dx?dx:dz)>0?1:-1;TRIP.next={x:d.x,y:d.y,z:d.z};}}};}
 
 /* ---------- which doors lead to it ---------- */
 /* where the house stands that the place started with: x0 x1 z0 z1, and whose it is */
-const hmHouses=()=>PARK?[...(LOT?[[LOT.ox+6,LOT.ox+16,LOT.oz+3,LOT.oz+12,1]]:[]),[LOTS[4].ox+6,LOTS[4].ox+16,LOTS[4].oz+3,LOTS[4].oz+12,0]]:LAND?[[HX+6,HX+16,3,12,1]]:[[13,17,8,12,1]];
+const hmHouses=()=>PARK?[...(LOT?[[LOT.ox+6,LOT.ox+16,LOT.oz+3,LOT.oz+12,1]]:[]),[LOTS[4].ox+6,LOTS[4].ox+16,LOTS[4].oz+3,LOTS[4].oz+12,0],...LOTS.filter(l=>l.who).map(l=>[l.ox+6,l.ox+16,l.oz+3,l.oz+12,0,l.who])]:LAND?[[HX+6,HX+16,3,12,1]]:[[13,17,8,12,1]];
 const hmDoorIn=q=>{for(let z=q[2];z<=q[3];z++)for(let x=q[0];x<=q[1];x++)for(let y=0;y<GY-1;y++)if(isDoor(at(x,y,z)))return true;return false;};
 /* 0: an ordinary door. Otherwise the house it is the door of. If the house has gone, the next house you walk into is your home, so what is in it is never lost */
 let HMALT=null;
 function hmOf(d,dx,dz){const H=hmHouses(),X=d.x+dx,Z=d.z+dz,inn=q=>d.x>=q[0]&&d.x<=q[1]&&d.z>=q[2]&&d.z<=q[3];const h=H.find(q=>inn(q)&&X>=q[0]&&X<=q[1]&&Z>=q[2]&&Z<=q[3]);if(h)return h;if(H.some(inn))return 0;
+  /* a friend who built another house on their block: the way into that one is the way into their home */
+  if(PARK){const l=LOTS.find(l=>l.who&&inLot(l,d.x,d.z));if(l){const f=H.find(q=>q[5]===l.who);return f&&!hmDoorIn(f)?f:0;}}
   const o=H.find(q=>q[4]);if(!o||hmDoorIn(o)||PARK&&!mine(d.x,d.z))return 0;const a=HMALT&&isDoor(at(...HMALT))?HMALT:null;if(!a){HMALT=[d.x,d.y,d.z];return o;}return a[0]===d.x&&a[1]===d.y&&a[2]===d.z?o:0;}
 if(!TOWN){const td0=tryDoor;let kn=0;tryDoor=(jx,jz)=>{
     /* a door on the top floor with nothing outside it stays shut */
     if(HIN&&!TRIP&&mode==='play'&&ROOM&&ROOM.f){for(const q of[0,-6,6]){const d=doorAt((me.x+jx*7-jz*q)|0,(me.z+jz*7+jx*q)|0);if(d&&hmShell(1,d.x,d.z)){const n=performance.now();if(n-kn>1600){kn=n;snd('locked');}return false;}}}
-    if(HMRISE)return false;const r=td0(jx,jz);if(r&&TRIP&&!ROOM){const T_=TRIP,d=T_.d,h=T_.to==='in'||covered(d.x+T_.dx,d.y,d.z+T_.dz)?hmOf(d,T_.dx,T_.dz):0;if(h){T_.to='in';d.room=hmRoom(d,T_.dx,T_.dz,!!h[4],LAND?'sub':HMISL);}}return r;};
+    if(HMRISE)return false;const r=td0(jx,jz);if(r&&TRIP&&!ROOM){const T_=TRIP,d=T_.d,h=T_.to==='in'||covered(d.x+T_.dx,d.y,d.z+T_.dz)?hmOf(d,T_.dx,T_.dz):0;if(h){T_.to='in';d.room=hmRoom(d,T_.dx,T_.dz,!!h[4],LAND?'sub':HMISL,h[5]);}}return r;};
   /* the street, the bus, the neighbours and the cars wait outside */
   const w0=wreckStep,b0=busStep,f0=folkStep,p0=parkStep,m0=mend,k0=wakeCars;wreckStep=dt=>{if(!HIN)return w0(dt);airStep(dt);if(cam.sh>0)cam.sh=Math.max(0,cam.sh-dt*1.8);};busStep=dt=>{if(!HIN)b0(dt);};folkStep=dt=>{if(!HIN)f0(dt);};parkStep=dt=>{if(!HIN)p0(dt);};mend=(dt,all)=>HIN?0:m0(dt,all);wakeCars=()=>HIN?[]:k0();
   const sn0=saveNow;saveNow=()=>{if(!HIN)return sn0();clearTimeout(saveT);saveT=0;if(!HIN.own||HMRISE)return;HMS=hmKept();hmWrite();};
@@ -273,7 +276,8 @@ function hmTaller(A,B,c){const same=(a,b)=>a===b||!!(M[a].op&&M[b].op&&M[a].op.d
   for(const i of new Set([...was.keys(),...inn])){W[i]=0;OBJ[i]=0;COV.delete(i);}const ob=new Map();for(const[i,id,o]of B){W[i]=need(id);OBJ[i]=o?ob.get(o)||ob.set(o,objN++).get(o):0;}return true;}
 /* once, when a kept place has loaded */
 function hmArrive(){try{hmLoad();const q=hmHouses().find(h=>h[4]);if(!q)return;const isl=!PARK,L=HMLOOK[isl?HMISL:'sub'],col={wall:'White boards',base:'Red brick'},c=hmInside(q);
-    if(c&&!HMS){const was=hmAside(()=>{if(isl)hmBuild0();else furnishHouse(houseOn(LOT.ox,LOT.oz,{...col,old:1,empty:1}));const d=hmInside(q);return d&&d.raw;});if(c.raw!==was&&!hmAdopt(c,L))return;}
+    /* only a house from before the rooms had a place of their own has things standing in it. A new one is a shell: taken for an old one, its downstairs was carried in empty (24 Dec 2026) */
+    if(c&&!HMS&&[...c.things].length){const was=hmAside(()=>{if(isl)hmBuild0();else furnishHouse(houseOn(LOT.ox,LOT.oz,{...col,old:1,empty:1}));const d=hmInside(q);return d&&d.raw;});if(c.raw!==was&&!hmAdopt(c,L))return;}
     let A,B;if(isl){A=hmBody(hmBuild0).filter(k=>hmInCabin(k[0]));B=hmCabin(A);}else{const mid=k=>k[0]%GX<=LOT.ox+16&&k[0]>=COLS,K=()=>kit(LOT.ox,LOT.oz);A=hmBody(()=>{const k=K();lowBody(k,col);furnishHouse(k);}).filter(mid);B=hmBody(()=>tallBody(K(),{...col,main:1})).filter(k=>k[0]>=COLS);}
     if(hmTaller(A,B,c))reshapeAll();}catch(e){console.warn('home',e);}}
 if(!TOWN){hmBuild0=build;build=()=>{hmBuild0();const L=[];for(let i=0;i<W.length;i++)if(W[i]&&hmInCabin(i))L.push([i,baseOf(W[i]),OBJ[i]]);hmTaller(L,hmCabin(L),null);reshapeAll();hmLoad();};
