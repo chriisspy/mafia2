@@ -93,6 +93,8 @@ const HOST=!window.HOSTQ?null:(()=>{
   H.hurry=n=>{V3.hurry=n;};H.drop=()=>V3.drop();
   H.cam=(k,y,t,z,snap)=>{if(k==='orig')ORIG=true;HOME.k=k;[HOME.yaw,HOME.tilt]=k==='day'?[D_YAW,D_TILT]:k==='orig'?[0,O_TILT]:[y,t];HOME.z=z||0;ZOOM0=ZB+HOME.z;camBack();if(zoomAt()!==ZOOM0)setZoom(ZOOM0-zoomAt());if(snap&&G3){if(cam.zt){zoomTo(cam.zt);cam.zt=0;}cam.zs=1;yaw.p=yaw.t=HOME.yaw;tilt.p=tilt.t=HOME.tilt;yaw.v=tilt.v=0;setView(yaw.p,tilt.p);camSnap();}};
   /* the door to another place: where it is, how far in you go, and a way to open it. hut = one of the ten cabins */
+  /* every doorway of this place, for the game: where you stand, its own plane, which way in (w3d.js: nobody walks round inside a building's shell any more, 24 Dec 2026) */
+  H.doors=()=>[...DOR.L.filter(D=>!D.hut).map(D=>({to:D.to,x:D.x,at:D.at,z0:D.z0,s:D.dz||-1,w:D.x0!==undefined?(D.x1-D.x0)/2+3:14})),...(HERE==='1'?HUTS.map(C=>({to:'',hut:C.i,x:C.wx,at:C.wz+7,z0:C.wz-1,s:-1,w:10})):[])];
   H.door=(to,hut)=>{const near=()=>HUTS.slice().sort((a,b)=>Math.hypot(a.wx-me.x,a.wz-me.z)-Math.hypot(b.wx-me.x,b.wz-me.z))[0],D=hut>=0?null:DOR.L.find(d=>d.to===to),C=hut>=0?HUTS.find(h=>h.i===hut):D&&D.hut?near():null;
     if(C)return{x:C.wx,at:C.wz+7,end:C.wz-9,s:-1,open(k){hutDoor(C,Math.round(k*3));}};if(!D)return null;return{x:D.x,at:D.at,end:D.end,s:D.dz||-1,open(k){D.want=k>.5?1:0;}};};
   /* a seat you are beside, or the one under a finger (w3sit.js): where you sit, how high, which way you look, where you get up */

@@ -27,7 +27,7 @@ ${W}>h3:first-child{margin-top:12px}${W}>.mhead b{text-align:left}
 /* nothing of the walking screen shows over a window */
 #phone#phone:is(.hasWin,#_x._x._x) :is(#menuBtn,#chatBtn,#lakeCoins,#hallBar,#pqBtn,#mapBtn){visibility:hidden}
 #phone#phone:not(.land) .modal.panel{max-height:calc(100% - 84px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}#phone#phone.game:not(.land) .modal.panel{max-height:calc(100% - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
-#phone#phone #collModal .mhead{row-gap:6px}#phone#phone #collModal .mhead b{font-size:18px;letter-spacing:0}#phone#phone #collModal .mhead .invWal{margin:0 0 0 auto;font-size:14px;gap:3px;padding:4px 6px 5px}
+#phone#phone #collModal .mhead{row-gap:6px}#phone#phone:not(.land) #collModal .mhead .ukI{display:none}#phone#phone:not(.land) #collModal .mhead{column-gap:5px}#phone#phone #collModal .mhead b{font-size:17px;letter-spacing:0}#phone#phone #collModal .mhead .invWal{margin:0 0 0 auto;font-size:13px;gap:2px;padding:4px 4px 5px;align-items:center}
 #phone#phone .kpT .btn{min-height:40px;padding:4px 8px 8px}#phone#phone .dcard b{font-size:17px}
 /* small headings: gold words and a line that runs out to the edge */
 #phone#phone .kpH{display:flex;align-items:center;gap:9px;margin:16px 0 0;color:#ffd25e;opacity:1;font-size:14px;letter-spacing:2px}#phone#phone .kpH:after{content:"";flex:1;height:3px;background:#ffffff24;box-shadow:0 3px 0 ${K}}

@@ -54,7 +54,7 @@
     const m = matHave(); K.stone = m.stone | 0; K.wood = m.wood | 0; if (m.axe) K.axe = 1; else delete K.axe; K.iron = NV.iron | 0; K.iu = invLabIu();
     w.own = {}; for (const id of OWNED) if (!LABOWN.has(id)) w.own[id] = 1; w.dec = Object.assign({}, WALLET.dec); w.pq = PQ.s | 0; if (LABM.q) w.q = copy(LABM.q); }
   function push() { const w = copy(W()); if (!w) return; const K = w.kit = w.kit || {};
-    GOLD.local = true; LABM.gold = GOLD.n = K.gold | 0; LABM.cry = GOLD.cry = K.cry | 0; LABM.pick = GOLD.pick = Math.min(MR.picks.length - 1, K.pick | 0); LABM.gb = K.gb | 0; LABM.sm = K.sm || null; GOLD.job = LABM.sm; LABM.smd = GOLD.smd = +K.smd || 0;
+    GOLD.local = true; LABM.gold = GOLD.n = K.gold | 0; LABM.cry = GOLD.cry = K.cry | 0; LABM.pick = GOLD.pick = Math.min(MR.picks.length - 1, K.pick | 0); LABM.gb = K.gb | 0; LABM.sm = K.sm || null; GOLD.job = LABM.sm; LABM.smd = GOLD.smd = +K.smd || 0; if (w.mine) LABM.mine = copy(w.mine); else delete LABM.mine;
     LABF.bag = copy(K.bag) || []; LABF.rods = Object.keys(K.rods || {}); NVL.iron = NV.iron = K.iron | 0; nvSave(); matLab(!!K.axe, K.stone | 0, K.wood | 0); invLabIu(K.iu | 0);
     lsSet('m2lab_mine', LABM); lsSet('m2lab_fish', LABF);
     WALLET.uid = WALLET.uid || ME; walletApply(w); labBait(LABM.gb); goldChip(); if (typeof glimPaint === 'function') glimPaint(); }
@@ -75,7 +75,9 @@
   const C = () => need('./catalog.json');
   const GIVE = {
     coins: (w, n) => { w.c += n; }, cry: (w, n) => { w.kit.cry = (w.kit.cry | 0) + n; }, gold: (w, n) => { w.kit.gold = (w.kit.gold | 0) + n; },
-    pick: (w, n) => { w.kit.pick = n == null ? MR.picks.length - 1 : n; }, rods: w => { w.kit.rods = {}; for (const r of RODS) w.kit.rods[r.id] = 1; w.kit.bait = 99; w.kit.gb = MR.bait.max; },
+    pick: (w, n) => { w.kit.pick = n == null ? MR.picks.length - 1 : n; }, ores: w => { w.kit.or = {obs: 20, emb: 20, moss: 20, steel: 10, king: 6}; }, gear: w => { w.kit.cg = {stew: 5, heal: 5, swift: 5, luck: 5, rope: 5}; w.kit.arm = 2; },
+    camp: w => { w.mine = Object.assign({}, w.mine, {lv: 15, t: Date.now(), g: 0, v: 2}); },
+    nogear: w => { delete w.kit.cg; delete w.kit.arm; delete w.kit.lk; }, golem: w => { need('./mine.js').MR.golem.odds = MR.golem.odds = 1; for (const l of Object.values((w.mn || {}).L || {})) if (l) delete l.kg; }, chest: w => { delete w.kit.ch20; delete w.kit.hq; delete w.kit.ring; }, hq: (w, n) => { w.kit.ch20 = 1; w.kit.hq = {s: Math.min(4, n), p: n >= 2 ? 7 : 0}; w.kit.gold = Math.max(w.kit.gold | 0, 600); if (n < 4) delete w.kit.ring; }, rods: w => { w.kit.rods = {}; for (const r of RODS) w.kit.rods[r.id] = 1; w.kit.bait = 99; w.kit.gb = MR.bait.max; },
     mats: w => { const K = w.kit; K.axe = 1; K.wood = Math.max(K.wood | 0, 96); K.stone = Math.max(K.stone | 0, 96); K.iron = Math.max(K.iron | 0, 64); }, bag: w => { w.kit.iu = INV_RULES.UPG.length; },
     pets: w => { w.pets = {alien: 1, chicken: 1, golem: 1, dragon: 1, kraken: 1}; }, shop: w => { w.cx = Object.assign({}, w.cx, window.cxLabAll ? cxLabAll() : {}); w.maker = 1; },
     decor: w => { w.dec = w.dec || {}; for (const q of C().decor) w.dec[q.id] = Math.max(w.dec[q.id] | 0, 3); }, cases: w => { w.fc = {}; for (const k of Object.keys(C().cases)) w.fc[k] = 5; w.day = Object.assign({}, w.day); delete w.day.s; delete w.day.c; },

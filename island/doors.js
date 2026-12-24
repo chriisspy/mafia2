@@ -16,6 +16,7 @@ const DR_ALL={
   cave:[{to:'south',x:344,at:488,end:473,z0:485}],
   grave:[{to:'crypt',x:80,at:108,end:95,z0:104}],
   temple:[{to:'throne',x:408,at:548,end:528,z0:538,lit:1,slow:1}],
+  camp:[{to:'mine',x:400,at:738,end:758,z0:736,dz:1}],
   crypt:[{to:'grave',x:400,at:734,end:742,z0:732,dz:1}],
   /* the rooms. cut: the low wall it stands in, from z to z; c: line, dark, middle, light, sliced top, metal, post, top of the post; f: the boards you walk over; n: the foot of the wall, in the dark */
   tavern:[{to:'1',dz:1,x:401,x0:389,x1:412,mid:401,y0:16,y1:25,z0:688,T:3,fl:15,at:680,end:704,near:680,c:[0x1e0d2d,0x5c2a2c,0x70322f,0x8e4832,0xc67c44,0x53756d],folk:[401,660,712]}],

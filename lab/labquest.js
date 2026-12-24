@@ -41,7 +41,8 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
   }
   function mine(lv, den, at, fn) {   // in at the top like anyone, then the level is asked for with the ladders' own op (mgo), as the elevator does it
     to(MINE, null, m => { LABM.pick = Math.max(LABM.pick | 0, mNeed(lv)); MN.busy = true;   // the lab's pickaxe is good enough for that level
-      mop('mgo', {lv}).then(r => { if (den) denGeo(); else { mineGeo(lv); mineFill(r.k || ''); } mineBake(); MN.busy = false;
+      const ask = n => mop('mgo', {lv}).catch(e => { if (n && /slow down/i.test(e.message)) return new Promise(ok => setTimeout(ok, 400)).then(() => ask(n - 1)); throw e; });   // (the server takes one level at a time)
+      ask(4).then(r => { if (den) denGeo(); else { mineGeo(lv); mineFill(r.k || ''); } mineBake(); MN.busy = false;
         stand(m, (typeof at === 'function' ? at() : at) || mineSpawn()); mineHead(); if (fn) fn(m); }, e => { MN.busy = false; toast(e.message); }); }, true);
   }
   const den = fn => mine(MR.pipLv, true, [PIP_STAND[0], PIP_STAND[1], 'back'], fn);
@@ -109,7 +110,7 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
     try { ACT[+b.dataset.q](); } catch (err) { console.error(err); toast(err.message); } };
   $('#labQuest').style.display = ''; $('#labQuest').onclick = () => { document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); paint(); $('#questModal').classList.add('on'); };
   $('#questX').onclick = () => $('#questModal').classList.remove('on');
-  window.QLAB = {groups: G, hush, to, mine, den: () => { atLeast(1); mine(MR.pipLv, true); }, lift: () => to(MINE, liftSpot, () => { LIFT.coolT = 0; liftOpen(); }, true), reset: () => { hush(); resetQ(); }};   // for labgo.js, the lab's GO TO menu
+  window.QLAB = {groups: G, hush, to, mine, smith: () => to(SMITHY, null, null, true), den: () => { atLeast(1); mine(MR.pipLv, true); }, lift: () => to(MINE, liftSpot, () => { LIFT.coolT = 0; liftOpen(); }, true), reset: () => { hush(); resetQ(); }};   // for labgo.js, the lab's GO TO menu
   const st = document.createElement('style');
   st.textContent = '#questList .qh{font-size:11px;letter-spacing:2px;opacity:.7;margin:10px 0 4px}#questList .qg{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}#questList .btn{font-size:13px;padding:5px 4px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '#phone.land #questList .qg{grid-template-columns:repeat(4,1fr)}';

@@ -29,7 +29,10 @@
   const levelSeed = (s, lv) => mix(s >>> 0, lv | 0);
   const roll = (odds, r) => { r *= 100; for (let i = 0; i < odds.length; i++) { r -= odds[i]; if (r < 0) return i; } return 0; };
   const isCry = k => k === 'e' || k === 'u' || k === 'd';
-  const GOLDK = 'grGR';
+  const GOLDK = 'grGR', ORES = 'olm';
+  // (24 Dec 2026, his ask: "obsidian rocks/stones in the wall ... lava rocks to get ember ores ... moonmoss") MR.ores = { o: { lv: [11, 12], n: 3 }, ... }: that many more
+  // spots in the walls of those levels, after the gold veins in the list (so everything that was there is where it was). They grow back slowly, in a queue of their own (L.ro)
+  const oreOf = (MR, lv) => { let k = ''; const O = MR.ores || {}; for (const c of ORES) if (O[c] && O[c].lv.includes(lv)) k += c.repeat(O[c].n); return k; };
 
   // the layout's week: Monday 00:00 Sydney, MR.resetDays long (7 = weekly)
   const FMT = {};
@@ -47,7 +50,7 @@
     const rnd = stream(seed, 'kinds'); let k = '';
     for (let i = 0; i < MR.rocks; i++) k += 'sgr'[roll(MR.rockOdds[lv - 1], rnd())];
     for (let i = 0; i < MR.veins; i++) k += rnd() * 100 < 10 + lv * 6 ? 'R' : 'G';
-    return k;
+    return k + oreOf(MR, lv);
   }
 
   function flood(cell, sx, sy, stop) {   // steps from (sx, sy) over the open floor; -1 = cannot be reached
@@ -99,7 +102,7 @@
     for (let y0 = 3; y0 <= H - 3; y0++) for (let x0 = 2; x0 <= W - 3; x0++) { const i = mci(x0, y0); if (!cell[i] || keep.has(i) || (crack && crack.i === i)) continue;
       if (isFloor(x0, y0 + 1)) faces.push(i); else if (DIRS.some(([a, b]) => isFloor(x0 + a, y0 + b))) more.push(i); }
     const vr = stream(seed, 'fill'); shuffle(faces, vr); shuffle(more, vr); const pool = more.concat(faces), veins = [];
-    for (let j = 0; j < MR.veins && pool.length; j++) veins.push(pool.pop());
+    const VN = MR.veins + oreOf(MR, lv).length; for (let j = 0; j < VN && pool.length; j++) veins.push(pool.pop());
     // (23 Dec 2026) level 12 has a way down too. Looked for LAST, with no dice and nothing dug or filled in, so its cave, its crack and its veins are what they always were: the
     // farthest bit of open floor with floor all round it (8 squares if there is one, then as many as can be), clear of the crack, that shuts nothing off when nobody can walk over it
     if (lv === MR.pipLv && MR.levels > lv) { const d = flood(cell, ex, ey), L = []; for (let i = 0; i < N; i++) { const x0 = i % W, y0 = (i / W) | 0; if (d[i] < 0 || Math.max(Math.abs(x0 - ex), Math.abs(y0 - ey)) < 4 || Math.max(Math.abs(x0 - lift[0]), Math.abs(y0 - lift[1])) < 3 || (crack && Math.max(Math.abs(x0 - crack.gx), Math.abs(y0 - 1 - crack.gy)) < 3)) continue;
@@ -118,7 +121,7 @@
      plank (floor nothing digs through), clear (no rock may stand there). The way down never needs a wall dug and never crosses a hole or fire without a slab or solid floor. */
   function digDeep(MR, seed, lv, gseed) {
     const rnd = stream(gseed, 'geo'), R = n => Math.floor(rnd() * n), cell = new Uint8Array(N).fill(1), keep = new Set(), flip = R(2) === 1, fx = x => flip ? W - 1 - x : x;
-    const hole = new Set(), fire = new Set(), slabs = new Set(), plank = new Set(), clear = new Set(), lanes = [], jets = [], nests = [], guards = [], pillars = [];
+    const hole = new Set(), fire = new Set(), slabs = new Set(), plank = new Set(), clear = new Set(), lanes = [], jets = [], nests = [], guards = [], pillars = []; let chest = null;
     const isFloor = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !cell[mci(x, y)], I = (x, y) => mci(fx(x), y);
     const open = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (inCave(fx(x), y)) cell[I(x, y)] = 0; };
     const wall = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (inCave(fx(x), y)) cell[I(x, y)] = 1; };
@@ -176,6 +179,7 @@
       wall(11, 9, 13, 9); pillars.push(I(12, 9), I(13, 9)); const solid = R(2), wy = solid ? 1 : -1;   // one way to the island is solid stone, with steam across it; two are loose slabs
       for (let k = 1; k < 6; k++) for (const [x, y, s] of [[11, 9 + wy * k, 0], [12, 9 - wy * k, 1], [11.5 + k + 1.5, 9, 1]]) { const i = I(Math.floor(x), y); if (fire.has(i)) { if (s) slabs.add(i); else fire.delete(i); } }
       for (let k = 2; k < 6; k++) { clear.add(I(11, 9 + wy * k)); clear.add(I(12, 9 - wy * k)); } for (const x of [9, 10, 13, 14, 16, 17]) clear.add(I(x, 9));
+      { const a = Math.min(fx(9), fx(10)); chest = [(a + 1) * 16, 9 * 16 + 14, flip ? -1 : 1]; for (const x of [9, 10]) for (const y of [9, 10]) clear.add(I(x, y)); }   // THE CHEST on the island (24 Dec 2026, hoarder.js): its foot in the mine's own dots, and the side the rock is on
       lane(4, 14, 19, 14); jet(11, 9, 0, wy, 4, .1);
       for (const x of shuffle([6, 8, 15, 17], rnd).slice(0, 3)) wall(x, 13, x, 13); { const [x, y, h] = [[18, 8, 1], [19, 9, 1], [18, 6, 0], [19, 5, 2]][R(4)]; wall(x, y, x, y + h); } { const [x, y, w] = [[8, 3, 1], [10, 3, 2], [13, 3, 1], [15, 4, 0]][R(4)]; wall(x, y, x + w, y); } nests.push(I(18 - R(3), 4), I(17, 11 + R(2)), I(8 + R(3), 4)); guards.push(I(18, 7), I(4, 10 + R(2))); E = [2, 5, 6]; D = null;
     }
@@ -194,12 +198,17 @@
     // the veins: walls whose face you can see and stand at first; on level 20 the island's own rock before all others
     const stand = (x, y) => isFloor(x, y) && !hard(x, y) && d[mci(x, y)] >= 0, faces = [], more = [];
     for (let y0 = 3; y0 <= H - 3; y0++) for (let x0 = 2; x0 <= W - 3; x0++) { const i = mci(x0, y0); if (!cell[i] || keep.has(i) || pillars.includes(i)) continue; if (stand(x0, y0 + 1)) faces.push(i); else if (DIRS.some(([a, b]) => stand(x0 + a, y0 + b))) more.push(i); }
-    const vr = stream(seed, 'fill'); shuffle(faces, vr); shuffle(more, vr); const pool = more.concat(faces, pillars.filter(i => cell[i])), veins = []; for (let j = 0; j < MR.veins && pool.length; j++) veins.push(pool.pop());
+    const vr = stream(seed, 'fill'); shuffle(faces, vr); shuffle(more, vr); const pool = more.concat(faces, pillars.filter(i => cell[i])), veins = [], VN = MR.veins + oreOf(MR, lv).length; for (let j = 0; j < VN && pool.length; j++) veins.push(pool.pop());
     // now and then level 20 has fewer walls to stand at than veins (1 cave in 30): a lone rock on the open floor holds the last one. No dice, solid floor all round it (it shuts
     // nothing off and stands in nobody's way), as far from the other veins as it can be. Every cave with its 8 veins never comes here and is what it was
-    while (veins.length < MR.veins) { let b = -1, bd = -1; for (let i = 0; i < N; i++) { const x = i % W, y = (i / W) | 0; if (!real(i) || clear.has(i)) continue; let all = true; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (!real(mci(x + u, y + v)) || lanes.some(l => l.c.includes(mci(x + u, y + v)))) all = false;
+    while (veins.length < VN) { let b = -1, bd = -1; for (let i = 0; i < N; i++) { const x = i % W, y = (i / W) | 0; if (!real(i) || clear.has(i)) continue; let all = true; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (!real(mci(x + u, y + v)) || lanes.some(l => l.c.includes(mci(x + u, y + v)))) all = false;
         if (!all) continue; const q = Math.min(99, ...veins.map(j => Math.hypot(j % W - x, ((j / W) | 0) - y))); if (q > bd) { bd = q; b = i; } } if (b < 0) break; cell[b] = 1; veins.push(b); }
-    return { lv, seed, cell, keep, entry: [ex, ey], lift, shaft, crack: null, veins, ok, st: { hole: [...hole], fire: [...fire], slabs: [...slabs], lanes, jets, nests: nests1, guards: guards1, plank: [...plank], clear: [...clear], goal } };
+    // THE CAMP's doorway (24 Dec 2026, level 15): a wall square with solid rock over and beside it and safe floor in front, the nearest one to where you arrive. No dice are thrown, so the level is what it was
+    let camp = null; if (MR.camp && lv === MR.camp.lv) { let bd = 1e9; for (let y0 = 4; y0 <= H - 4; y0++) for (let x0 = 2; x0 <= W - 3; x0++) { const wl = (x, y) => cell[mci(x, y)] && !veins.includes(mci(x, y)), k = mci(x0, y0 + 1);
+        if (!wl(x0, y0) || keep.has(mci(x0, y0)) || !cell[mci(x0, y0 - 1)] || !cell[mci(x0, y0 - 2)] || !wl(x0 - 1, y0) || !wl(x0 + 1, y0) || pillars.includes(mci(x0, y0)) || !stand(x0, y0 + 1) || clear.has(k) || Math.abs(x0 - ex) < 2 && Math.abs(y0 - ey) < 3 || Math.abs(x0 - lift[0]) < 2 && Math.abs(y0 - lift[1]) < 2 || shaft && near(k, shaft, 1)) continue;
+        const q = d[k] + (stand(x0 - 1, y0 + 1) && stand(x0 + 1, y0 + 1) ? 0 : 6); if (q < bd) { bd = q; camp = [x0, y0]; } }
+      if (!camp) camp = [ex + 3, ey - 1]; keep.add(mci(camp[0], camp[1])).add(mci(camp[0], camp[1] - 1)); for (const a of [-1, 1]) keep.add(mci(camp[0] + a, camp[1])); for (const a of [-1, 0, 1]) for (const b of [1, 2]) clear.add(mci(camp[0] + a, camp[1] + b)); }
+    return { lv, seed, cell, keep, entry: [ex, ey], lift, shaft, crack: null, camp, veins, ok, st: { hole: [...hole], fire: [...fire], slabs: [...slabs], lanes, jets, nests: nests1, guards: guards1, plank: [...plank], clear: [...clear], goal, chest } };
   }
   // a plain wall the server will pay for: a wall of the layout, inside the cave, not kept (ladder, lift, crack), not a vein (those are spots)
   const wallOk = (G, c) => Number.isInteger(c) && c >= 0 && c < N && inCave(c % W, (c / W) | 0) && G.cell[c] === 1 && !G.keep.has(c) && !(G.crack && G.crack.i === c) && !G.veins.includes(c);
@@ -230,7 +239,7 @@
     let m = typeof L.m === 'string' ? L.m.replace(/[^012]/g, '0') : ''; if (m.length < n) m += '0'.repeat(n - m.length); L.m = m.slice(0, n);
     if (!L.t || typeof L.t !== 'object') L.t = {}; if (!L.c || typeof L.c !== 'object') L.c = {};
     for (const x of Object.keys(L.c)) if (!isCry(L.c[x])) delete L.c[x];
-    L.d = typeof L.d === 'string' && /^[0-9a-f]*$/.test(L.d) ? L.d : ''; L.r = +L.r || 0; L.rs = +L.rs || 0; L.rw = +L.rw || 0;
+    L.d = typeof L.d === 'string' && /^[0-9a-f]*$/.test(L.d) ? L.d : ''; L.r = +L.r || 0; L.ro = +L.ro || 0; L.rs = +L.rs || 0; L.rw = +L.rw || 0;
     if (!L.w || typeof L.w !== 'object') L.w = {};
     if (!(L.ct >= 0)) L.ct = Math.floor(now / MR.cryTickMs);   // crystal ticks start the first time you are here: nothing is owed from before
     return L;
@@ -249,12 +258,13 @@
     return [nb, null];
   }
   function pass(MR, mn, K, lv, L, k, seed, now, regrowMs) {
-    const back = [], born = [], walls = [], gold = [], stone = [];
+    const back = [], born = [], walls = [], gold = [], stone = [], ore = [];
     if (!L.w || typeof L.w !== 'object') L.w = {};
-    for (const key of Object.keys(L.t)) { const i = +key.slice(1); if (key[0] !== 's' || !(i >= 0 && i < k.length) || L.m[i] !== '1' || !(GOLDK.includes(k[i]) || k[i] === 's')) { delete L.t[key]; continue; } (k[i] === 's' ? stone : gold).push([i, +L.t[key] || 0]); }
+    for (const key of Object.keys(L.t)) { const i = +key.slice(1); if (key[0] !== 's' || !(i >= 0 && i < k.length) || L.m[i] !== '1' || !(GOLDK.includes(k[i]) || ORES.includes(k[i]) || k[i] === 's')) { delete L.t[key]; continue; } (k[i] === 's' ? stone : ORES.includes(k[i]) ? ore : gold).push([i, +L.t[key] || 0]); }
     for (let i = 0; i < k.length; i++) if (L.m[i] === '1' && k[i] === 's' && L.t['s' + i] == null) { L.t['s' + i] = now; stone.push([i, now]); }   // broken before stone grew back: its clock starts now
     const spot = i => { L.m = L.m.slice(0, i) + '2' + L.m.slice(i + 1); delete L.t['s' + i]; back.push(i); }, hasCry = i => isCry(L.c['r' + i]);
     let next; [L.r, next] = queue(gold, L.r || 0, regrowMs || MR.regrowMs, now, hasCry, spot);
+    if (ore.length) [L.ro] = queue(ore, L.ro || 0, MR.oreRegrowMs || 480000, now, hasCry, spot);
     let nextS = null; if (MR.stoneRegrowMs > 0) [L.rs, nextS] = queue(stone, L.rs || 0, MR.stoneRegrowMs, now, hasCry, spot);
     // the plain walls
     const dug = dugList(L), dugSet0 = new Set(dug);
@@ -272,7 +282,7 @@
         if (!pick) break; const [c, t] = pick, due = Math.max(t, nb) + MR.wallRegrowMs; if (due > now) { nextW = { c, at: due }; break; }
         blk[c] = 1; dugClear(L, c); delete L.w['w' + c]; nb = due; walls.push(c); base = flood(blk, ex, ey); }
       L.rw = nb; }
-    const tick = Math.floor(now / MR.cryTickMs), odds = lv >= MR.cryFrom ? MR.cryOdds[lv - 1] : 0;
+    const tick = Math.floor(now / MR.cryTickMs), odds = lv >= MR.cryFrom ? (MR.cryTick || MR.cryOdds)[lv - 1] : 0;
     if (tick > L.ct) { const from = Math.max(L.ct + 1, tick - 720);   // never more than a day of ticks looked at in one go (and the cap stops it long before)
       if (odds > 0) for (let n = from; n <= tick; n++) { const h = mix(seed ^ 0x51ed27, n); if (h / 4294967296 >= odds) continue;
         if (cryWaiting(mn, K) >= MR.cryKeep) break;
@@ -297,7 +307,7 @@
   function take(T, L, K, now) {   // it is gone: written down
     if (T.t === 'x') { if (T.x[0] === 'k') { const j = +T.x[1]; K.cs = K.cs.slice(0, j) + K.cs.slice(j + 1); } else delete L.c[T.x]; return; }
     if (T.t === 'w') { dugSet(L, T.c); if (!L.w || typeof L.w !== 'object') L.w = {}; L.w['w' + T.c] = now; return; }
-    L.m = L.m.slice(0, T.i) + '1' + L.m.slice(T.i + 1); if (GOLDK.includes(T.k) || T.k === 's') L.t['s' + T.i] = now;
+    L.m = L.m.slice(0, T.i) + '1' + L.m.slice(T.i + 1); if (GOLDK.includes(T.k) || ORES.includes(T.k) || T.k === 's') L.t['s' + T.i] = now;
   }
   // (8 Dec 2026, his call: crystal rocks are SEPARATE rocks, never under a gold rock or a wall) a crystal found by a break pops up on its own,
   // on a random empty rock spot of the level (a rock already broken, no crystal there), never on the spot just broken. None free: no crystal.
@@ -307,8 +317,12 @@
     return free.length ? 'r' + free[Math.floor((rnd || Math.random)() * free.length) % free.length] : null;
   }
   const view = (MR, L, K, lv, mn) => { let here = 0; for (const v of Object.values(L.c)) if (isCry(v)) here++;   // wo = crystals waiting on your other levels (the phone's clock needs them for the cap)
-    return { m: L.m, t: L.t, r: L.r, rs: L.rs, d: L.d, w: L.w, rw: L.rw, c: L.c, ct: L.ct, cs: lv >= MR.cryFrom ? K.cs : '', wo: Math.max(0, cryWaiting(mn, K) - here - (lv >= MR.cryFrom ? K.cs.length : 0)) }; };
+    return { m: L.m, t: L.t, r: L.r, rs: L.rs, ro: L.ro, kg: L.kg || 0, d: L.d, w: L.w, rw: L.rw, c: L.c, ct: L.ct, cs: lv >= MR.cryFrom ? K.cs : '', wo: Math.max(0, cryWaiting(mn, K) - here - (lv >= MR.cryFrom ? K.cs.length : 0)) }; };
 
-  const MG = { W, H, N, mci, inCave, mix, rng, stream, shuffle, levelSeed, week, kinds, flood, geo, wallOk, nearStop, dugHas, dugSet, dugClear, dugList, cryWaiting, ready, level, pass, target, take, under, view, isCry, GOLDK };
+  // THE KING'S GOLEM (24 Dec 2026, his ask): the rare green stone man with Kingstone on his back. MR.golem = { lv: [17, 18], ms, odds }: every ms the level's own dice say
+  // whether he walks there; once he is broken (L.kg = that turn's number) he is gone till another turn. Both sides ask here, so the phone shows him exactly when the server would pay
+  const golemAt = (MR, seed, lv, now, L) => { const Q = MR.golem; if (!Q || !Q.lv.includes(lv)) return 0; const n = Math.floor(now / Q.ms); return mix(seed ^ 0x6013a7, n) / 4294967296 < Q.odds && !(L && L.kg === n) ? n : 0; };
+
+  const MG = { W, H, N, mci, inCave, mix, rng, stream, shuffle, levelSeed, week, kinds, flood, geo, wallOk, nearStop, dugHas, dugSet, dugClear, dugList, cryWaiting, ready, level, pass, target, take, under, view, isCry, GOLDK, ORES, oreOf, golemAt };
   if (typeof module !== 'undefined' && module.exports) module.exports = MG; else root.MG = MG;
 })(typeof window !== 'undefined' ? window : this);

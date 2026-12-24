@@ -86,7 +86,7 @@ SFX.dp_pour = () => { dpH(3, {vol: .08, lp: 1600, att: .4}); dpH(3, {vol: .04, b
 /* ---------- start: one small json (the island at sea, the hall's rooms and spots). Pictures wait until you are near ---------- */
 function deepLoad() { if (typeof OC === 'undefined' || !OC.J) return Promise.resolve();
   return fetch(dpV('assets/deep/deep.json')).then(r => r.json()).then(J => { DP.J = J; const I = J.isle; I.dir = 'assets/deep/'; I.sheet = 'deep/props'; seaAddIsle('deep', I);
-    STACK.dp_lantern = {s: J.lantern.s, n: J.lantern.n, squash: .55, hover: 0, ground: 1, px: 1, rows: 1};
+    STACK.dp_lantern = {s: J.lantern.s, n: J.lantern.n, squash: .55, hover: 0, ground: 1, px: 1, rows: 1}; setTimeout(() => { try { if (typeof PQ !== 'undefined' && PQ.s >= 9) dpLantArt(); } catch (e) {} }, 4000);   // (its picture is in the Quest list too, wherever you are)
     dpWrap(); }).catch(e => console.warn('deep', e)); }
 window.deepLoad = deepLoad;
 const dpIsle = () => DP.J && OC.J.isles.deep;

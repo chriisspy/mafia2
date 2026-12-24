@@ -55,6 +55,9 @@ for n in names + ['icons.js']:
         a = "  document.body.appendChild(bar);const rg="; assert s.count(a) == 1
         s = s.replace(a, "  document.body.appendChild(bar);const st_=document.createElement('style');st_.textContent='#dnBar:not(.o)>*:not(:first-child){display:none!important}#dnBar:not(.o) #dnClock{min-width:0!important}#dnBar:not(.o) #dnClock{font-size:0}#dnBar:not(.o) #dnClock:after{content:\"TEST\";font-size:11px;letter-spacing:1px;opacity:.7}#dnBar.o{left:50%!important}';document.head.appendChild(st_);bar.style.top='calc(2px + env(safe-area-inset-top))';bar.style.left='28%';bar.firstChild.addEventListener('click',()=>bar.classList.toggle('o'));const rg=")
         s, k = re.subn(r"const TEST=/[^\n]*?\.test\(location\.hostname\);", "const TEST=true;", s); assert k == 1
+    if n == 'decor.js':   # the list of decorations too: the Golden chest is in it, the live game does not know it yet (24 Dec 2026)
+        a = "fetch('assets/decor/decor.json?v='+BUILD)"; assert s.count(a) == 1
+        J = rd('assets/decor/decor.json'); wr('lab/decor.json', J); s = s.replace(a, "fetch('lab/decor.json?v=%s')" % hashlib.md5(J.encode()).hexdigest()[:6])
     if n == 'crab.js':   # the bosses' measurements are the lab's own copy: the live game reads the one in assets/ (23 Dec 2026: the giant's eyes moved)
         a = "fetch(v('bosses.json') + q(v('bosses.json')))"; assert s.count(a) == 1
         J = rd('assets/bosses/bosses.json'); wr('lab/bosses.json', J); s = s.replace(a, "fetch('lab/bosses.json?v=%s')" % hashlib.md5(J.encode()).hexdigest()[:6])

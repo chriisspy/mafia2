@@ -20,12 +20,15 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
 
   /* ---------- the list ---------- */
   const mineLv = n => [String(n), () => QLAB.mine(n, false)];
+  const crown = (s, at) => async () => { if (!window.LABBANK) throw new Error('Not loaded yet. Try again.'); if (s) await LABBANK.give('hq', s); else await LABBANK.give('chest'); if (at === 'smith') QLAB.smith(); else QLAB.mine(at || 20, false, at ? null : () => window.HOARD && HOARD.C() ? [HOARD.C()[0], HOARD.C()[1] + 26, 'back'] : null); };
   const GROUPS = [
     ['PLACES', [
       ['Town', () => QLAB.to(-1, [280, 436, 'front'], null, true)], ['The South', door('south')], ['Tavern', door('tavern')], ['Casino', door('casino')], ['Blacksmith', door('smithy')], ['Race Track', door('race')], ['Fishing Lake', door('lake')], ['My Cabin', async () => { try { await hutLab('off'); } catch (e) {} return QLAB.to(CABIN_OF[0], null, null, true); }],
       ['Bus Stop', door('stop')], ['Parkville', door('parkville')], ['Forgotten Forest', door('forest')], ['Hidden Temple', door('hollow')], ['Throne Hall', door('throne')], ['The Shack', door('shack')], ['Graveyard', door('grave')], ["Postman's Hut", () => hutLab('in')],
       ['Island builder', () => page('island-test.html')]]],
-    ['MINE', [...Array.from({length: 20}, (_, i) => mineLv(i + 1)), ['Elevator', () => QLAB.lift(), 2], ["Pip's den", () => QLAB.den(), 2]], 5],
+    ['MINE', [...Array.from({length: 20}, (_, i) => mineLv(i + 1)), ['Elevator', () => QLAB.lift(), 2], ["Pip's den", () => QLAB.den(), 2], ['Camp (level 15)', async () => { if (window.LABBANK) await LABBANK.give('camp'); await door('camp')(); }, 2], ['Gold chest', crown(0), 2]], 5],
+    /* (24 Dec 2026) the Gold Hoarder's crown, step by step */
+    ['CROWN QUEST', [['Chest shut', crown(0)], ['Find 3 pieces', crown(1)], ['Worm piece (17)', crown(1, 17)], ['Cart piece (18)', crown(1, 18)], ['Stone man (19)', crown(1, 19)], ['Mend it', crown(2, 'smith')], ['Bring it back', crown(3)], ['After', crown(4)]]],
     ['ISLANDS', [
       ['Ride out to sea', sea('seaLab', 'cut')], ['The big ship', sea('seaLab')], ['Your small boat', sea('seaLab', 'sail')], ['Coconut Cay', sea('seaLab', 'cay')], ['Gull Rock', sea('seaLab', 'rock')], ['Dead Calm Cove', sea('pirateLab', 'patched')], ['Amethyst Cay', sea('amethystLab', 'jetty')],
       ['Castaway Key', sea('krakenLab', 'launched')], ['Wreck Reef', sea('reefLab', 'arrive')], ["Smuggler's Cove", sea('smugLab', 'arrive')], ['Brinekin Deep', sea('deepLab', 'arrive')], ['The Sunken Hall', sea('deepLab', 'hall')], ['Rot Island', sea('rotLab', 'arrive')], ["Blight's Workshop", sea('rotLab', 'workshop')]]],
@@ -37,13 +40,13 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
       ['31 Talk to Blight', sea('rotLab', 'blight')], ["32 Blight's hit", sea('blightLab', 'hit')], ['33 The duel', sea('blightLab', 'duel')], ['34 The giant', sea('blightLab', 'monster')], ['35 The giant falls', sea('blightLab', 'defeat')], ['36 The ghosts', sea('blightLab', 'ghosts')], ['37 The ending', sea('blightLab', 'jetty')], ["38 Blight's hoard", sea('rotLab', 'hopen')], ['39 The Black Tide', sea('shipwLab', 'yours')], ['The Dead Letter', sea('deadLab', 'sail')]]],
     ['FIGHTS', [
       ['Pirate sloop', sea('navLab', 'hunter')], ['Two sloops', sea('navLab', 'pair')], ['Big pirate brig', sea('navLab', 'brig')], ['Captain Isla', sea('smugLab', 'duel')], ['Crab King', sea('crabLab')], ['Crab King, last part', sea('crabLab', 'p3')], ['The Kraken', sea('krakenLab', 'attack')], ['Kraken, angry', sea('krakenLab', 'rage')],
-      ['Kraken rematch', sea('fogLab', 'rises')], ['Rematch, nearly won', sea('fogLab', 'low')], ['Blight: the duel', sea('blightLab', 'duel')], ['Blight: the giant', sea('blightLab', 'monster')], ['Shark', sea('seaLab', 'shark')], ['Gravedigger', () => YNLAB.run(/^14 /)], ['Gravedigger, below', () => YNLAB.run(/^19 /)], ['Stone guards', () => QLAB.mine(19, false)], ['Crawlers', () => QLAB.mine(16, false)], ['The worm', () => QLAB.mine(17, false)]]],
+      ['Kraken rematch', sea('fogLab', 'rises')], ['Rematch, nearly won', sea('fogLab', 'low')], ['Blight: the duel', sea('blightLab', 'duel')], ['Blight: the giant', sea('blightLab', 'monster')], ['Shark', sea('seaLab', 'shark')], ['Gravedigger', () => YNLAB.run(/^14 /)], ['Gravedigger, below', () => YNLAB.run(/^19 /)], ['Stone guards', () => QLAB.mine(19, false)], ["King's Golem", async () => { await LABBANK.give('golem'); QLAB.mine(17, false); }], ['Crawlers', () => QLAB.mine(16, false)], ['The worm', () => QLAB.mine(17, false)]]],
     ['GRAVE QUEST', () => YNLAB.steps.filter(s => s.length > 1 && !/^Start over/.test(s[0])).map(s => [s[0].replace(/\s+/, ' '), () => YNLAB.run(s)])],
     ['PIP QUEST', () => QLAB.groups.filter(g => g[0] === 'QUEST STEP' || g[0] === 'PLACES' || g[0] === 'CUTSCENES').flatMap(g => g[1].map(([n, fn, s]) => [g[0] === 'QUEST STEP' ? 'Set: ' + n : n, fn, 0, g[0] === 'QUEST STEP']))],
     ['MAFIA GAME', [['Home', () => go('home')], ['Lobby', () => go('lobby')], ['Talk', () => go('talk')], ['Vote', () => go('vote')], ['Cabin', () => go('cabin')], ['Night', () => go('night')], ['You die', () => go('mydeath')], ['Ghost', () => go('ghost')], ['Poses', () => go('poses')], ['Night films', () => $('#labFilms').click()], ['Change your role', () => { $('#roleBtn').click(); toast('You are: ' + $('#roleBtn').textContent); }, 0, true]]],
     ['GIVE ME', [
       ['Everything', give('all'), 2, true], ['+10,000 coins', give('coins', 10000), 0, true], ['+1,000,000 coins', give('coins', 1000000), 0, true], ['+50 crystals', give('cry', 50), 0, true], ['+1,000 gold chunks', give('gold', 1000), 0, true],
-      ['Best pickaxe', give('pick'), 0, true], ['All rods + bait', give('rods'), 0, true], ['Axe, wood, stone, iron', give('mats'), 0, true], ['Biggest backpack', give('bag'), 0, true], ['All pets', give('pets'), 0, true], ['All trails + powers', give('shop'), 0, true],
+      ['Best pickaxe', give('pick'), 0, true], ['Ores + Kingstone', give('ores'), 0, true], ['Diamond pickaxe', give('pick', 5), 0, true], ['Camp food + armour', give('gear'), 0, true], ['No armour or food', give('nogear'), 0, true], ['All rods + bait', give('rods'), 0, true], ['Axe, wood, stone, iron', give('mats'), 0, true], ['Biggest backpack', give('bag'), 0, true], ['All pets', give('pets'), 0, true], ['All trails + powers', give('shop'), 0, true],
       ['All furniture', give('decor'), 0, true], ['All race car parts', give('race'), 0, true], ['Free cases + spin', give('cases'), 0, true], ['All outfits on or off', () => $('#collAll').click(), 0, true],
       ['Start with nothing', give('none'), 2, true]]],
     ['SETUP', [
@@ -74,7 +77,7 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
       await until(() => window.QLAB && window.YNLAB && window.W3D !== undefined && typeof seaRough !== 'undefined');
       if (quiet(rough)) { try { if (window.DGB && DGB.on && DGB.stop) DGB.stop(); } catch (e) {} go('home'); await nap(650); }
       if (I.group !== 'MAFIA GAME') { if (scene !== scenes.town || !WL.me) go('town'); await until(inTown); await nap(120); }
-      { const q = {'PIRATE QUEST': 'pq', 'GRAVE QUEST': 'yn', 'PIP QUEST': 'pip'}[I.group]; if (q && window.qPickLab) qPickLab(q);
+      { const q = {'PIRATE QUEST': 'pq', 'GRAVE QUEST': 'yn', 'PIP QUEST': 'pip', 'CROWN QUEST': 'hq'}[I.group]; if (q && window.qPickLab) qPickLab(q);
         if (q === 'pq' && parseInt(I0[0]) <= 11) quiet(() => { PQ.cove = 0; NVL.h = NVL.i = NVL.g = 0; nvSave(); NV.st = {h: 0, i: 0, g: 0}; if (NV.baked) NV.baked.ship = null; }); }   // (before the refit: her ship has not been upgraded yet, however far you were a moment ago)
       QLAB.hush(); try { sayOff(); } catch (e) {} try { DN.noteOff(); } catch (e) {} { const c = $('#camCard'); if (c) c.classList.remove('on'); } await I0[1](); await nap(150); await settle(LATE.test(I.id) ? 1150 : 250);
       if (quiet(rough)) $('#townHud .title.banner').classList.remove('place'); }

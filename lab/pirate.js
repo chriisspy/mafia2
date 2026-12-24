@@ -512,7 +512,7 @@ const PQ_ITEMS = {
   stone: () => ({name: 'Seeing Stone', cv: PQ_STONE}),
   skull: () => { const sk = window.jwSkull && jwSkull(); if (!sk) { pqSkullWait(); return null; } return {name: 'Blight’s island', cv: pqSkullTint(sk), sc: .5, view: pqIsleShow}; },
   chart: () => (pqB5('map') && typeof SM_ICON !== 'undefined' ? {name: 'Fog chart', cv: SM_ICON.chart, view: () => smChartShow(true)} : null),
-  lantern: () => { if (!pqB5('lantern')) return null; let c = null; try { c = stackFrame('dp_lantern', 0, 0); } catch (e) {} return {name: 'Brinekin lantern', cv: c}; },
+  lantern: () => { if (!pqB5('lantern')) return null; let c = null; try { if (!IMG['stack/dp_lantern'] && typeof dpLantArt === 'function') dpLantArt(); c = stackFrame('dp_lantern', 0, 0); } catch (e) {} return {name: 'Brinekin lantern', cv: c}; },
   ghost: () => (pqB5('ghost') ? {name: 'Ghost crew', cv: PQ_GHOST} : null),
   harpoon: () => (pqHas('harpoon') && typeof KR_ICON !== 'undefined' ? {name: 'Harpoon gun', cv: KR_ICON.harpoon} : null),
   wood: n => (n > 0 ? {name: 'Wood', html: window.matIcon ? matIcon('wood', 2) : '', have: pqWood(), need: n} : null),

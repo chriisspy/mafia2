@@ -14,7 +14,7 @@ const DGRID=8,PGRID=16,   /* the grid's squares: 8 px (his call: smaller squares
 /* ANIMATED THINGS (PixelLab, tools/make_decor.py): the file holds every frame side by side; cut here into DANIM[id]. IMG['decor/id'] is frame 0.
    THE POND ('water', his ask): drawn in code, one grid square each, sunk into the ground; squares that touch join into one pond (pondTile). */
 const DIMG={},DMAX=60;
-fetch('assets/decor/decor.json?v='+BUILD).then(r=>r.json()).then(c=>{DECOR.cat=c;for(const d of c){DECOR.by[d.id]=d;
+fetch('lab/decor.json?v=04745f').then(r=>r.json()).then(c=>{DECOR.cat=c;for(const d of c){DECOR.by[d.id]=d;
   if(d.code){const t=mk(PGRID,PGRID);pondTile(t.getContext('2d'),0,0,0,0);IMG['decor/'+d.id]=t;d.thumb=t.toDataURL();continue;}
   /* TURNING (his ask, 18 Nov): a thing with "dirs" has a picture for each way it faces: 0 south (id.png), 1 east (id_e.png), 2 north (id_n.png),
      3 west (id_w.png); dirs gives the frames in each. DIMG[id][r] = that way's frames. d.def = the way it faces when you first pick it. */

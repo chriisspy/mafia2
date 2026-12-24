@@ -187,6 +187,9 @@
         const L = [[s >= 2, 'Moon Snips', () => SNIPS_ICON], [s >= 3, 'Moonmoss', () => MOSS_ICON], [s >= 4, 'Torn map', () => MAP_ICON], [s >= 4, 'Glow Bait', () => BAIT_ICON],
           [QUEST.moon, 'Moon Keystone', () => ksImg('moon')], [QUEST.fang, 'Fang Keystone', () => ksImg('fang')], [QUEST.hearth, 'Hearth Keystone', () => ksImg('hearth')], [QUEST.ember, 'Ember Keystone', () => ksImg('ember')]];
         for (const [ok, name, ic] of L) { if (!ok) continue; const cv = G(ic); out.push({name, cv: cv && cv.width ? cv : null}); } } } catch (e) {}
+    /* (24 Dec 2026) what the deep mine gives: the ores for the pickaxes, the pieces of the Hoarder's crown, his ring */
+    try { const K = GOLD.kit, pic = k => IMG['mitem/' + k]; for (const [k, q] of Object.entries(ORE_IT)) { const n = (K.or && K.or[k]) | 0; if (n) out.push({name: `${q[1]} x${n}`, cv: pic(k)}); }
+      const h = window.HOARD ? HOARD.stage() : 0; if (h === 1 || h === 2) [1, 2, 4].forEach((b, i) => { if (HOARD.bits() & b) out.push({name: 'Crown piece', cv: pic('crown' + (i + 1))}); }); if (h === 3) out.push({name: 'The Crown', cv: pic('crown')}); if (K.ring) out.push({name: 'Hoarder\'s Ring', cv: pic('hoardring')}); } catch (e) {}
     for (const id of QH) if (QD[id]) out.push(QD[id]);
     return out; }
   function qstPaint() { QST.innerHTML = ''; const g = document.createElement('div'); g.className = 'qgrid'; QST.appendChild(g);

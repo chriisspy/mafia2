@@ -137,7 +137,7 @@ if (window.W3D) (() => {
         for (let i = 0; i < Math.floor(k * 4); i++) P3.prop('coin', AV[0] + 9 + i * 1.6, AV[1] - 3 + (i % 2) * 5, AV[2] + 1.2 + (i >> 1) * 2.2, {abs: 1, pit: Math.PI / 2, a: i, s: .62, key: 'ac' + i}); if (warm > 0) P3.light(AV[0], AV[1] + 3, 18, 34, 0, .4 + warm * .5);
         if (blow && !K.hit) hot3(AV[0], AV[1], AV[2] + 3, 11); }
       if (S.st === 'mendgo') { const p = hand(q, 6, -12); KS3.put('hearth-cracked', p[0], p[1], p[2], {abs: 1, hide: 1, mid: 0, s: .5, a: -W3D.cur.H.yaw, key: 'mg'}); }
-      if (S.st === 'mend') { const D = KEYS.mend; if (D) { if (KS3.put(D.n >= MEND.blows ? 'hearth' : 'hearth-cracked', AV[0], AV[1] + 5, AV[2] + 1.4, {abs: 1, s: .55, pit: -Math.PI / 2, a: .5, key: 'ms'})) P3.light(AV[0], AV[1] + 3, 18, 26 + D.n * 6, 1, .4 + D.n * .14); if (blow && !K.hit && S.se < MEND.blows * MEND.beat) for (let i = 0; i < 14; i++) hot3(AV[0], AV[1], AV[2] + 3, 1, {c: [[232, 251, 255], [110, 226, 255], [143, 214, 255]][i % 3]}); } }
+      if (S.st === 'mend') { const D = KEYS.mend; if (D) { if (D.crown ? P3.prop(D.n >= MEND.blows ? 'crown3' : 'crownpiece' + (1 + D.n % 3), AV[0], AV[1] + 5, AV[2] + 1.4, {a: .5, key: 'ms'}) : KS3.put(D.n >= MEND.blows ? 'hearth' : 'hearth-cracked', AV[0], AV[1] + 5, AV[2] + 1.4, {abs: 1, s: .55, pit: -Math.PI / 2, a: .5, key: 'ms'})) P3.light(AV[0], AV[1] + 3, 18, 26 + D.n * 6, 1, .4 + D.n * .14); if (blow && !K.hit && S.se < MEND.blows * MEND.beat) for (let i = 0; i < 14; i++) hot3(AV[0], AV[1], AV[2] + 3, 1, {c: [[232, 251, 255], [110, 226, 255], [143, 214, 255]][i % 3]}); } }
       K.hit = blow; }
     let hot = 0;
     return {skip: o => o.w3f ? !o.w3s && 'after' : own(o), foot: o => o.w3f || null,
