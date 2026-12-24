@@ -15,8 +15,13 @@
    HOW IT HOOKS IN: loaded after shipw.js (one wrap at the end of shipw.js: window.shipwLoad). It wraps stackFrame (only for 'dl_ship'), seaBoatObjs (her deck
      pieces, other players' Dead Letters), seaEdgeK (only for her), window.seaEnterHook, window.seaExtra (her tick), nvSpawn, walletApply. Nothing else is edited. */
 
+const DL_MODAL = document.getElementsByClassName('modal on');   // (is a panel open? The browser keeps this list itself: asking costs nothing, a search of the whole page every frame did)
 const DLS = {J: null, F: null, ld: null, ship: null, acc: false, lastOwn: null, moor: -1, own: -1, blank: mk(1, 1), prox: null, remoteT: 0, away: 0, deck: null, rl: 0, hold: null};
 const DL_DIR = 'assets/ships/deadletter/', DL_FAST = 1.75 /* (10 Dec, his ask: "make her move faster"; was 1.35; 1.75 is my number) */, DL_RIG = 2, DL_NEAR = 1400;
+/* IN THE 3D SEA (23 Dec 2026) she is a ship of blocks (island/ships.json 'dead'): none of the sheets below are fetched or drawn, her deck is her own model's floors (w3ship.js DECK3: walking, taps, heights,
+   the camera), her two guns are the model's. DLS.W3() = you see her that way now. */
+DLS.W3 = () => !!window.DECK3 && sea3();
+const DL_SQ = typeof SEA3D !== 'undefined' && SEA3D ? 1 : .55, dlWheelAl = () => DLS.W3() ? DECK3.W.S.wheel : DLS.J.walk.seat, dlReady = () => DLS.W3() ? !!DECK3.map(DLS.ship) : !!DLS.F;
 const dlLab = () => typeof LABLOCAL !== 'undefined' && !!LABLOCAL;
 const dlLsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const dlLsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
@@ -31,7 +36,7 @@ function deadLoad() { if (DLS.J || typeof OC === 'undefined' || !OC.J || typeof 
   return fetch(dlV('deadletter.json')).then(r => r.json()).then(J => { if (DLS.J) return; DLS.J = J; const G = J.geo, B0 = VES.blight;
     STACK.dl_ship = {s: J.s, n: J.n, squash: J.squash, hover: 0, ground: 1, px: 1, rows: 6};
     VES.dead = {st: 'dl_ship', acc: B0.acc, coast: B0.coast, turn: B0.turn, stern: G.stern, hw: G.hw, seat: G.wheel, lift: G.qdeck, big: 1, rig: DL_RIG, ang: 16, snd: 'pq_creak', need: dlNeed, parts: dlParts, whl: G.whl};
-    Object.defineProperty(VES.dead, 'bow', {get: () => DLS.slam ? dlWl(DLS.ship, G.wl) : G.bow, enumerable: true});   // (the swell's slam spray asks for her bow: her stem's foot then, not her bowsprit's tip)
+    if (!(typeof SEA3D !== 'undefined' && SEA3D)) Object.defineProperty(VES.dead, 'bow', {get: () => DLS.slam ? dlWl(DLS.ship, G.wl) : G.bow, enumerable: true});   // (the swell's slam spray asks for her bow: her stem's foot then, not her bowsprit's tip)
     Object.defineProperty(VES.dead, 'wl', {get: () => dlWl(DLS.wlB || DLS.ship, G.wl), enumerable: true});   // (10 Dec) where her stem meets the sea, read off her picture at each heading (dlWl)
     Object.defineProperty(VES.dead, 'vmax', {get: () => (typeof NV !== 'undefined' && NV.base ? NV.base.vmax : VES.blight.vmax) * DL_FAST, enumerable: true});
     Object.defineProperty(VES.dead, 'view', {get: () => DLS.deck ? DR().view : (typeof NV !== 'undefined' && NV.base && NV.base.view) || B0.view || 340, enumerable: true});   // (on her deck the camera comes in, as on The Reckoning's)
@@ -60,7 +65,7 @@ function dlArt() { if (DLS.F) return Promise.resolve(DLS.F); if (DLS.ld) return 
       wheel: J.wheel.f.map(r => one(wi, r)), rim: J.rim.f.map(r => one(mi, r)), walk: K.g.map(grid), guns: J.guns};
     IMG['stack/dl_ship'] = DLS.blank;   // (sea.js only asks that IMG has her; her pictures are kept here)
     return DLS.F; }).catch(e => { DLS.ld = null; console.warn('deadletter art', e); return null; }); }
-function dlNeed() { dlArt(); }
+function dlNeed() { if (!DLS.W3()) dlArt(); }
 function dlFree() { const F = DLS.F; if (!F) return; for (const c of F.hull) c.width = c.height = 0; DLS.F = null; DLS.ld = null; delete IMG['stack/dl_ship']; }
 setInterval(() => { if (!DLS.F) return; const m = typeof WL !== 'undefined' && WL.me; if (m && typeof SEA !== 'undefined' && m.loc === SEA) { DLS.away = 0; return; } if ((DLS.away += 5) >= 60) dlFree(); }, 5000);   // (a minute away from the sea: let her go)
 
@@ -107,11 +112,13 @@ function dlWrap() { if (dlWrap.done) return; dlWrap.done = true;
       try { return sb.apply(this, arguments); } finally { DLS.wl0 = 0; B.x = bx; B.y = by; for (let i = n0; i < out.length; i++) out[i].base = by - .4; } }; }
   { const sf = stackFrame; stackFrame = function (name, row, ai, tint) { if (name === 'dl_ship') return dlFrame(row, ai); return sf.apply(this, arguments); }; }
   { const so = seaBoatObjs; seaBoatObjs = function (out, B, t, rider, ph) { if (!B || B.k !== 'dead') return so.apply(this, arguments);
-      const me = !!(B === DLS.ship && DLS.deck && rider && rider.e === WL.me), n0 = out.length, r = so.call(this, out, B, t, me ? null : rider, ph);   // (on her deck: drawn with nobody at her wheel, then you where you stand)
+      const me = !!(B === DLS.ship && DLS.deck && rider && rider.e === WL.me);
+      if (DLS.W3()) { if (B !== DLS.ship) DLS.remoteT = performance.now(); const r = so.apply(this, arguments); if (me) DECK3.rider(B, DLS.deck, rider); return r; }   // (she is in blocks, you on her planks)
+      const n0 = out.length, r = so.call(this, out, B, t, me ? null : rider, ph);   // (on her deck: drawn with nobody at her wheel, then you where you stand)
       try { if (B !== DLS.ship) DLS.remoteT = performance.now(); if (out.length > n0) dlDeck(out, B, t, n0, rider, me); } catch (e) { console.error(e); } return r; }; }
   { const ws = wlStep; wlStep = function (e, dt) { if (e === WL.me && e.loc === SEA && DLS.deck && dlAboard()) { dlStep(e, dt); return; } return ws.apply(this, arguments); }; }   // (off her wheel, on her deck)
-  { const tp = SEH.tap; SEH.tap = (e, m, x, y) => { if (DLS.deck && dlAboard() && m.loc === SEA) { dlTap(x, y); return true; } return tp(e, m, x, y); }; }
-  { const sc = window.seaCam; window.seaCam = (fx, fy, m) => { if (DLS.deck && dlAboard()) { const B = DLS.ship; return [lerp(B.x, m.x, .5), lerp(B.y - 20, m.y - 24, .5)]; } return sc ? sc(fx, fy, m) : null; }; }   // (on her deck: between her middle and you)
+  { const tp = SEH.tap; SEH.tap = (e, m, x, y) => { if (DLS.deck && dlAboard() && m.loc === SEA) { dlTap(x, y, e); return true; } return tp(e, m, x, y); }; }
+  { const sc = window.seaCam; window.seaCam = (fx, fy, m) => { if (DLS.deck && dlAboard()) { const B = DLS.ship; if (DLS.W3()) return DECK3.cam(B, m); return [lerp(B.x, m.x, .5), lerp(B.y - 20, m.y - 24, .5)]; } return sc ? sc(fx, fy, m) : null; }; }   // (on her deck: between her middle and you)
   if (typeof quiet === 'function') { const q = quiet; quiet = function (now) { const m = WL.me; if (m && m.loc === SEA && DLS.deck) return false; return q.apply(this, arguments); }; }
   { const ek = seaEdgeK; seaEdgeK = function (B, V) { if (V && V === VES.dead) return null; return ek.apply(this, arguments); }; }   // (she sails on into the fog)
   { const eh = window.seaEnterHook; window.seaEnterHook = () => { if (eh) eh(); try { DLS.deck = null; DLS.hold = null; if (!(typeof PQ !== 'undefined' && PQ.back)) dlPlace(true); } catch (e) { console.error(e); } }; }
@@ -146,8 +153,9 @@ function dlPlace(again) { const B = DLS.ship; if (!B || !OC.J) return; const F =
 function dlTick(m, dt, t) { const B = DLS.ship; if (!B) return; const own = dlOwn();
   if (own !== DLS.lastOwn) { DLS.lastOwn = own; dlPlace(true); }
   const sailing = OC.sail && OC.boat === B, remote = performance.now() - DLS.remoteT < 3000;
-  if (!DLS.F && (sailing || remote || (own && OC.fleet.includes(B) && Math.hypot(m.x - B.x, m.y - B.y) < DL_NEAR))) dlArt();
+  if (!DLS.W3() && !DLS.F && (sailing || remote || (own && OC.fleet.includes(B) && Math.hypot(m.x - B.x, m.y - B.y) < DL_NEAR))) dlArt();
   if (DLS.deck && !sailing) DLS.deck = null;
+  if (DLS.W3()) DECK3.furl(B, 'dead', DLS.deck);   // (her sails rolled up while you walk her deck)
   DLS.rl = Math.max(0, DLS.rl - dt);
   dlNoHunt(); dlButtons(m); }
 
@@ -158,25 +166,27 @@ function dlTick(m, dt, t) { const B = DLS.ship; if (!B) return; const own = dlOw
    bulwarks, never her mast, her wheel, or where a deck item stands as drawn at that heading). How high her deck is: her model's (dlZ, as nrZ). */
 const DR = () => typeof NR !== 'undefined' ? NR : {walk: 46, view: 300, leaveV: 30, turnT: 1.1};
 const dlAi = B => (((Math.round((B.a - Math.PI / 2) / TAU2 * 16) % 16) + 16) % 16) * 3;
-const dlOn = (B, mx, my, mz) => { const a = B.a - Math.PI / 2, c = Math.cos(a), s = Math.sin(a); return [B.x + mx * c - my * s, B.y + .55 * (mx * s + my * c), mz || 0]; };   // (naval.js nvOn)
-const dlLocal = (B, x, y) => { const a = B.a - Math.PI / 2, c = Math.cos(a), s = Math.sin(a), dx = x - B.x, dy = (y - B.y) / .55; return [dx * c + dy * s, -dx * s + dy * c]; };
+const dlOn = (B, mx, my, mz) => { const a = B.a - Math.PI / 2, c = Math.cos(a), s = Math.sin(a); return [B.x + mx * c - my * s, B.y + DL_SQ * (mx * s + my * c), mz || 0]; };   // (naval.js nvOn)
+const dlLocal = (B, x, y) => { const a = B.a - Math.PI / 2, c = Math.cos(a), s = Math.sin(a), dx = x - B.x, dy = (y - B.y) / DL_SQ; return [dx * c + dy * s, -dx * s + dy * c]; };
 function dlZ(ax, al) { const K = DLS.J.walk, G = DLS.J.geo, a = Math.abs(ax), st = K.stairs; if (al <= K.qd) return G.qdeck; if (al >= K.fc) return G.fdeck;
   if (al < st[3] && a >= st[0] - 4) return clamp(Math.round(G.qdeck + K.qd - al), G.deck + 1, G.qdeck); return G.deck; }
 function dlOk(ax, al, k) { const K = DLS.J.walk, G = DLS.F && DLS.F.walk[k]; if (!G) return false; const i = Math.floor((ax - K.a0) / K.C), j = Math.floor((al - K.l0) / K.C); return i >= 0 && j >= 0 && i < K.nx && j < K.ny && !!G[j * K.nx + i]; }
 const dlHere = () => dlK(dlAi(DLS.ship));
 function dlTurnOk(B, a) { const V = VES.dead; if (Math.abs(angd(a, B.a)) < .02) return true; for (let k = 1; k <= 6; k++) if (seaBoatHits(B.x, B.y, B.a + angd(a, B.a) * k / 6, V)) return false; return true; }
-function dlCanLeave() { const B = DLS.ship; if (!B || !DLS.F || !dlAboard() || DLS.deck || Math.abs(B.v) > DR().leaveV || seaBusy() || OC.tgt) return null;
+function dlCanLeave() { const B = DLS.ship; if (!B || !dlReady() || !dlAboard() || DLS.deck || Math.abs(B.v) > DR().leaveV || seaBusy() || OC.tgt) return null;
   if (typeof NV !== 'undefined' && (NV.foes.length || NV.balls.length || NV.sinkMe)) return null;
+  if (DLS.W3()) return B.a;   // (in 3D you see her deck whichever way she lies: she stays as she is)
   for (const a of (Math.cos(B.a) >= 0 ? [0, Math.PI] : [Math.PI, 0])) if (dlTurnOk(B, a)) return a; return null; }
 function dlLeave() { const a = dlCanLeave(); if (a == null) return; const B = DLS.ship; sfx('pq_creak'); sfx('sea_hop'); OC.tgt = null; OC.auto = null; B.av = 0; DLS.hold = null;
-  DLS.deck = {ax: 0, al: DLS.J.walk.seat, a0: B.a, a1: a, t: 0, arm: false, path: null, walk: false, stuck: 0, rp: null}; }
+  DLS.deck = {ax: 0, al: dlWheelAl(), a0: B.a, a1: a, t: 0, arm: false, path: null, walk: false, stuck: 0, rp: null}; }
 function dlTake() { const m = WL.me, B = DLS.ship; DLS.deck = null; if (!B) return; m.x = B.x; m.y = B.y; m.walk = false; sfx('pq_creak'); netMove(); }
-function dlStep(m, dt) { const D = DLS.deck, B = DLS.ship, V = VES.dead, R = DR(); if (!B || !DLS.F) { DLS.deck = null; return; }
+function dlStep(m, dt) { const D = DLS.deck, B = DLS.ship, V = VES.dead, R = DR(); if (!B || !dlReady()) { DLS.deck = null; return; }
   // her: she lets her way go, comes round to lie side-on, and rides the swell where she is
   D.t += dt; const e = ease(Math.min(1, D.t / R.turnT)), na = D.a0 + angd(D.a1, D.a0) * e; if (Math.abs(angd(na, B.a)) > 1e-4) seaTurn(B, V, angd(na, B.a));
   B.av = 0; B.v *= Math.exp(-dt * 2.2); if (Math.abs(B.v) < .5) B.v = 0;
   if (!(window.seaUnstick && seaUnstick(B, V, dt)) && B.v) { const nx = B.x + Math.cos(B.a) * B.v * dt, ny = B.y + Math.sin(B.a) * B.v * dt; if (seaSlide(B, V, nx - B.x, ny - B.y) < .3) B.v *= .5; }
   seaTrail(B, dt);
+  if (DLS.W3()) { DECK3.tread(D, B, m, dt, R.walk, D.t >= R.turnT); const W = dlWheelAl(), dw = Math.hypot(D.ax, D.al - W), pe = D.path && D.path[D.path.length - 1], past = pe && Math.hypot(pe[0], pe[1] - W) > 6; if (dw > 9) D.arm = true; else if (D.arm && dw < 4 && !past) dlTake(); return; }
   // you
   const k = dlHere(); let mv = null, sp = R.walk; D.walk = false;
   if (D.t >= R.turnT) { if (JOY.on && JOY.m > .18) { const l = Math.hypot(JOY.x, JOY.y) || 1; mv = [JOY.x / l, JOY.y / l]; sp *= Math.min(1, .35 + JOY.m); D.path = null; }
@@ -206,7 +216,9 @@ function dlPath(ax0, al0, ax1, al1) { const K = DLS.J.walk, k = dlHere(), g = DL
   if (dlOk(ax1, al1, k)) out.push([ax1, al1]); return out; }
 function dlGo(ax, al) { const D = DLS.deck; if (!D) return false; const p = dlPath(D.ax, D.al, ax, al); D.path = p && p.length ? p : null; D.stuck = 0; return !!D.path; }
 // a tap on her deck: walk there (the deck you see is lifted: the tap is tried at each deck's height); a tap on her wheel: walk back to it
-function dlTap(x, y) { const D = DLS.deck, B = DLS.ship, G = DLS.J.geo; if (!D || D.t < DR().turnT || !B) return; const k = dlHere();
+function dlTap(x, y, e) { const D = DLS.deck, B = DLS.ship, G = DLS.J.geo; if (!D || D.t < DR().turnT || !B) return;
+  if (DLS.W3()) { if (!e) return; const f = DECK3.finger(e), W = dlWheelAl(); let b = DECK3.touch(B, f[0], f[1]); if (b && Math.hypot(b[0], b[1] - W) < 9) b = [0, W]; if (!b) return; const p = DECK3.path(D.ax, D.al, b[0], b[1], B); D.path = p && p.length ? p : null; D.stuck = 0; return; }
+  const k = dlHere();
   for (const z of [G.deck, G.fdeck, G.qdeck]) { const L = dlLocal(B, x, y + z); if (dlOk(L[0], L[1], k) && Math.abs(dlZ(L[0], L[1]) - z) < 4) { dlGo(L[0], L[1]); return; } }
   const w = dlOn(B, 0, DLS.J.walk.seat, G.qdeck); if (Math.hypot(x - w[0], y - (w[1] - w[2])) < 16) dlGo(0, DLS.J.walk.seat); }
 
@@ -218,25 +230,26 @@ function dlTap(x, y) { const D = DLS.deck, B = DLS.ship, G = DLS.J.geo; if (!D |
 const dlAimArc = () => typeof AIM_ARC !== 'undefined' ? AIM_ARC : .65, dlAimDrag = () => typeof AIM_DRAG !== 'undefined' ? AIM_DRAG : 110;
 const dlFoe = () => { if (typeof nvNearest !== 'function' || typeof NV === 'undefined') return null; const F = nvNearest(); return F && F.H.fog <= 0 && F.d <= NF.range * 1.35 ? F : null; };
 const dlSide = (B, x, y) => ((x - B.x) * Math.sin(B.a) - (y - B.y) * Math.cos(B.a)) >= 0 ? 1 : -1;
-function dlBall(sd, th) { const B = DLS.ship, F = DLS.F, G = F.guns[dlHere()][sd < 0 ? 0 : 1], p = dlOn({x: B.x, y: B.y, a: seaDrawA(B)}, G[0], G[1], G[2]), c = Math.cos(B.a), s = Math.sin(B.a);
+const dlGun3 = sd => { const q = SEA3F.api(), S = q && q.sheet('dead'), g = S && S.k === 'dead' && S.guns.find(g => g[3] === sd); return g ? [g[0], g[2], g[1] - S.low] : [20.5 * sd, 3.5, 15]; };   // (across her, along her, over the sea)
+function dlBall(sd, th) { const B = DLS.ship, W3 = DLS.W3(), G = W3 ? dlGun3(sd) : DLS.F.guns[dlHere()][sd < 0 ? 0 : 1], p = W3 ? DECK3.on(B, G[0], G[1], G[2]) : dlOn({x: B.x, y: B.y, a: seaDrawA(B)}, G[0], G[1], G[2]), c = Math.cos(B.a), s = Math.sin(B.a);
   let gx = sd * s, gy = -sd * c; if (th) { const cs = Math.cos(th), sn = Math.sin(th), g0 = gx; gx = g0 * cs - gy * sn; gy = g0 * sn + gy * cs; }
-  let ux = gx, uy = gy * .55; const L = Math.hypot(ux, uy) || 1; ux /= L; uy /= L; return {p, ux, uy, vx: ux * NF.ballV + c * B.v, vy: uy * NF.ballV + s * B.v}; }
+  let ux = gx, uy = gy * DL_SQ; const L = Math.hypot(ux, uy) || 1; ux /= L; uy /= L; return {p, ux, uy, vx: ux * NF.ballV + c * B.v, vy: uy * NF.ballV + s * B.v}; }
 function dlAuto(sd) { const F = dlFoe(), B = DLS.ship; if (!F) return 0; const H = F.H, T = NF.ballT, fx = H.x + Math.cos(H.a) * H.v * T, fy = H.y + Math.sin(H.a) * H.v * T;
-  const gx = sd * Math.sin(B.a), gy = -sd * Math.cos(B.a), tx = fx - B.x, ty = (fy - B.y) / .55; return clamp(Math.atan2(gx * ty - gy * tx, gx * tx + gy * ty), -dlAimArc(), dlAimArc()); }
-function dlShot(sd, th) { if (!DLS.F || !dlAboard() || typeof NV === 'undefined') return; const q = dlBall(sd, th), sp = (Math.random() - .5) * .06, cs = Math.cos(sp), sn = Math.sin(sp), p = q.p;
+  const gx = sd * Math.sin(B.a), gy = -sd * Math.cos(B.a), tx = fx - B.x, ty = (fy - B.y) / DL_SQ; return clamp(Math.atan2(gx * ty - gy * tx, gx * tx + gy * ty), -dlAimArc(), dlAimArc()); }
+function dlShot(sd, th) { if (!dlReady() || !dlAboard() || typeof NV === 'undefined') return; const q = dlBall(sd, th), sp = (Math.random() - .5) * .06, cs = Math.cos(sp), sn = Math.sin(sp), p = q.p;
   NV.balls.push({x: p[0], y: p[1], z0: p[2], vx: q.vx * cs - q.vy * sn, vy: q.vx * sn + q.vy * cs, t: 0, T: NF.ballT, mine: true});
-  NV.kick = Math.max(NV.kick || 0, .55); sfx('nv_boom'); nvSmoke(p[0] + q.ux * 4, p[1] + q.uy * 4, p[2], q.ux, q.uy, 7); nvPart('flash', p[0] + q.ux * 4, p[1] + q.uy * 4, p[2], 0, 0, .1);
+  NV.kick = Math.max(NV.kick || 0, .55); sfx('nv_boom'); if (DLS.W3()) DECK3.sea.jolt(DLS.ship, sd, -.02); nvSmoke(p[0] + q.ux * 4, p[1] + q.uy * 4, p[2], q.ux, q.uy, 7); nvPart('flash', p[0] + q.ux * 4, p[1] + q.uy * 4, p[2], 0, 0, .1);
   for (let i = 0; i < 3; i++) nvPart('spark', p[0] + q.ux * 5, p[1] + q.uy * 5, p[2], q.ux * nvRnd(60, 120) + nvRnd(-15, 15), q.uy * nvRnd(60, 120) + nvRnd(-8, 8), .18, nvRnd(0, 30)); }
 function dlBroadside(sd, th) { if (DLS.rl > 0 || !dlAboard() || DLS.deck || typeof NV === 'undefined' || NV.sinkMe) return; const sides = sd ? [sd] : [-1, 1];
   sides.forEach((s, n) => setTimeout(() => dlShot(s, sd ? th : 0), n * 140)); DLS.rl = NF.reload; setTimeout(() => { if (DLS.rl <= .05) sfx('nv_load'); }, NF.reload * 1000 + 30); }
 
 /* ---------- the round buttons: Wheel (step off her wheel onto her deck, and back), Fire (with the gold ring that fills as her guns reload) ---------- */
 const DLB = (() => { if (typeof rndBtn !== 'function') return {};
-  const w = rndBtn('dlWheel', 'helm', 'Wheel'); w.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (DLS.deck) dlTake(); else dlLeave(); });
+  const w = rndBtn('dlWheel', 'helm', 'Wheel'); w.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (DLS.deck) { if (DLS.deck.t > DR().turnT) dlTake(); } else dlLeave(); });
   const f = rndBtn('dlFire', 'cannon', 'Fire');
   f.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!dlAboard() || DLS.deck || DLS.hold) return; const F = dlFoe(), sd = F ? dlSide(DLS.ship, F.H.x, F.H.y) : 0;
     DLS.hold = {id: e.pointerId, x0: e.clientX, y0: e.clientY, sd, th0: sd ? dlAuto(sd) : 0, th: sd ? dlAuto(sd) : 0}; f.classList.add('aim'); try { f.setPointerCapture(e.pointerId); } catch (_) {} sfx('click'); });
-  window.addEventListener('pointermove', e => { const G = DLS.hold; if (!G || G.id !== e.pointerId || !DLS.F || !G.sd) return; const q = dlBall(G.sd, 0), L = Math.hypot(q.ux, q.uy) || 1, proj = ((e.clientX - G.x0) * -q.uy + (e.clientY - G.y0) * q.ux) / L;
+  window.addEventListener('pointermove', e => { const G = DLS.hold; if (!G || G.id !== e.pointerId || !dlReady() || !G.sd) return; const q = dlBall(G.sd, 0), L = Math.hypot(q.ux, q.uy) || 1, w = DLS.W3() ? DECK3.sea.way(q.p[0] + q.vx * NF.ballT, q.p[1] + q.vy * NF.ballT, -q.uy, q.ux) : [-q.uy / L, q.ux / L], proj = (e.clientX - G.x0) * w[0] + (e.clientY - G.y0) * w[1];
     G.th = clamp(G.th0 + proj / dlAimDrag() * dlAimArc(), -dlAimArc(), dlAimArc()); }, true);
   const up = (e, cancel) => { const G = DLS.hold; if (!G || G.id !== e.pointerId) return; f.classList.remove('aim'); DLS.hold = null; if (!cancel) { if (DLS.rl > 0) sfx('nope'); else dlBroadside(G.sd, G.th); } };
   window.addEventListener('pointerup', e => up(e, false), true); window.addEventListener('pointercancel', e => up(e, true), true);
@@ -244,8 +257,8 @@ const DLB = (() => { if (typeof rndBtn !== 'function') return {};
     + '#dlFire::after{content:"";position:absolute;inset:3px;border-radius:50%;background:conic-gradient(#ffd25e calc(var(--rl,1) * 360deg),rgba(26,20,48,.55) 0);-webkit-mask:radial-gradient(circle,transparent 60%,#000 62%);mask:radial-gradient(circle,transparent 60%,#000 62%);opacity:0;transition:opacity .15s;pointer-events:none}'
     + '#dlFire.rl::after{opacity:1}#dlFire.go::after{opacity:1;background:#fff2a8;transition:opacity .35s}#dlFire.aim{transform:scale(1.12)}#dlFire.rl img{filter:brightness(.6)}';
   document.head.appendChild(st); return {w, f}; })();
-function dlButtons(m) { const w = DLB.w, f = DLB.f; if (!w || !f) return; const modal = !!document.querySelector('.modal.on'), ok = !modal && !OC.cut && !(typeof NV !== 'undefined' && NV.sinkMe) && !seaBusy() && !m.ko && !WL.fading, D = DLS.deck;
-  let wheel = false; if (ok && !D) wheel = dlCanLeave() != null; else if (ok && D && D.t > DR().turnT) wheel = Math.hypot(D.ax * .55, D.al - DLS.J.walk.seat) < 9;
+function dlButtons(m) { const w = DLB.w, f = DLB.f; if (!w || !f) return; const modal = !!DL_MODAL[0], ok = !modal && !OC.cut && !(typeof NV !== 'undefined' && NV.sinkMe) && !seaBusy() && !m.ko && !WL.fading, D = DLS.deck;
+  let wheel = false; if (ok && !D) wheel = dlCanLeave() != null; else if (ok && D && D.t > DR().turnT) wheel = Math.hypot(D.ax * DL_SQ, D.al - dlWheelAl()) < (DLS.W3() ? 6 : 9);
   rndShow(w, wheel); if (wheel) { const j = $('#joy'); if (j && j.style.bottom) { const v = (parseFloat(j.style.bottom) + 23 + 92) + 'px'; if (w.style.bottom !== v) w.style.bottom = v; } }   // (one button above Fire)
   const fire = ok && dlAboard() && !D; rndShow(f, fire);
   if (fire) { const rl = DLS.rl > 0, v = rl ? (1 - DLS.rl / NF.reload).toFixed(2) : '1'; if (f.dataset.rlb !== String(rl)) { f.dataset.rlb = String(rl); if (!rl) { f.classList.add('go'); setTimeout(() => f.classList.remove('go'), 140); } }
@@ -254,25 +267,25 @@ setInterval(() => { const L = typeof WL !== 'undefined' && WL.me && WL.me.loc; i
 
 /* ================= THE YOU GOT CARD (round 2): THE DEAD LETTER, once, the first time this account has her (mine.js itemGot, the card every quest thing uses;
    the picture: her at one heading, hull, wheel, deck and rig, cut to what she holds and halved in whole pixels to fit, loot.js's way). Flag: localStorage m2_dl_card ================= */
-function dlPic(ai) { return dlArt().then(F => { if (!F) return null; const k = dlK(ai), c = mk(F.W, F.H), x = c.getContext('2d'); x.drawImage(F.hull[k], 0, 0); const w = F.wheel[k]; if (w) x.drawImage(w.c, w.x, w.y);
+function dlPic(ai) { if (DLS.W3()) return DECK3.shot('dead'); return dlArt().then(F => { if (!F) return null; const k = dlK(ai), c = mk(F.W, F.H), x = c.getContext('2d'); x.drawImage(F.hull[k], 0, 0); const w = F.wheel[k]; if (w) x.drawImage(w.c, w.x, w.y);
   for (const q of F.deck[k]) x.drawImage(q.c, q.x, q.y); for (const q of F.rig[k]) x.drawImage(q.c, q.x, q.y);
   const d = x.getImageData(0, 0, F.W, F.H).data; let x0 = F.W, y0 = F.H, x1 = -1, y1 = -1; for (let y = 0; y < F.H; y++) for (let i = 0; i < F.W; i++) if (d[(y * F.W + i) * 4 + 3]) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   if (x1 < 0) return null; let s = 1; const cw = x1 - x0 + 1, ch = y1 - y0 + 1; while (cw / s > 92 || ch / s > 60) s++;
   const o = mk(Math.ceil(cw / s), Math.ceil(ch / s)), ox = o.getContext('2d'); ox.imageSmoothingEnabled = false; ox.drawImage(c, x0, y0, cw, ch, 0, 0, o.width, o.height); return o; }); }
 function dlCardShow(after) { return dlPic(9).then(c => { if (c && typeof itemGot === 'function') itemGot('THE DEAD LETTER', c, '170,230,255', after); }).catch(() => {}); }
 setInterval(() => { try { if (dlLab() || !DLS.acc || !DLS.J || dlLsGet('m2_dl_card') === '1') return; const m = typeof WL !== 'undefined' && WL.me;
-  if (!m || WL.fading || scene !== scenes.town || document.querySelector('.modal.on') || (typeof OC !== 'undefined' && OC.cut)) return; dlLsSet('m2_dl_card', '1'); dlCardShow(); } catch (e) {} }, 1500);
+  if (!m || WL.fading || scene !== scenes.town || DL_MODAL[0] || (typeof OC !== 'undefined' && OC.cut)) return; dlLsSet('m2_dl_card', '1'); dlCardShow(); } catch (e) {} }, 1500);
 
 /* ================= THE LAB: deadLab('on' | 'off' | 'sail' | 'card') and the Sea menu ================= */
 window.deadLab = k => { if (!dlLab()) { toast('Only in the lab on this computer'); return; } if (!DLS.J) { toast('The Dead Letter is still loading'); return; }
   if (k === 'off') { dlLsSet('m2_yn_ship', null); DLS.lastOwn = null; dlPlace(true); return 'off'; }
   if (k === 'card') { document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); dlCardShow(); return 'card'; }
   dlLsSet('m2_yn_ship', '1'); DLS.lastOwn = true;
-  if (k !== 'sail') { dlPlace(true); dlArt(); return 'on'; }
+  if (k !== 'sail') { dlPlace(true); dlNeed(); return 'on'; }
   document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on'));
   const sea = fn => { const f = () => { seaLab(); const t0 = performance.now(), iv = setInterval(() => { const m = WL.me; if (m && m.loc === SEA && scene === scenes.town && !WL.fading && OC.layers) { clearInterval(iv); if (OC.cut) cutEnd(true); setTimeout(() => fn(WL.me), 80); } else if (performance.now() - t0 > 9000) clearInterval(iv); }, 60); };
     if (scene === scenes.town && WL.me) f(); else go('town', () => setTimeout(f, 450)); };
-  sea(m => { dlPlace(true); const B = DLS.ship; dlArt().then(() => { seaMoorBoat(0, OC.mine); B.lock = false; OC.boat = B; OC.sail = true; OC.hop = OC.dock = null; OC.tgt = null; OC.auto = null;
+  sea(m => { dlPlace(true); const B = DLS.ship; (SEA3D ? Promise.resolve() : dlArt()).then(() => { seaMoorBoat(0, OC.mine); B.lock = false; OC.boat = B; OC.sail = true; OC.hop = OC.dock = null; OC.tgt = null; OC.auto = null;
     m.x = B.x; m.y = B.y; m.path = []; m.todo = null; m.walk = false; OC.camOk = false; netMove(); }); });
   return 'sail'; };
 if (typeof LAB !== 'undefined' && LAB) { const add = () => { const g = document.querySelector('#seaLabModal .slg'); if (!g) return false;

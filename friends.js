@@ -27,7 +27,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #friendsModal h4{margin:12px 0 4px;font-size:13px;letter-spacing:2px;opacity:.75}
 #frSign{width:100%;margin:6px 0}
 .frow{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:2px solid #0001}
-.frow img{width:36px;height:36px;border-radius:5px;image-rendering:pixelated;object-fit:cover;background:#0001}
+:is(#friendsModal,#worldModal,#giftModal) .frow img{width:36px;height:36px;border-radius:5px;image-rendering:pixelated;object-fit:cover;background:#0001}
 .frow .fn{flex:1;min-width:0;font:700 17px "Pixelify Sans";overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.frow .fn small{display:block;font:600 12px "Pixelify Sans";opacity:.65}
 .frow .btn{font-size:14px;padding:3px 9px 6px;display:inline-flex;align-items:center;gap:4px}
 .frDot{display:none;min-width:18px;height:18px;padding:0 4px;margin-left:6px;border-radius:5px;background:#e4544f;border:2px solid #0f0b1e;color:#fff;font:700 12px/14px "Pixelify Sans";font-style:normal;text-align:center}
@@ -41,7 +41,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #frMe:empty{display:none}#frMe .btn{font-size:14px;padding:3px 10px 6px}
 #homeName .hnt{display:flex;flex-direction:column;justify-content:center;flex:1;min-width:0;gap:1px}
 #homeName .hnt b{font-size:18px;line-height:1.05;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#homeName .hnt small{font-size:9px;letter-spacing:2px;opacity:.65;line-height:1.1}#homeName .hnt small.at{font-size:13px;letter-spacing:0;font-weight:700;opacity:.6}
+#homeName .hnt small{font-size:12px;letter-spacing:2px;opacity:.65;line-height:1.1}#homeName .hnt small.at{font-size:13px;letter-spacing:0;font-weight:700;opacity:.6}
 #homeName .hedit{display:flex;align-items:center;margin-left:auto;flex:none;opacity:.85}
 #homeName .hedit img{display:block}#homeName:active .hedit{transform:translateY(1px)}
 /* the Friends and World windows share one tidy look (18 Nov): small even buttons, quiet remove crosses, add-a-friend first */
@@ -51,7 +51,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #friendsModal .btn.xb.sure,#worldModal .btn.sure{width:auto;padding:0 8px 3px;opacity:1;border-color:#6b1416;color:#b3261e}
 #friendsModal h4,#worldModal h4{margin:14px 0 2px}
 .frMeCard{display:flex;align-items:center;gap:8px;padding:6px 10px 8px;border:3px solid var(--wood);border-radius:5px;background:#fff7}
-.frMeCard small{display:block;font-size:10px;letter-spacing:2px;opacity:.65}.frMeCard b{font-size:19px}.frMeCard span{flex:1;min-width:0}
+.frMeCard small{display:block;font-size:12px;letter-spacing:2px;opacity:.65}.frMeCard b{font-size:19px}.frMeCard span{flex:1;min-width:0}
 .frNone{padding:8px 0;opacity:.6;font-size:14px}
 #frDev:empty{display:none}#frDev .btn.sure{border-color:#6b1416;color:#b3261e}
 #frAddBox .wmRow .btn,#wmInvite .wmRow .btn{height:40px;padding:0 14px 4px;flex:none}
@@ -60,7 +60,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 const frFace=p=>p&&p.p?p.p:face((p&&p.skin)||'beanie');
 const frSay=(t,bad)=>{if(scene===scenes.town)wlSay(t,bad?'bad':'good');else toast(t);};
 /* who your friends are, who asked you, and coins arriving: live, for whoever is signed in */
-function frWatch(){const u=acctUser(),uid=u?u.uid:null;if(uid===FR.uid)return;for(const r of FR.refs)r.off();FR.refs=[];FR.uid=uid;FR.me='';FR.list={};FR.req={};frPaint();
+function frWatch(){const u=acctUser(),uid=u?u.uid:null;if(uid===FR.uid)return;for(const r of FR.refs)r.off();FR.refs=[];FR.uid=uid;FR.in=false;FR.me='';FR.list={};FR.req={};frPaint();
   if(!uid||!NET.db)return;
   const profile=NET.db.ref('profiles/'+uid);
   profile.update({p:u.photoURL||'',skin:PEOPLE[0].skin}).catch(()=>{});
@@ -71,7 +71,7 @@ function frWatch(){const u=acctUser(),uid=u?u.uid:null;if(uid===FR.uid)return;fo
     else{$('#unameModal').classList.remove('on');profile.child('n').set(FR.me).catch(()=>{});}
   },()=>{});FR.refs.push(me);
   const a=NET.db.ref('friends/'+uid),b=NET.db.ref('freq/'+uid),g=NET.db.ref('gifts/'+uid);
-  a.on('value',s=>{FR.list=s.val()||{};frProfiles();},()=>{});b.on('value',s=>{FR.req=s.val()||{};frPaint();},()=>{});
+  a.on('value',s=>{FR.in=true;FR.list=s.val()||{};frProfiles();},()=>{});b.on('value',s=>{FR.req=s.val()||{};frPaint();},()=>{});
   /* (7 Dec 2026, his ask: "make it a lot more obvious when someone gives you coins, right now theres a bug") THE BUG: out in the town the note went
      through wlSay, which writes plain text, so the coin icon's HTML showed as raw code, for 2.6 seconds. Now every gift is the COINS pop-up
      (coinpop.js): who sent it (their face), how many, a coin shower, the top bar counting up. The note is deleted once the pop-up is put away,
@@ -79,7 +79,7 @@ function frWatch(){const u=acctUser(),uid=u?u.uid:null;if(uid===FR.uid)return;fo
   g.on('child_added',s=>{const v=s.val()||{},id=s.key;if(FR.gseen.has(id))return;FR.gseen.add(id);const gone=()=>s.ref.remove().catch(()=>{});if(!(v.amt>0)){gone();return;}
     const P=FR.prof[v.from]||{},nm=String(v.n||P.u||P.n||'A friend'),fc=frFace(v.p||v.skin?v:P);
     if(window.coinPop)coinPop({kind:'gift',title:'COINS!',line:nm+' sent you '+(+v.amt).toLocaleString('en-AU')+' coins!',amt:v.amt,face:fc,done:gone});
-    else{gone();sfx('rare');frSay(nm+' sent you '+v.amt+' coins');}},()=>{});
+    else{gone();sfx('rare');frSay(nm+' sent you '+nf(v.amt)+' coins');}},()=>{});
   FR.refs.push(a,b,g);}
 async function frProfiles(){const ids=Object.keys(FR.list).filter(id=>!FR.prof[id]);
   await Promise.all(ids.map(id=>NET.db.ref('profiles/'+id).get().then(s=>{FR.prof[id]=s.val()||{n:'Player'};}).catch(()=>{FR.prof[id]={n:'Player'};})));frPaint();}
@@ -88,7 +88,7 @@ function frPaint(){const n=Object.keys(FR.req).length;document.querySelectorAll(
   $('#frSign').style.display=signed?'none':'';$('#frAddBox').style.display=signed?'':'none';
   $('#frReq').innerHTML=n?'<h4>REQUESTS</h4>'+Object.entries(FR.req).map(([id,r])=>`<div class="frow"><img src="${esc(frFace(r))}" alt="" referrerpolicy="no-referrer"><span class="fn">${esc(r.u||r.n||'Player')}</span><button class="btn red" data-yes="${id}">Accept</button><button class="btn xb" data-no="${id}" title="Decline">${ic('cross',2,'solo')}</button></div>`).join(''):'';
   const fl=Object.keys(FR.list);
-  $('#frList').innerHTML=signed?`<h4>FRIENDS ${fl.length}</h4>`+fl.map(id=>{const p=FR.prof[id]||{n:'…'};return`<div class="frow"><img src="${esc(frFace(p))}" alt="" referrerpolicy="no-referrer"><span class="fn">${esc(p.u||p.n||'Player')}</span><button class="btn go" data-gift="${id}">${ic('coin',2)}Send coins</button><button class="btn xb" data-rm="${id}" title="Remove friend">${ic('cross',2,'solo')}</button></div>`;}).join('')+(fl.length?'':'<div class="frNone">No friends yet.</div>'):'';
+  $('#frList').innerHTML=signed?`<h4>FRIENDS ${fl.length}</h4>`+fl.map(id=>{const p=FR.prof[id]||{n:''};return`<div class="frow"><img src="${esc(frFace(p))}" alt="" referrerpolicy="no-referrer"><span class="fn">${esc(p.u||p.n||'')}</span><button class="btn go" data-gift="${id}">${ic('coin',2)}Send coins</button><button class="btn xb" data-rm="${id}" title="Remove friend">${ic('cross',2,'solo')}</button></div>`;}).join('')+(fl.length?'':'<div class="frNone">No friends yet.</div>'):'';
   /* THE DEVICE this account is assigned to (21 Nov, his ask): its name, and Remove (signs this device out, so another one can take the account) */
   const dv=typeof DEV!=='undefined'&&DEV.cur&&DEV.cur.id?DEV.cur:null;$('#frDev').innerHTML=dv?`<h4>DEVICE</h4><div class="frow"><span class="fn">${esc(dv.name||'A device')}<small>${dv.id===DEV.id?'This device':'Another device'}</small></span>${signed&&dv.id===DEV.id?'<button class="btn" data-devoff="1">Remove</button>':''}</div>`:'';}
 /* the username pop-up: right after the Google sign-in, until there is one */
@@ -147,41 +147,44 @@ $('#unOk').onclick=async()=>{const v=unClean($('#unIn').value);if(v.length<4){$(
     if(v===myName){$('#unameModal').classList.remove('on');return;}
     if(w>0){$('#unMsg').textContent='You can change your username again in '+(w>864e5?Math.ceil(w/864e5)+' days.':Math.max(1,Math.ceil(w/36e5))+' hours.');return;}
     try{localStorage.setItem('m2_guest',v);localStorage.setItem('m2_guest_t',String(Date.now()));}catch(e){}$('#unameModal').classList.remove('on');sfx('rare');nameUse(v);return;}
-  const done=btnBusy($('#unOk'),'…');try{await srv('setName',{name:v});done();$('#unameModal').classList.remove('on');sfx('rare');}catch(e){done();$('#unMsg').textContent=e.message;}};
+  const done=btnBusy($('#unOk'));try{await srv('setName',{name:v});done();$('#unameModal').classList.remove('on');sfx('rare');}catch(e){done();$('#unMsg').textContent=e.message;}};
 $('#unIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('#unOk').click();});
 function frMsg(t,bad){const e=$('#frMsg');e.textContent=t||'';e.className='small'+(bad?' bad':'');}
-function frOpen(){document.querySelectorAll('.modal.on').forEach(q=>q.classList.remove('on'));frMsg('');$('#friendsModal').classList.add('on');frWatch();frPaint();}
+function frOpen(){document.querySelectorAll('.modal.on').forEach(q=>q.classList.remove('on'));frMsg('');$('#friendsModal').classList.add('on');frWatch();frPaint();
+  const live=()=>$('#friendsModal').classList.contains('on');   /* (22 Dec) the sign-in, your list and their names: the loader until they are in */
+  if(!NET.auth||(FR.uid&&!frIn()))ldWait(netLoad().then(()=>{frWatch();return FR.uid?ldUntil(frIn):0;}),{live}).then(frPaint,e=>{if(!e.left)frMsg('No connection. Try again.',true);});}
+const frIn=()=>!!FR.in&&Object.keys(FR.list).every(id=>FR.prof[id]);
 $('#homeFriends').onclick=()=>{sfx('click');frOpen();};
 $('#menuFriends').onclick=()=>{sfx('click');frOpen();};
 $('#friendsModal').addEventListener('click',e=>{if(e.target.closest('#frMeEdit'))unAsk(true);});
 $('#frX').onclick=()=>$('#friendsModal').classList.remove('on');
-$('#friendsModal').addEventListener('click',async e=>{const b=e.target.closest('[data-devoff]');if(!b)return;if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Remove?';return;}
-  const done=btnBusy(b,'…');try{await srv('devOff');}catch(err){done();frMsg(err.message,true);return;}sfx('close');$('#friendsModal').classList.remove('on');await devSignOut();if(typeof homeMsg==='function')homeMsg('Signed out.');});
+$('#friendsModal').addEventListener('click',async e=>{const b=e.target.closest('[data-devoff]');if(!b)return;if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap again to remove';clearTimeout(b.t);b.t=setTimeout(()=>{if(b.isConnected)frPaint();},3000);return;}
+  const done=btnBusy(b);try{await srv('devOff');}catch(err){done();frMsg(err.message,true);return;}sfx('close');$('#friendsModal').classList.remove('on');await devSignOut();if(typeof homeMsg==='function')homeMsg('Signed out.');});
 $('#frSign').onclick=async()=>{await $('#homeAcct').onclick();frWatch();frPaint();};
-$('#frAdd').onclick=async()=>{const e=unClean($('#frUser').value);if(!e)return;const done=btnBusy($('#frAdd'),'…');
+$('#frAdd').onclick=async()=>{const e=unClean($('#frUser').value);if(!e)return;const done=btnBusy($('#frAdd'));
   try{const r=await srv('friendAsk',{user:e});$('#frUser').value='';frMsg(r.friends?'You are friends now.':'Request sent.');sfx('copy');}catch(err){frMsg(err.message,true);}done();};
 $('#frUser').addEventListener('keydown',e=>{if(e.key==='Enter')$('#frAdd').click();});
 $('#friendsModal').addEventListener('click',async e=>{const b=e.target.closest('[data-yes],[data-no],[data-gift],[data-rm]');if(!b)return;
-  if(b.dataset.yes){const d=btnBusy(b,'…');try{await srv('friendYes',{uid:b.dataset.yes});sfx('rare');}catch(err){frMsg(err.message,true);d();}return;}
+  if(b.dataset.yes){const d=btnBusy(b);try{await srv('friendYes',{uid:b.dataset.yes});sfx('rare');}catch(err){frMsg(err.message,true);d();}return;}
   if(b.dataset.no){srv('friendNo',{uid:b.dataset.no}).catch(err=>frMsg(err.message,true));sfx('close');return;}
-  if(b.dataset.rm){if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Remove?';return;}srv('friendRemove',{uid:b.dataset.rm}).catch(err=>frMsg(err.message,true));sfx('close');return;}
+  if(b.dataset.rm){if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap again to remove';clearTimeout(b.t);b.t=setTimeout(()=>{if(b.isConnected)frPaint();},3000);return;}srv('friendRemove',{uid:b.dataset.rm}).catch(err=>frMsg(err.message,true));sfx('close');return;}
   if(b.dataset.gift){FR.to=b.dataset.gift;const p=FR.prof[FR.to]||{};$('#gfTitle').textContent='Send coins to '+(p.n||'your friend');$('#gfAmt').value='';$('#gfMsg').textContent='';gfPaint();$('#giftModal').classList.add('on');}});
 /* sending coins: the same amount keys as the coin flip */
 const gfAmt=()=>{const v=Math.floor(+$('#gfAmt').value);return v>0?Math.min(v,1000000):FR.stake;};
 function gfPaint(){const own=Math.floor(+$('#gfAmt').value)>0,a=gfAmt();$('#gfAmt').classList.toggle('sel',own);document.querySelectorAll('#gfStakes button').forEach(b=>b.classList.toggle('sel',!own&&+b.dataset.a===FR.stake));
-  $('#gfSend').innerHTML='Send '+ic('coin',2)+' '+a;$('#gfSend').disabled=coins<a;}
+  $('#gfSend').innerHTML='Send '+ic('coin',2)+' '+nf(a);$('#gfSend').disabled=coins<a;}
 $('#gfStakes').onclick=e=>{const b=e.target.closest('button');if(!b)return;FR.stake=+b.dataset.a;$('#gfAmt').value='';sfx('click');gfPaint();};
 $('#gfAmt').oninput=gfPaint;
 $('#gfX').onclick=()=>$('#giftModal').classList.remove('on');
-$('#gfSend').onclick=async()=>{const a=gfAmt(),to=FR.to;if(!to)return;const done=btnBusy($('#gfSend'),'Sending…');
-  try{await srv('gift',{uid:to,amt:a});done();$('#giftModal').classList.remove('on');const P=FR.prof[to]||{},nm=P.u||P.n||'your friend';frMsg('Sent '+a+' coins to '+nm+'.');
+$('#gfSend').onclick=async()=>{const a=gfAmt(),to=FR.to;if(!to)return;const done=btnBusy($('#gfSend'));
+  try{await srv('gift',{uid:to,amt:a});done();$('#giftModal').classList.remove('on');const P=FR.prof[to]||{},nm=P.u||P.n||'your friend';frMsg('Sent '+nf(a)+' coins to '+nm+'.');
     if(window.coinPop)coinPop({kind:'sent',title:'SENT!',line:'Sent '+a.toLocaleString('en-AU')+' coins to '+nm,amt:a,face:frFace(P)});else sfx('coin');}   /* (7 Dec) the sender sees it clearly too */
   catch(err){done();$('#gfMsg').textContent=err.message;}};
 /* a world's members: add one as a friend straight from the list */
 {const _wp=worldPanel;window.worldPanel=worldPanel=function(){_wp.apply(this,arguments);if(!acctUser())return;
   document.querySelectorAll('#wmMembers .wmem').forEach((row,i)=>{const uid=Object.entries(WORLD.members).sort((a,b)=>(+a[1].s)-(+b[1].s))[i][0];
     if(uid===NET.uid||FR.list[uid]||row.querySelector('[data-fr]'))return;row.querySelector('.wn').insertAdjacentHTML('afterend',`<button class="btn" data-fr="${uid}">Add friend</button>`);});};}
-$('#worldModal').addEventListener('click',async e=>{const b=e.target.closest('[data-fr]');if(!b)return;const d=btnBusy(b,'…');
+$('#worldModal').addEventListener('click',async e=>{const b=e.target.closest('[data-fr]');if(!b)return;const d=btnBusy(b);
   try{const r=await srv('friendAsk',{uid:b.dataset.fr});b.textContent=r.friends?'Friends':'Sent';b.disabled=true;sfx('copy');}catch(err){d();wmMsg(err.message,true);}});
 /* follow whoever is signed in */
 {const _a=acctUI;window.acctUI=acctUI=function(){_a.apply(this,arguments);frWatch();nameSync();};}setTimeout(nameSync,2500);   /* a guest who never signs in still gets their guest name */

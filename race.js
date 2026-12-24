@@ -126,7 +126,7 @@ function raceLoad() {
     L('race/gantry', 'assets/race/gantry.png'), L('race/pits', 'assets/race/pits.png'), ...R_PROP_KEYS.map(k => L('race/' + k, `assets/race/${k}.png`)),
     L('race/car', 'assets/race/car.png'), L('stack/tyres', 'assets/race/tyres.png'), ...['front', 'right', 'back', 'left'].map(d => L('mech/' + d, `assets/final/mechanic/${d}.png`)),
     fetch('assets/race/car.json?v=' + BUILD).then(r => r.json()).then(j => { RK.j = j; }).catch(() => {}), fetch('assets/race/tyres.json?v=' + BUILD).then(r => r.json()).then(j => { RK.tj = j; }).catch(() => {})];
-  return Promise.all(jobs).then(() => { raceLabLoad(); raceMasks(); raceBuildCar(); raceBuildRivals(); });
+  return Promise.all(jobs).then(() => { raceLabLoad(); raceBuildCar(); raceBuildRivals(); });
 }
 /* a car, put together from its parts: one strip the game's stack drawer can use (rows 0 and 1 the same: it flips between them) */
 function raceStrip(set, bonnet, rows) {
@@ -150,6 +150,9 @@ function raceBuildRivals() { R_RIVALS.forEach((r, i) => raceStack('rival' + 'abc
 
 /* ---------- where you can go: read off the mask, plus the buildings, the props and the barriers ---------- */
 let RSOLID = null, RROAD = null, RKERB = null, RW = 0, RHT = 0;
+/* (23 Dec 2026) this map is 2250 x 1680: a quarter of a second of work and 26 MB. It used to be made at the start of every game, also for those who never drive. Now the door makes it (index.html, DOOR_ART), and it goes again when you have left */
+setInterval(() => { if (RSOLID && WL.me && !WL.fading && hallAt(WL.me.loc) !== 'race' && !(WL.bots || []).some(b => hallAt(b.loc) === 'race')) { RSOLID = RROAD = RKERB = null; RW = RHT = 0; delete IMG['hallw/race']; RH.g = null; } }, 15000);
+const hallAt = l => { try { return l >= 100 && l < 900 ? (hallOf(l) || {}).k : ''; } catch (e) { return ''; } };
 const rIdx = (x, y) => { const xi = Math.round(x), yi = Math.round(y); return xi < 0 || yi < 0 || xi >= RW || yi >= RHT ? -1 : yi * RW + xi; };
 const rSolid = (x, y) => { const i = rIdx(x, y); return i < 0 || !!RSOLID[i]; }, rRoad = (x, y) => { const i = rIdx(x, y); return i >= 0 && !!RROAD[i]; }, rKerb = (x, y) => { const i = rIdx(x, y); return i >= 0 && !!RKERB[i]; };
 function raceMasks() {
@@ -200,7 +203,7 @@ function raceBarriers() {
 /* ROUND 5 (his note): "when i said going up to the fence to select what they want to do, i meant adding a fence where ive shown in the second
    image and then they get prompted with the selections". So the South's road just brings you in (in your car, on the road by the paddock), and a
    real BOOM GATE stands across the road to the track: drive up to it and it asks. From the track side it is open, so you can always come back. */
-window.raceOpen = () => { if (!(IMG['hall/race'] && IMG['hallw/race'])) { wlSay('The race track is still loading.'); return; } wlDoor(RACE); };
+window.raceOpen = () => wlDoor(RACE);
 function raceGo(kind) { $('#raceGate').classList.remove('on'); const m = WL.me; if (WL.fading || !m || m.loc !== RACE || !RK.drive || RK.mode !== 'free') return; sfx('click'); carPoof(RK.car.x, RK.car.y, 8); raceSeat(kind); }
 /* the gate's two pictures, drawn here (flat, straight on): two posts and a red and white boom across the road; open = the boom swung back along the verge */
 function raceGatePics() {
@@ -518,7 +521,9 @@ SFX.wrench = () => { tone(1900, .03, {type: 'square', vol: .06, to: 1200}); tone
 #raceRes.on{display:block}#raceRes h3{margin:0 0 8px;font:700 24px "Pixelify Sans";text-align:center;letter-spacing:.5px}
 #raceRes .rr{display:flex;align-items:center;gap:8px;padding:5px 8px;margin-top:4px;background:#fff6df;border:3px solid #5a3420;border-radius:5px;font-size:16px}#raceRes .rr.me{background:#ffe08a;border-color:#1a1430}
 #raceRes .rr i{font-style:normal;font-weight:700;width:18px}#raceRes .rr b{flex:1}#raceRes .rrBest{text-align:center;margin:10px 0 12px;font-size:15px}#raceRes .row{display:flex;gap:8px;justify-content:center}
-#reList{background:#f6dfae;color:#1a1430;border:4px solid #5a3420;border-radius:6px;box-shadow:inset 0 -6px 0 #e9c88a}`; document.head.appendChild(st);
+#reList{background:#f6dfae;color:#1a1430;border:4px solid #5a3420;border-radius:6px;box-shadow:inset 0 -6px 0 #e9c88a}
+/* (23 Dec 2026) the navy theme (theme.js) darkens these windows but left their dark writing: names, places and the car's bars could not be read */
+#phone #raceRes,#phone #reList{color:#fff}#phone #raceRes .rr.me,#phone #reList .ro.on{color:#1a1430}#phone #reStats .rebar span.on{background-color:#fff}`; document.head.appendChild(st);
 })();
 
 /* ================= RACING THE OTHER PLAYERS (25 Nov 2026, his ask) =================
@@ -718,7 +723,7 @@ function raceEdList() {
   L.innerHTML = P.map((q, i) => { const own = ROWN[c].has(i), fit = RSET[c] === i, pre = E.pre[c] === i;
     const bits = c === 'paint' ? '' : [['spd', 'SPEED'], ['acc', 'ACCEL'], ['grip', 'GRIP']].filter(([k]) => q[k]).map(([k, n]) => `+${q[k]} ${n}`).join(' ');
     return `<div class="ro${pre ? ' on' : ''}" data-i="${i}">${c === 'paint' ? `<span class="sw" style="background:${q.c[2]}"></span>` : ''}<b>${q.n}${bits ? `<br><small>${bits}</small>` : ''}</b>
-      <button class="btn${fit ? '' : own ? ' go' : ' red'}" data-b="${i}"${fit || (!own && coins < q.p) ? ' disabled' : ''}>${fit ? 'Fitted' : own ? 'Fit' : ic('coin', 2, 'solo') + ' ' + q.p}</button></div>`; }).join('');
+      <button class="btn${fit ? '' : own ? ' go' : ' red'}" data-b="${i}"${fit || (!own && coins < q.p) ? ' disabled' : ''}>${fit ? 'Fitted' : own ? 'Fit' : ic('coin', 2, 'solo') + ' ' + Number(q.p).toLocaleString('en-AU')}</button></div>`; }).join('');
   L.querySelectorAll('.ro').forEach(r => r.onclick = ev => { const i = +r.dataset.i; if (ev.target.closest('.btn')) return; raceEdPick(i); });
   L.querySelectorAll('.btn').forEach(b => b.onclick = () => raceEdBuy(+b.dataset.b));
   raceEdStats();

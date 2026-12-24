@@ -103,7 +103,7 @@ function reefLoad() { if (typeof OC === 'undefined' || !OC.J) return Promise.res
 // the ghosts' picture: fetched with the island (isleArt fetches the ground and the props). Their dissolve steps are made here, once.
 function rfArt() { if (RF.art) return RF.art; return RF.art = load('reef/ghosts', 'assets/reef/ghosts.png').then(() => { const im = IMG['reef/ghosts'], R = RF.J.ghosts; RF.gh = {};
     for (const k of RF_K) { RF.gh[k] = [0, 1].map(f => { const r = R[k + f], full = seaCut(im, r), steps = [];
-        for (let s = 1; s <= 4; s++) { const c = mk(r[2], r[3]), x = c.getContext('2d'); x.drawImage(full, 0, 0); const d = x.getImageData(0, 0, r[2], r[3]), p = d.data;   // (made once, here: never in a frame)
+        for (let s = 1; s <= 4; s++) { const c = mk(r[2], r[3]), x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(full, 0, 0); const d = x.getImageData(0, 0, r[2], r[3]), p = d.data;   // (made once, here: never in a frame)
           for (let y = 0; y < r[3]; y++) for (let xx = 0; xx < r[2]; xx++) if (SEA_BAY[(y & 3) * 4 + (xx & 3)] >= s * 4) p[(y * r[2] + xx) * 4 + 3] = 0;
           x.putImageData(d, 0, 0); steps.push(c); }
         steps.push(full); return steps; }); }
@@ -114,6 +114,7 @@ const rfNear = (m, r) => { const I = rfIsle(); return !!I && m && Math.hypot(m.x
 const rfOnReef = m => { const I = rfIsle(); return !!I && m.x > I.x - 10 && m.x < I.x + I.w + 10 && m.y > I.y - 10 && m.y < I.y + I.h + 10; };
 const rfAt = (p) => { const I = rfIsle(); return [I.x + p[0], I.y + p[1]]; };
 const rfGhostAt = k => rfAt(RF.J.isle.spots.ghost[k]);
+const rf3 = () => !!window.RF3 && sea3();   // (23 Dec 2026) the reef in blocks: w3reef.js draws them there
 
 /* ================= THE GHOSTS ON THE REEF ================= */
 // each one: where he floats, how he flickers (a short burst of the second frame now and then, a pixel's jitter), how much of him has faded up
@@ -121,14 +122,14 @@ function rfFlick(k, t) { const F = RF.flick[k] || (RF.flick[k] = {next: t + rfRn
   if (t > F.next) { F.on = t + rfRnd(70, 170); F.j = Math.random() < .35 ? (Math.random() < .5 ? -1 : 1) : 0; F.next = t + rfRnd(1400, 4200); }
   return t < F.on ? {f: 1, j: F.j} : {f: 0, j: 0}; }
 function rfGhostImg(k, f, vis) { const S = RF.gh[k][f]; const i = clamp(Math.round(vis * 4), 0, 4); return i <= 0 ? null : S[i]; }
-function rfGhostObj(out, k, x, y, vis, t, free) { const fl = free ? {f: 1, j: 0} : rfFlick(k, t), im = rfGhostImg(k, fl.f, vis); if (!im) return;
+function rfGhostObj(out, k, x, y, vis, t, free) { if (rf3()) return RF3.ghost(out, k, x, y, vis, t, free); const fl = free ? {f: 1, j: 0} : rfFlick(k, t), im = rfGhostImg(k, fl.f, vis); if (!im) return;
   const fl2 = Math.round(Math.sin(t / 650 + RF_K.indexOf(k) * 1.7) * 1.5) + 2, gx = Math.round(x - im.width / 2) + fl.j, gy = Math.round(y - im.height + 1) - fl2;
   if (vis > .6) out.push({img: RF_SHADOW, x: Math.round(x) - 5, y: Math.round(y) - 1, base: y - .5});
   out.push({img: im, x: gx, y: gy, base: y}); }
 function rfGhosts(out, m, dt, t) { if (!RF.ok || !rfHere() || RF.cut) return; const I = rfIsle(), c = rfGhostAt('capt'), d = Math.hypot(m.x - c[0], m.y - c[1]);
   const want = d < RFN.show || RF.talk ? 1 : 0; if (want && RF.vis < .01) sfx('rf_wisp'); RF.vis = clamp(RF.vis + (want ? 1 : -1) * dt * .9, 0, 1); if (RF.vis <= 0) return;
   for (const k of RF_K) { const p = rfGhostAt(k); rfGhostObj(out, k, p[0], p[1], RF.vis, t, !!RF.st.fr[k]); } }
-function rfGlow(t) { if (!RF.ok || !RF.I) return; const L = [];
+function rfGlow(t) { if (!RF.ok || !RF.I || rf3()) return; const L = [];
   if (rfHere() && !RF.cut && RF.vis > 0) for (const k of RF_K) { const p = rfGhostAt(k); L.push([p[0], p[1] - 16, (RF.st.fr[k] ? 26 : 18), RF.st.fr[k] ? '190,255,235' : '140,220,210', (RF.st.fr[k] ? .3 : .16) * RF.vis, 300 + RF_K.indexOf(k)]); }
   if (RF.cut) for (const g of RF.cut.g) if (g.vis > 0) L.push([g.x, g.y - 16, 22, '190,255,235', .26 * g.vis, 310 + g.i]);
   const lp = RF.J.isle.props.find(q => q.k === 'lamp'); if (lp && rfNear(WL.me, 600)) { const I = RF.I; const lw = RF.J.props.lamp ? RF.J.props.lamp[2] : 23; L.push([I.x + lp.x + (lp.flip ? lw - 18 : 18), I.y + lp.y + 13, 34, '150,255,190', .2, 320]); }
@@ -136,7 +137,7 @@ function rfGlow(t) { if (!RF.ok || !RF.I) return; const L = [];
 
 /* ---------- the lost things: a glint where each lies; walk onto it and it is yours ---------- */
 const rfHeld = k => !!RF.st.it[k], rfFreed = k => !!RF.st.fr[k];
-function rfGlints(out, t) { if (!rfHere() || RF.cut) return; for (const k of RF_K) { if (rfHeld(k) || rfFreed(k)) continue; const p = rfAt(RF.J.isle.spots.look[k]), f = Math.floor((t / 260 + RF_K.indexOf(k) * 1.3) % 5);
+function rfGlints(out, t) { if (!rfHere() || RF.cut) return; if (rf3()) return RF3.glints(out, t); for (const k of RF_K) { if (rfHeld(k) || rfFreed(k)) continue; const p = rfAt(RF.J.isle.spots.look[k]), f = Math.floor((t / 260 + RF_K.indexOf(k) * 1.3) % 5);
     if (f > 1) continue; out.push({img: RF_GLINT[f], x: p[0] - 2, y: p[1] - 2, base: p[1] + 40}); } }
 function rfPickTick(m) { if (!rfHere() || RF.busy || RF.cut || RF.talk || OC.sail || seaBusy()) return; for (const k of RF_K) { if (rfHeld(k) || rfFreed(k)) continue; const p = rfAt(RF.J.isle.spots.item[k]);
     if (Math.hypot(m.x - p[0], m.y - p[1]) < RFN.pick) { RF.busy = true; m.path = []; m.todo = null; m.walk = false; sfx('rf_pick');
@@ -150,7 +151,7 @@ function rfHush() { RF.talk = null; RF.coolT = performance.now() + 700; sayOff()
 const rfAll = () => RF_K.every(rfFreed);
 function rfTalk(k) { const m = WL.me; if (RF.talk || RF.cut || RF.busy || performance.now() < RF.coolT || !rfHere()) return; const p = rfGhostAt(k); m.dir = dirFrom(p[0] - m.x, p[1] - m.y);
   if (rfAll()) { rfCutStart(); return; }
-  if (!RF.met) { RF.met = true; try { localStorage.setItem('m2_reef_met', '1'); } catch (e) {} rfSay(RF_FIRST.concat(k !== 'capt' && !rfFreed(k) && !rfHeld(k) ? RF_ASK[k] : []), null); return; }
+  if (!RF.met) { rfSay(RF_FIRST.concat(k !== 'capt' && !rfFreed(k) && !rfHeld(k) ? RF_ASK[k] : []), () => { RF.met = true; try { localStorage.setItem('m2_reef_met', '1'); } catch (e) {} }); return; }   // (heard to the end: whoever walks off in the middle hears it again)
   if (rfHeld(k)) { const L = RF_GIVE[k].slice(); RF.busy = true;
     rfOp('reefFree', {k}).then(r => { RF.busy = false; RF.st = {it: Object.assign({}, r.it), fr: Object.assign({}, r.fr)}; sfx('rf_free'); RF.flash = {k, t: 0}; rfSay(L, () => { if (rfAll()) setTimeout(rfCutStart, 500); }); }, e => { RF.busy = false; wlSay(e.message, 'bad'); }); return; }
   if (rfFreed(k)) { rfSay(RF_READY[Math.floor(Math.random() * RF_READY.length)], null); return; }
@@ -161,6 +162,7 @@ function rfWalkUp(m, J) { if (!RF.ok || RF.talk || RF.cut || RF.busy || OC.sail 
   if (!k) return false; rfTalk(k); return !!(RF.talk || RF.cut); }
 // (a ghost you have walked to by tapping: talks when you get there)
 function rfTapGhost(m, x, y) { if (!RF.ok || !rfHere() || RF.vis < .5 || OC.sail || seaBusy() || !rfOnReef(m)) return false;
+  if (rf3()) { const k = RF3.tapped(x, y); if (!k) return false; const q = RF3.beside(k, m); wlGo(m, q[0], q[1], () => rfTalk(k)); return true; }
   for (const k of RF_K) { const p = rfGhostAt(k); if (Math.abs(x - p[0]) < 12 && y > p[1] - 38 && y < p[1] + 5) { const q = typeof nearOk === 'function' ? nearOk(SEA, p[0], p[1] + 14) : [p[0], p[1] + 14]; wlGo(m, q[0], q[1], () => rfTalk(k)); return true; } }
   return false; }
 
@@ -170,7 +172,7 @@ function rfShipHere() { if (typeof PQ === 'undefined' || !PQ.ship || !OC.fleet.i
 // "the ghosts look too dumb when turning the boat") FIXED SPOTS that turn with her, either side of her deck: the captain at the foot of the quarterdeck, Tom at her
 // starboard gun, Ellis at her port gun, Bram at the foremast's rigging; all well inside her rails, none on a mast's own line (sea.js sorts them among her masts)
 const RF_DECK = {capt: [-14, -66], deck: [34, 12], nav: [-34, -28], bosun: [16, 60]};
-function rfDeckPt(B, k) { const d = RF_DECK[k]; return seaDeckPt(B, d[0], d[1]); }
+function rfDeckPt(B, k) { if (rf3()) return RF3.deck(B, k); const d = RF_DECK[k]; return seaDeckPt(B, d[0], d[1]); }
 function rfCutStart() { if (RF.cut || !RF.ok) return; const m = WL.me; if (RF.talk) rfHush(); m.path = []; m.todo = null; m.walk = false; WL.sel = null; if (typeof wlMenu === 'function') wlMenu();
   document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); hallBars(true); const B = rfShipHere(), I = rfIsle();
   RF.cut = {ph: 'lines', t: 0, i: 0, B, rip: [], g: RF_K.map((k, i) => { const p = rfGhostAt(k), tg = B ? rfDeckPt(B, k) : [I.x - 150, p[1] + (i - 1.5) * 14]; return {k, i, x: p[0], y: p[1], x0: p[0], y0: p[1], tx: tg[0], ty: tg[1], vis: 1, rt: rfRnd(0, .4), wait: i * .45}; })};
@@ -179,7 +181,7 @@ function rfCutNext() { const C = RF.cut; if (!C || C.ph !== 'lines' || C.t < .7)
 function rfCutTick(dt) { const C = RF.cut; if (!C) return; C.t += dt; for (let i = C.rip.length - 1; i >= 0; i--) if ((C.rip[i].t += dt) > 1.2) C.rip.splice(i, 1);
   if (C.ph === 'walk') { let done = true; if (C.B) for (const g of C.g) { const p = rfDeckPt(C.B, g.k); g.tx = p[0]; g.ty = p[1]; }
     for (const g of C.g) { if (C.t < g.wait) { done = false; continue; } const dx = g.tx - g.x, dy = g.ty - g.y, d = Math.hypot(dx, dy), st = RFN.walkV * dt;
-      if (d > st) { g.x += dx / d * st; g.y += dy / d * st; done = false; g.rt -= dt; if (g.rt <= 0 && seaMode(g.x, g.y) !== 'land' && C.rip.length < 24) { g.rt = .5; C.rip.push({x: g.x, y: g.y, t: 0}); } }
+      if (d > st) { g.x += dx / d * st; g.y += dy / d * st; done = false; g.rt -= dt; if (g.rt <= 0 && seaMode(g.x, g.y) !== 'land' && C.rip.length < 24) { g.rt = .5; if (rf3()) SEA3F.ring(g.x, g.y, 3); else C.rip.push({x: g.x, y: g.y, t: 0}); } }
       else { g.x = g.tx; g.y = g.ty; if (!C.B) g.vis = Math.max(0, g.vis - dt * .8); else if (!g.on) { g.on = true; sfx('rf_pick'); } }
       if (!C.B && Math.hypot(g.x - g.x0, g.y - g.y0) > 120) g.vis = Math.max(0, g.vis - dt * .45); if (!C.B && g.vis > 0) done = false; }
     if (done || C.t > 30) { C.ph = 'end'; C.t = 0; } }
@@ -187,10 +189,10 @@ function rfCutTick(dt) { const C = RF.cut; if (!C) return; C.t += dt; for (let i
 function rfCrewOp(show) { return rfOp('reefCrew').then(r => { if (r.b5) RF.b5w = Object.assign({}, RF.b5w, r.b5); if (r.s != null && typeof pqSet === 'function') pqSet(r.s); rfApply(); rfCutEnd();
     if (show) itemGot(RF_CREW, RF.gh ? RF.gh.capt[1][4] : RF_ICON.capt, '160,240,220'); }, e => { rfCutEnd(); wlSay(e.message, 'bad'); }); }
 function rfCutEnd() { if (!RF.cut) return; RF.cut = null; hallBars(false); sayOff(); }
-function rfCutObjs(out, t) { const C = RF.cut; if (!C) return; for (const r of C.rip) { const im = RF_RIP[Math.min(2, Math.floor(r.t / .4))]; out.push({img: im, x: Math.round(r.x - im.width / 2), y: Math.round(r.y - im.height / 2), base: r.y - 1}); } for (const g of C.g) { if (g.vis <= 0) continue; if (C.B && g.on) continue; rfGhostObj(out, g.k, g.x, g.y, g.vis, t, true); } }
+function rfCutObjs(out, t) { const C = RF.cut; if (!C) return; if (rf3()) return RF3.walk(out, t); for (const r of C.rip) { const im = RF_RIP[Math.min(2, Math.floor(r.t / .4))]; out.push({img: im, x: Math.round(r.x - im.width / 2), y: Math.round(r.y - im.height / 2), base: r.y - 1}); } for (const g of C.g) { if (g.vis <= 0) continue; if (C.B && g.on) continue; rfGhostObj(out, g.k, g.x, g.y, g.vis, t, true); } }
 
 /* ================= THE GHOST CREW ON THE RECKONING'S DECK (once they have joined) ================= */
-function rfCrewObjs(out, t) { const live = rfJoined() || (RF.cut && RF.cut.B); if (!live || !RF.ok || typeof PQ === 'undefined' || !PQ.ship || !OC.fleet.includes(PQ.ship) || rfS() < 11) return; const B = PQ.ship;
+function rfCrewObjs(out, t) { const live = rfJoined() || (RF.cut && RF.cut.B); if (!live || !RF.ok || typeof PQ === 'undefined' || !PQ.ship || !OC.fleet.includes(PQ.ship) || rfS() < 11) return; if (rf3()) return RF3.crew(out, t); const B = PQ.ship;
   if (Math.abs(B.x - cam.x - cam.lw / 2) > cam.lw / 2 + 120 || Math.abs(B.y - cam.y - cam.lh / 2) > cam.lh / 2 + 140) return;
   const P = seaHull(B, t); if (!P) return; const S = PQ.J && PQ.J.ship, wk = typeof nrW === 'function' && nrW(), list = typeof nrList === 'function' ? nrList() : 0;   // (list: she leans on her holed side, naval.js; they lean with her)
   // (2 Dec) each on his spot at the heading her picture is drawn at (seaDeckPt), snapped to her own pixels, sorted among her masts, her wheel and you (seaDeckBase)
@@ -248,17 +250,18 @@ function rfAmb(m, dt) { if (!rfNear(m, 520)) return; RF.ct -= dt; if (RF.ct <= 0
 
 /* ================= THE FRAME, AND THE GAME'S OWN FUNCTIONS WRAPPED ================= */
 function rfObjs(out, m, dt, t) { if (!RF.J || !RF.I || !rfNear(m, RFN.near + 200) && !(RF.cut)) { rfCrewObjs(out, t); return; }
+  if (rf3()) { RF3.mist(out, t, m); rfGhosts(out, m, dt, t); rfGlints(out, t); rfCutObjs(out, t); RF3.crowObjs(out, t); rfCrewObjs(out, t); return; }
   rfMistObj(out, t); rfLowObjs(out); rfGhosts(out, m, dt, t); rfGlints(out, t); rfCutObjs(out, t); rfCrowObjs(out, t); rfCrewObjs(out, t); }
 function rfWatch(m, dt, t) { if (!RF.J || !RF.I || !m || m.loc !== SEA) return; if (rfNear(m, RFN.near)) { rfArt(); if (OC.isle.reef && OC.isle.reef.ok) rfMistStep(); }
-  if (!rfNear(m, RFN.near + 200)) return; if (RF.ok && OC.isle.reef && OC.isle.reef.ok) rfCrowsTick(m, dt); rfAmb(m, dt); if (RF.ok && !OC.sail && rfOnReef(m)) rfPickTick(m); rfCutTick(dt); }
+  if (!rfNear(m, RFN.near + 200)) return; if (rf3()) { if (RF.ok) { RF3.warm(); RF3.crows(m, dt); } } else if (RF.ok && OC.isle.reef && OC.isle.reef.ok) rfCrowsTick(m, dt); rfAmb(m, dt); if (RF.ok && !OC.sail && rfOnReef(m)) rfPickTick(m); rfCutTick(dt); }
 function rfWrap() { if (rfWrap.done || typeof SEH === 'undefined') return; rfWrap.done = true;
   { const fr = SEH.frame; SEH.frame = (m, people, dt, t, H) => { const f0 = performance.now(); try { rfWatch(m, dt, t); } catch (e) { console.error(e); }
       let hits = fr(m, people, dt, t, H);
-      try { if (RF.J && RF.I && rfNear(m, RFN.near + 200)) { rfMistOver(t); rfGloom(m); rfGlow(t); } } catch (e) { console.error(e); }
+      try { if (RF.J && RF.I && rfNear(m, RFN.near + 200)) { if (!rf3()) rfMistOver(t); else W3D.whole(); rfGloom(m); if (rf3()) W3D.at(m.x, m.y); rfGlow(t); } } catch (e) { console.error(e); }
       if (RF.cut) hits = new Map();
       if (RF.J && rfNear(m, RFN.near)) { const C = RF.cost, d = performance.now() - f0; C.n++; C.ms += d; C.max = Math.max(C.max, d); } return hits; }; }
   { const se = window.seaExtra; window.seaExtra = (out, m, dt, t, onScr) => { if (se) se(out, m, dt, t, onScr); try { rfObjs(out, m, dt, t); } catch (e) { console.error(e); } }; }
-  { const sc = window.seaCam; window.seaCam = (fx, fy, m) => { const C = RF.cut; if (C) { let x = 0, y = 0, n = 0; for (const g of C.g) if (g.vis > 0 && !(C.B && g.on)) { x += g.x; y += g.y; n++; }
+  { const sc = window.seaCam; window.seaCam = (fx, fy, m) => { const C = RF.cut; if (C && rf3()) { const q = RF3.cam(); if (q) return q; } else if (C) { let x = 0, y = 0, n = 0; for (const g of C.g) if (g.vis > 0 && !(C.B && g.on)) { x += g.x; y += g.y; n++; }
         if (C.B && (C.ph !== 'lines')) { x += C.B.x * 2; y += C.B.y * 2; n += 2; } if (n) return [x / n, y / n - 20]; } return sc ? sc(fx, fy, m) : null; }; }
   { const tp = SEH.tap; SEH.tap = (e, m, x, y) => { if (RF.cut) { rfCutNext(); return true; } if (RF.talk) { rfNext(); return true; } try { if (rfTapGhost(m, x, y)) return true; } catch (er) { console.error(er); } return tp(e, m, x, y); }; }
   { const jy = SEH.joy; SEH.joy = (m, J) => { try { if (RF.cut || RF.talk) return true; if (rfWalkUp(m, J)) return true; } catch (e) { console.error(e); } return jy ? jy(m, J) : false; }; }

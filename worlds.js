@@ -42,7 +42,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 /* (his ask, 18 Nov) each world's card shows a faded picture of that world behind its name, in the middle */
 .wcard.shot{position:relative;overflow:hidden;min-height:118px;flex-direction:column;justify-content:center;gap:7px;text-align:center;isolation:isolate}
 .wcard.shot::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--shot) center 30%/cover no-repeat;image-rendering:pixelated;opacity:.5}
-.wcard.shot.map::before{background-size:300%;background-position:50% 8%}
+.wcard.shot.map::before{background-position:center 20%;background-size:cover}
 .wcard.shot .wt{flex:none;max-width:70%}.wcard.shot .wt b{font-size:22px;text-shadow:0 0 6px #fff,0 0 3px #fff,0 0 2px #fff}.wcard.shot small{opacity:.85;text-shadow:0 0 4px #fff,0 0 2px #fff}
 .wcard.shot .wt{max-width:90%}.wcard.shot .wgo{padding:5px 22px 8px}
 .wcard .wgo{flex:none;padding:5px 12px 8px;border:3px solid #6b1416;border-radius:5px;background:#e4544f;color:#fff;font:700 15px "Pixelify Sans";box-shadow:inset 0 -4px 0 #a92b2c}
@@ -64,31 +64,32 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 </style>`);
 
 function worldWatch(){const u=acctUser(),uid=u?u.uid:null;if(uid===WORLD.uid)return worldHome();
-  for(const r of WORLD.watch)r.off();WORLD.watch=[];WORLD.uid=uid;WORLD.mine={};WORLD.inv={};WORLD.owned=null;
+  for(const r of WORLD.watch)r.off();WORLD.watch=[];WORLD.uid=uid;WORLD.mine={};WORLD.mineOk=false;WORLD.inv={};WORLD.owned=null;
   if(!uid||!NET.db)return worldHome();
   NET.db.ref('profiles/'+uid).update({p:wPhoto(),skin:PEOPLE[0].skin}).catch(()=>{});
-  const r1=NET.db.ref('userWorlds/'+uid),r2=NET.db.ref('owned/'+uid);r1.on('value',s=>{WORLD.mine=s.val()||{};worldHome();},()=>{});r2.on('value',s=>{WORLD.owned=s.val();worldHome();},()=>{});WORLD.watch.push(r1,r2);
+  const r1=NET.db.ref('userWorlds/'+uid),r2=NET.db.ref('owned/'+uid);r1.on('value',s=>{WORLD.mine=s.val()||{};WORLD.mineOk=true;worldHome();},()=>{});r2.on('value',s=>{WORLD.owned=s.val();worldHome();},()=>{});WORLD.watch.push(r1,r2);
   WORLD.invE={};WORLD.invU={};const invAll=()=>{WORLD.inv={...WORLD.invE,...WORLD.invU};worldHome();};
   if(wEmail()){const r3=NET.db.ref('invitesByEmail/'+ekey(wEmail()));r3.on('value',s=>{WORLD.invE=s.val()||{};invAll();},()=>{});WORLD.watch.push(r3);}
   {const r4=NET.db.ref('invitesByUid/'+uid);r4.on('value',s=>{WORLD.invU=s.val()||{};invAll();},()=>{});WORLD.watch.push(r4);}   /* invited by your @username or from a friend's list */
   worldHome();}
 function worldHome(){const box=$('#homeWorlds');if(!box)return;const u=acctUser();
-  const mine=Object.entries(WORLD.mine).sort((a,b)=>(b[1].own?1:0)-(a[1].own?1:0));
+  const all={...WORLD.mine};if(u&&WORLD.owned&&WORLD.mineOk&&!all[WORLD.owned])all[WORLD.owned]={name:'Your world',own:true};   /* (22 Dec 2026) the world you made is always on your home screen, even if its entry was lost: going in writes the entry back */
+  const mine=Object.entries(all).sort((a,b)=>(b[1].own?1:0)-(a[1].own?1:0));
   box.innerHTML=Object.entries(WORLD.inv).filter(([w])=>!WORLD.mine[w]).map(([w,v])=>`<div class="wcard inv" data-w="${w}"><span class="wt"><b>${esc(v.name||'A world')}</b><small>${esc(v.by||'A friend')} invited you</small></span><button class="btn red" data-a="yes">Join</button><button class="btn" data-a="no">${ic('cross',2,'solo')}</button></div>`).join('')
-    +mine.map(([w,v])=>{const sh=worldShotOf(w);return`<button class="wcard shot${v.own?' mine':''}${sh?'':' map'}" data-w="${w}" style="--shot:url('${sh||(XMAS?'assets/xmas/day-big.webp':'assets/town4/day.png')}')"><span class="wt"><b>${esc(v.name||'World')}</b>${v.own?'':'<small>Member</small>'}</span><span class="wgo">Enter</span></button>`;}).join('');
+    +mine.map(([w,v])=>{const sh=worldShotOf(w);return`<button class="wcard shot${v.own?' mine':''}${sh?'':' map'}" data-w="${w}" style="--shot:url('${sh||WCARD()}')"><span class="wt"><b>${esc(v.name||'World')}</b>${v.own?'':'<small>Member</small>'}</span><span class="wgo">Enter</span></button>`;}).join('');
   $('#homeCreate').classList.toggle('gone',!!(u&&WORLD.owned));}
 $('#homeWorlds').onclick=e=>{const c=e.target.closest('.wcard');if(!c||NET.busy)return;const w=c.dataset.w,b=e.target.closest('button[data-a]');
   if(c.classList.contains('inv')){if(!b)return;if(b.dataset.a==='no'){sfx('click');if(wEmail())NET.db.ref('invitesByEmail/'+ekey(wEmail())+'/'+w).remove().catch(()=>{});NET.db.ref('invitesByUid/'+NET.uid+'/'+w).remove().catch(()=>{});return;}
-    homeDo(()=>worldAccept(w),null,b,'Joining…');return;}
-  homeDo(()=>worldEnter(w),null,c,'Opening…');};
+    homeDo(()=>worldAccept(w),null,b);return;}
+  homeDo(()=>worldEnter(w),null,c);};
 /* Create world: signed out, the Google window comes first */
 $('#homeCreate').onclick=async()=>{if(NET.on||NET.busy)return;
   if(!acctUser()){await $('#homeAcct').onclick();if(!acctUser())return;}
-  if(WORLD.owned){homeDo(()=>worldEnter(WORLD.owned),null,$('#homeCreate'),'Opening…');return;}
+  if(WORLD.owned){homeDo(()=>worldEnter(WORLD.owned),null,$('#homeCreate'));return;}
   $('#worldNewIn').value=(myName&&myName!=='You'?myName+"'s town":'');$('#worldNewErr').textContent='';$('#worldNewModal').classList.add('on');$('#worldNewIn').focus();};
 $('#worldNewX').onclick=()=>$('#worldNewModal').classList.remove('on');
 $('#worldNewOk').onclick=()=>{const n=$('#worldNewIn').value.replace(/[<>]/g,'').trim().slice(0,20);if(!n){$('#worldNewErr').textContent='Give it a name.';return;}
-  homeDo(async()=>{await worldCreate(n);$('#worldNewModal').classList.remove('on');},$('#worldNewErr'),$('#worldNewOk'),'Creating…');};
+  homeDo(async()=>{await worldCreate(n);$('#worldNewModal').classList.remove('on');},$('#worldNewErr'),$('#worldNewOk'));};
 $('#worldNewIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('#worldNewOk').click();});
 
 /* ---- making, joining, entering ---- */
@@ -102,15 +103,24 @@ async function worldCreate(name){await netLoad();const u=acctUser();if(!u)throw 
   up['userWorlds/'+u.uid+'/'+wid]={name,own:true};
   await NET.db.ref().update(up);sfx('rare');return worldEnter(wid);}
 async function worldAccept(wid){await netLoad();const u=acctUser();if(!u)throw new Error('Sign in with Google first.');
-  const w=(await NET.db.ref('worlds/'+wid).get()).val();if(!w||!w.meta)throw new Error('That world is gone.');
+  let w=null;try{w=(await NET.db.ref('worlds/'+wid).get()).val();}catch(e){if(!/permission/i.test(String(e&&(e.code||'')+e.message)))throw e;}if(!w||!w.meta)throw new Error('That world is gone.');
   if(!(w.members&&w.members[u.uid])){const used=w.slots||{};let s=0;while(s<10&&used[s])s++;if(s>=10)throw new Error('That world is full.');
     const up={};up['worlds/'+wid+'/slots/'+s]=u.uid;up['worlds/'+wid+'/members/'+u.uid]={n:myName,p:wPhoto(),e:wEmail(),skin:PEOPLE[0].skin,s:String(s),at:TS()};
     up['userWorlds/'+u.uid+'/'+wid]={name:w.meta.name,own:false};if(wEmail())up['invitesByEmail/'+ekey(wEmail())+'/'+wid]=null;if(WORLD.invU&&WORLD.invU[wid])up['invitesByUid/'+u.uid+'/'+wid]=null;
     await NET.db.ref().update(up);sfx('rare');}
   return worldEnter(wid);}
+/* READING A WORLD (22 Dec 2026): a read that fails is NOT a world that is gone (a bad line used to take the world off the home screen and lock its owner out).
+   The server refuses a world you are not in and one that was deleted, so after a refusal one more read (always allowed when you are signed in) makes sure it is
+   really that. Gives back the world, or null = you are not in it. Anything else is thrown, and nothing is forgotten. */
+async function worldRead(wid,u){const soon=p=>Promise.race([p,new Promise((ok,no)=>setTimeout(()=>no(new Error('offline')),12000))]),fail=e=>new Error(/offline|network|disconnect/i.test(String(e&&e.message))?'offline':'Could not open the world. Try again.');
+  let w=null;try{w=(await soon(NET.db.ref('worlds/'+wid).get())).val();}
+  catch(e){if(!/permission/i.test(String((e&&e.code||'')+(e&&e.message||''))))throw fail(e);
+    let own;try{own=(await soon(NET.db.ref('owned/'+u.uid).get())).val();}catch(x){throw fail(x);}if(own===wid)throw fail();}
+  if(w&&w.members&&w.members[u.uid])return w;if(WORLD.owned===wid)throw fail();return null;}
 async function worldEnter(wid,back){await netLoad();const u=acctUser();if(!u)throw new Error('Sign in with Google first.');
-  let w=null;try{w=(await NET.db.ref('worlds/'+wid).get()).val();}catch(e){}
-  if(!w||!w.members||!w.members[u.uid]){NET.db.ref('userWorlds/'+u.uid+'/'+wid).remove().catch(()=>{});throw new Error(w?'You are not in that world any more.':'That world is gone.');}
+  const w=await worldRead(wid,u);
+  if(!w){NET.db.ref('userWorlds/'+u.uid+'/'+wid).remove().catch(()=>{});throw new Error('You are not in that world any more.');}
+  if(WORLD.mineOk&&!WORLD.mine[wid]&&w.meta)NET.db.ref('userWorlds/'+u.uid+'/'+wid).set({name:w.meta.name||'World',own:w.meta.owner===u.uid}).catch(()=>{});
   const me=w.members[u.uid];NET.db.ref('worlds/'+wid+'/members/'+u.uid).update({n:myName,p:wPhoto(),skin:PEOPLE[0].skin,seen:TS()}).catch(()=>{});
   try{WORLD.seenRef=NET.db.ref('worlds/'+wid+'/members/'+u.uid+'/seen');WORLD.seenRef.onDisconnect().set(TS()).catch(()=>{});}catch(e){}   /* (12 Dec, his ask: "Last online") when you were last in this world: stamped as you come in, as you leave and if the phone drops */
   if(back){const g=w.live&&w.live.game;if(!g||!g.roles||!g.pl||!g.pl[NET.uid]||(g.left&&g.left[NET.uid])||Date.now()+NET.off-(g.t0||0)>3600000)return false;}
@@ -125,8 +135,16 @@ function worldOff(){if(WORLD.seenRef){try{WORLD.seenRef.set(TS()).catch(()=>{});
 
 /* ---- the world's own box at the top of the town, and its window ---- */
 /* THE WORLD'S PICTURE for its card on the home screen: every so often while you walk round the town, the screen is saved (small) on this phone */
-function worldShotOf(w){try{return localStorage.getItem('m2shot:'+w)||'';}catch(e){return'';}}
+function worldShotOf(w){try{return localStorage.getItem('m2shot3:'+w)||'';}catch(e){return'';}}
+/* (24 Dec 2026) in the 3D town the picture is what the 3D town drew (no people, no tags are in it), taken by day while your cabin is in view. The flat town's old pictures are let go. */
+const WCARD=()=>window.W3D&&!W3D.dead?'assets/home/town3d.webp':XMAS?'assets/xmas/day-big-s.webp':'assets/town4/day.png';
+function worldSnap3(p,look,m){if(m.loc>=0||!NET.on||!NET.world)return;W3D.snap=null;const c=TOWN.cabins[NET.slot],hut=(dayImg('cabins')||[]).find(o=>o.ci===NET.slot);if(!c||!hut)return;
+  const f=gameClock().f;if((f<.28||f>.76)&&worldShotOf(NET.world))return;
+  const w=Math.floor(p.w/p.s),h=Math.floor(p.h/p.s),q=look(c.cx,hut.base||c.y||hut.y+90),x=q[0]+p.x/p.s,y=q[1]+p.y/p.s-6,W0=Math.min(w,330),H0=Math.round(W0*132/366);if(x<W0*.3||x>w-W0*.3||y<H0*.45||y>h-H0*.45)return;
+  const sx=Math.round(Math.max(0,Math.min(w-W0,x-W0/2))),sy=Math.round(Math.max(0,Math.min(h-H0,y-H0/2))),o=mk(W0,H0),g=o.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(p.c,sx*p.s,sy*p.s,W0*p.s,H0*p.s,0,0,W0,H0);
+  localStorage.setItem('m2shot3:'+NET.world,o.toDataURL('image/jpeg',.85));localStorage.removeItem('m2shot:'+NET.world);worldHome();}
 function worldShot(){try{if(!(NET.on&&NET.world&&scene===scenes.town&&WL.me&&WL.me.loc<0&&!GAME.on&&!(typeof DECOR!=='undefined'&&DECOR.on)&&document.visibilityState==='visible'))return;
+  if(window.W3D&&!W3D.dead){W3D.snap=worldSnap3;return;}
   /* (his note) the whole cabin, with the cabins beside it: the town is drawn again into a wide picture round your cabin (no people, no tags), then the screen is put back */
   const c=TOWN.cabins[NET.slot],hut=(dayImg('cabins')||[]).find(o=>o.ci===NET.slot);if(!c||!hut)return;const W0=366,H0=132,img=dayImg('ground');   /* the card's own shape */if(!img)return;
   const sv={w:lo.width,h:lo.height,x:cam.x,y:cam.y,fx:cam.fx,fy:cam.fy,lw:cam.lw,lh:cam.lh,hi:cam.hi,img:cam.img,dm:dayMode};let url='';
@@ -136,7 +154,7 @@ function worldShot(){try{if(!(NET.on&&NET.world&&scene===scenes.town&&WL.me&&WL.
     drawScene([],TOWN.occ,img,[wheelObj(),...dayImg('cabins'),...bldObjs(WL.me,0),...treeObjs(WL.me,0),...(XMAS?[stallObj()]:[]),...(typeof decorObjs==='function'?decorObjs('out'):[])]);
     const o=mk(W0,H0);o.getContext('2d').drawImage(lo,0,0);url=o.toDataURL('image/jpeg',.8);}
   finally{lo.width=sv.w;lo.height=sv.h;Object.assign(cam,{x:sv.x,y:sv.y,fx:sv.fx,fy:sv.fy,lw:sv.lw,lh:sv.lh,hi:sv.hi,img:sv.img});dayMode=sv.dm;}
-  if(url){localStorage.setItem('m2shot:'+NET.world,url);worldHome();}}catch(e){}}
+  if(url){localStorage.setItem('m2shot3:'+NET.world,url);worldHome();}}catch(e){}}
 setInterval(worldShot,15000);
 function worldPaint(){const box=$('#townCodeBox');if(!box)return;const on=!!(NET.on&&NET.world);box.classList.toggle('world',on);$('#townHud').classList.toggle('inworld',on);   /* (his call, 18 Nov) in a world the name box is in the menu, not on screen */
   box.querySelector('small').textContent=on?'WORLD':'LOBBY CODE';if(on&&!box.classList.contains('ok'))$('#townCodeT').textContent=(WORLD.meta&&WORLD.meta.name)||'';
@@ -169,23 +187,23 @@ function wmMsg(t,bad){const e=$('#wmMsg');e.textContent=t||'';e.className='small
 $('#wmX').onclick=()=>{$('#worldModal').classList.remove('on');wmMsg('');};
 $('#wmSend').onclick=async()=>{const un=$('#wmUser').value.trim().toLowerCase().replace(/^@/,''),wid=NET.world;if(!wid)return;
   if(un.length<4){wmMsg('Type their username.',true);return;}
-  const done=btnBusy($('#wmSend'),'…');
+  const done=btnBusy($('#wmSend'));
   try{const uid=(await NET.db.ref('usernames/'+un).get()).val();if(!uid){wmMsg('No one has the username @'+un+'.',true);done();return;}
     if(uid===NET.uid){wmMsg('That is you.',true);done();return;}
     const pr=(await NET.db.ref('profiles/'+uid).get()).val()||{};await wInviteUid(uid,pr.n,un);$('#wmUser').value='';}catch(err){wmMsg(netWhy(err),true);}done();};
-$('#wmFriends').addEventListener('click',async e=>{const b=e.target.closest('[data-finv]');if(!b)return;const id=b.dataset.finv,p=(FR.prof&&FR.prof[id])||{};const done=btnBusy(b,'…');
+$('#wmFriends').addEventListener('click',async e=>{const b=e.target.closest('[data-finv]');if(!b)return;const id=b.dataset.finv,p=(FR.prof&&FR.prof[id])||{};const done=btnBusy(b);
   try{await wInviteUid(id,p.n,p.u);}catch(err){wmMsg(netWhy(err),true);}done();});
 $('#wmUser').addEventListener('keydown',e=>{if(e.key==='Enter')$('#wmSend').click();});
 
 
 $('#worldModal').addEventListener('click',async e=>{const wid=NET.world;if(!wid)return;
   const kb=e.target.closest('[data-kick]'),ub=e.target.closest('[data-unv]');
-  if(kb){if(!kb.classList.contains('sure')){kb.classList.add('sure');kb.textContent='Sure?';return;}const uid=kb.dataset.kick,m=WORLD.members[uid];if(!m)return;
+  if(kb){if(!kb.classList.contains('sure')){const was=kb.innerHTML;kb.classList.add('sure');kb.textContent='Tap again to remove';setTimeout(()=>{if(kb.isConnected){kb.classList.remove('sure');kb.innerHTML=was;}},3000);return;}const uid=kb.dataset.kick,m=WORLD.members[uid];if(!m)return;
     const up={};up['worlds/'+wid+'/members/'+uid]=null;up['worlds/'+wid+'/slots/'+m.s]=null;if(m.e)up['worlds/'+wid+'/invites/'+ekey(m.e)]=null;up['worlds/'+wid+'/invites/'+uid]=null;
     NET.db.ref().update(up).then(()=>sfx('close')).catch(err=>wmMsg(netWhy(err),true));return;}
   if(ub){const k=ub.dataset.unv,up={};up['worlds/'+wid+'/invites/'+k]=null;if(/[,@]/.test(k))up['invitesByEmail/'+k+'/'+wid]=null;else up['invitesByUid/'+k+'/'+wid]=null;NET.db.ref().update(up).then(()=>sfx('close')).catch(err=>wmMsg(netWhy(err),true));}});
 $('#wmLeave').onclick=async()=>{const b=$('#wmLeave'),wid=NET.world,u=acctUser();if(!wid||!u)return;
-  if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap again to be sure';clearTimeout(b.t);b.t=setTimeout(()=>{b.classList.remove('sure');worldPanel();},3000);return;}
+  if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent=WORLD.meta&&WORLD.meta.owner===u.uid?'Tap again to delete it':'Tap again to leave';clearTimeout(b.t);b.t=setTimeout(()=>{b.classList.remove('sure');worldPanel();},3000);return;}
   b.classList.remove('sure');const own=WORLD.meta&&WORLD.meta.owner===u.uid,me=WORLD.members[u.uid]||{},up={};
   if(own){up['worlds/'+wid]=null;up['owned/'+u.uid]=null;for(const k of Object.keys(WORLD.invites))up[(/[,@]/.test(k)?'invitesByEmail/':'invitesByUid/')+k+'/'+wid]=null;}
   else{up['worlds/'+wid+'/members/'+u.uid]=null;if(me.s!=null)up['worlds/'+wid+'/slots/'+me.s]=null;}
@@ -213,44 +231,36 @@ $('#townStart').addEventListener('click',()=>$('#mafiaModal').classList.remove('
 /* ================= YOUR LAST WORLD, WHEN THE GAME OPENS (28 Nov 2026, his call) =================
    "it's making players auto join a world when the app opens up. it shouldn't be automatic: it should load the world (we need to build a loader
    showing it is loading a world) then the person can choose to join."
-   So: the game opens on the home screen. If you were in a world last time, a card comes up LOADING it (three hopping squares). When it has the
-   world it shows its picture, its name and who is in it right now, with JOIN and NOT NOW. Nothing is entered until you tap Join.
-   The same loader shows whenever a world is being entered (Join here, or Enter on a world's card on the home screen).
+   So: the game opens on the home screen. If you were in a world last time, the loader comes up (22 Dec: the one loader, index.html ldWait, not hopping squares). When it has the
+   world a card shows its picture, its name and who is in it right now, with JOIN and NOT NOW. Nothing is entered until you tap Join.
+   Going into a world (Join here, or Enter on a world's card on the home screen) has the full dark loader: homeDo.
    (A GAME you were in the middle of, m2_game, still takes you straight back: the others are waiting on you.) */
 (() => {
   const st = document.createElement('style');
   st.textContent = `#worldBackModal{top:50%;bottom:auto!important;transform:translateY(-50%);left:0;right:0;margin:0 auto;width:min(320px,calc(100% - 32px));z-index:40;padding:12px 12px 16px;
   background:#2a2346;color:#f6dfae;border:3px solid #0f0b1e;border-radius:6px;box-shadow:inset 0 -6px 0 #1b1532,inset 0 2px 0 #3d3466,0 6px 0 #0008}
 #wbShot{height:120px;border:3px solid #0f0b1e;border-radius:6px;background:#16112b center/cover no-repeat;image-rendering:pixelated;display:flex;align-items:center;justify-content:center}
-#wbShot.load{background-image:none!important}
-.wbDots{display:none;gap:8px}#wbShot.load .wbDots{display:flex}
-.wbDots i{width:12px;height:12px;background:#ffd25e;border:3px solid #0f0b1e;animation:wbHop .72s steps(4) infinite}.wbDots i:nth-child(2){animation-delay:.12s}.wbDots i:nth-child(3){animation-delay:.24s}
-@keyframes wbHop{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-12px)}}
 #wbName{font:700 22px 'Pixelify Sans';color:#ffd25e;text-shadow:0 2px 0 #0f0b1e;letter-spacing:.5px;margin:10px 0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #wbSub{font:600 14px 'Pixelify Sans';color:#b9a8e0;min-height:18px;margin-bottom:12px}
-#wbRow{display:flex;gap:8px}#wbRow .btn{flex:1;font-size:18px;padding:7px 6px 12px}#wbRow.load{visibility:hidden}`;
+#wbRow{display:flex;gap:8px}#wbRow .btn{flex:1;font-size:18px;padding:7px 6px 12px}`;
   document.head.appendChild(st);
-  document.querySelector('#nameModal').insertAdjacentHTML('afterend', `<div class="modal" id="worldBackModal"><div id="wbShot" class="load"><span class="wbDots"><i></i><i></i><i></i></span></div>
-<div id="wbName">LOADING WORLD</div><div id="wbSub"></div><div id="wbRow" class="load"><button class="btn red" id="wbYes">Join</button><button class="btn dark" id="wbNo">Not now</button></div></div>`);
-  const M = $('#worldBackModal'), B = {wid: null, ask: false};
-  const show = (name, sub, loading, shot) => { $('#wbShot').classList.toggle('load', loading); $('#wbShot').style.backgroundImage = !loading && shot ? `url('${shot}')` : '';
-    $('#wbName').textContent = name; $('#wbSub').textContent = sub || ''; $('#wbRow').classList.toggle('load', loading || !B.ask); M.classList.add('on'); };
+  document.querySelector('#nameModal').insertAdjacentHTML('afterend', `<div class="modal" id="worldBackModal"><div id="wbShot"></div>
+<div id="wbName"></div><div id="wbSub"></div><div id="wbRow"><button class="btn red" id="wbYes">Join</button><button class="btn dark" id="wbNo">Not now</button></div></div>`);
+  const M = $('#worldBackModal'), B = {wid: null, ask: false, bad: false};
+  const show = (name, sub, shot) => { $('#wbShot').style.backgroundImage = `url('${shot}')`; $('#wbName').textContent = name; $('#wbSub').textContent = sub; M.classList.add('on'); };
   const hide = () => { M.classList.remove('on'); B.ask = false; };
   const forget = () => { try { localStorage.removeItem('m2_lobby'); } catch (e) {} };
-  const shotOf = w => worldShotOf(w) || (XMAS ? 'assets/xmas/day-big.webp' : 'assets/town4/day.png');
+  const shotOf = w => worldShotOf(w) || WCARD();
   // the game has just opened and you were in this world last time: load it, show it, and wait to be told
-  window.worldBack = async wid => { B.wid = wid; B.ask = false; show('LOADING WORLD', '', true);
-    try { await netLoad(); let u = acctUser(); for (let i = 0; i < 40 && !u; i++) { await new Promise(r => setTimeout(r, 150)); u = acctUser(); }   // signing back in takes a moment
-      if (!u) throw 0;
-      const w = (await NET.db.ref('worlds/' + wid).get()).val(); if (!w || !w.members || !w.members[u.uid]) throw 0;
+  window.worldBack = async wid => { B.wid = wid; B.ask = B.bad = false; $('#wbYes').textContent = 'Join'; hide();
+    try { const [u, w] = await ldWait((async () => { await netLoad(); let u = acctUser(); for (let i = 0; i < 40 && !u; i++) { await new Promise(r => setTimeout(r, 150)); u = acctUser(); }   // signing back in takes a moment
+        return [u, u && await worldRead(wid, u)]; })(), {live: () => !NET.on && B.wid === wid}); if (!w) { forget(); hide(); return; }   // signed out, or not in it any more
       if (NET.on || B.wid !== wid) { hide(); return; }                               // you went somewhere yourself while it loaded
       const here = Object.entries((w.live && w.live.players) || {}).filter(([k, p]) => k !== u.uid && p && p.n && p.m).length;   /* (12 Dec, his catch: "it says 1 player is in the game, but when i go in i cant see anyone") it counted YOU (your own record from a moment ago) and half-records the town itself never shows. Now it counts what the town shows: other people, whole records only. */
-      B.ask = true; show((w.meta && w.meta.name) || 'Your world', here ? here + (here === 1 ? ' player' : ' players') + ' here now' : 'Nobody here right now', false, shotOf(wid)); }
-    catch (e) { forget(); hide(); } };
-  $('#wbNo').onclick = () => { sfx('click'); forget(); hide(); };
-  $('#wbYes').onclick = () => { if (NET.busy || !B.wid) return; sfx('click'); homeDo(() => worldEnter(B.wid), null, $('#wbYes'), 'Joining…').then(() => { if (!NET.on) forget(); hide(); }); };
-  // the loader, whenever a world is being entered
-  { const we = worldEnter; worldEnter = async function (wid, back) { const v = (WORLD.mine && WORLD.mine[wid]) || {}, was = B.ask; B.ask = false;
-      if (!back) show(B.wid === wid && was ? $('#wbName').textContent : (v.name || 'LOADING WORLD'), 'Loading…', true);
-      try { return await we.apply(this, arguments); } finally { if (!back) hide(); } }; }
+      B.ask = true; show((w.meta && w.meta.name) || 'Your world', here ? here + (here === 1 ? ' player' : ' players') + ' here now' : 'Nobody here right now', shotOf(wid)); }
+    catch (e) { if (NET.on || B.wid !== wid) { hide(); return; } B.ask = B.bad = true; $('#wbYes').textContent = 'Try again'; show((WORLD.mine[wid] || {}).name || 'Your world', netWhy(e).replace(' Try again.', ''), shotOf(wid)); } };   // the line failed: the world is remembered
+  $('#wbNo').onclick = () => { sfx('click'); if (!B.bad) forget(); hide(); };
+  $('#wbYes').onclick = () => { if (NET.busy || !B.wid) return; sfx('click'); if (B.bad) { worldBack(B.wid); return; }
+    homeDo(() => worldEnter(B.wid), null, $('#wbYes')).then(() => { if (!NET.on && !NET.lost) forget(); hide(); }); };
+  { const we = worldEnter; worldEnter = async function (wid, back) { try { return await we.apply(this, arguments); } finally { if (!back) hide(); } }; }   // the card goes once a world has been entered, or has not
 })();

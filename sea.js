@@ -32,15 +32,23 @@ Object.defineProperty(SEH, 'back', {get: () => OC.from === 'lake' ? [JETTY[0] - 
    ~9 s, to Castaway Key ~8.5 s, to Coconut Cay ~13 s, to Gull Rock ~14 s (Blight's ship, 84 px/s: about twice that).
    THE EDGE: a deep bank of the purple fog all round (seaFog), SEA_FOG px deep. Its first wisps are SEA_NUDGE px in: from there a hand on the tiller turns you
    back (seaEdgeK, boatStep). SEA_EDGE is the hard limit no hull ever passes (deep in the solid fog: the nudge never lets you near it); feet stop at SEA_FOOTE. */
-const SEA_W = 5200, SEA_H = 4000, SEA_EDGE = 150, SEA_FOOTE = 330, SEA_NUDGE = 520, SEA_FOG = 540;
-const SHIP_AT = [1714, 2041];                             // the top left of the ship's picture (122 x 218: its middle is about 1775, 2150)
+/* THE 3D SEA (23 Dec 2026, his ask: "add the deep seas to the game as the game, with the people, the quests, everything"). SEA3D: the sea is drawn by the block world (island/place-sea.js through w3d.js,
+   w3sea.js), the rest of this file goes on running it: who is where, sailing, landing, the quests. Its islands lie 1.35 times as far apart as on the old flat map, every island about its own middle, so two
+   seldom share a screen. seaFar = where a spot (or the corner of something w x h) of the old map lies now; every fixed spot in the quest files goes through it. ?flat = the old pictures */
+const SEA3D = !/[?&]flat\b/.test(location.search), SEA_FAR = 1.35, SEA_PAD = 460, seaFarX = (x, w = 0) => Math.round((x + w / 2) * SEA_FAR + SEA_PAD - w / 2) - SEA_PAD, seaFar = (x, y, w = 0, h = 0) => [seaFarX(x, w), seaFarX(y, h)];
+const sea3 = () => SEA3D && !!window.SEA3F && SEA3F.live();   // (a phone that cannot draw it: the old pictures)
+const SEA_W = 7020, SEA_H = 5400, SEA_EDGE = 150, SEA_FOOTE = 330, SEA_NUDGE = 520, SEA_FOG = 540;
+const SHIP_AT = seaFar(1714, 2041, 122, 218);                             // the top left of the ship's picture (122 x 218: its middle is about 1775, 2150)
 const BOAT_VMAX = 165, BOAT_ACC = 1.9, BOAT_COAST = .6, BOAT_TURN = 3.6;   // px a second flat out | how fast it picks up, and lets go (1/s) | radians a second (1 Dec, his note "make the small boat faster and turn faster": was 126, 1.35, .6, 2.5)
 /* VESSELS (batch 2): what can be sailed. Your boat, and (pirate.js adds it) Captain Blight's ship. A boat object carries its kind in .k and where it is tied up in .at;
    OC.boat is always the one you are in (or were last in); OC.mine is your own; OC.fleet is every one of them that is yours to see.
    st = its sprite stack | vmax, acc, coast, turn = how it handles (your boat's are the BOAT_ numbers) | bow, stern, hw = its size for bumping into things |
    seat = how far along it you sit (minus = aft) | lift = how high its floor is | big = it only ties up at a landing marked big | rig = a row of its stack drawn over you |
    snd = the sound it makes under way */
-const VES = {boat: {st: 'sea_boat', vmax: BOAT_VMAX, acc: BOAT_ACC, coast: BOAT_COAST, turn: BOAT_TURN, bow: 17, stern: 15, hw: 8, seat: 0, lift: 3, sit: 1, snd: 'sea_putt'}}, VES_IDS = ['boat'];
+const VES = {boat: {st: 'sea_boat', vmax: BOAT_VMAX, acc: BOAT_ACC, coast: BOAT_COAST, turn: BOAT_TURN, bow: SEA3D ? 25 : 17, stern: SEA3D ? 28 : 15, hw: SEA3D ? 11 : 8, seat: SEA3D ? -9 : 0, lift: SEA3D ? 0 : 3, sit: 1, snd: 'sea_putt'}}, VES_IDS = ['boat'];
+/* THE BIG SHIPS AS THEY ARE IN BLOCKS (23 Dec 2026, island/ships.json): the quest files hand each of them in with the size of her flat picture; in the 3D world she gets the size she has there, whichever file it is */
+const SEA_3V = {}; { const big = {bow: 50, stern: 50, hw: 21, seat: -34, lift: 0}, brig = {bow: 45, stern: 45, hw: 19, seat: -33, lift: 0}; Object.assign(SEA_3V, {blight: big, tide: big, dead: big, nvsloop: {bow: 35, stern: 35, hw: 15, seat: -23, lift: 0}, nvbrig: brig, smbrig: brig}); }
+if (SEA3D) for (const k in SEA_3V) Object.defineProperty(VES, k, {configurable: true, enumerable: false, get: () => undefined, set(v) { Object.defineProperty(VES, k, {value: Object.assign(v, SEA_3V[k]), writable: true, enumerable: true, configurable: true}); }});
 const ves = B => VES[B && B.k] || VES.boat;
 const CHEST_COINS = 500;                                  // shown only; functions/sea.js is what pays
 const OC = {J: null, reg: [], moors: [], ship: null, art: null, isle: {}, in: false, sail: false, at: 0, boat: {x: 0, y: 0, a: -Math.PI / 2, v: 0, av: 0, k: 'boat', at: 0}, fleet: [], tgt: null, auto: null,
@@ -66,12 +74,12 @@ function seaFoot(x, y) { x = Math.round(x); y = Math.round(y); for (const r of O
 function seaSolid(x, y) { x = Math.round(x); y = Math.round(y); if (x < SEA_EDGE || y < SEA_EDGE || x > SEA_W - SEA_EDGE || y > SEA_H - SEA_EDGE) return 1;
   for (const r of OC.reg) { const lx0 = x - r.x, ly0 = y - r.y; if (lx0 >= 0 && ly0 >= 0 && lx0 < r.w && ly0 < r.h) return r.solid[ly0 * r.w + lx0]; } return 0; }
 const seaRegAt = (x, y) => OC.reg.find(r => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h) || null;
-const seaOnShip = e => { const r = OC.reg[0]; if (!r || e.x < r.x || e.x >= r.x + r.w || e.y < r.y || e.y >= r.y + r.h) return false; const i = (Math.floor(e.y) - r.y) * r.w + Math.floor(e.x) - r.x; return !!(r.walk[i] || r.solid[i]); };   // (her deck or her hull: not the water round her)
+const seaOnShip = e => { const r = OC.reg[0]; if (!r || e.x < r.x || e.x >= r.x + r.w || e.y < r.y || e.y >= r.y + r.h) return false; const i = (Math.floor(e.y) - r.y) * r.w + Math.floor(e.x) - r.x; return !!(r.walk[i] || r.solid[i] && !(r.hi && !r.sw[i])); };   // (her deck or her hull: not the water round her)
 /* (2 Dec, his note: "both big and small ships are getting stuck on the edge fog and on islands/corners") A HULL IS ITS WHOLE OUTLINE now: a point every 5 px or
    less all the way round her (an oval from her bow to her stern, as wide as hw amidships) and down her middle, worked out once a kind of vessel (seaHullPts),
    not 5 or 11 points: a jetty's end or a rock's corner can no longer slip in between two of them and then hold her fast when she turns. Across her is squashed
    (SEA_SQ) the way she is drawn. Her box clear of every island's box and of the fog: nothing is looked up at all. */
-const SEA_SQ = .62, SEA_RS = [], SEA_DIR8 = Array.from({length: 8}, (_, i) => [Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)]);
+const SEA_SQ = SEA3D ? 1 : .62, SEA_DSQ = SEA3D ? 1 : .55, SEA_LSQ = SEA3D ? 1 : .65, SEA_RS = [], SEA_DIR8 = Array.from({length: 8}, (_, i) => [Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)]);
 function seaHullPts(V) { const key = V.bow + ',' + V.stern + ',' + V.hw; if (V._hp && V._hpOf === key) return V._hp; const b = V.bow, n = V.stern, w = V.hw, P = [[b, 0], [-n, 0], [0, w], [0, -w]];
   const N = Math.max(12, Math.ceil(TAU2 * Math.max(b, n, w) / 5)); for (let i = 1; i < N; i++) { if (i === N / 2 || i === N / 4 || i === N * 3 / 4) continue; const th = i / N * TAU2, c = Math.cos(th); P.push([c * (c > 0 ? b : n), Math.sin(th) * w]); }
   for (let al = -n + 6; al < b - 5; al += 9) P.push([al, 0]);   // (down her middle: nothing small can sit inside her outline)
@@ -125,7 +133,7 @@ function seaEdgeK(B, V) { const c = Math.cos(B.a), s = Math.sin(B.a), as = Math.
    shallows, a beach: however it got there) is EASED back out to the nearest clear water, never moved in a jump: seaFree looks outward from her in rings for the
    nearest place (and a little turn) where nothing of her touches land; seaUnstick slides her there (faster the further, about a second) and turns her toward it a
    little. Asked again every .6 s while she is still on land. Used for your boat, Blight's ship (sailed or drifting while you walk her deck) and the hunters. */
-function seaFree(x, y, a, V) { for (let r = 3; r <= 420; r += r < 160 ? 3 : 8) { const n = Math.max(8, Math.round(r / 3)); for (let i = 0; i < n; i++) { const th = i / n * TAU2, px = x + Math.cos(th) * r, py = y + Math.sin(th) * r * .7;
+function seaFree(x, y, a, V) { for (let r = 3; r <= 420; r += r < 160 ? 3 : 8) { const n = Math.max(8, Math.round(r / 3)); for (let i = 0; i < n; i++) { const th = i / n * TAU2, px = x + Math.cos(th) * r, py = y + Math.sin(th) * r * (SEA3D ? 1 : .7);
       for (const da of [0, .2, -.2, .45, -.45]) if (!seaBoatHits(px, py, a + da, V)) return [px, py, a + da]; } } return null; }
 function seaUnstick(B, V, dt) { V = V || ves(B); const now = performance.now();
   if (B.us && B.us.force) { const U = B.us, dx = U.x - B.x, dy = U.y - B.y, d = Math.hypot(dx, dy), st = Math.min(d, (30 + d * 3) * dt);   // (wedged: eased off to the place seaFreeToward found)
@@ -149,29 +157,57 @@ function seaSetup(J) {
   OC.moors = [{id: 'ship', x: SHIP_AT[0] + S.moor[0], y: SHIP_AT[1] + S.moor[1], a: -Math.PI / 2, foot: [SHIP_AT[0] + S.gang[0], SHIP_AT[1] + S.gang[1], 'right']}];
   for (const k in J.isles) seaAddIsle(k, J.isles[k]);
   STACK.sea_boat = {s: J.boat.s, n: J.boat.n, squash: J.boat.squash, hover: 0, ground: 1, px: 1, rows: J.boat.rows};   // drawn at the cast's own pixel size, like the Godfather
-  seaMoorBoat(0);
+  seaMoorBoat(0); if (SEA3D) seaWalkMap('ship');
 }
+/* THE GROUND OF THE 3D ISLANDS (mafia2-art/town3d/sea_walk.py): one small picture an island, made by walking it with the 3D world's own rules. Red = how high you stand on that spot (0: nobody can),
+   green = 1 a boat is stopped | 2 shallow, you wade | 4 sand | 8 a dirt path | 16 a swimmer is stopped. 64 px more on every side than the island's box, for the rocks out in the water.
+   Its masks take the place of the flat ones: what stops you is what you see. r.hi = the heights, r.sw = what stops a swimmer */
+const SEA_WM = {}, SEA_WPAD = 64;
+function seaWalkMap(k, again) { if (SEA_WM[k] && !again) return SEA_WM[k]; const f = 'island/sea' + (k === 'cay' ? '' : k) + '-walk.png';
+  return SEA_WM[k] = new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = f + '?v=' + (typeof av === 'function' ? av(f) : BUILD); }).then(im => { const r = OC.reg.find(q => q.id === k); if (!r || r.hi) return;
+    const w = im.naturalWidth, h = im.naturalHeight, c = mk(w, h), x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, w, h).data, n = w * h, H = SEH;
+    const I = OC.J.isles[k], x0 = I ? I.x : SHIP_AT[0], y0 = I ? I.y : SHIP_AT[1], hi = new Uint8Array(n), walk = new Uint8Array(n), solid = new Uint8Array(n), shal = new Uint8Array(n), gt = new Uint8Array(n), sw = new Uint8Array(n);
+    for (let i = 0; i < n; i++) { const g = d[i * 4 + 1]; hi[i] = d[i * 4]; walk[i] = hi[i] ? 1 : 0; solid[i] = g & 1; shal[i] = g & 2 ? 1 : 0; gt[i] = g & 4 ? 1 : g & 8 ? 2 : 0; sw[i] = g & 16 ? 1 : 0; }
+    for (let gy = Math.floor(r.y / 4); gy <= Math.floor((r.y + r.h) / 4); gy++) H.g.fill(0, gy * H.gw + Math.floor(r.x / 4), gy * H.gw + Math.floor((r.x + r.w) / 4) + 1);
+    Object.assign(r, {x: x0 - SEA_WPAD, y: y0 - SEA_WPAD, w, h, walk, solid, shal, gt, sw, hi, shalOf: solid, rim: new Uint8Array(n), rimOf: solid}); seaGrid(r); seaGridWet(r); seaMoorFit(k); }).catch(e => { delete SEA_WM[k]; throw e; }); }
+/* the moorings, for the 3D boats and the 3D jetties: each boat is brought in along the line from where it lay to where you step off, until her side nearly touches; and you step off onto the nearest dry spot */
+function seaMoorFit(k) { for (const q of OC.moors) { if (q.free || q.id !== k) continue; const V = q.big ? VES.blight || SEA_BIG3 : VES.boat, f0 = q.foot; let x = q.x, y = q.y;
+    const L = Math.hypot(f0[0] - x, f0[1] - y) || 1, ux = (f0[0] - x) / L, uy = (f0[1] - y) / L; let t = 0; if (seaBoatHits(x, y, q.a, V)) { while (t > -160 && seaBoatHits(x + ux * t, y + uy * t, q.a, V)) t--; t -= 2; } else { while (t < L && !seaBoatHits(x + ux * (t + 1), y + uy * (t + 1), q.a, V)) t++; t = Math.max(0, t - 2); }
+    q.x = Math.round(x + ux * t); q.y = Math.round(y + uy * t); if (SEA3D && k === 'rot' && !q.big) q.y += 8; let b = null, bd = 1e9; const c = Math.cos(q.a), s = Math.sin(q.a);
+    const hid = (i, j) => { for (let k = 6; k <= 66; k += 4) { const u = i + .4 * k, v = j + .92 * k, al = u * c + v * s, ac = -u * s + v * c; if (al < V.bow + 2 && al > -V.stern - 2 && Math.abs(ac) < V.hw + 3) return 40; } return 0; }, R = q.big ? 90 : 60;   // (the 3D camera looks from there: you are not put down behind a big ship)
+    for (let j = -R; j <= R; j += 2) for (let i = -R; i <= R; i += 2) { const px = q.x + i, py = q.y + j, al = i * c + j * s, ac = -i * s + j * c, g = Math.hypot(Math.max(0, al - V.bow, -V.stern - al), Math.max(0, Math.abs(ac) - V.hw)); if (g > 34 || g >= bd - .01 && b) { if (g !== bd) continue; }
+      if (!seaRoom(px, py)) continue; const d = g + Math.hypot(px - f0[0], py - f0[1]) * .12 + (q.big && SEA3D ? hid(i, j) : 0); if (d < bd) { bd = d; b = [px, py]; } }
+    if (b) q.foot = [b[0], b[1], dirFrom(b[0] - q.x, b[1] - q.y)]; else if (!seaFoot(f0[0], f0[1])) { const e = seaDry(f0[0], f0[1], 60); if (e) q.foot = [e[0], e[1], f0[2]]; }
+    for (const B of OC.fleet) if (OC.moors[B.at] === q && !(OC.sail && B === OC.boat)) { B.x = q.x; B.y = q.y; } } }
+// dry ground with room round it: you are put down where you can walk on, never on the last plank by a post
+const seaRoom = (x, y) => { if (!seaFoot(x, y)) return false; for (const [a, b] of [[5, 0], [-5, 0], [0, 5], [0, -5]]) if (!seaFoot(x + a, y + b)) return false; let n = 0; for (const d of SEA_DIR8) if (seaFoot(x + d[0] * 14, y + d[1] * 14)) n++; return n >= 3; };
+const seaDry = (x, y, R) => { for (let q = 0; q <= R; q += 2) for (let i = 0, n = Math.max(1, q * 2); i < n; i++) { const a = i / n * TAU2, X0 = Math.round(x + Math.cos(a) * q), Y0 = Math.round(y + Math.sin(a) * q); if (seaRoom(X0, Y0)) return [X0, Y0]; } return null; };
+const SEA_BIG3 = {bow: 52, stern: 52, hw: 22};
+// how high you stand at a spot of the sea, in the 3D world: the ground, the shallows (6), or the open water (the sea lies at 10)
+function seaHigh(x, y) { x = Math.round(x); y = Math.round(y); const r = seaRegAt(x, y); if (!r || !r.hi) return 10; const i = (y - r.y) * r.w + x - r.x; if (r.hi[i]) return r.hi[i]; if (r.shal[i]) return 6; if (!r.sw[i]) return 10;
+  for (let q = 2; q <= 14; q += 2) for (const d of SEA_DIR8) { const X0 = x - r.x + Math.round(d[0] * q), Y0 = y - r.y + Math.round(d[1] * q); if (X0 >= 0 && Y0 >= 0 && X0 < r.w && Y0 < r.h && r.hi[Y0 * r.w + X0]) return r.hi[Y0 * r.w + X0]; } return 0; }
 function seaGrid(r) { const H = SEH; for (let gy = Math.floor(r.y / 4); gy <= Math.floor((r.y + r.h) / 4); gy++) for (let gx = Math.floor(r.x / 4); gx <= Math.floor((r.x + r.w) / 4); gx++) {
     const px = gx * 4 + 2 - r.x, py = gy * 4 + 2 - r.y; if (px >= 0 && py >= 0 && px < r.w && py < r.h && r.walk[py * r.w + px]) H.g[gy * H.gw + gx] = 1; } }
 // one island: its masks, its place in the path grid, its landings. (batch 2: pirate.js adds Dead Calm Cove and Amethyst Cay with this, from its own json: I.dir = their folder,
 // I.sheet / I.rects = their own prop sheet. A landing marked big is only for a vessel that is big; q.a = the way a boat lies there.)
-function seaAddIsle(k, I) { OC.J.isles[k] = I; seaRegion(k, I.x, I.y, I.w, I.h, I.walk, I.solid); seaGrid(OC.reg[OC.reg.length - 1]); I.id = k; I.cx = I.x + I.w / 2; I.cy = I.y + I.h / 2;
+function seaAddIsle(k, I) { if (!I.far) { I.far = 1; [I.x, I.y] = seaFar(I.x, I.y, I.w, I.h); } OC.J.isles[k] = I; seaRegion(k, I.x, I.y, I.w, I.h, I.walk, I.solid); seaGrid(OC.reg[OC.reg.length - 1]); I.id = k; I.cx = I.x + I.w / 2; I.cy = I.y + I.h / 2;
   for (const q of I.land) { const dx = q.foot[0] - q.boat[0], dy = q.foot[1] - q.boat[1];
-    OC.moors.push({id: k, isle: I, big: !!q.big, x: I.x + q.boat[0], y: I.y + q.boat[1], a: q.a != null ? q.a : Math.abs(dy) > Math.abs(dx) ? Math.atan2(dy, dx) : -Math.PI / 2, foot: [I.x + q.foot[0], I.y + q.foot[1], q.foot[2] || 'front']}); } }
+    OC.moors.push({id: k, isle: I, big: !!q.big, x: I.x + q.boat[0], y: I.y + q.boat[1], a: q.a != null ? q.a : Math.abs(dy) > Math.abs(dx) ? Math.atan2(dy, dx) : -Math.PI / 2, foot: [I.x + q.foot[0], I.y + q.foot[1], q.foot[2] || 'front']}); }
+  if (SEA3D) seaWalkMap(k); }
 function seaMoorBoat(i, B) { const q = OC.moors[i]; B = B || OC.boat; B.at = i; B.x = q.x; B.y = q.y; B.a = q.a; B.v = 0; B.av = 0; }
 // where you are while you are in a boat: its middle, or along it at its wheel
 // a point on the screen over a big ship's hull (her deck as you see it: along her and across her, the across squashed the way the stack is)
-const seaOnHull = (B, x, y) => { const V = ves(B), c = Math.cos(B.a), s = Math.sin(B.a), dx = x - B.x, dy = (y - B.y + (V.lift || 0) * .5) / .55, al = dx * c + dy * s, ac = -dx * s + dy * c; return al < V.bow && -al < V.stern && Math.abs(ac) < V.hw + 3; };
+const seaOnHull = (B, x, y) => { const V = ves(B), c = Math.cos(B.a), s = Math.sin(B.a), dx = x - B.x, dy = (y - B.y + (V.lift || 0) * .5) / SEA_DSQ, al = dx * c + dy * s, ac = -dx * s + dy * c; return al < V.bow && -al < V.stern && Math.abs(ac) < V.hw + 3; };
 /* (2 Dec, his note: "the ghosts and the player on the ship look too dumb when turning the boat") EVERYONE ON A DECK goes by the heading her PICTURE is drawn at:
    her stack is baked at V.ang (or 48) headings, so placed at B.a itself they slid across her deck as she turned and jumped back each time her picture stepped.
    seaDeckPt: a point on her deck (across ax, + to her starboard; along al, + to her bow) on the ground. seaDeckSnap: where that is drawn, snapped once to HER pixels
    (so nobody shivers a pixel against her as she moves). seaDeckBase: their order on her (feet further down the screen draw later; all within B.y +- .1).
    seaFace: the way a figure looks (front/back/left/right) for a way along her deck, as it is on the screen. */
-const seaDrawA = B => { const na = ves(B).ang || 48; return Math.round((B.a - Math.PI / 2) / TAU2 * na) / na * TAU2 + Math.PI / 2; };
-const seaDeckPt = (B, ax, al) => { const A = seaDrawA(B), c = Math.cos(A), s = Math.sin(A); return [B.x + ax * s + al * c, B.y + .55 * (al * s - ax * c)]; };
+const seaDrawA = B => { if (SEA3D) return B.a; const na = ves(B).ang || 48; return Math.round((B.a - Math.PI / 2) / TAU2 * na) / na * TAU2 + Math.PI / 2; };
+const seaDeckPt = (B, ax, al) => { const A = seaDrawA(B), c = Math.cos(A), s = Math.sin(A); return [B.x + ax * s + al * c, B.y + SEA_DSQ * (al * s - ax * c)]; };
 const seaDeckSnap = (B, p) => [cam.x + XP(B.x) + Math.round(p[0] - B.x), cam.y + YP(B.y) + Math.round(p[1] - B.y)];
 const seaDeckBase = (B, y) => B.y + (y - B.y) * .001;
-const seaFace = (B, ax, al) => { const A = seaDrawA(B), c = Math.cos(A), s = Math.sin(A); return dirFrom(ax * s + al * c, .55 * (al * s - ax * c)); };
+const seaFace = (B, ax, al) => { const A = seaDrawA(B), c = Math.cos(A), s = Math.sin(A); return dirFrom(ax * s + al * c, SEA_DSQ * (al * s - ax * c)); };
 const seaSeat = B => seaDeckPt(B, 0, ves(B).seat);
 Object.defineProperty(SEH, 'step', {get: () => OC.sail || seaBusy() ? 'none' : OC.mode === 'wade' ? 'wade' : OC.mode === 'swim' ? 'swim' : WL.me && seaOnShip(WL.me) ? 'wood' : 'grass', configurable: true});
 
@@ -179,7 +215,9 @@ Object.defineProperty(SEH, 'step', {get: () => OC.sail || seaBusy() ? 'none' : O
    an island's ground (and the one sheet of props they share) when you first come within 700 px of it ---------- */
 const seaCut = (im, r, flip) => { const c = mk(r[2], r[3]), x = c.getContext('2d'); if (flip) { x.translate(r[2], 0); x.scale(-1, 1); } x.drawImage(im, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3]); return c; };
 function seaArt() {
-  if (OC.art) return OC.art; const L = (k, f) => load(k, 'assets/sea/' + f);
+  if (OC.art) return OC.art;
+  if (sea3()) return OC.art = Promise.all([SEA3F.load(), ...OC.reg.map(r => seaWalkMap(r.id))]).then(() => { if (!sea3()) { OC.art = null; return seaArt(); } OC.layers = []; }).catch(e => { OC.art = null; throw e; });   // (3D: the block world, and the ground of every island: 0.2 MB in all)
+  const L = (k, f) => load(k, 'assets/sea/' + f);
   return OC.art = Promise.all([L('sea/water', 'water.png'), L('sea/ship', 'ship.png'), L('sea/fx', 'fx.png'), L('stack/sea_boat', 'boat.png')]).then(() => { seaDepthEnsure(); seaFogTex();   // (the sea's depth and its edge fog: worked out while the pictures come in, not on the first frame)
     const S = OC.J.ship, im = IMG['sea/ship']; OC.layers = S.layers.map(q => ({k: q.k, img: seaCut(im, q.r), x: q.x, y: q.y, base: q.base, prof: !!q.prof}));
     OC.sailImg = {img: seaCut(im, S.sail.r), x: S.sail.x, y: S.sail.y, base: S.sail.base};
@@ -191,6 +229,7 @@ function seaArt() {
   }).catch(e => { OC.art = null; throw e; });
 }
 function isleArt(I) {   // asked for once; drawn from the frame it arrives
+  if (sea3()) return;
   const A0 = OC.isle[I.id]; if (A0 && !(A0.failT && performance.now() > A0.failT)) return;   // (8 Dec) a picture that did not come: asked again after a pause (2 s, 4 s, ... 15 s), never every frame
   const A = OC.isle[I.id] = {ok: false, props: [], n: A0 ? A0.n || 0 : 0};
   const dir = I.dir || 'assets/sea/', sk = I.sheet || 'sea/props', rects = I.rects || OC.J.props; OC.propsAsk = OC.propsAsk || {};
@@ -281,10 +320,20 @@ function seaShipBump(B, V) { if (B.lock || OC.cut || OC.dock) return; const nv =
     if (o.pl || !o.foe || !nv || typeof PQ === 'undefined' || B !== PQ.ship || typeof nvS !== 'function' || nvS() < 8 || H.kind === 'isla') continue;
     const ram = !!(window.peteHas && peteHas('ram')), k = vin - SEA_RAM.v, K = NAV.kinds[NV.kind] || NAV.kinds.sloop;   // A FIGHT IN HER: both hulls take a little
     NV.hp = Math.max(1, NV.hp - Math.min(SEA_RAM.cap, 2 + k * SEA_RAM.me) * (ram ? SEA_RAM.ramMe : 1)); if (vin > 60 && typeof nrHit === 'function') try { nrHit(B, {x: cx, y: cy, heavy: vin > 110}, false); } catch (e) {}
-    H.hp -= Math.min(SEA_RAM.cap * 1.5, 2 + k * SEA_RAM.him) * (ram ? SEA_RAM.ramHim : 1); H.flash = .2; if (NV.encT < K.min + .5) H.hp = Math.max(1, H.hp);   // (never all sunk under the server's shortest fight, as with a ball)
+    H.hp -= Math.min(SEA_RAM.cap * 1.5, 2 + k * SEA_RAM.him) * (ram ? SEA_RAM.ramHim : 1); H.flash = .2;
     if (H.hp <= 0 && typeof nvSinkHim === 'function') nvSinkHim(H); } }
+/* BACKING OUT (24 Dec 2026, Chris: "I got my ship stuck in between a jetty and the shore, and it would just keep constantly trying to dock me ... maybe there's a reverse that we can add"):
+   lying slow with no room to come round, the stick pulled away behind her is astern: she backs straight out, her stern where you pull. As soon as there is room for a whole turn she swings round and sails on */
+function seaCramped(B, V, on) { const x = B.x + Math.cos(B.a) * (on || 0), y = B.y + Math.sin(B.a) * (on || 0); for (const a of [0, .5, -.5, 1.1, -1.1, 1.8, -1.8, 2.5, -2.5]) if (seaBoatHits(x, y, B.a + a, V)) return true; return false; }
+/* and the last way out: over three seconds of pulling some other way than her nose and she is still on the same spot: carried to the nearest open water (seaUnstick) */
+function seaStuck(B, V, want, dt) { const Q = B.stk; if (want == null || Math.abs(angd(want, B.a)) < .3 || !Q || Math.hypot(B.x - Q.x, B.y - Q.y) > 9) { B.stk = {x: B.x, y: B.y, t: 0}; return; } Q.t += dt; if (Q.t < 3.2) return; B.stk = null;
+  for (let r = 12; r < 260; r += 10) { let b = null, bd = 9; for (let i = 0; i < 20; i++) { const a = i / 20 * TAU2, q = {x: B.x + Math.cos(a) * r, y: B.y + Math.sin(a) * r, a: B.a}, d = Math.abs(angd(a, want)); if (d < bd && !seaCramped(q, V)) { b = q; bd = d; } } if (b) { B.us = {...b, t: performance.now() + 4000, force: 1}; B.rev = false; OC.tgt = null; return; } } }
+function seaAstern(B, V, want, hand, dt) { const now = performance.now(), off = want == null ? 0 : Math.abs(angd(want, B.a));
+  if (B.rev) { B.revT = (B.revT || 0) - dt; if (want == null || !hand || off < 1.5 || (B.revT <= 0 && (B.revT = .15) && !seaCramped(B, V) && !seaCramped(B, V, V.big ? 26 : 34))) B.rev = false; }
+  else if (hand && off > 1.9 && B.v < 34 && now > (B.revNo || 0) && seaCramped(B, V)) { B.rev = true; B.revT = .4; }
+  return B.rev; }
 function boatStep(m, dt) {
-  const B = OC.boat, V = ves(B), J = JOY.on && JOY.m > .18 ? JOY : null; let want = null, thr = 0;
+  const B = OC.boat, V = ves(B), J0 = JOY.on && JOY.m > .18 ? JOY : null, J = J0 && window.W3D ? W3D.stick(J0) : J0; let want = null, thr = 0;
   if (!B.lock && seaUnstick(B, V, dt)) { m.x = B.x; m.y = B.y; m.walk = false; m.path = []; m.todo = null; OC.tgt = null; seaTrail(B, dt); return; }   // (2 Dec) on land: eased back out first
   if (J) { want = Math.atan2(J.y, J.x); thr = Math.min(1, .3 + J.m); OC.tgt = null; OC.auto = null; }
   else if (OC.tgt) { const dx = OC.tgt[0] - B.x, dy = OC.tgt[1] - B.y, d = Math.hypot(dx, dy);
@@ -298,20 +347,22 @@ function boatStep(m, dt) {
     if (hd != null) { let wx = Math.cos(hd), wy = Math.sin(hd); const lim = 1 - 2 * ek, d = wx * E.nx + wy * E.ny;
       if (d > lim) { wx += E.nx * (lim - d); wy += E.ny * (lim - d); if (Math.hypot(wx, wy) < .25) { let tx = -E.ny, ty = E.nx; if (tx * Math.cos(B.a) + ty * Math.sin(B.a) < 0) { tx = -tx; ty = -ty; } wx += tx * .4; wy += ty * .4; }   // (straight at it: round the way she already leans)
         if (want != null) want = Math.atan2(wy, wx); else glide = Math.atan2(wy, wx); } } }
-  let vt = 0;
-  if (want != null) { const da = angd(want, B.a), turn = V.turn * (.4 + .6 * Math.min(1, Math.abs(B.v) / 55));   // a boat only turns well once it is moving
+  let vt = 0; seaStuck(B, V, J ? want : null, dt); const rev = seaAstern(B, V, want, !!J, dt);
+  if (rev) { const turn = V.turn * .5; B.av += (clamp(angd(want, B.a + Math.PI) * 2.6, -turn, turn) - B.av) * Math.min(1, dt * 6); vt = -Math.min(V.vmax * .36, 48) * thr; }
+  else if (want != null) { const da = angd(want, B.a), turn = V.turn * (.4 + .6 * Math.min(1, Math.abs(B.v) / 55));   // a boat only turns well once it is moving
     B.av += (clamp(da * 4.5, -turn, turn) - B.av) * Math.min(1, dt * 7); vt = V.vmax * thr * Math.max(.3, Math.cos(da)) * (1 - .3 * ek); }   // hard over: it slows into the turn
   else if (glide != null) { const turn = V.turn * .7 * (.4 + .6 * Math.min(1, Math.abs(B.v) / 55)); B.av += (clamp(angd(glide, B.a) * 2.5, -turn, turn) - B.av) * Math.min(1, dt * 4); }
   else B.av += (0 - B.av) * Math.min(1, dt * 5);
   const a0 = B.a, x0 = B.x, y0 = B.y, tr = seaTurn(B, V, B.av * dt); if (tr < 1) B.av *= tr ? .7 : -.2;   // (2 Dec) a turn against a jetty eases her off it, never swings her into it
-  if (want != null && tr < 1 && Math.abs(angd(want, B.a)) > .6) { const bk = Math.min(V.vmax * .14, 20) * dt; seaSlide(B, V, -Math.cos(B.a) * bk, -Math.sin(B.a) * bk); }   // (nose in a corner and the stick saying turn round: she backs off a little as she comes round, the way a boat would)
-  B.v += (vt - B.v) * (1 - Math.exp(-dt * (vt > B.v ? V.acc : V.coast * (want != null ? 2.2 : 1))));   // ease up to speed; glide on when the stick is let go
+  if (want != null && !rev && tr < 1 && Math.abs(angd(want, B.a)) > .6) { const bk = Math.min(V.vmax * .14, 20) * dt; seaSlide(B, V, -Math.cos(B.a) * bk, -Math.sin(B.a) * bk); }   // (nose in a corner and the stick saying turn round: she backs off a little as she comes round, the way a boat would)
+  B.v += (vt - B.v) * (1 - Math.exp(-dt * (rev ? 1.8 : vt > B.v ? V.acc : V.coast * (want != null ? 2.2 : 1))));   // ease up to speed; glide on when the stick is let go
   if (E) { const out = Math.cos(B.a) * E.nx + Math.sin(B.a) * E.ny; if (out > 0) B.v *= 1 - Math.min(1, dt * 1.4 * ek * out); }   // (into the fog: she loses way)
   if (Math.abs(B.v) < .6 && !vt) B.v = 0;
   const c = Math.cos(B.a), s = Math.sin(B.a), pr = seaSlide(B, V, c * B.v * dt, s * B.v * dt);
   if (pr < .999 && B.v > 0) { const lose = 1 - pr, now = performance.now();   // ALONG A SHORE: she slides on, losing way the more square on she meets it; head on, a bump
-    if (lose > .7 && B.v > 45 && !(now < (B.bumpT || 0))) { B.bumpT = now + 700; sfx('sea_bump'); seaSpray(B.x + c * (V.bow - 1), B.y + s * (V.bow - 1) * .6); B.v *= .35; }
+    if (lose > .7 && B.v > 45 && !(now < (B.bumpT || 0))) { B.bumpT = now + 700; sfx('sea_bump'); seaSpray(B.x + c * (V.bow - 1), B.y + s * (V.bow - 1) * SEA_LSQ); B.v *= .35; }
     B.v *= 1 - Math.min(1, dt * 7) * lose; if (lose > .85) OC.tgt = null; }
+  else if (pr < .5 && B.v < 0) { B.v *= 1 - Math.min(1, dt * 7); if ((B.revB = (B.revB || 0) + dt) > .35) { B.revB = 0; B.rev = false; B.revNo = performance.now() + 1400; } } else if (B.rev) B.revB = 0;   // (something behind her too: she tries to come round instead)
   if (ek > .82) { const p = (ek - .82) / .18 * 34 * dt; seaSlide(B, V, -E.nx * p, -E.ny * p); }   // (deep in it: drawn gently back out)
   seaShipBump(B, V);   // (7 Dec) other ships are solid
   { const Wg = B.wg;   // WEDGED: the stick (or a tap) pushing, the land in the way, and over .4 s she has got nowhere (net: a jiggle on the spot is nowhere too)
@@ -336,15 +387,37 @@ function boatStep(m, dt) {
    behind it (OC.moors: the islands' jetties, Blight's big berths) is tied up at properly (seaLand); anywhere else is a free mooring where it stopped (seaLandFree). */
 const SEA_AL = {reach: 10, v: .5, drift: .3, hold: .2, arm: .3};
 function seaAhead(B, V) { const c = Math.cos(B.a), s = Math.sin(B.a);
-  for (let al = V.bow - 2; al <= V.bow + SEA_AL.reach; al += 2) for (const off of [0, -3, 3]) { const x = B.x + c * al - s * off, y = B.y + (s * al + c * off) * .65; if (seaFoot(x, y) === 1) { const r = seaRegAt(x, y); return [x, y, 0, r ? r.id : '']; } }
+  for (let al = V.bow - 2; al <= V.bow + SEA_AL.reach; al += 2) for (const off of [0, -3, 3]) { const x = B.x + c * al - s * off, y = B.y + (s * al + c * off) * SEA_LSQ; if (seaFoot(x, y) === 1) { const r = seaRegAt(x, y); return [x, y, 0, r ? r.id : '']; } }
   return null; }
-function seaAutoLand(B, V, steer, dt) { const now = performance.now(), fresh = now - (OC.alLast || 0) > 250; OC.alLast = now;
+/* IN THE 3D SEA (23 Dec 2026, his plan: "when you approach the island an animation plays of the ship docking at the jetty ... if there isn't a jetty and just a shore on an island it can just show the ship arriving and pulling up at the shore")
+   it is enough to head for it: a landing of her own kind in front of the bow and near, or a shore she would run onto in a moment. Never the one you have only just left (alArm), never one you are sailing past. */
+const SEA_AL3 = {boat: 84, big: 125, turn: .75, shore: 34, hold: .12};
+function seaHeads(B, V) { const D = V.big ? SEA_AL3.big : SEA_AL3.boat; let b = -1, bd = 1e9; OC.moors.forEach((q, i) => { if (q.free || !!q.big !== !!V.big) return; const dx = q.x - B.x, dy = q.y - B.y, d = Math.hypot(dx, dy); if (d < D && d < bd && (d < 24 || Math.abs(angd(Math.atan2(dy, dx), B.a)) < SEA_AL3.turn)) { bd = d; b = i; } }); if (b >= 0) return {moor: b};
+  const c = Math.cos(B.a), s = Math.sin(B.a); let lip = 0; for (let al = V.bow - 2; al <= V.bow + SEA_AL3.shore; al += 2) { const x = B.x + c * al, y = B.y + s * al; if (seaFoot(x, y) === 1) { const r = seaRegAt(x, y); return {shore: [x, y, 0, r ? r.id : '']}; } if (seaSolid(x, y) && (lip += 2) > 10) return null; } return null; }
+let AL_FROM = null;   // the landing you have just got in at
+/* getting in and pushing straight back at the shore means out again, but a big ship needs a second or two to get going, and until then any way you push would count as that: she could not leave her berth.
+   And turning on the spot beside it tied her up again. So, until she is well clear of the landing she left, only a push towards that landing's own foot counts */
+function seaAutoLand3(B, V, steer, dt) { const now = performance.now(); if (now - (OC.alLast || 0) > 250) { OC.alArm = false; OC.alClr = 0; OC.alT = 0; AL_FROM = OC.moors.find(q => !q.free && q.foot && !!q.big === !!V.big && Math.hypot(q.x - B.x, q.y - B.y) < 24) || null; } OC.alLast = now;
+  if (AL_FROM && Math.hypot(AL_FROM.x - B.x, AL_FROM.y - B.y) > 70) AL_FROM = null;
+  if (AL_FROM) { const j = JOY.on && JOY.m > .18 && W3D.cur && W3D.cur.H ? W3D.cur.H.turn(JOY.x, JOY.y) : null, fx = AL_FROM.foot[0] - B.x, fy = AL_FROM.foot[1] - B.y; if (!j || Math.hypot(AL_FROM.x - B.x, AL_FROM.y - B.y) > 30 || j[0] * fx + j[1] * fy < .7 * Math.hypot(...j) * Math.hypot(fx, fy)) { OC.alArm = false; OC.alPush = OC.alClr = 0; } }
+  if (OC.auto != null && !B.lock && !seaBusy()) { const i = OC.auto, q = OC.moors[i], d = q ? Math.hypot(q.x - B.x, q.y - B.y) : 1e9, D = V.big ? SEA_AL3.big : SEA_AL3.boat;   /* you tapped a landing: once she is near and heads for it she comes in like any other time; and when the jetty itself has stopped her (the tap was over then, and she lay against it for good) she goes round to it */
+    if (!OC.tgt && d >= D * 1.3) OC.auto = null; else if (!OC.tgt || (d < D && Math.abs(angd(Math.atan2(q.y - B.y, q.x - B.x), B.a)) < SEA_AL3.turn)) { OC.auto = null; seaLand(i); return; } }
+  if (B.lock || OC.auto != null || seaBusy()) { OC.alT = 0; return; }
+  if (B.rev) { OC.alArm = false; OC.alT = OC.alClr = OC.alPush = 0; return; }   /* (backing out is never coming in) */
+  const h = seaHeads(B, V); if (!h) { OC.alT = 0; OC.alClr = (OC.alClr || 0) + dt; if (OC.alClr >= SEA_AL.arm) OC.alArm = true; return; } OC.alClr = 0; if (Math.hypot(B.x - (OC.alX || 0), B.y - (OC.alY || 0)) > 4) { OC.alX = B.x; OC.alY = B.y; OC.alPush = 0; }   /* (held on one spot: a boat pushed against a shore keeps 30 px a second on her log and goes nowhere) */
+  /* (24 Dec 2026) and only if that is where you are steering. She lay with her bow at the shore, he pulled the stick the other way to get out, and it tied her up again, over and over */
+  if (steer) { const j = JOY.on && JOY.m > .18 && W3D.cur && W3D.cur.H ? W3D.cur.H.turn(JOY.x, JOY.y) : OC.tgt ? [OC.tgt[0] - B.x, OC.tgt[1] - B.y] : null, F = h.moor >= 0 ? OC.moors[h.moor].foot || [OC.moors[h.moor].x, OC.moors[h.moor].y] : h.shore, fx = F[0] - B.x, fy = F[1] - B.y;
+    if (j && j[0] * fx + j[1] * fy < .45 * Math.hypot(...j) * Math.hypot(fx, fy)) { OC.alT = 0; OC.alPush = 0; return; } }
+  if (!OC.alArm && steer && now > (OC.alNo || 0)) { OC.alPush = (OC.alPush || 0) + dt; if (OC.alPush > .8) OC.alArm = true; } else OC.alPush = 0;   /* (you got in and push straight back at the shore: that means out again) */
+  if (!OC.alArm || !(steer || B.v > 3)) { OC.alT = 0; return; }
+  OC.alT = (OC.alT || 0) + dt; if (OC.alT < SEA_AL3.hold) return; OC.alT = 0; if (h.moor >= 0) seaLand(h.moor); else seaLandFree(h.shore); if (!OC.dock) { OC.alArm = false; OC.alNo = now + 5000; } }   // (not allowed ashore there yet: said once, not over and over)
+function seaAutoLand(B, V, steer, dt) { if (sea3()) return seaAutoLand3(B, V, steer, dt); const now = performance.now(), fresh = now - (OC.alLast || 0) > 250; OC.alLast = now;
   if (fresh) { OC.alArm = false; OC.alClr = 0; OC.alT = 0; }   // (a new spell at the tiller)
   if (B.lock || OC.auto != null || seaBusy()) { OC.alT = 0; return; }
   const sp = seaAhead(B, V); if (!sp) { OC.alT = 0; OC.alClr = (OC.alClr || 0) + dt; if (OC.alClr >= SEA_AL.arm) OC.alArm = true; return; } OC.alClr = 0;
   const meant = steer || (B.v > 3 && B.v < V.vmax * SEA_AL.drift); if (!OC.alArm || !meant || B.v > V.vmax * SEA_AL.v) { OC.alT = 0; return; }
   OC.alT = (OC.alT || 0) + dt; if (OC.alT < SEA_AL.hold) return; OC.alT = 0;
-  const i = moorNear(B.x, B.y, 44), q = OC.moors[i]; if (q && (q.x - B.x) * Math.cos(B.a) + (q.y - B.y) / .65 * Math.sin(B.a) > -8) seaLand(i); else seaLandFree(sp); }
+  const i = moorNear(B.x, B.y, 44), q = OC.moors[i]; if (q && (q.x - B.x) * Math.cos(B.a) + (q.y - B.y) / SEA_LSQ * Math.sin(B.a) > -8) seaLand(i); else seaLandFree(sp); }
 /* FOAM AND SPRAY (v2, 1 Dec, his note: "the water splash animation looks really fake"): every bit of it is a pixel-art animation now (assets/sea/fx.png,
    tools/make_sea.py fx: Nano Banana Pro in the style of the lake's own splash sheet), played as sprites. Nothing is a code square, nothing is see-through.
      wake   a patch of churned foam left on the water, which breaks into flecks and is gone (6 frames). Your boat drops one off each stern corner every
@@ -352,8 +425,8 @@ function seaAutoLand(B, V, steer, dt) { const now = performance.now(), fresh = n
      spray  the double curl the bow throws up at speed (turned to the boat's heading, OC.sprayRot)
      ring   a small splash and its ring: hopping in, bumping a shore, the anchor
    OC.wake is the one list of stamps (it has a top: no lag). Each plays its frames once over its life and is dropped. */
-function seaStamp(k, x, y, vx, vy, l, t0) { if (OC.wake.length < 90) OC.wake.push({k, x, y, vx: vx || 0, vy: vy || 0, t: (t0 || 0) * l, l}); }
-function seaTrail(B, dt) {
+function seaStamp(k, x, y, vx, vy, l, t0) { if (sea3()) { if (k === 'ring') SEA3F.ring(x, y, 5); return; } if (OC.wake.length < 90) OC.wake.push({k, x, y, vx: vx || 0, vy: vy || 0, t: (t0 || 0) * l, l}); }
+function seaTrail(B, dt) { if (sea3()) return;
   const V = ves(B), k = Math.abs(B.v) / V.vmax; if (k < .1) return; B.wd = (B.wd || 0) + Math.abs(B.v) * dt; if (B.wd < 11) return; B.wd = 0;
   const c = Math.cos(B.a), s = Math.sin(B.a), sx = B.x - c * (V.stern + 2), sy = B.y - s * (V.stern + 2) * .6, hw = V.hw * .62; B.ws = !B.ws;
   for (const sd of [-1, 1]) seaStamp('wake', sx - s * hw * sd, sy + c * hw * .6 * sd, -s * sd * (11 + k * 12) - c * 3, c * sd * (7 + k * 8) - s * 2, 1 + k * .8, B.ws === (sd > 0) ? .3 : .38);   // (they start a little way into the animation: already breaking up, never a solid blob at the stern)
@@ -442,17 +515,18 @@ const moorNear = (x, y, r) => { let bi = -1, bd = r; const big = !!ves(OC.boat).
 // on foot: the boat of yours you are standing beside (where you step out of it)
 // (1 Dec) or in the water beside it, anywhere along it: swim up to it and Board
 const seaVesNear = m => OC.fleet.find(B => { const q = OC.moors[B.at]; if (!q || B.lock) return false; if (Math.hypot(m.x - q.foot[0], m.y - q.foot[1]) < 24) return true; if (OC.mode !== 'swim' && OC.mode !== 'wade') return false;
-  const V = ves(B), c = Math.cos(B.a), s = Math.sin(B.a), dx = m.x - B.x, dy = (m.y - B.y) / .65, al = dx * c + dy * s, ac = -dx * s + dy * c; return al < V.bow + 7 && -al < V.stern + 7 && Math.abs(ac) < V.hw + 13; }) || null;
+  const V = ves(B), c = Math.cos(B.a), s = Math.sin(B.a), dx = m.x - B.x, dy = (m.y - B.y) / SEA_LSQ, al = dx * c + dy * s, ac = -dx * s + dy * c; return al < V.bow + 7 && -al < V.stern + 7 && Math.abs(ac) < V.hw + 13; }) || null;
 function seaLeaveDeck() { if (OC.fishOn) { OC.fishOn = false; try { if (window.fishHost) fishHost.leave(); } catch (e) {} } }
 function seaBoard() {   // on foot beside your boat: hop in
-  const m = WL.me; if (!m || OC.sail || seaBusy() || m.ko || (typeof FISH !== 'undefined' && FISH.on)) return; const B = seaVesNear(m) || OC.boat, q = OC.moors[B.at], st = seaSeat(B); OC.boat = B; seaLeaveDeck();
+  const m = WL.me; if (!m || OC.sail || seaBusy() || m.ko || (typeof FISH !== 'undefined' && FISH.on)) return; const B = seaVesNear(m) || OC.boat; B.s3 = null; const q = OC.moors[B.at], st = seaSeat(B); OC.boat = B; seaLeaveDeck();
   m.path = []; m.todo = null; m.walk = false; WL.sel = null; wlMenu(); sfx('sea_hop');
   OC.hop = {t: 0, d: .42, from: [m.x, m.y], to: st, end() { OC.sail = true; OC.tgt = null; OC.auto = null; m.x = q.x; m.y = q.y; if (ves(B).sit) seaSpray(q.x, q.y + 2); netMove(); }};
 }
 function seaLand(i) {   // in the boat at a landing: it noses in to its mooring, then you hop out
   const m = WL.me, q = OC.moors[i], B = OC.boat; if (!m || !OC.sail || seaBusy() || !q) return; OC.tgt = null; OC.auto = null;
-  OC.dock = {t: 0, d: ves(B).big ? 1.1 : .5, x: B.x, y: B.y, a: B.a, q, end() { seaMoorBoat(i); OC.sail = false; sfx('sea_hop'); if (ves(B).sit) seaSpray(q.x, q.y + 2);
+  OC.dock = {t: 0, d: ves(B).big ? 1.1 : .5, x: B.x, y: B.y, a: B.a, q, end() { seaMoorBoat(i); OC.sail = false; B.s3 = null; sfx('sea_hop'); if (ves(B).sit) seaSpray(q.x, q.y + 2);
       OC.hop = {t: 0, d: .42, from: seaSeat(B), to: [q.foot[0], q.foot[1]], out: true, end() { m.x = q.foot[0]; m.y = q.foot[1]; m.dir = q.foot[2]; netMove(); if (q.isle) seaFound(q.isle); }}; }};
+  if (sea3() && q.id !== 'deep') SEA3F.film(OC.dock, B);   // (Brinekin Deep: as it was)
 }
 function seaFound(I) {   // the first time you set foot on an island: the server remembers it, and the banner plays
   if (OC.isl[I.id]) return; OC.isl[I.id] = 1;
@@ -477,14 +551,12 @@ function seaHome() { const m = WL.me; if (!m || OC.sail || seaBusy() || WL.fadin
 function seaBtnTick(m) {
   const b = $('#seaBtn'), j = $('#seaJump'); let k = '', jump = false;
   if (m && m.loc === SEA && scene === scenes.town && !seaBusy() && !m.ko && !WL.fading && !document.querySelector('.modal.on') && !(typeof FISH !== 'undefined' && FISH.on)) {
-    if (OC.sail) { const B = OC.boat; jump = B === OC.mine && !B.lock && !document.querySelector('#pqAct.on') && !!seaJumpSpot(B); }
+    if (OC.sail) { const B = OC.boat; jump = B === OC.mine && !B.lock && !document.querySelector('#pqAct.on') && !(window.jwBusy && jwBusy()) && !!seaJumpSpot(B); }
     else if (!document.querySelector('#pqAct.on')) { const S = OC.J.ship;
       if (seaVesNear(m)) k = 'sail';
       else if (Math.hypot(m.x - (SHIP_AT[0] + S.wheel[0]), m.y - (SHIP_AT[1] + S.wheel[1])) < 15) k = 'home'; } }
   if (b.dataset.k !== k) { b.dataset.k = k; if (k) { rndIcon(b, k === 'home' ? 'anchor' : 'boat'); b.title = k === 'home' ? 'Sail home' : 'Boat'; } }
   rndShow(b, !!k); rndShow(j, jump);
-  { const f = $('#fishRodBtn'), jb = parseFloat($('#joy').style.bottom); if (f && f.classList.contains('on') && jb === jb) {   // (7 Dec) fishing from anywhere at sea: the rod button sits ABOVE any other round button there (boat, jump in, the wheel...), never hidden by it
-      const top = [...document.querySelectorAll('#phone .rndBtn.on')].filter(q => q !== f && q.offsetParent).reduce((a, q) => Math.max(a, parseFloat(getComputedStyle(q).bottom) + 92), jb + 23), v = top + 'px'; if (f.style.bottom !== v) f.style.bottom = v; } }
 }
 setInterval(() => { const b = $('#seaBtn'), j = $('#seaJump'); if (b && (b.classList.contains('on') || j.classList.contains('on')) && (scene !== scenes.town || !WL.me || WL.me.loc !== SEA)) { b.classList.remove('on'); b.dataset.k = ''; j.classList.remove('on'); } }, 400);
 
@@ -500,11 +572,21 @@ function seaView(cx, cy, z) {   // z: 1 = the game's own zoom; under 1 = pulled 
   cam.x = Math.floor(x); cam.y = Math.floor(y); cam.fx = x - cam.x; cam.fy = y - cam.y;
   lx.setTransform(hi ? S : 1, 0, 0, hi ? S : 1, 0, 0); lx.imageSmoothingEnabled = false; lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over';
 }
-const SEA_IMG = {width: SEA_W, height: SEA_H};
+const SEA_IMG = {width: SEA_W, height: SEA_H, sea: 1};   // (sea: the water covers the whole screen, index.html present())
+/* (23 Dec 2026, his ask: "now do the same for the deep seas", the lag) THE WATER IS MIXED SMALL. Every picture painted the sea over about 14 times at the phone's full
+   sharpness: the water twice, the swell twice, its depth, the shore ... All of it sits on whole art pixels, so it is laid together on a canvas with ONE dot an art pixel
+   (a 16th of the dots on a phone) and that is blown up once: the same dots on the screen. Two canvases, taken in turn: one that was just drawn from is never painted on again
+   straight away (the chip has to copy it). */
+const SEA_UN = {c: [], i: 0, on: false};
+function seaUnder(draw) { if (SEA_UN.on || !cam.hi || SEA_UN.off || lx.canvas !== lo) return draw();
+  const i = SEA_UN.i ^= 1, x = SEA_UN.c[i] || (SEA_UN.c[i] = mk(1, 1).getContext('2d', {alpha: false})), c = x.canvas, L = lx; if (c.width !== cam.lw || c.height !== cam.lh) { c.width = cam.lw; c.height = cam.lh; }
+  x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.imageSmoothingEnabled = false; lx = x; SEA_UN.on = true;
+  try { draw(); } finally { lx = L; SEA_UN.on = false; } lx.globalAlpha = 1; lx.drawImage(c, 0, 0); }
 /* THE WATER (v2): the painted deep-ocean tile (assets/sea/water.png: 8 frames of 128 x 80, tools/make_sea.py water), laid edge to edge over the screen,
    each frame melting into the next the way the lake's ripple does (fishing.js): never a tick. Nothing here is drawn by code but the tiling itself.
    `run` slides it down the screen (the ride out: the sea going past the ship). */
-function seaWater(t, run) {
+function seaWater(t, run) { return seaUnder(() => seaWaterOn(t, run)); }
+function seaWaterOn(t, run) {
   const im = IMG['sea/water'], Wt = OC.J.water, TW = Wt.w, TH = Wt.h, fr = t / 260, a = Math.floor(fr) % Wt.n, b = (a + 1) % Wt.n, k = fr % 1, oy = ((Math.floor(run) % TH) + TH) % TH;
   lx.fillStyle = '#123a6e'; lx.fillRect(0, 0, cam.lw, cam.lh); if (!im) return;
   for (let pass = 0; pass < 2; pass++) { const f = pass ? b : a; if (pass) lx.globalAlpha = k;
@@ -559,16 +641,17 @@ const SEA_ICON = {ship: pxIcon(['....K....', '...KWK...', '..KWWK...', '.KWWWK..
   isle: pxIcon(['.KK.KK...', 'KGGKGGK..', '.KGGGK...', '..KTK....', '..KTK....', '.KKTKKKK.', 'KYYYYYYYK', '.KKKKKKK.'], {K: SEA_K, G: '#5fc46f', T: '#a8602c', Y: '#ffd98a'})};
 const SEA_GULL = [pxIcon(['W.....W', '.WW.WW.', '...W...'], {W: '#ffffff'}), pxIcon(['.......', 'WWW.WWW', '...W...'], {W: '#ffffff'})];
 const SEA_BLANK = mk(1, 1);
-function seaTag(wx, wy, txt, col, t) { const w = txt.length * 4 + 1, fx0 = X(wx) - Math.floor(w / 2), fy0 = Y(wy) + Math.round(Math.sin(t * .005) * 1.5);   // the same little tag as FISH and RACE
+function seaTag(wx, wy, txt, col, t) { if (window.W3D && W3D.on) return; const w = txt.length * 4 + 1, fx0 = X(wx) - Math.floor(w / 2), fy0 = Y(wy) + Math.round(Math.sin(t * .005) * 1.5);   // the same little tag as FISH and RACE
   lx.fillStyle = SEA_K; lx.fillRect(fx0 - 1, fy0 - 1, w + 2, 9); lx.fillRect(fx0 + Math.floor(w / 2) - 1, fy0 + 8, 3, 2); lx.fillStyle = col; lx.fillRect(fx0, fy0, w, 7); lx.fillStyle = '#fff'; pxText(lx, txt, fx0 + 1, fy0 + 1); }
 function seaBigText(txt, cx, y, sc, col, edge) { const w = (txt.length * 4 - 1) * sc, x0 = Math.round(cx - w / 2), put = (dx, dy, c) => { lx.save(); lx.translate(x0 + dx, y + dy); lx.scale(sc, sc); lx.fillStyle = c; pxText(lx, txt, 0, 0); lx.restore(); };
   if (edge) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1], [0, 2], [-1, 2], [1, 2]]) put(dx, dy, edge); put(0, 0, col); }
 
 /* ---------- a boat in the scene: the stack's picture for its angle (baked once an angle, kept), whoever is in it, and its near side over their feet ---------- */
 // (17 Dec, his catch: "shadows in the deep seas only appear when im fishing") whoever stands on a big ship's deck has the same soft round shadow the fishing pose has (that pose draws its own)
-function seaDeckSh(out, B, p) { if (!ves(B).big || p.sortY == null || (p.alpha != null && p.alpha < .5) || (p.e === WL.me && typeof FISH !== 'undefined' && FISH.on)) return; out.push({img: SEA_BLANK, x: 0, y: 0, base: p.sortY - 4e-6, deck: 1, after() { shadow(XP(p.x), YP(p.y) - (p.lift || 0), 6, 2, .28); }}); }
+function seaDeckSh(out, B, p) { if (sea3() || !ves(B).big || p.sortY == null || (p.alpha != null && p.alpha < .5) || (p.e === WL.me && typeof FISH !== 'undefined' && FISH.on)) return; out.push({img: SEA_BLANK, x: 0, y: 0, base: p.sortY - 4e-6, deck: 1, after() { shadow(XP(p.x), YP(p.y) - (p.lift || 0), 6, 2, .28); }}); }
 function seaBoatObjs(out, B, t, rider, ph) {   // (2 Dec) it rides the real swell under it (bob) and its bow pitches with it (P.p: a stepped tilt, seaPD)
   seaSeen(B, rider);   // (7 Dec) every vessel drawn is solid to yours (seaShipBump)
+  if (sea3()) { SEA3F.boat(B); return; }   // (she is a boat of blocks, riding the waves there: w3sea.js)
   const P = seaHull(B, t); if (!P) return; const {V, N, ai, im, cy, ox, bob, p, dir} = P;
   const ws = seaWaterSh(im);   // (QA, 2 Dec) her shadow on the water: the hull no longer ends on one clean line as if pasted on; it rides up and down over it with the swell
   out.push({img: SEA_BLANK, x: 0, y: 0, base: B.y - .3, after() { if (ws) lx.drawImage(ws, XP(B.x) - ox, YP(B.y) - cy + 2); seaPD(im, 0, 0, im.width, im.height, XP(B.x) - ox, YP(B.y) - cy - bob, p, dir); if (V.over) V.over(B, bob, t); }}); seaHullWater(out, B, t, P);
@@ -627,7 +710,7 @@ function cutBow(t) { const C = OC.cut, F = OC.J.fx.sprayB, im = IMG['sea/fx'], s
   const P = OC.bowP || (OC.bowP = cutBowProf()); if (!P) return; const f = C.slam > 0 ? Math.floor(t / 120) % 2 : 2 + Math.floor(t / 160) % 2, top = Y(s.y) - Math.round(cutPitch(C)), mid = X(s.x) + P.cx, half = F.w >> 1;
   for (let d = 0; d <= P.low; d++) { const r = P.low - d, hw = Math.round(P.hw[Math.min(d, P.hw.length - 1)]), y = top + d;   // depth d behind her stem = row (low - d) of the V, point first
     lx.drawImage(im, f * F.w, F.y + r, half, 1, mid - hw - half, y, half, 1); lx.drawImage(im, f * F.w + half, F.y + r, F.w - half, 1, mid + hw, y, F.w - half, 1); } }
-function cutOver(t, dt) { for (const g of OC.gulls) { g.x -= g.v * dt; lx.drawImage(SEA_GULL[Math.floor(t / 210 + g.ph) % 2], Math.round(g.x), Math.round(cam.lh * .5 + g.y - 80 + Math.sin(t * .002 + g.ph) * 4)); } }
+function cutOver(t, dt) { for (const g of OC.gulls) { g.x -= g.v * dt; if (sea3() && window.gull3 && gull3(g.x + 4, cam.lh * .5 + g.y - 80 + Math.sin(t * .002 + g.ph) * 4, -1, t, g)) continue; lx.drawImage(SEA_GULL[Math.floor(t / 210 + g.ph) % 2], Math.round(g.x), Math.round(cam.lh * .5 + g.y - 80 + Math.sin(t * .002 + g.ph) * 4)); } }
 // THE DEEP SEAS: drops in as she stops (a little overshoot, then still), holds, and lifts away. It outlives the bars by a moment.
 function seaTitle(dt) { const T = OC.title; if (!T) return; T.t += dt; const D = 3.2; if (T.t > D) { OC.title = null; return; }
   const k = T.t < .45 ? 1 - (1 - T.t / .45) ** 3 * (1 + 2.4 * (1 - T.t / .45)) : 1, out = T.t > D - .4 ? (T.t - (D - .4)) / .4 : 0, L = cam.lw, y0 = Math.round(cam.lh * .24), y = Math.round(-60 + (y0 + 60) * Math.min(1.05, k) - out * out * (y0 + 70));
@@ -645,14 +728,20 @@ function seaBannerDraw(dt, t) { const B = OC.ban; if (!B) return; B.t += dt; con
 
 /* ---------- the buried chests: a twinkle on the sand; walk onto it and you dig it up (once each, paid by the server) ---------- */
 function seaChests(m, dt, t) {
-  for (const k in OC.J.isles) { const I = OC.J.isles[k]; if (!I.chest) continue; const cx = I.x + I.chest[0], cy = I.y + I.chest[1]; if (OC.ch[k] || !OC.isl[k] || cx < cam.x - 8 || cy < cam.y - 8 || cx > cam.x + cam.lw + 8 || cy > cam.y + cam.lh + 8) continue;
-    const f = Math.floor(t / 150) % 8, px = X(cx), py = Y(cy); lx.fillStyle = '#ffffff'; if (f < 3) { lx.fillRect(px - f, py, 1 + f * 2, 1); lx.fillRect(px, py - f, 1, 1 + f * 2); } else if (f === 4) lx.fillRect(px + 3, py - 2, 1, 1); lx.fillStyle = '#ffd25e'; if (f === 1 || f === 2) lx.fillRect(px, py, 1, 1);
+  const r3 = sea3() && window.P3 && P3.on();   // (24 Dec 2026: the chest, its coins and the twinkle are real things in the 3D world)
+  for (const k in OC.J.isles) { const I = OC.J.isles[k]; if (!I.chest) continue; const cx = I.x + I.chest[0], cy = I.y + I.chest[1]; let see = true; if (sea3()) { if (OC.ch[k] || !OC.isl[k] || Math.hypot(cx - m.x, cy - m.y) > 320) continue; see = !W3D.hid(cx, cy, SEA3F.up(cx, cy) + 3); SEA3F.at(cx, cy); } else if (OC.ch[k] || !OC.isl[k] || cx < cam.x - 8 || cy < cam.y - 8 || cx > cam.x + cam.lw + 8 || cy > cam.y + cam.lh + 8) continue;
+    const f = Math.floor(t / 150) % 8, px = X(cx), py = Y(cy); lx.fillStyle = '#ffffff'; if (r3) { const q = (t / 1200) % 1, s = Math.sin(Math.min(1, q * 1.4) * Math.PI); if (s > .08) { P3.prop('glint', cx, cy, 7, {s: .4 + .7 * s, a: t / 500, ns: 1, key: 'dig'}); if (q < .03) P3.part(cx + (Math.random() - .5) * 8, cy + 2, 3, {vy: 14, l: .8, s: 1, c: [255, 226, 120], em: 1}); } }
+    if (!see || r3) ; else if (f < 3) { lx.fillRect(px - f, py, 1 + f * 2, 1); lx.fillRect(px, py - f, 1, 1 + f * 2); } else if (f === 4) lx.fillRect(px + 3, py - 2, 1, 1); lx.fillStyle = '#ffd25e'; if (see && !r3 && (f === 1 || f === 2)) lx.fillRect(px, py, 1, 1);
     if (!OC.sail && !seaBusy() && !m.ko && performance.now() > (OC.digWait || 0) && Math.hypot(m.x - cx, m.y - cy) < 8) { OC.dig = {id: k, t: 0, n: 0, x: cx, y: cy}; m.path = []; m.todo = null; m.walk = false; m.dir = 'front'; } }
   const D = OC.dig; if (D) { D.t += dt; if (D.n < 4 && D.t > D.n * .24) { D.n++; sfx('sea_dig'); puffAt(D.x, D.y - 2, 7); }
     if (D.t > 1.05 && !D.ask) { D.ask = true; seaOp('seaChest', {id: D.id}).then(r => { OC.ch[D.id] = 1; OC.dig = null; OC.pop = {x: D.x, y: D.y, t: 0, got: (r && r.got) | 0}; sfx('sea_chest'); setTimeout(() => sfx('coin'), 420); }, e => { OC.dig = null; if (/empty/i.test(String(e && e.message))) OC.ch[D.id] = 1; else { OC.digWait = performance.now() + 4000; wlSay(e.message, 'bad'); } }); } }
-  const P = OC.pop; if (P) { P.t += dt; if (P.t > 2.6) { OC.pop = null; return; } const up = Math.round(Math.min(1, P.t / .3) * 9), px = X(P.x) - 7, py = Y(P.y) + 4 - up; lx.drawImage(SEA_CHEST, px, py);
-    if (P.t > .35) { lx.fillStyle = SEA_K; lx.fillRect(px + 1, py - 3, 12, 3); lx.fillStyle = '#ffd25e'; lx.fillRect(px + 2, py - 2, 10, 2);   // the lid is up: gold inside, coins jumping out
-      for (let i = 0; i < 9; i++) { const q = (P.t - .35 - i * .07) / .8; if (q < 0 || q > 1) continue; const sd = (i % 2 ? 1 : -1) * (3 + (i * 5) % 9); lx.fillStyle = i % 3 ? '#ffd25e' : '#fff6cf'; lx.fillRect(Math.round(px + 7 + sd * q), Math.round(py - 2 - Math.sin(q * Math.PI) * (14 + i % 4 * 3)), 2, 2); }
+  const P = OC.pop; if (P) { P.t += dt; if (P.t > 2.6) { OC.pop = null; return; } if (sea3()) SEA3F.at(P.x, P.y);   /* (the chest stands where you dug, not where the pen was last) */ const up = Math.round(Math.min(1, P.t / .3) * 9), px = X(P.x) - 7, py = Y(P.y) + 4 - up - (r3 ? 10 : 0);
+    if (r3) { const u = Math.min(1, P.t / .3), op = P.t > .35, o = {a: .25, s: .92, fade: ramp(P.t, 2.2, 2.6)}; P3.prop(op ? 'schestO' : 'schest', P.x, P.y + 3, (1 - u) * -12, {...o, rol: P.t < .35 ? Math.sin(P.t * 40) * .06 : 0}); P3.mark('hole', P.x, P.y + 3, 13, {k: 1, a: 1 - o.fade, s: .4, d: [3], c: 'earth', reach: 6}); if (op) P3.light(P.x, P.y + 6, 14, 44, 0, 1 - o.fade);
+      if (!P.b3) { P.b3 = 1; P3.burst(P.x, P.y + 4, 2, 14, {c: [[196, 150, 96], [230, 190, 130], [150, 108, 66]], v: 50, up: 90}); } if (op && !P.c3) { P.c3 = 1; P3.burst(P.x, P.y + 4, 14, 12, {c: 'gold', em: 1, v: 34, up: 100, l: .8}); }
+      if (op) for (let i = 0; i < 9; i++) { const q = (P.t - .35 - i * .07) / .9; if (q < 0 || q > 1) continue; const a = i * 2.4 + .5, d = (8 + i * 5 % 11) * q; P3.prop('goldcoin', P.x + Math.cos(a) * d, P.y + 3 + Math.sin(a) * d * .8 + q * 4, 13 + Math.sin(q * Math.PI) * (17 + i % 4 * 4) - 11 * q * q, {a: P.t * 9 + i, pit: P.t * 6 + i, s: .62, key: 'dg' + i}); } }
+    else lx.drawImage(SEA_CHEST, px, py);
+    if (P.t > .35) { if (!r3) { lx.fillStyle = SEA_K; lx.fillRect(px + 1, py - 3, 12, 3); lx.fillStyle = '#ffd25e'; lx.fillRect(px + 2, py - 2, 10, 2);   // the lid is up: gold inside, coins jumping out
+      for (let i = 0; i < 9; i++) { const q = (P.t - .35 - i * .07) / .8; if (q < 0 || q > 1) continue; const sd = (i % 2 ? 1 : -1) * (3 + (i * 5) % 9); lx.fillStyle = i % 3 ? '#ffd25e' : '#fff6cf'; lx.fillRect(Math.round(px + 7 + sd * q), Math.round(py - 2 - Math.sin(q * Math.PI) * (14 + i % 4 * 3)), 2, 2); } }
       if (P.got && P.t < 2.2) { const s = '+' + P.got, w = s.length * 4 + 1, tx = px + 7 - (w >> 1), ty = py - 16 - Math.round(Math.min(1, (P.t - .35) / .5) * 6); lx.fillStyle = SEA_K; lx.fillRect(tx - 1, ty - 1, w + 2, 9); lx.fillStyle = '#ffd25e'; pxText(lx, s, tx + 1, ty + 1); } } }
 }
 
@@ -706,7 +795,7 @@ function seaRim(r) {
 }
 // what is where on an island, read ONCE from its picture when it comes in: r.shal = the shallows (picture, not land), r.gt = 1 sand / 2 dirt / 0 the rest
 function seaRead(r, img) {
-  if (!img || img.width !== r.w || img.height !== r.h || r.id === 'ship') return; const c = mk(r.w, r.h), x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(img, 0, 0);
+  if (!img || img.width !== r.w || img.height !== r.h || r.id === 'ship' || r.hi) return; const c = mk(r.w, r.h), x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(img, 0, 0);
   const d = x.getImageData(0, 0, r.w, r.h).data, n = r.w * r.h, sh = new Uint8Array(n), gt = new Uint8Array(n), S = r.solid;
   for (let i = 0; i < n; i++) { if (d[i * 4 + 3] < 128) continue; if (!S[i]) { sh[i] = 1; continue; } const R = d[i * 4], G = d[i * 4 + 1], B = d[i * 4 + 2];
     gt[i] = R >= 200 && G >= 150 && B >= 90 && R > G && G > B ? 1 : R >= 110 && R > G + 4 && G > B + 20 && (R >= 135 || R - G < 30) ? 2 : 0; }   // (the jetties' planks are darker and redder than either: no prints on them)
@@ -717,11 +806,11 @@ function seaGridWet(r) { const H = SEH, rim = seaRim(r), sh = r.shalOf === r.sol
     const px = gx * 4 + 2 - r.x, py = gy * 4 + 2 - r.y; if (px >= 0 && py >= 0 && px < r.w && py < r.h) { const i = py * r.w + px; if (rim[i] || (sh && sh[i])) H.g[gy * H.gw + gx] = 1; } } }
 // may feet (or a swimmer) be here? everything but a hull, a rock, a prop's foot, the fog. (Amethyst Cay's box: only its walk mask: amethyst.js takes over there)
 function seaFootOk(x, y) { x = Math.round(x); y = Math.round(y); if (x < SEA_FOOTE || y < SEA_FOOTE || x > SEA_W - SEA_FOOTE || y > SEA_H - SEA_FOOTE) return 0;
-  for (const r of OC.reg) { const lx0 = x - r.x, ly0 = y - r.y; if (lx0 >= 0 && ly0 >= 0 && lx0 < r.w && ly0 < r.h) { const i = ly0 * r.w + lx0; if (r.walk[i]) return 1; if (r.id === 'amethyst') return 0; return !r.solid[i] || seaRim(r)[i] ? 1 : 0; } }
+  for (const r of OC.reg) { const lx0 = x - r.x, ly0 = y - r.y; if (lx0 >= 0 && ly0 >= 0 && lx0 < r.w && ly0 < r.h) { const i = ly0 * r.w + lx0; if (r.walk[i]) return 1; if (r.hi) return r.sw[i] ? 0 : 1; if (r.id === 'amethyst') return 0; return !r.solid[i] || seaRim(r)[i] ? 1 : 0; } }
   return 1; }
 function seaMode(x, y) { x = Math.round(x); y = Math.round(y); const r = seaRegAt(x, y); if (!r) return 'swim'; const i = (y - r.y) * r.w + x - r.x;
-  if (r.walk[i] || r.solid[i]) return 'land'; return r.shalOf === r.solid && r.shal[i] ? 'wade' : 'swim'; }
-function seaSand(x, y) { x = Math.round(x); y = Math.round(y); const r = seaRegAt(x, y); if (!r || !r.gt || r.shalOf !== r.solid) return 0; const i = (y - r.y) * r.w + x - r.x; return i >= 0 && i < r.gt.length && r.solid[i] ? r.gt[i] : 0; }
+  if (r.hi) return r.walk[i] ? 'land' : r.shal[i] ? 'wade' : r.sw[i] ? 'land' : 'swim'; if (r.walk[i] || r.solid[i]) return 'land'; return r.shalOf === r.solid && r.shal[i] ? 'wade' : 'swim'; }
+function seaSand(x, y) { x = Math.round(x); y = Math.round(y); const r = seaRegAt(x, y); if (!r || !r.gt || r.shalOf !== r.solid) return 0; const i = (y - r.y) * r.w + x - r.x; return i >= 0 && i < r.gt.length && (r.solid[i] || r.hi) ? r.gt[i] : 0; }
 // in the water you are slower: what the walk moved you this frame is cut back (the slower of where you were and where you are)
 function seaSlow(m) { const p = OC.lp, dx = m.x - p[0], dy = m.y - p[1], d = Math.hypot(dx, dy); if (d < .01 || d > 12) return;
   const a = seaMode(p[0], p[1]), b = seaMode(m.x, m.y), v = a === 'swim' || b === 'swim' ? SEA_SWIMV : a === 'wade' || b === 'wade' ? SEA_WADEV : 0; if (!v) return;
@@ -731,13 +820,17 @@ function seaLine(e, x, y) { const d = Math.hypot(x - e.x, y - e.y), n = Math.max
   for (let i = 1; i <= n; i++) { const px = e.x + (x - e.x) * i / n, py = e.y + (y - e.y) * i / n; if (!seaFootOk(px, py)) return [lx0, ly0, false]; lx0 = px; ly0 = py; } return [x, y, true]; }
 // a tap (or the boat, or a hold) while you are in the water, or into it: swim / wade straight there. On land to land: the path finder (false)
 function seaWetGo(e, x, y, todo) { if (OC.sail || seaBusy() || seaOnShip(e)) return false; const md = seaMode(e.x, e.y), tm = seaFootOk(x, y) ? seaMode(x, y) : 'x';
-  if (md === 'land' && (tm === 'land' || tm === 'x')) return false; const L = seaLine(e, x, y); if (md === 'land' && !L[2]) return false;
-  if (e.act && e.act.k !== 'punch') e.act = null; e.todo = todo || null; e.path = Math.hypot(L[0] - e.x, L[1] - e.y) > 1 ? [[L[0], L[1]]] : []; netMove(); if (!e.path.length) { e.todo = null; if (todo) todo(); } return true; }
+  if (md === 'land' && (tm === 'land' || tm === 'x')) return false; const L = seaLine(e, x, y), R = L[2] ? null : seaRound(e, x, y); if (md === 'land' && !L[2] && !R) return false;
+  if (e.act && e.act.k !== 'punch') e.act = null; e.todo = todo || null; e.path = R || (Math.hypot(L[0] - e.x, L[1] - e.y) > 1 ? [[L[0], L[1]]] : []); netMove(); if (!e.path.length) { e.todo = null; if (todo) todo(); } return true; }
+// something stands between you and it (a barrel on the beach, a jetty, the rocks): the way round, over sand and water alike; null = there is none
+function seaRound(e, x, y) { const gs = 6, x0 = Math.min(e.x, x) - 150, y0 = Math.min(e.y, y) - 150, gw = Math.ceil((Math.abs(x - e.x) + 300) / gs), gh = Math.ceil((Math.abs(y - e.y) + 300) / gs); if (gw * gh > 30000) return null;
+  const G = new Uint8Array(gw * gh); for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) G[j * gw + i] = seaFootOk(x0 + (i + .5) * gs, y0 + (j + .5) * gs) ? 1 : 0;
+  const P = gridPath(G, gw, gh, gs, e.x - x0, e.y - y0, x - x0, y - y0); return P && P.length ? P.map(q => [q[0] + x0, q[1] + y0]) : null; }
 
 /* ---------- getting out of a boat anywhere ---------- */
 // the nearest walkable plank or beach along either side of a boat, past its bow or its stern: [x, y, ., region id]
 function seaLandSpot(B) { const V = ves(B), c = Math.cos(B.a), s = Math.sin(B.a); if (!OC.reg.some(r => B.x > r.x - 50 && B.x < r.x + r.w + 50 && B.y > r.y - 50 && B.y < r.y + r.h + 50)) return null;
-  let best = null, bd = 1e9; const try1 = (al, off) => { const x = B.x + c * al - s * off, y = B.y + (s * al + c * off) * .65; if (seaFoot(x, y) === 1) { const k = Math.abs(off) + Math.max(0, al - V.bow, -V.stern - al); if (k < bd) { bd = k; best = [x, y]; } return true; } return false; };   // (off: across it, either side)
+  let best = null, bd = 1e9; const try1 = (al, off) => { const x = B.x + c * al - s * off, y = B.y + (s * al + c * off) * SEA_LSQ; if (seaFoot(x, y) === 1) { const k = Math.abs(off) + Math.max(0, al - V.bow, -V.stern - al); if (k < bd) { bd = k; best = [x, y]; } return true; } return false; };   // (off: across it, either side)
   for (let al = -V.stern + 2; al <= V.bow - 2; al += 4) for (const sd of [-1, 1]) for (let d = V.hw; d <= V.hw + 22; d += 2) if (try1(al, sd * d)) break;
   for (const off of [-3, 0, 3]) { for (let al = V.bow; al <= V.bow + 26; al += 2) if (try1(al, off)) break; for (let al = -V.stern; al >= -V.stern - 26; al -= 2) if (try1(al, off)) break; }   // (along it the picture is squashed: .65)
   if (!best) return null; const r = seaRegAt(best[0], best[1]); return [best[0], best[1], 0, r ? r.id : '']; }
@@ -745,12 +838,14 @@ function seaLandSpot(B) { const V = ves(B), c = Math.cos(B.a), s = Math.sin(B.a)
 function seaFreeMoor(B, foot, isle) { if (B.freeI == null || !OC.moors[B.freeI] || !OC.moors[B.freeI].free) B.freeI = OC.moors.push({id: 'free', free: true}) - 1;
   Object.assign(OC.moors[B.freeI], {x: B.x, y: B.y, a: B.a, big: !!ves(B).big, foot: [foot[0], foot[1], foot[2] || 'front'], isle: isle || null}); B.at = B.freeI; return B.freeI; }
 function seaLandFree(sp0) { const m = WL.me, B = OC.boat; if (!m || !OC.sail || seaBusy()) return; const sp = sp0 || seaLandSpot(B); if (!sp) return;
-  OC.tgt = null; OC.auto = null; B.v = 0; B.av = 0; const I = OC.J.isles[sp[3]] || null, st = seaSeat(B), dir = dirFrom(sp[0] - st[0], sp[1] - st[1]);
+  const I = OC.J.isles[sp[3]] || null; OC.tgt = null; OC.auto = null;
+  if (sea3() && sp[3] !== 'deep' && !sp.in3) { const E = SEA3F.beach(B, sp); if (E) { sp.in3 = 1; OC.dock = {t: 0, d: 1, x: B.x, y: B.y, a: B.a, beach: seaSand(sp[0], sp[1]) === 1 ? .11 : 0, q: {x: E.x, y: E.y, a: E.a, id: sp[3], isle: I, foot: [sp[0], sp[1], 'front']}, end() { seaLandFree(sp); }}; SEA3F.film(OC.dock, B); return; } }   // (23 Dec) she comes in and runs up onto the shore first
+  B.v = 0; B.av = 0; const st = seaSeat(B), dir = dirFrom(sp[0] - st[0], sp[1] - st[1]);
   seaFreeMoor(B, [sp[0], sp[1], dir], I); OC.sail = false; sfx('sea_hop'); if (ves(B).sit) seaSpray(B.x, B.y + 2);
   OC.hop = {t: 0, d: .42, from: st, to: [sp[0], sp[1]], out: true, end() { m.x = sp[0]; m.y = sp[1]; m.dir = dir; netMove(); if (I) seaFound(I); }}; }
 // over the side: a spot of water beside it (either side, then astern, then ahead)
 function seaJumpSpot(B) { const V = ves(B), c = Math.cos(B.a), s = Math.sin(B.a);
-  for (const [al, sd, d] of [[0, 1, V.hw + 9], [0, -1, V.hw + 9], [-V.stern - 7, 0, 0], [V.bow + 7, 0, 0]]) { const x = B.x + c * al - s * d * sd, y = B.y + (s * al + c * d * sd) * .65;
+  for (const [al, sd, d] of [[0, 1, V.hw + 9], [0, -1, V.hw + 9], [-V.stern - 7, 0, 0], [V.bow + 7, 0, 0]]) { const x = B.x + c * al - s * d * sd, y = B.y + (s * al + c * d * sd) * SEA_LSQ;
     if (seaFootOk(x, y) && seaMode(x, y) !== 'land') return [x, y]; } return null; }
 function seaJump() { const m = WL.me, B = OC.boat; if (!m || !OC.sail || seaBusy() || B !== OC.mine || B.lock) return; const sp = seaJumpSpot(B); if (!sp) return;
   OC.tgt = null; OC.auto = null; B.v = 0; B.av = 0; const st = seaSeat(B), dir = dirFrom(sp[0] - st[0], sp[1] - st[1]); seaFreeMoor(B, [sp[0], sp[1], dir], null); OC.sail = false; sfx('sea_hop');
@@ -788,18 +883,19 @@ const SEA_FINP = {K: SEA_K, d: '#3d4c6e', l: '#7488ad'}, SEA_FINR = ['.K.......'
 const SEA_BODYR = ['.......XXXX......', 'X...XXXXXXXXXXX..', 'XXXXXXXXXXXXXXXXX', 'X...XXXXXXXXXXX..', '.......XXXX......'];   // its shape under the water, from above (tail left)
 const flipR = rows => rows.map(r => [...r].reverse().join(''));
 const SEA_FIN = [pxIcon(SEA_FINR, SEA_FINP), pxIcon(flipR(SEA_FINR), SEA_FINP)], SEA_BODY = [pxIcon(SEA_BODYR, {X: '#061430'}), pxIcon(flipR(SEA_BODYR), {X: '#061430'})];
-function seaDepAt(x, y) { const D = OC.dep; if (!D) return 255; const gx = clamp(Math.floor(x / 4), 0, (SEA_W >> 2) - 1), gy = clamp(Math.floor(y / 4), 0, (SEA_H >> 2) - 1); return D[gy * (SEA_W >> 2) + gx]; }
+function seaDepAt(x, y) { if (sea3()) { let d = 1e9; for (const r of OC.reg) { const q = r.hi ? SEA_WPAD : 0; d = Math.min(d, Math.hypot(Math.max(r.x + q - x, 0, x - r.x - r.w + q), Math.max(r.y + q - y, 0, y - r.y - r.h + q))); if (d < 4 && r.hi) { const m = seaMode(x, y); return m === 'swim' ? 5 : 1; } } return Math.min(255, d / 4); }   // (3D: how far from the nearest island's box)
+  const D = OC.dep; if (!D) return 255; const gx = clamp(Math.floor(x / 4), 0, (SEA_W >> 2) - 1), gy = clamp(Math.floor(y / 4), 0, (SEA_H >> 2) - 1); return D[gy * (SEA_W >> 2) + gx]; }
 function seaDeep(m) { const s = OC.ship, dx = Math.max(s.x - m.x, 0, m.x - (s.x + s.w)), dy = Math.max(s.y - m.y, 0, m.y - (s.y + s.h)); return Math.hypot(dx, dy) > SEA_SHARK.ship && seaDepAt(m.x, m.y) >= SEA_SHARK.deep; }
 function seaShark(m, dt, t, md) {
   const F = OC.fin, deep = !OC.sail && !seaBusy() && md === 'swim' && seaDeep(m);
   if (!F) { OC.deepT = deep ? (OC.deepT || 0) + dt : 0; if (!deep || OC.deepT < SEA_SHARK.calm) return;
     const far = Math.min(1.6, seaDepAt(m.x, m.y) / 60), lam = SEA_SHARK.rate * (OC.deepT - SEA_SHARK.calm) * (.6 + far);   // after the calm: a risk a second, growing the longer you stay and the further out you are
-    if (Math.random() < lam * dt || OC.sharkNow) { OC.sharkNow = false; const a = Math.random() * TAU2; OC.fin = {a, r: SEA_SHARK.ring, x: m.x + Math.cos(a) * SEA_SHARK.ring, y: m.y + Math.sin(a) * SEA_SHARK.ring * .6, vx: 1, dun: 0, go: 0, tr: [], tt: 0}; }
+    if (Math.random() < lam * dt || OC.sharkNow) { OC.sharkNow = false; const a = Math.random() * TAU2; OC.fin = {a, r: SEA_SHARK.ring, x: m.x + Math.cos(a) * SEA_SHARK.ring, y: m.y + Math.sin(a) * SEA_SHARK.ring * SEA_SQ, vx: 1, dun: 0, go: 0, tr: [], tt: 0}; }
     return; }
   if (!F.go && !deep) F.go = .001;   // out of the water, into the shallows, under the ship's side: it turns away
   let nx, ny;
   if (F.go) { F.go += dt; const a = Math.atan2(F.y - m.y, F.x - m.x); nx = F.x + Math.cos(a) * 70 * dt; ny = F.y + Math.sin(a) * 45 * dt; if (F.go > 1.8) { OC.fin = null; OC.deepT = 0; return; } }
-  else { F.a += dt * (1.2 + (SEA_SHARK.ring - F.r) / 45); F.r = Math.max(0, F.r - dt * SEA_SHARK.close); const tx = m.x + Math.cos(F.a) * F.r, ty = m.y + Math.sin(F.a) * F.r * .6, k = Math.min(1, dt * 6); nx = F.x + (tx - F.x) * k; ny = F.y + (ty - F.y) * k;
+  else { F.a += dt * (1.2 + (SEA_SHARK.ring - F.r) / 45); F.r = Math.max(0, F.r - dt * SEA_SHARK.close); const tx = m.x + Math.cos(F.a) * F.r, ty = m.y + Math.sin(F.a) * F.r * SEA_SQ, k = Math.min(1, dt * 6); nx = F.x + (tx - F.x) * k; ny = F.y + (ty - F.y) * k;
     F.dun -= dt; if (F.dun <= 0) { F.dun = .45 + F.r / SEA_SHARK.ring * .8; sfx('sea_fin'); }   // the two low notes, quicker as it closes in
     if (F.r <= SEA_SHARK.bite) { seaBite(m); return; } }
   if (Math.abs(nx - F.x) > .05) F.vx = nx - F.x; F.x = nx; F.y = ny; F.tt += dt; if (F.tt > .1) { F.tt = 0; F.tr.unshift([F.x, F.y, t]); if (F.tr.length > 7) F.tr.pop(); } }
@@ -814,15 +910,22 @@ function seaWake(m) {   // knocked out: you come round in your boat (or on the b
 function seaChecker(im) { if (im._ck) return im._ck; const w = im.width, h = im.height, c = mk(w, h), x = c.getContext('2d'); x.drawImage(im, 0, 0);   // (made once a picture)
   try { const d = x.getImageData(0, 0, w, h); for (let i = 0; i < w * h; i++) if (((i % w) + ((i / w) | 0)) & 1) d.data[i * 4 + 3] = 0; x.putImageData(d, 0, 0); } catch (e) {} return im._ck = c; }
 function seaSharkObjs(out, t) {
-  const F = OC.fin; if (F) { const L = F.vx < 0 ? 1 : 0; out.push({img: SEA_BLANK, x: 0, y: 0, base: F.y, after() { const fx = XP(F.x), fy = YP(F.y);
+  const r3 = sea3() && window.P3 && P3.on(), B3 = OC.bite;   // (24 Dec 2026: a whole shark just under the water, its back and fin out of it; it turns the way it swims)
+  if (r3 && OC.fin) { const F = OC.fin, dx = F.x - (F.x3 == null ? F.x - F.vx : F.x3), dy = F.y - (F.y3 || F.y), w = SEA3F.wave(F.x, F.y); if (Math.hypot(dx, dy) > .02) { const a = P3.yaw(dx, dy); let d = a - (F.a3 == null ? a : F.a3); d -= Math.round(d / TAU2) * TAU2; F.a3 = (F.a3 == null ? a : F.a3) + d * .16; } F.x3 = F.x; F.y3 = F.y; F.up3 = Math.min(1, (F.up3 || 0) + .02);
+    P3.mark('fin', F.x, F.y, 34, {abs: 1, h: 10, n: Math.PI / 2 - (F.a3 || 0), a: 1.5 * F.up3 * Math.max(0, 1 - (F.go || 0) / 1.5), d: [13, Math.sin(t / 170) * 1.4], reach: 6}); P3.prop('shark', F.x, F.y, w + 2.5 - (1 - F.up3) * 17 - (F.go ? F.go * 11 : 0), {s: 1.1, abs: 1, a: (F.a3 || 0) + Math.sin(t / 170) * .1, rol: Math.sin(t / 340) * .05}); if (Math.random() < .5) SEA3F.foam(F.x, F.y, (Math.random() - .5) * 6, (Math.random() - .5) * 6, .5, 1); }
+  if (r3 && B3 && B3.t < 1.3) { const u = B3.t / 1.3, h = Math.sin(Math.min(1, u * 1.15) * Math.PI), w = SEA3F.wave(B3.x, B3.y); P3.prop('sharkBite', B3.x + 3, B3.y + 8, w - 26 + 27 * h, {abs: 1, a: -.3 + Math.sin(t / 60) * .16, rol: Math.sin(t / 75) * .14}); P3.mark('ripple', B3.x, B3.y + 6, 14 + 24 * u, {k: .8, a: 1 - u, c: 'water'}); for (let i = 0; i < 2; i++) { const a = Math.random() * TAU2; P3.part(B3.x + Math.cos(a) * 9, B3.y + 6 + Math.sin(a) * 9, w + 1, {abs: 1, vx: Math.cos(a) * 34, vz: Math.sin(a) * 34, vy: 50 + Math.random() * 60, g: 220, l: .7, s: Math.random() < .5 ? 2 : 1, c: [236, 250, 255]}); } }
+  if (r3) return;
+  const F = OC.fin; if (F) { const L = F.vx < 0 ? 1 : 0; const d3 = sea3(); if (d3 && F.r < 70 && Math.random() < .5) SEA3F.foam(F.x, F.y, (Math.random() - .5) * 6, (Math.random() - .5) * 6, .5, 1); out.push({img: SEA_BLANK, x: 0, y: 0, base: F.y, w3k: 'fin', w3b: [F.x - 22, F.y - 20, 44, 34], after() { const fx = XP(F.x), fy = YP(F.y);
       const bd = seaChecker(SEA_BODY[L]); lx.drawImage(bd, fx - (bd.width >> 1) + (L ? 3 : -3), fy);   // the shape of it under the water (QA, 2 Dec: a checker of it, not a see-through blob)
-      for (let i = 1; i < F.tr.length; i++) { const p = F.tr[i], age = (t - p[2]) / 700; if (age > 1) break; lx.fillStyle = age < .4 ? '#f2feff' : '#9fd8e6'; const sx = XP(p[0]), sy = YP(p[1]) + (i % 2 ? -1 : 1) * Math.min(3, i); lx.fillRect(sx - 1, sy, 2, 1); }   // its wake
+      if (!d3) for (let i = 1; i < F.tr.length; i++) { const p = F.tr[i], age = (t - p[2]) / 700; if (age > 1) break; lx.fillStyle = age < .4 ? '#f2feff' : '#9fd8e6'; const sx = XP(p[0]), sy = YP(p[1]) + (i % 2 ? -1 : 1) * Math.min(3, i); lx.fillRect(sx - 1, sy, 2, 1); }   // its wake
       const im = SEA_FIN[L]; lx.drawImage(im, fx - (im.width >> 1), fy - im.height + 1); lx.fillStyle = '#f2feff'; lx.fillRect(fx - 5, fy + 1, 10, 1); lx.fillStyle = '#bfeff2'; lx.fillRect(fx + (L ? -7 : 5), fy, 2, 1); }}); }   // (and the foam it cuts)
-  const B = OC.bite; if (B && B.t < 1.3) out.push({img: SEA_BLANK, x: 0, y: 0, base: B.y + .5, after() { const x = XP(B.x), y = YP(B.y), k = Math.floor(t / 80) % 2, im = SEA_FIN[k];   // the thrash
+  const B = OC.bite; if (B && B.t < 1.3) out.push({img: SEA_BLANK, x: 0, y: 0, base: B.y + .5, w3k: 'bite', w3b: [B.x - 26, B.y - 26, 52, 40], after() { const x = XP(B.x), y = YP(B.y), k = Math.floor(t / 80) % 2, im = SEA_FIN[k];   // the thrash
       lx.drawImage(im, x - (im.width >> 1) + (k ? 3 : -3), y - im.height + 2 + (Math.floor(t / 120) % 2)); lx.fillStyle = '#ffffff';
       for (let i = 0; i < 12; i++) { const a = i * 2.39 + Math.floor(t / 90), d = 3 + ((i * 5 + Math.floor(t / 60)) % 9); lx.fillRect(Math.round(x + Math.cos(a) * d * 1.3), Math.round(y - 3 + Math.sin(a) * d * .6 - (i % 3)), i % 4 ? 1 : 2, 1); } }});
 }
-function seaDaze(m, dt, t) { if (!(OC.daze > 0)) return; OC.daze -= dt; const p = OC.sail ? seaSeat(OC.boat) : [m.x, m.y], cx = XP(p[0]), cy = YP(p[1]) - 22 - (OC.sail ? ves(OC.boat).lift : 0);   // three stars round your head
+function seaDaze(m, dt, t) { if (!(OC.daze > 0)) return; OC.daze -= dt;
+  if (sea3() && window.P3 && P3.on()) { const s = OC.sail ? SEA3F.seat(OC.boat) : [m.x, m.y, SEA3F.up(m.x, m.y)]; for (let i = 0; i < 3; i++) { const a = t * .006 + i * TAU2 / 3; P3.prop('cbstar', s[0] + Math.cos(a) * 11, s[1] + Math.sin(a) * 11, s[2] + 33, {abs: 1, a: t * .005 + i, s: .8, ns: 1, key: 'dz' + i}); } return; }
+  const p = OC.sail ? seaSeat(OC.boat) : [m.x, m.y], cx = XP(p[0]), cy = YP(p[1]) - 22 - (OC.sail ? ves(OC.boat).lift : 0);   // three stars round your head
   for (let i = 0; i < 3; i++) { const a = t * .006 + i * TAU2 / 3, x = Math.round(cx + Math.cos(a) * 7), y = Math.round(cy + Math.sin(a) * 2); lx.fillStyle = SEA_K; lx.fillRect(x - 2, y - 1, 5, 3); lx.fillRect(x - 1, y - 2, 3, 5); lx.fillStyle = '#ffd25e'; lx.fillRect(x, y - 1, 1, 3); lx.fillRect(x - 1, y, 3, 1); } }
 
 /* ---------- the surf: a wave on the shore when you are near one (in step with the lapping), a slow slosh out at sea. The game's synth, its mute ---------- */
@@ -836,7 +939,7 @@ function seaSurf(m, dt) {
    in the sand's own colours, fading out in three steps over SAND_LIFE ms, at most 300.
    window.sandPrints(people, test): people = the scene's people (as drawScene takes them); test(x, y) = 1 sand, 2 dirt, 0 / false none.
    Call it after the ground is drawn and before drawScene. A print is kept for the place it was made in (WL.me.loc). ---------- */
-const SAND_COL = {1: {d: '#9c6a38', m: '#bf8b52', l: '#fff0c4'}, 2: {d: '#5a3a1f', m: '#77502f', l: '#c79a62'}}, SANDI = {}, SANDF = [], SANDK = new Map(), SAND_LIFE = 3600;
+const SAND_COL = {1: {d: '#9c6a38', m: '#bf8b52', l: '#fff0c4'}, 2: {d: '#5a3a1f', m: '#77502f', l: '#c79a62'}}, SANDI = {}, SANDF = [], SANDK = new Map(), SAND_LIFE = 7000;
 function sandImg(k, dir, side) { const key = k + dir + side; if (SANDI[key]) return SANDI[key]; const C = SAND_COL[k] || SAND_COL[1], H = FOOT_PAT.length, W = FOOT_PAT[0].length;
   const rot = dir === 'front' ? 2 : dir === 'right' ? 1 : dir === 'left' ? 3 : 0, cw = rot % 2 ? H : W, ch = rot % 2 ? W : H, c = mk(cw, ch), x = c.getContext('2d');
   for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) { const q = FOOT_PAT[y][side > 0 ? W - 1 - i : i]; if (q === '.') continue; x.fillStyle = C[q];
@@ -846,11 +949,13 @@ window.sandPrints = function sandPrints(people, test) {
   const now = performance.now(), loc = WL.me ? WL.me.loc : null;
   for (const p of people) { if (!p || !p.walk || p.pose || (p.alpha ?? 1) < .4 || p.seaW || (typeof FLY !== 'undefined' && FLY[p.name]) || (STACK[p.name] && !STACK[p.name].walk)) continue;
     const key = p.e || p.name + (p.phase || ''), set = SP[p.name], cyc = set && set.poses && set.poses.walk_front_0 ? 380 : 150, st = Math.floor(((p.t ?? now) + (p.phase || 0)) / cyc);
-    const L = SANDK.get(key), x = Math.round(p.x), y = Math.round(p.y); if (L && L.st === st) continue; SANDK.set(key, {st}); if (!L) continue;
+    const L = SANDK.get(key), x = Math.round(p.x), y = Math.round(p.y); if (L && L.st === st) continue; SANDK.set(key, {st, x: p.x, y: p.y}); if (!L) continue;
+    const gx = p.x - L.x, gy = p.y - L.y, gd = Math.hypot(gx, gy); if (window.W3D && W3D.on && (gd < 2 || gd > 60)) continue;
     let k = 0; try { k = +test(x, y) || 0; } catch (e) {} if (!k) continue; const up = p.dir === 'front' || p.dir === 'back', side = st % 2 ? 1 : -1;
-    SANDF.push({x: x + (up ? side * 2 : 0), y: y + (up ? 0 : side * 2), dir: p.dir || 'front', side, t: now, k: k === 2 ? 2 : 1, loc}); }
+    SANDF.push(window.W3D && W3D.on ? {x: p.x - gy / gd * side * 2.6, y: p.y + gx / gd * side * 2.6, a: Math.atan2(gy, gx), dir: p.dir, side, t: now, k: k === 2 ? 2 : 1, loc} : {x: x + (up ? side * 2 : 0), y: y + (up ? 0 : side * 2), dir: p.dir || 'front', side, t: now, k: k === 2 ? 2 : 1, loc}); }
   while (SANDF.length && now - SANDF[0].t > SAND_LIFE) SANDF.shift(); if (SANDF.length > 300) SANDF.splice(0, SANDF.length - 300);
-  for (const f of SANDF) { if (f.loc !== loc) continue; const sx = X(f.x), sy = Y(f.y); if (sx < -6 || sy < -6 || sx > cam.lw + 6 || sy > cam.lh + 6) continue;
+  const d3 = window.W3D && W3D.on; for (const f of SANDF) { if (f.loc !== loc) continue; if (d3) { if (f.h3 === undefined) f.h3 = W3D.hid(f.x, f.y); if (f.h3) continue; W3D.at(f.x, f.y); } const sx = X(f.x), sy = Y(f.y); if (sx < -6 || sy < -6 || sx > cam.lw + 6 || sy > cam.lh + 6) continue;
+    if (d3 && f.a !== undefined) { const u = (now - f.t) / SAND_LIFE; W3D.print(sx, sy, f.a, f.side, f.k, u < .5 ? 1 : Math.ceil((1 - u) * 10) / 5); continue; }
     const im = sandImg(f.k, f.dir, f.side), a = 1 - (now - f.t) / SAND_LIFE; lx.globalAlpha = a > .66 ? .9 : a > .33 ? .6 : .3; lx.drawImage(im, sx - (im.width >> 1), sy - (im.height >> 1)); }
   lx.globalAlpha = 1; };
 
@@ -901,7 +1006,7 @@ function seaShoreDraw(I, A, t) { if (A.lap && A.lap.length === SEA_LAP.length) l
 
 /* ---------- THE DEPTH: how far every 4 x 4 block of the sea is from the nearest island (OC.dep, in blocks), and the picture made from it ---------- */
 const SEA_DEPC = {'-3': [2, 9, 34, 112], '-2': [4, 14, 46, 78], '-1': [4, 14, 46, 40], 1: [70, 146, 210, 30], 2: [66, 178, 206, 62], 3: [96, 206, 210, 100]};   // deep, deeper | a lighter patch | teal, paler teal
-function seaDepthEnsure() { if (!OC.J) return; if (OC.depS && OC.depS.length === OC.reg.length && OC.depS.every((s, i) => s === OC.reg[i].solid)) return; OC.depS = OC.reg.map(r => r.solid); seaDepthBuild(); }
+function seaDepthEnsure() { if (!OC.J || sea3()) return; if (OC.depS && OC.depS.length === OC.reg.length && OC.depS.every((s, i) => s === OC.reg[i].solid)) return; OC.depS = OC.reg.map(r => r.solid); seaDepthBuild(); }
 function seaDepthBuild() {
   /* (2 Dec, QA: "no harsh cut outs anywhere") two changes. 1. The distance is a ROUND one now (a 5-7-11 chamfer, two passes), not the old 8-way count:
      that made every contour a square, so the teal round a jetty or a straight shore stood out as a lit RECTANGLE with a ruler-straight edge in open water.
@@ -1061,7 +1166,7 @@ function seaLive(dt, t, cut) {
   if (Math.random() < dt * 14 * a && L.length < cap + 10) { const wx = cam.x + Math.random() * cam.lw; L.push({k: 'capB', x: wx, y: (G.u - wx * c) / s - 1, t: 0, l: .7, vx: c * G.v, vy: s * G.v}); }   // foam torn off its crest
 }
 // your bow meets a crest (rough water) or the big wave: a slam, spray over the bow, a jolt
-function seaSlam(dt, t) { if (!OC.sail || OC.cut) return; const B = OC.boat, V = ves(B), c = Math.cos(B.a), s = Math.sin(B.a), R = OC.R || 0, bx = B.x + c * V.bow, by = B.y + s * V.bow * .6;
+function seaSlam(dt, t) { if (!OC.sail || OC.cut) return; const B = OC.boat, V = ves(B), c = Math.cos(B.a), s = Math.sin(B.a), R = OC.R || 0, bx = B.x + c * V.bow, by = B.y + s * V.bow * SEA_LSQ;
   const h = seaSwellH(bx, by, t), h0 = OC.slamH == null ? h : OC.slamH; OC.slamH = h; OC.slamCd = (OC.slamCd || 0) - dt;
   const G = OC.big, d = G ? B.x * SWL.c + B.y * SWL.s - G.u : null, gHit = G && G.k > .5 && OC.bigD != null && OC.bigD > 0 && d <= 0; OC.bigD = d;   // (the crest just went under the boat)
   const crest = R > .3 && Math.abs(B.v) > 45 && h0 < .5 && h >= .5 && Math.random() < R * 1.2;
@@ -1094,8 +1199,8 @@ function seaSky(dt, t, cut) { const F = seaFxEnsure(), T = Date.now() / 1000, R 
     lx.globalAlpha = 1; } }
 // the grade over the whole picture: warm on a bright day, grey and dark when it is rough; and the lightning
 function seaGrade(dt) { const G = OC.G || 0, R = OC.R || 0;
-  lx.fillStyle = 'rgba(255,236,190,' + (.05 * (1 - G)).toFixed(3) + ')'; lx.fillRect(0, 0, cam.lw, cam.lh);
-  if (G > .02) { lx.fillStyle = 'rgba(22,34,58,' + (G * .3).toFixed(3) + ')'; lx.fillRect(0, 0, cam.lw, cam.lh); }
+  /* (23 Dec) the warm tint and the grey over it, worked out as ONE see-through colour and laid on once (two whole screens of paint before) */
+  { const w = .05 * (1 - G), g = G > .02 ? G * .3 : 0, a = g + w * (1 - g), m = (p, q) => Math.round((q * g + p * w * (1 - g)) / (a || 1)); if (a > .001) { lx.fillStyle = `rgba(${m(255, 22)},${m(236, 34)},${m(190, 58)},${a.toFixed(3)})`; lx.fillRect(0, 0, cam.lw, cam.lh); } }
   if (R > .7 && !OC.cut && Math.random() < dt * .1 * (R - .65) / .35) { OC.flash = .22; setTimeout(() => sfx('sea_thunder'), 500 + Math.random() * 1600); }
   if (OC.flash > 0) { OC.flash -= dt; const f = OC.flash; lx.fillStyle = f > .16 || (f > .06 && f < .1) ? 'rgba(235,242,255,.26)' : 'rgba(235,242,255,.1)'; lx.fillRect(0, 0, cam.lw, cam.lh); } }
 
@@ -1157,7 +1262,7 @@ window.seaMusic = k => { if (k === 'battle') { OC.musForce = 'battle'; OC.musPin
   if (OC.in) seaMusPick(0); };
 
 /* ---------- a hull on the swell: how high it rides, how its bow pitches, and drawing it pitched (a stepped tilt: vertical strips, a pixel apart) ---------- */
-function seaHull(B, t) { const V = ves(B), N = V.st, D = STACK[N]; if (!D || !IMG['stack/' + N]) return null;
+function seaHull(B, t) { if (sea3()) return null; const V = ves(B), N = V.st, D = STACK[N]; if (!D || !IMG['stack/' + N]) return null;
   const na = V.ang || 48, ai = (((Math.round((B.a - Math.PI / 2) / TAU2 * na) % na) + na) % na) * 48 / na, im = stackFrame(N, 0, ai); if (!im) return null;   // (V.ang: a big stack bakes fewer angles; stackFrame still counts in 48ths)
   const h = Math.round(D.s * D.squash), cy = im.height - 2 - Math.round(h / 2), c = Math.cos(B.a), s = Math.sin(B.a), amp = (V.big ? .9 : 1.25) * (1 + (OC.R || 0) * .9);
   const bob = clamp(Math.round(seaSwellH(B.x, B.y, t, true) * amp), -2, 3); let p = 0;
@@ -1199,14 +1304,14 @@ window.seaBigWave = () => { OC.bigT = 0; OC.big = null; return 'ok'; };
 
 /* ================= the frame ================= */
 function seaObjs(m, dt, t, sway, cut) {
-  const out = [], s = OC.ship, onScr = (x, y, w, h) => x < cam.x + cam.lw + 8 && y < cam.y + cam.lh + 8 && x + w > cam.x - 8 && y + h > cam.y - 8;
-  if (OC.layers && onScr(s.x, s.y, s.w, s.h)) {
+  const out = [], s = OC.ship, d3 = sea3(), onScr = d3 ? (x, y, w, h) => Math.hypot(Math.max(0, x - m.x, m.x - x - (w || 0)), Math.max(0, y - m.y, m.y - y - (h || 0))) < 420 : (x, y, w, h) => x < cam.x + cam.lw + 8 && y < cam.y + cam.lh + 8 && x + w > cam.x - 8 && y + h > cam.y - 8;
+  if (!d3 && OC.layers && onScr(s.x, s.y, s.w, s.h)) {
     for (let q of OC.layers) { if (q.k === 'mast' && cut && cut.u > 14 && OC.sailImg) q = OC.sailImg;   // under way: the mast with its sail set
       const o = {img: q.img, x: s.x + q.x, y: s.y + q.y - sway, base: q.k === 'base' ? -1e9 : s.y + q.base, prof: q.prof};
       if (q.base > 0 && q.img.height > 50) { const hid = !OC.sail && !cut && m.y < o.base && m.y > o.y + 6 && m.x > o.x + 3 && m.x < o.x + q.img.width - 3; q.a = clamp((q.a == null ? 1 : q.a) + (hid ? -1 : 1) * dt * 4, .45, 1); if (q.a < 1) o.alpha = q.a; }   // the tall thing you are behind fades
       out.push(o); }
   }
-  for (const k in OC.J.isles) { const I = OC.J.isles[k], A = OC.isle[k]; if (!A || !A.ok || !onScr(I.x, I.y - 110, I.w, I.h + 110)) continue;
+  if (!d3) for (const k in OC.J.isles) { const I = OC.J.isles[k], A = OC.isle[k]; if (!A || !A.ok || !onScr(I.x, I.y - 110, I.w, I.h + 110)) continue;
     for (const p of A.props) { const o = {img: p.img, x: p.x, y: p.y, base: p.base, prof: p.big};
       const hid = !OC.sail && m.y < o.base && m.y > p.y + 6 && m.x > p.x + 3 && m.x < p.x + p.img.width - 3; p.a = clamp(p.a + (hid ? -1 : 1) * dt * 4, .45, 1); if (p.a < 1) o.alpha = p.a; out.push(o); } }
   if (window.seaExtra) try { seaExtra(out, m, dt, t, onScr); } catch (e) {}   // (pirate.js: what stands on its islands)
@@ -1219,12 +1324,13 @@ SEH.frame = (m, people, dt, t, H) => {
   if (OC.lp && !OC.sail && !seaBusy() && !cut) seaSlow(m);   // (1 Dec) in the water you go slower: what you moved this frame is cut back
   if (OC.bite) seaBiteTick(m, dt);
   OC.mode = OC.sail || OC.dock || OC.hop || OC.bite ? 'boat' : seaMode(m.x, m.y); if (OC.mode !== OC.mode0) { OC.mode0 = OC.mode; netMove(); }   // land | wade | swim | boat
-  if (OC.dock) { const D = OC.dock, B = OC.boat; D.t += dt; const k = ease(Math.min(1, D.t / D.d)); B.x = lerp(D.x, D.q.x, k); B.y = lerp(D.y, D.q.y, k); B.a = D.a + angd(D.q.a, D.a) * k; B.v = 0; m.x = B.x; m.y = B.y; if (D.t >= D.d) { OC.dock = null; D.end(); } }
+  if (OC.dock && OC.dock.film) SEA3F.dockStep(OC.dock, dt); else if (OC.dock) { const D = OC.dock, B = OC.boat; D.t += dt; const k = ease(Math.min(1, D.t / D.d)); B.x = lerp(D.x, D.q.x, k); B.y = lerp(D.y, D.q.y, k); B.a = D.a + angd(D.q.a, D.a) * k; B.v = 0; m.x = B.x; m.y = B.y; if (D.t >= D.d) { OC.dock = null; D.end(); } }
   if (OC.hop) { OC.hop.t += dt; if (OC.hop.t >= OC.hop.d) { const h = OC.hop; OC.hop = null; h.end(); } }
   /* ---- FISHING OFF THE SHIP (fishing.js fishHost): only while you are on foot on the deck. The order is the host's own (see fishing.js):
      tick, button | our water | drawWater | split | drawMe | drawScene(rest) | drawOthers. Stepping off the deck (your boat, the wheel) puts the rod away. ---- */
-  if (host && fz) { OC.fishOn = true; try { host.tick(dt, t, m); host.button(m); } catch (e) {} } else if (OC.fishOn) seaLeaveDeck();
+  if (host && fz) { OC.fishOn = true; try { host.tick(dt, t, m); host.button(m); } catch (e) { if (!OC.fErr) { OC.fErr = 1; console.warn('sea fishing', e); } } } else if (OC.fishOn) seaLeaveDeck();
   if (fz === 'boat' && typeof FISH !== 'undefined' && FISH.on) { const B = OC.boat; B.v = 0; B.av = 0; OC.tgt = null; OC.auto = null; }   // (fishing from a boat or a ship: she lies still)
+  if (sea3()) return SEA3F.frame(m, people, dt, t, H, cut, fz, host);   // (23 Dec 2026) THE 3D SEA: the picture, from here on (w3sea.js)
   // the camera: on foot it holds you; at sea it looks a little ahead of the bow, more the faster you go; fishing, it leans to the float
   let fx = m.x, fy = m.y + (LAND ? 2 : 24);
   let zoom = 1;
@@ -1248,10 +1354,11 @@ SEH.frame = (m, people, dt, t, H) => {
   { const R = OC.R || 0, B = OC.boat; OC.kick = Math.max(0, (OC.kick || 0) - dt * 4);   // (2 Dec) the camera rides the swell a little with you (never more than a couple of pixels), and jolts when a wave slams the bow
     const sw = (OC.sail || OC.dock) && !cut ? seaSwellH(B.x, B.y, t, true) * (.7 + R * 1.1) + Math.sin(t * .013) * OC.kick * .6 : 0; OC.csw = (OC.csw || 0) + (sw - (OC.csw || 0)) * Math.min(1, dt * 4);
     seaView(OC.cx + (OC.shx || 0) + Math.sin(t * .0007) * R * .8, OC.cy + (OC.shy || 0) + OC.csw, zoom); }
+  seaUnder(() => {   // (all the water and the islands' ground: see seaUnder)
   seaWater(t, cut ? cut.run || 0 : 0); seaSwellDraw(t, cut ? cut.run || 0 : 0); seaDepthDraw(cut ? cut.run || 0 : 0); seaLive(dt, t, cut);
   for (const k in OC.J.isles) { const I = OC.J.isles[k], d = Math.hypot(m.x - I.cx, m.y - I.cy); if (d < 700) isleArt(I); const A = OC.isle[k];   // an island's ground: only once it is in, only when it is on the screen
     if (A && A.ok && !A.lapDone && d < 900) seaShoreStep(I, A);   // (its lapping shore: one picture of it a frame until all are made)
-    if (A && A.ok && I.x < cam.x + cam.lw && I.y < cam.y + cam.lh && I.x + I.w > cam.x && I.y + I.h > cam.y) { lx.drawImage(A.img, I.x - cam.x, I.y - cam.y); seaShoreDraw(I, A, t); } }
+    if (A && A.ok && I.x < cam.x + cam.lw && I.y < cam.y + cam.lh && I.x + I.w > cam.x && I.y + I.h > cam.y) { lx.drawImage(A.img, I.x - cam.x, I.y - cam.y); seaShoreDraw(I, A, t); } } });
   const sway = cut ? Math.round(cutPitch(cut)) : clamp(Math.round(seaSwellH(s.x + s.w / 2, s.y + s.h / 2, t, true) * (.8 + (OC.R || 0) * .8)), -1, 2);   // the swell under her (2 Dec: the real one, seaSwellH): the ship, and everyone on her, rise and fall together (under way she pitches, cutPitch)
   seaFoam(dt); if (cut) cutBow(t); else { seaShark(m, dt, t, OC.mode); seaSlam(dt, t); }
   if (host && fz) try { host.drawWater(t); } catch (e) {}
@@ -1301,14 +1408,17 @@ SEH.tap = (e, m, x, y) => {
     holdWalk(e, scenes.town, (x, y) => { if (OC.sail && !seaBusy()) { OC.tgt = [clamp(x, SEA_NUDGE, SEA_W - SEA_NUDGE), clamp(y, SEA_NUDGE, SEA_H - SEA_NUDGE)]; OC.auto = null; } }); return true; }
   if (window.fishHost && typeof FISH_PLACES !== 'undefined' && FISH_PLACES[SEA] && seaOnShip(m)) { try { if (fishHost.tap(e, m, x, y)) return true; } catch (er) {} if (typeof FISH !== 'undefined' && FISH.on) return true; }
   if (m.seat) { wlUp(m); return true; }
-  { const B = OC.fleet.find(B => !B.lock && (ves(B).big ? seaOnHull(B, x, y) : Math.hypot(x - B.x, y - B.y) < 22)); if (B) { const q = OC.moors[B.at]; wlGo(m, q.foot[0], q.foot[1], seaBoard); return true; } }   // tap a boat of yours: walk to it and get in
+  { const B = OC.fleet.find(B => !B.lock && B.at >= 0 && (ves(B).big ? seaOnHull(B, x, y) : Math.hypot(x - B.x, y - B.y) < 22)); if (B) { const q = OC.moors[B.at]; wlGo(m, q.foot[0], q.foot[1], seaBoard); return true; } }   // tap a boat of yours: walk to it and get in
   const S = OC.J.ship, wx = SHIP_AT[0] + S.wheel[0], wy = SHIP_AT[1] + S.wheel[1]; if (Math.abs(x - wx) < 11 && y > wy - 26 && y < wy + 4) { wlGo(m, wx, wy, () => { m.dir = 'back'; }); return true; }
-  wlGo(m, x, y + 6); holdWalk(e, scenes.town, (x, y) => { const m = WL.me; if (m.loc === SEA && !m.ko && !OC.sail && !seaBusy()) wlGo(m, x, y + 6); });
+  const fy = sea3() ? 0 : 6; wlGo(m, x, y + fy); holdWalk(e, scenes.town, (x, y) => { const m = WL.me; if (m.loc === SEA && !m.ko && !OC.sail && !seaBusy()) wlGo(m, x, y + fy); });
   return true;
 };
 SEH.enter = was => { const m = WL.me; OC.in = true; $('#townHud').classList.remove('hall'); $('#townHud').classList.add('sea');   /* (7 Dec, his catch) sideways, the town's button column stays hidden at sea (index.html), not only while you may fish */ seaNet();   // the lake's kind of screen (fishing's own bar on the deck), not a hall's
   OC.sail = false; OC.hop = OC.dock = OC.dig = OC.pop = null; OC.fin = OC.bite = null; OC.daze = 0; OC.deepT = 0; OC.lp = null; OC.mode0 = OC.mode = null; OC.tgt = null; OC.wake.length = 0; OC.spray.length = 0; OC.camOk = false; OC.fishOn = false; OC.boat = OC.mine; seaMoorBoat(0); if (OC.sp) OC.sp.length = 0; OC.big = null; OC.birds = []; OC.flash = 0; OC.kick = 0; OC.R = null; OC.musForce = null; OC.musPin = null; OC.musNext = null; OC.slamH = null; OC.bigD = null; m.dir = 'back'; if (window.seaEnterHook) try { seaEnterHook(); } catch (e) {}
-  if (!OC.noCut) cutStart(); OC.noCut = false; };
+  if (!OC.noCut) cutStart(); OC.noCut = false; if (typeof PQ !== 'undefined' && PQ.back) Promise.resolve().then(seaHoldDark); };
+/* (23 Dec 2026) out of an island's own place (Amethyst Cay, the drowned hall, the workshop) the quest puts you back in your boat a moment AFTER the door has let you in: you saw yourself on the big ship's deck,
+   then a bare dark screen, then your boat. The dark stays up until you are where you belong and the sea there is painted */
+function seaHoldDark() { const xf = $('#xfade'), t0 = performance.now(); let n = 0; const f = () => { const m = WL.me, miss = sea3() && SEA3F.S3.miss; if (!m || m.loc !== SEA || performance.now() - t0 > 6000 || (!PQ.back && !miss && ++n > 3)) { xf.classList.remove('on'); return; } if (PQ.back || miss) n = 0; xf.classList.add('on'); requestAnimationFrame(f); }; f(); }
 // leaving, however it happens (the wheel, a door, the menu): nothing of the sea is left on the screen
 { const fr = scenes.town.frame; scenes.town.frame = function (dt, t) { const m = WL.me; if (OC.in && (!m || m.loc !== SEA)) seaOut(); return fr.call(this, dt, t); }; }
 function seaOut() { if (OC.in && SEA_TUNES.has(MUS.want)) { const m = WL.me; music(m && typeof AMETHYST !== 'undefined' && m.loc === AMETHYST ? 'seaCalm' : scene === scenes.town ? SCENE_TUNE.town : MUS.want); }   /* (2 Dec) the sea's music goes with it (the lake puts its own on; Amethyst Cay keeps the calm one) */
@@ -1334,7 +1444,7 @@ function seaFishReg() {
     zone: (m, bx, by) => { if (ctx() !== 'ship') { const d = Math.hypot(bx - m.x, by - m.y); return d < 60 ? 0 : d < 115 ? 1 : 2; }
       const dx = Math.max(s.x - bx, 0, bx - (s.x + s.w)), dy = Math.max(s.y - by, 0, by - (s.y + s.h)), d = Math.hypot(dx, dy); return d < 34 ? 0 : d < 78 ? 1 : 2; },
     get faces() { return ctx() === 'ship' ? ['back', 'right', 'left'] : ['back', 'right', 'left', 'front']; },
-    reach: (m, face) => { const c = ctx(); if (c === 'ship') return face === 'back' ? 40 : 26; if (c === 'boat') { const V = ves(OC.boat); return V.big ? Math.round(Math.max(V.hw * 1.6, (face === 'back' || face === 'front' ? Math.max(V.bow, V.stern) * SEA_SQ : 0)) + 12) : 24; } return 64; },   // (a shore: past the shallows)
+    reach: (m, face) => { const c = ctx(); if (c === 'ship') return face === 'back' ? 40 : 26; if (c === 'boat') { const V = ves(OC.boat); return V.big ? Math.round(Math.max(V.hw * 1.6, (face === 'back' || face === 'front' ? Math.max(V.bow, V.stern) * SEA_SQ : 0)) + 12) : SEA3D ? V.bow + 18 : 24; } return 64; },   // (a shore: past the shallows)
     rider: m => ctx() === 'boat' && OC.rid ? OC.rid : null};
 }
 /* WHERE YOU MAY FISH AT SEA NOW (7 Dec): 'ship' on the big ship's deck (as before) | 'boat' in your boat, or at a ship's wheel, lying still (under 14 px/s
@@ -1378,12 +1488,17 @@ function seaFishCtx(m) { let c = null; const on = typeof FISH !== 'undefined' &&
 const SEA_LBOAT = [368, 260];   // the middle of the boat in the lake's picture
 const seaRod = () => typeof RODS !== 'undefined' && typeof KIT !== 'undefined' && RODS.some(r => r.deep && KIT.rods.includes(r.id));
 function seaGateSpot() { if (!OC.gate) { OC.gate = nearOk(LAKE, 328, 266); } return OC.gate; }
-function seaGate() { if (OC.going || WL.fading || (typeof FISH !== 'undefined' && FISH.on)) return; if (!OC.J) { wlSay('The sea is still loading.'); return; }
-  if (!seaRod()) { sfx('nope'); wlSay('You need a Titanium Rod or above to go to the Deep Seas', 'bad'); return; }   // (7 Dec: the same words as the town boat)
+function seaGate() { if (OC.going || WL.fading || (typeof FISH !== 'undefined' && FISH.on)) return; if (!OC.J) { OC.going = true; seaWait(seaLoad().then(() => { if (!OC.J) throw new Error('no sea'); }), seaGate).then(() => { OC.going = false; const m = WL.me; if (m && m.loc === LAKE && scene === scenes.town) seaGate(); }, () => { OC.going = false; }); return; }
+  if (!seaRod()) { tbNoRod(); return; }   // (7 Dec: the same words as the town boat; and like there said once, not sixty times a second while the stick is held)
   OC.going = true; seaWait(seaArt(), seaGate).then(() => { OC.going = false; if (WL.me && WL.me.loc === LAKE && scene === scenes.town) { OC.from = 'lake'; wlDoor(SEA); } }, () => { OC.going = false; seaArtStale(); }); }   // (8 Dec: the loader while it comes, "Try again" if it does not)
 { const LH = HALLS[LAKE - 100], tp = LH.tap, jy = LH.joy, fm = LH.from;
   LH.tap = (e, m, x, y) => { if (!(typeof FISH !== 'undefined' && FISH.on) && Math.abs(x - SEA_LBOAT[0]) < 30 && Math.abs(y - SEA_LBOAT[1]) < 20) { const g = seaGateSpot(); wlGo(m, g[0], g[1], () => { m.dir = 'right'; seaGate(); }); return true; } return tp ? tp(e, m, x, y) : false; };
-  LH.joy = (m, J) => { const g = seaGateSpot(); if (J.x > .5 && Math.hypot(m.x - g[0], m.y - g[1]) < 9) { seaGate(); return true; } return jy ? jy(m, J) : false; };
+  LH.joy = (m, J) => { const g = seaGateSpot(); if (J.x > .5 && Math.hypot(m.x - g[0], m.y - g[1]) < 9) { seaGate(); return true; }
+    /* (23 Dec 2026) in the 3D world the beach reaches her from more than that one spot behind the post: stood against the reeds or the post with the stick at the boat, you get in too */
+    if (window.W3D && W3D.cur && W3D.cur.t === 'lake' && !(typeof FISH !== 'undefined' && FISH.on)) { const dx = SEA_LBOAT[0] - m.x, dy = SEA_LBOAT[1] - m.y, d = Math.hypot(dx, dy), L = Math.hypot(J.x, J.y) || 1, now = performance.now(), Q = OC.lbQ || (OC.lbQ = {x: 0, y: 0, t: 0, l: 0});
+      if (now - Q.l > 200 || Math.hypot(m.x - Q.x, m.y - Q.y) > 2) { Q.x = m.x; Q.y = m.y; Q.t = now; } Q.l = now;
+      if (d < 66 && (dx * J.x + dy * J.y) / (d * L || 1) > .55 && now - Q.t > 180) { seaGate(); return true; } }
+    return jy ? jy(m, J) : false; };
   LH.from = was => was === SEA ? [seaGateSpot()[0], seaGateSpot()[1], 'right'] : fm ? fm(was) : null; }
 if (typeof fishFrame === 'function') { const ff = fishFrame; fishFrame = function (m, people, dt, t, H, img) { const hits = ff.apply(this, arguments); try { if (OC.J && seaRod()) seaTag(SEA_LBOAT[0], SEA_LBOAT[1] - 26, 'DEEP SEAS', '#2f6fd0', t); } catch (e) {} return hits; }; }
 
@@ -1410,13 +1525,14 @@ function tbPrep(src, x, o) { const w = src.width, h = src.height, c = mk(w, h), 
   return Object.assign({c, w, h, x: Math.round(x), bot, col, top, mast: tx}, o); }
 function tbPic() { const B = TOWN_BOAT, v = f => typeof av === 'function' ? av(f) : BUILD;
   if (tbMine()) { if (B.tide) return B.tide;   // (yours: nothing until she is baked, never the other ship first)
-    if (!B.tl) { B.tl = 1; swTideShot(24).then(c => { B.tide = tbPrep(c, 641 - c.width / 2, {cut: c.height - 34, base: 22, tag: [JETTY[0] - 20, B.y - 118]}); if (!BTD.q.length && !BTD.qOn && typeof swDrop === 'function') swDrop(); }, () => { setTimeout(() => { B.tl = 0; }, 5000); }); }   // (24: bow to the north; her packed strip let go again once she is drawn)
+    if (!B.tl) { B.tl = 1; swTideShot(24).then(c => { if (!c) { setTimeout(() => { B.tl = 0; }, 5000); return; } B.tide = tbPrep(c, 641 - c.width / 2, {cut: c.height - 34, base: 22, tag: [JETTY[0] - 20, B.y - 118]}); if (!BTD.q.length && !BTD.qOn && typeof swDrop === 'function') swDrop(); }, () => { setTimeout(() => { B.tl = 0; }, 5000); }); }   // (24: bow to the north; her packed strip let go again once she is drawn)
     return null; }
   if (B.img) return B.img;
   if (!B.ld) { B.ld = 1; const im = new Image(); im.onload = () => { B.img = tbPrep(im, TB_PLANK.x0 + 24, {cut: im.height - 6, base: 12}); const P = B.img, tx = JETTY[0] - 20; let top = P.h; for (let X = tx - 18 - P.x; X <= tx + 18 - P.x; X++) { const c = P.col && P.col[X]; if (c != null && c >= 0 && c < top) top = c; } P.tag = [tx, B.y - P.h + top - 12];   /* (7 Dec, his call) over her stern and cabin, in line with the FISH tag */ };
     im.onerror = () => { B.ld = 0; console.warn('town boat: missing assets/townboat/ship.png'); }; im.src = 'assets/townboat/ship.png?v=' + v('assets/townboat/ship.png'); }
   return null; }
-function townBoatObj() { if (!XMAS) return null; const B = TOWN_BOAT;
+const tb3 = () => !!(window.W3D && !W3D.dead);   // (23 Dec 2026) the 3D town has her in cubes (island/spinwheel.js SHIP3), either ship in the one berth: the plank at y 397, her deck from x 616 on
+function townBoatObj() { if (!XMAS || tb3()) { if (XMAS) tbPic(); return null; } const B = TOWN_BOAT;
   if (Math.abs(cam.x + cam.lw / 2 - 630) > 500 || Math.abs(cam.y + cam.lh / 2 - B.y) > 600) return null;
   const P = tbPic(); if (!P) return null; const t = performance.now(), bob = Math.round(Math.sin(t * .0026) * .8), bx = P.x, by = B.y - P.h - bob;
   if (bx > cam.x + cam.lw + 2 || by > cam.y + cam.lh + 2 || bx + P.w < cam.x - 2 || by + P.h < cam.y - 2) return null;
@@ -1442,8 +1558,8 @@ function townBoatGo() { const now = performance.now(), m = WL.me; if (!m || now 
    that stood there was painted over with deck boards). Tap her, or walk right off the snow onto the plank: you walk to its end on the snow, then over it
    onto her deck, then the ride out. No deep rod: you stop at the plank and the line above. */
 const TB_PLANK = {x0: 570};   // x0: its end on the snow (the town's walk mask stops at x 580); tbY: your feet along it (onto the big ship's stern deck, or the Black Tide's deck above her stern windows). It reaches TB_PLANK_IN px onto the deck
-const TB_PLANK_IN = 22, tbY = P => P && P === TOWN_BOAT.tide ? 366 : 397;
-const tbPlankEnd = P => P.x + TB_PLANK_IN;
+const TB_PLANK_IN = 22, tbY = P => P && P === TOWN_BOAT.tide && !tb3() ? 366 : 397;
+const tbPlankEnd = P => tb3() ? 614 : P.x + TB_PLANK_IN;
 const tbOnPlank = (m, P) => m.x > TB_PLANK.x0 - 4 && m.x < tbPlankEnd(P) + 8 && Math.abs(m.y - tbY(P)) < 9;
 function tbPlankDraw(P) { const x0 = X(TB_PLANK.x0 - 4), x1 = X(tbPlankEnd(P) + 4), y0 = Y(tbY(P) - 4), w = x1 - x0, h = 6;
   lx.fillStyle = 'rgba(16,30,70,.35)'; lx.fillRect(x0 + 2, y0 + h, w - 2, 2);   // its shadow on the water and the deck
@@ -1461,7 +1577,7 @@ function tbPlankDraw(P) { const x0 = X(TB_PLANK.x0 - 4), x1 = X(tbPlankEnd(P) + 
    (tbNoRod); with one, the step onto her deck at its far end is the boarding (tbStep, once each time you get there). Coming at it a little above or below
    with the stick, you are drawn in to its middle; on it, you walk its middle. A tap on her or the plank: over the plank (one path) and aboard (tbTap). */
 const TB_DECK = 6;
-const tbHome = () => [TB_PLANK.x0 - 6, tbMine() ? 366 : 397];   // on the snow just off the plank's foot (SEH.back)
+const tbHome = () => [TB_PLANK.x0 - 6, tbMine() && !tb3() ? 366 : 397];   // on the snow just off the plank's foot (SEH.back)
 const TBW = {g: null, y: 0, x1: 0, was: null, arm: true, say: 0, lt: 0};
 function tbGrid() { if (typeof TOWNG === 'undefined') return; const P = XMAS && tbPic(), y = P ? tbY(P) : 0, x1 = P ? tbPlankEnd(P) + TB_DECK : 0;
   if (TBW.g === TOWNG && TBW.y === y && TBW.x1 === x1) return;
@@ -1484,7 +1600,7 @@ function tbTap(m) { const P = tbPic(); if (!P || OC.going || WL.fading) return; 
   if (!seaRod()) { wlGo(m, TB_PLANK.x0 + 6, y, () => { m.dir = 'right'; tbNoRod(); }); return; }
   TBW.arm = false; wlGo(m, end + 2, y, () => { m.dir = 'right'; townBoatGo(); }); if (!m.path.length && !m.todo && Math.hypot(m.x - end - 2, m.y - y) > 3) m.path = [[TB_PLANK.x0 + 6, y], [end + 2, y]], m.todo = () => townBoatGo(); }   // (no way found on the grid, ever: straight over it)
 { const tp = southTownTap;
-  southTownTap = (m, x, y) => { const P = XMAS && tbPic(); if (P && ((x >= P.x && x < P.x + P.w && y > TOWN_BOAT.y - P.h && y < TOWN_BOAT.y + 1) || (x >= TB_PLANK.x0 - 4 && x < P.x + 4 && Math.abs(y - tbY(P)) < 9))) { tbTap(m); return true; } return tp(m, x, y); }; }
+  southTownTap = (m, x, y) => { const P = XMAS && tbPic(); if (P && tb3() ? x > 604 && x < 676 && y > 150 && y < 432 || x >= TB_PLANK.x0 - 4 && x <= 604 && Math.abs(y - 397) < 9 : P && ((x >= P.x && x < P.x + P.w && y > TOWN_BOAT.y - P.h && y < TOWN_BOAT.y + 1) || (x >= TB_PLANK.x0 - 4 && x < P.x + 4 && Math.abs(y - tbY(P)) < 9))) { tbTap(m); return true; } return tp(m, x, y); }; }
 { const fr = scenes.town.frame; scenes.town.frame = function (dt, t) { const r = fr.call(this, dt, t); try { const m = WL.me; if (m && m.loc < 0) tbStep(m, Math.min(.05, dt || 0)); } catch (e) { console.error(e); } return r; }; }
 /* THE RIDE OUT ON YOUR BLACK TIDE: the usual ride (OC.cut) with her in the big ship's place. She is brought out of her berth to open water off the big ship,
    bow to the north, you at her wheel and sailing (OC.sail, the way you board her); the ride's camera, wake and anchor follow her (OC.cutS: her box) instead
@@ -1493,7 +1609,7 @@ const TB_RIDE = [SHIP_AT[0] + 560, SHIP_AT[1] + 140];
 { const en = SEH.enter; SEH.enter = function (was) { const r = en.apply(this, arguments); const ride = TOWN_BOAT.ride; TOWN_BOAT.ride = false;
     try { const B = typeof BTD !== 'undefined' && BTD.ship, m = WL.me; if (ride && OC.cut && B && m && tbMine()) { const F = OC.fleet; if (!F.includes(B)) F.push(B);
       B.lock = false; B.x = TB_RIDE[0]; B.y = TB_RIDE[1]; B.a = -Math.PI / 2; B.v = 0; B.av = 0; OC.boat = B; OC.sail = true; OC.tgt = null; OC.auto = null;
-      m.x = B.x; m.y = B.y; m.path = []; m.todo = null; m.walk = false; const V = ves(B); OC.cutS = {x: B.x - V.hw, y: B.y - Math.round(V.bow * .55), w: V.hw * 2, h: Math.round((V.bow + V.stern) * .55)}; OC.camOk = false; } } catch (e) { console.error(e); }
+      m.x = B.x; m.y = B.y; m.path = []; m.todo = null; m.walk = false; const V = ves(B); OC.cutS = {x: B.x - V.hw, y: B.y - Math.round(V.bow * SEA_DSQ), w: V.hw * 2, h: Math.round((V.bow + V.stern) * SEA_DSQ)}; OC.camOk = false; } } catch (e) { console.error(e); }
     return r; }; }
 
 /* ---------- start: one small json (the masks, where things are). The pictures wait until you set off ---------- */
@@ -1502,43 +1618,35 @@ function seaLoad() { if (OC.J) return Promise.resolve(); if (OC.jsonP) return OC
 
 /* ---------- (8 Dec 2026, his ask) THE LOADER AT SEA: "screen freezes in the deep sea. if its loading, add the loader on the screen with a low opacity dark
    screen like we have when launching the app. my friends app kept freezing and he had to restart multiple times."
-   The launch screen's own #loader (the two runners), on a low-opacity dark screen over the game (#loader.seaLd), never for a blink (250 ms in). Shown:
+   The launch screen's own #loader (the two runners), on a low-opacity dark screen over the game, never for a blink (250 ms in). (22 Dec: the whole game waits this way now: index.html ldHold, ldWait, ldFail.) Shown:
      seaWait   while the sea is wanted and not in yet: the town ship (and The Black Tide's pictures), the lake's boat. Over SLD_MAX s, or a picture that
                fails: "Try again" (does it again) and Close, instead of a screen that waits forever (a picture that never came is asked for again: seaArtStale).
      seaNeed   at sea, while something right in front of you is not drawn yet: the big ship, the hull you are in, an island you are about to touch (its
                picture still coming). You wait where you are (wlStep) until it is in; over SLD_MAX s, "Try again" (asks for all of it again).
    (The freeze itself, the ships' bake queues on an iPhone, is the stand-in at the top of this file; The Black Tide's own baking: shipw.js swPump.) ---------- */
-const SLD_MAX = 20, SLD = {on: 0, tok: 0, off: 0, retry: null, need: '', needT: 0, waits: 0};
-(() => { const st = document.createElement('style');
-  st.textContent = '#loader.seaLd{background:rgba(4,4,14,.55)}#loader .seaTry{display:none;flex-direction:column;align-items:center;gap:10px}#loader.seaFail .seaTry{display:flex}#loader.seaFail>canvas,#loader.seaFail>span{display:none}#loader .seaTry .btn{min-width:150px}';
-  document.head.appendChild(st);
-  const L = $('#loader'), d = document.createElement('div'); d.className = 'seaTry'; d.innerHTML = '<button class="btn red" id="seaTryB">Try again</button><button class="btn dark" id="seaTryX">Close</button>'; L.appendChild(d);
-  const tap = (id, f) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); sfx('click'); f(); });
-  tap('#seaTryB', () => { const r = SLD.retry; SLD.needT = 0; seaLd(0); if (r) try { r(); } catch (er) { console.error(er); } });
-  tap('#seaTryX', () => { SLD.needT = -1e9; seaLd(0); }); })();   // (Close at sea: no loader again for what is missing; you can sail on, and come back)
-function seaLd(s, retry) { const el = $('#loader'); clearTimeout(SLD.off);
-  if (s) { SLD.on = s; SLD.retry = retry || null; el.classList.add('seaLd'); el.classList.toggle('seaFail', s === 2); el.classList.remove('off'); return; }
-  if (!SLD.on) return; SLD.on = 0; SLD.retry = null; el.classList.add('off'); SLD.off = setTimeout(() => { if (!SLD.on) el.classList.remove('seaLd', 'seaFail'); }, 340); }   // (its dim screen kept while it fades)
+const SLD_MAX = 20, SLD = {on: 0, off: null, need: '', needT: 0, waits: 0};
+// 1 = the loader, 2 = Try again and Close, 0 = neither
+function seaLd(s, retry) { if (SLD.off) { SLD.off(); SLD.off = null; } if (SLD.on === 2 && s !== 2) ldFailOff(); SLD.on = s; if (s === 1) SLD.off = ldHold({after: 0});
+  else if (s === 2) ldFail(() => { SLD.on = 0; SLD.needT = 0; if (retry) retry(); }, () => { SLD.on = 0; SLD.needT = -1e9; }); }   // (Close at sea: no loader again for what is missing; you can sail on, and come back)
 // wait for p with the loader up (after 250 ms), at most ms; on a failure or the time running out: "Try again" (retry)
-function seaWait(p, retry, ms) { const tok = ++SLD.tok; SLD.waits++; const sh = setTimeout(() => { if (SLD.tok === tok) seaLd(1); }, 250); let to;
-  const lim = new Promise((_, no) => { to = setTimeout(() => no(new Error('timed out')), ms || SLD_MAX * 1000); });
-  const done = () => { clearTimeout(sh); clearTimeout(to); SLD.waits--; };
-  return Promise.race([p, lim]).then(v => { done(); if (SLD.tok === tok) seaLd(0); return v; }, e => { done(); console.warn('sea loading', e); if (SLD.tok === tok) seaLd(2, retry); throw e; }); }
+function seaWait(p, retry, ms) { SLD.waits++; const done = () => { SLD.waits--; }; return ldWait(p, {max: ms || SLD_MAX * 1000, retry}).then(v => { done(); return v; }, e => { done(); console.warn('sea loading', e); throw e; }); }
 // a download that never came back: forgotten, so the next try asks again (not the same request, waiting for ever)
-function seaArtStale() { if (!OC.J) OC.jsonP = null; if (!OC.layers) OC.art = null; if (typeof BTD !== 'undefined' && BTD.art && !BTD.im) BTD.art = null; }
+function seaArtStale() { if (window.SEA3F) SEA3F.again(); if (!OC.J) OC.jsonP = null; if (!OC.layers) OC.art = null; if (typeof BTD !== 'undefined' && BTD.art && !BTD.im) BTD.art = null; }
 // what is missing right in front of you at sea ('' = nothing)
 function seaNeed(m, t) { if (!OC.J || OC.cut || !m || m.loc !== SEA) return '';
   if (!OC.layers) { seaArt().catch(() => {}); return 'ship'; }
+  if (sea3()) return SEA3F.need(m);
   if ((OC.sail || OC.dock) && !seaHull(OC.boat, t)) { const V = ves(OC.boat); if (V.need) V.need(); return 'hull'; }
   const x = OC.sail ? OC.boat.x : m.x, y = OC.sail ? OC.boat.y : m.y;
   for (const k in OC.J.isles) { const I = OC.J.isles[k]; if (x > I.x - 150 && x < I.x + I.w + 150 && y > I.y - 150 && y < I.y + I.h + 150) { const A = OC.isle[k]; if (!A || !A.ok) { isleArt(I); return 'isle'; } } }
   return ''; }
 function seaNeedOff() { SLD.need = ''; SLD.needT = 0; if (!SLD.waits) seaLd(0); }
-function seaNeedTick(m, dt, t) { if (SLD.waits) return; const k = seaNeed(m, t);
+function seaNeedTick(m, dt, t) { const now = performance.now(); if (now - (SLD.seen || 0) > 400) SLD.came = now; SLD.seen = now;   // (just come in from another place: the loader at once, not a third of a second of empty sea first)
+  if (SLD.waits) return; const k = seaNeed(m, t);
   if (!k) { if (SLD.need) seaNeedOff(); else SLD.needT = 0; return; }
   if (k !== SLD.need) { SLD.need = k; if (SLD.needT > 0) SLD.needT = 0; } SLD.needT += dt;
   if (SLD.needT > SLD_MAX) { if (SLD.on !== 2) seaLd(2, () => { seaArtStale(); for (const q in OC.isle) if (!OC.isle[q].ok) delete OC.isle[q]; OC.propsAsk = {}; if (window.pqArt) try { pqArt(); } catch (e) {} SLD.need = ''; }); }
-  else if (SLD.needT > .35 && SLD.on !== 1) seaLd(1);
+  else if (SLD.needT > (now - SLD.came < 1500 ? .03 : .35) && SLD.on !== 1) seaLd(1);
   if (SLD.needT < 0) SLD.need = ''; }   // (closed: you go on without it)
 { const f = SEH.frame; SEH.frame = function (m, people, dt, t) { const r = f.apply(this, arguments); try { seaNeedTick(m, Math.min(.1, dt || 0), t); } catch (e) { console.error(e); } return r; }; }
 // the lab: seaLab() on the ship | 'cut' the ride out | 'sail' in your boat | 'cay' / 'rock' in your boat beside that island | 'swim' just jumped in off Coconut Cay |

@@ -49,7 +49,7 @@ function pmDraw(){const cv=$('#pmCv'),st=$('#pmStage'),k=Math.max(3,Math.floor(M
     for(let y=0;y<PM.h;y++)for(let i=0;i<PM.w;i++){const c=PM.px[y*PM.w+i];if(c){x.fillStyle=c;x.fillRect(i*k,y*k,k,k);}}}
   if(k>=5){x.fillStyle='rgba(255,255,255,.06)';for(let i=1;i<PM.w;i++)x.fillRect(i*k,0,1,cv.height);for(let y=1;y<PM.h;y++)x.fillRect(0,y*k,cv.width,1);}
   $('#pmCur').style.background=PM.col;$('#pmCur').classList.add('sel');
-  $('#pmMake').innerHTML=makerOn()?'Create':'Unlock the maker · '+ic('coin',2)+' '+PROP_PRICE;$('#pmMake').disabled=PM.busy;paintCoins();}
+  $('#pmMake').innerHTML=makerOn()?'Create':'Unlock the maker · '+ic('coin',2)+' '+nf(PROP_PRICE);$('#pmMake').disabled=PM.busy;paintCoins();}
 const makerOn=()=>!!(typeof MK!=='undefined'&&MK.me.maker);
 function pmSave(){PM.undo.push({w:PM.w,h:PM.h,px:PM.px.slice()});if(PM.undo.length>40)PM.undo.shift();}
 function pmAt(e){const r=$('#pmCv').getBoundingClientRect();return[Math.floor((e.clientX-r.left)/r.width*PM.w),Math.floor((e.clientY-r.top)/r.height*PM.h)];}
@@ -87,15 +87,15 @@ $('#pmX').onclick=()=>$('#propModal').classList.remove('on');
 addEventListener('resize',()=>{if($('#propModal').classList.contains('on'))pmDraw();});
 /* Create: unlock the maker once (7,500), then a prop is cropped to what was drawn, a cosmetic goes up as front|side|back (96 x 40) */
 $('#pmMake').onclick=async()=>{if(PM.busy)return;
-  if(!makerOn()){if(coins<PROP_PRICE){$('#pmMsg').textContent='You need '+PROP_PRICE+' coins.';sfx('nope');return;}
-    PM.busy=true;const done=btnBusy($('#pmMake'),'Unlocking…');try{await mkOp('makerUnlock',{});MK.me.maker=1;sfx('rare');}catch(e){$('#pmMsg').textContent=e.message;}PM.busy=false;done();pmDraw();return;}
+  if(!makerOn()){if(coins<PROP_PRICE){$('#pmMsg').textContent='You need '+nf(PROP_PRICE)+' coins.';sfx('nope');return;}
+    PM.busy=true;const done=btnBusy($('#pmMake'));try{await mkOp('makerUnlock',{});MK.me.maker=1;sfx('rare');}catch(e){$('#pmMsg').textContent=e.message;}PM.busy=false;done();pmDraw();return;}
   const name=$('#pmName').value.trim().slice(0,16);let c,cos=PM.mode==='cos';
   if(cos){PM.cos[PM.view]=PM.px;if(!['front','right','back'].some(v=>PM.cos[v].some(Boolean))){$('#pmMsg').textContent='Draw something first.';return;}
     c=mk(96,40);const g=c.getContext('2d');['front','right','back'].forEach((v,n)=>{const px=PM.cos[v];for(let y=0;y<40;y++)for(let x=0;x<32;x++){const q=px[y*32+x];if(q){g.fillStyle=q;g.fillRect(n*32+x,y,1,1);}}});}
   else{let x0=99,y0=99,x1=-1,y1=-1;for(let y=0;y<PM.h;y++)for(let x=0;x<PM.w;x++)if(PM.px[y*PM.w+x]){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
     if(x1<0){$('#pmMsg').textContent='Draw something first.';return;}
     c=mk(x1-x0+1,y1-y0+1);const g=c.getContext('2d');for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const v=PM.px[y*PM.w+x];if(v){g.fillStyle=v;g.fillRect(x-x0,y-y0,1,1);}}}
-  PM.busy=true;const done=btnBusy($('#pmMake'),'Creating…');$('#pmMsg').textContent='';const png=c.toDataURL('image/png');
+  PM.busy=true;const done=btnBusy($('#pmMake'));$('#pmMsg').textContent='';const png=c.toDataURL('image/png');
   const finish=id=>{if(cos){MK.me.cos[id]=1;const im=new Image();im.onload=()=>{cosMake(id,im,PM.slot,name||'Cosmetic');PM.cos=null;PM.px=null;pmMode('cos');};im.src=png;}
     else{WALLET.dec=WALLET.dec||{};WALLET.dec[id]=1;decorNeed(id);PM.px=null;PM.saved=null;pmNew(PM.w,PM.h);}DESIGNS[id]={name:name||(cos?'Cosmetic':'Prop'),cos};sfx('rare');PM.busy=false;done();$('#pmName').value='';$('#propModal').classList.remove('on');
     wlSay(cos?'Made. Wear it from your Collection.':'Made. It is in your decorations.','good');if(window.DECOR&&DECOR.on)setTimeout(decorTray,400);};

@@ -22,6 +22,7 @@
   const labSave = () => { try { localStorage.setItem('m2lab_inv', JSON.stringify(LABI)); } catch (e) {} };
   const I = {iu: 0, tab: 'bag', badges: [], ang: 0, to: null, drag: null, raf: 0, sig: '', pop: null};
   if (isLab() && LABI.iu != null) I.iu = LABI.iu | 0;
+  window.invLabIu = v => { if (isLab() && v != null && v !== I.iu) { I.iu = LABI.iu = v; labSave(); I.sig = ''; } return I.iu; };   // (labsrv.js: how big the lab's backpack is, asked or set)
   { const wa = walletApply; walletApply = function (w) { wa(w); const was = I.iu; if (!(isLab() && LABI.iu != null)) I.iu = Math.max(0, Math.min(R.UPG.length, ((w && w.kit && w.kit.iu) | 0))); I.sig = '';
       if (I.iu > was && I.seen && typeof fresh === 'function') fresh(R.START + R.STEP * was); I.seen = 1; }; }   /* (7 Dec) the upgrade landed (even if the answer was lost on the way): the new slots light up */
 
@@ -62,7 +63,7 @@
 #invBadges.off button{opacity:.4}
 #invBdgRow{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-top:3px}#invBdgRow #invBadges{margin-top:0}
 #invBdgT{display:none;align-items:center;gap:8px;margin:0;font-size:13px;padding:3px 9px 6px;background-color:#3a4467;color:#fff}#invBdgT.on{display:inline-flex}
-#invWho #invBdgT b{display:inline-block;font:700 11px 'Pixelify Sans';line-height:1.2;letter-spacing:1px;padding:1px 5px;border-radius:3px;background:#0f0b1e;color:#fff;opacity:.85}#invWho #invBdgT b.y{background:#ffd25e;color:#4a2a00;opacity:1}
+#invWho #invBdgT b{display:inline-block;font:700 12px 'Pixelify Sans';line-height:1.2;letter-spacing:1px;padding:1px 5px;border-radius:3px;background:#0f0b1e;color:#fff;opacity:.85}#invWho #invBdgT b.y{background:#ffd25e;color:#4a2a00;opacity:1}
 #invStage{position:relative;height:222px;margin-top:2px;display:flex;align-items:flex-end;justify-content:center;touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;outline:0}
 #invStage.drag{cursor:grabbing}#invCv{image-rendering:pixelated;display:block;transform-origin:50% 100%;transition:transform .14s cubic-bezier(.3,1.6,.5,1),filter .14s}
 #invStage.press #invCv{transform:scale(1.04,.94);filter:brightness(1.18);transition-duration:.06s}#invStage:focus-visible #invCv{filter:brightness(1.18)}
@@ -87,10 +88,10 @@
 #invPick .invCard{width:min(380px,100%);padding:10px 8px}#invPick .ogrid{grid-template-columns:repeat(3,minmax(0,1fr));max-height:52vh;overflow-y:auto;overflow-x:hidden;padding:12px 4px 4px;scrollbar-width:none}#invPick .ogrid::-webkit-scrollbar{display:none}
 #phone.land #invPick .ogrid{grid-template-columns:repeat(4,minmax(0,1fr));max-height:58vh}
 #phone.land #invMe{padding:8px 6px 4px}#phone.land #invWho b{font-size:16px}
-#phone.land #invGrid{grid-template-columns:repeat(8,minmax(0,52px))}#phone.land .invS{aspect-ratio:auto;height:62px;flex-direction:column;gap:1px}#phone.land .invS b{position:static;font-size:11px;line-height:1;text-shadow:none;color:#fff}#phone.land .invS.fish:after{left:2px;top:2px}   /* landscape: the count sits UNDER the picture (the pictures keep their own pixel size) */
+#phone.land #invGrid{grid-template-columns:repeat(8,minmax(0,52px))}#phone.land .invS{aspect-ratio:auto;height:62px;flex-direction:column;gap:1px}#phone.land .invS b{position:static;font-size:12px;line-height:1;text-shadow:none;color:#fff}#phone.land .invS.fish:after{left:2px;top:2px}   /* landscape: the count sits UNDER the picture (the pictures keep their own pixel size) */
 .invOwnH{margin:14px 0 8px}
 .invRod{display:flex;flex-direction:column;align-items:center;gap:4px;background:#332b57;border:3px solid #0f0b1e;border-radius:6px;padding:6px 4px 7px;font:700 13px 'Pixelify Sans';color:#fff;text-align:center}
-.invRod img{height:40px;image-rendering:pixelated}.invRod.on{border-color:#ffd25e}.invRod em{font-style:normal;font-size:10px;letter-spacing:1px;color:#4a2a00;background:#ffd25e;border-radius:2px;padding:1px 5px}
+.invRod img{height:40px;image-rendering:pixelated}.invRod.on{border-color:#ffd25e}.invRod em{font-style:normal;font-size:12px;letter-spacing:1px;color:#4a2a00;background:#ffd25e;border-radius:2px;padding:1px 5px}
 .invRod canvas{image-rendering:pixelated}.invRod .btn{width:100%;font-size:13px;padding:3px 2px 7px}
 .invDec{position:relative}.invDec img{max-height:44px;max-width:90%}.invDec b.n{position:absolute;right:6px;top:4px;font:700 13px 'Pixelify Sans'}
 #collModal .stT.lock{display:none}
@@ -186,6 +187,9 @@
         const L = [[s >= 2, 'Moon Snips', () => SNIPS_ICON], [s >= 3, 'Moonmoss', () => MOSS_ICON], [s >= 4, 'Torn map', () => MAP_ICON], [s >= 4, 'Glow Bait', () => BAIT_ICON],
           [QUEST.moon, 'Moon Keystone', () => ksImg('moon')], [QUEST.fang, 'Fang Keystone', () => ksImg('fang')], [QUEST.hearth, 'Hearth Keystone', () => ksImg('hearth')], [QUEST.ember, 'Ember Keystone', () => ksImg('ember')]];
         for (const [ok, name, ic] of L) { if (!ok) continue; const cv = G(ic); out.push({name, cv: cv && cv.width ? cv : null}); } } } catch (e) {}
+    /* (24 Dec 2026) what the deep mine gives: the ores for the pickaxes, the pieces of the Hoarder's crown, his ring */
+    try { const K = GOLD.kit, pic = k => IMG['mitem/' + k]; for (const [k, q] of Object.entries(ORE_IT)) { const n = (K.or && K.or[k]) | 0; if (n) out.push({name: `${q[1]} x${n}`, cv: pic(k)}); }
+      const h = window.HOARD ? HOARD.stage() : 0; if (h === 1 || h === 2) [1, 2, 4].forEach((b, i) => { if (HOARD.bits() & b) out.push({name: 'Crown piece', cv: pic('crown' + (i + 1))}); }); if (h === 3) out.push({name: 'The Crown', cv: pic('crown')}); if (K.ring) out.push({name: 'Hoarder\'s Ring', cv: pic('hoardring')}); } catch (e) {}
     for (const id of QH) if (QD[id]) out.push(QD[id]);
     return out; }
   function qstPaint() { QST.innerHTML = ''; const g = document.createElement('div'); g.className = 'qgrid'; QST.appendChild(g);
@@ -273,7 +277,7 @@
     document.querySelectorAll('#invPop .invFi').forEach(b => b.classList.toggle('sel', A.sel != null && +b.dataset.bi === A.sel)); }
   const actSel = () => A.k === 'fish' ? (A.sel != null ? {k: 'fish', i: A.sel, f: A.f, n: 1} : {k: 'fish', f: A.f, n: A.n}) : {k: A.k, n: A.n};
   async function actGo(op, b) { const d = actSel(), fn = op === 'drop' ? window.dropDo : window.destroyDo; if (typeof fn !== 'function') return;
-    const done = btnBusy(b, '…');
+    const done = btnBusy(b);
     try { await fn(d); done(); $('#invPop').classList.remove('on'); I.sig = ''; paint();
       if (op === 'drop') MD.classList.remove('on');   // the window shuts so you see it land in front of you
       else { sfx('mbreak'); toast(`Destroyed ${d.n} ${thing(d.k, A.f, d.n)}`); } }
@@ -288,7 +292,7 @@
 <div class="invBtns"><button class="btn dark" id="invDelNo">Cancel</button><button class="btn red" id="invDelYes">Destroy</button></div></div>`;
       P.querySelectorAll('canvas[data-f]').forEach(c => { if (typeof fishPic === 'function') fishPic(c, +c.dataset.f, 1); }); sfx('click'); return; }
     if (t.closest('#invDelNo')) { slotPop(A.i); return; }
-    if (t.closest('#invDelYes')) { const b = t.closest('#invDelYes'), done = btnBusy(b, '…'), d = A.ask;
+    if (t.closest('#invDelYes')) { const b = t.closest('#invDelYes'), done = btnBusy(b), d = A.ask;
       (async () => { try { await window.destroyDo(d); done(); $('#invPop').classList.remove('on'); I.sig = ''; paint(); sfx('mbreak'); toast(`Destroyed ${d.n} ${thing(d.k, A.f, d.n)}`); }
         catch (er) { done(); toast(er.message); sfx('nope'); } })(); return; } });
   { const st2 = document.createElement('style'); st2.textContent = '#invRight{position:relative}'
@@ -307,7 +311,7 @@
     document.head.appendChild(st2); }
   $('#invGrid').addEventListener('click', e => { const b = e.target.closest('.invS.f'); if (b) slotPop(+b.dataset.i); });
   $('#invPop').addEventListener('click', e => { if (e.target.id === 'invPop' || e.target.closest('#invPopX')) { $('#invPop').classList.remove('on'); } });
-  $('#invUp').onclick = async () => { const b = $('#invUp'); if (b.disabled) return; const done = btnBusy(b, '…'), s0 = slots(); I.seen = 1;
+  $('#invUp').onclick = async () => { const b = $('#invUp'); if (b.disabled) return; const done = btnBusy(b), s0 = slots(); I.seen = 1;
     try { if (isLab()) { const p = R.UPG[I.iu]; if (p == null) throw new Error('Your backpack is as big as it gets.'); if (coins < p) throw new Error('Not enough coins.'); coins -= p; paintCoins(); I.iu++; LABI.iu = I.iu; labSave(); }
       else { const r = await srv('invUp'); I.iu = Math.max(I.iu, r.iu | 0); }
       sfx('rare'); } catch (er) { toast(er.message); sfx('nope'); }
@@ -397,7 +401,7 @@
   function petTick() { if (I.tab !== 'own' || !MD.classList.contains('on')) return; const t = performance.now();
     document.querySelectorAll('#invOwnPets canvas[data-pet]').forEach(c => { if (window.petDraw) petDraw(c, c.dataset.pet, t); });
     clearTimeout(I.pt); I.pt = setTimeout(petTick, 90); }
-  $('#invOwnPets').addEventListener('click', async e => { const b = e.target.closest('button[data-pet]'); if (!b || !window.petFollow) return; const id = b.dataset.pet, on = b.textContent !== 'Following', done = btnBusy(b, '…');
+  $('#invOwnPets').addEventListener('click', async e => { const b = e.target.closest('button[data-pet]'); if (!b || !window.petFollow) return; const id = b.dataset.pet, on = b.textContent !== 'Following', done = btnBusy(b);
     try { await petFollow(on ? id : null); sfx('click'); } catch (er) { toast(er.message); } done(); ownPaint(); });
   addEventListener('m2pets', () => { if (I.tab === 'own' && MD.classList.contains('on')) ownPaint(); });
 
@@ -436,7 +440,7 @@
   st.textContent = '#invSideBtn{position:absolute;left:10px;top:calc(216px + env(safe-area-inset-top));z-index:23;display:none;pointer-events:auto;cursor:pointer;touch-action:none}#invSideBtn.on{display:flex}'
     + '#phone #invSideBtn#invSideBtn{width:48px;height:48px;flex:0 0 48px;padding:0!important;border:0!important;background:var(--art-collection) 0 0/48px 96px no-repeat!important;background-origin:border-box!important;background-clip:border-box!important;clip-path:none!important;image-rendering:pixelated;font-size:0!important;transform:none!important;box-shadow:none!important}'
     + '#phone #invSideBtn#invSideBtn:active{background-position:0 -48px!important}'
-    + '#phone:not(.land):has(#chatBox.on) #invSideBtn,#phone:is(.bossCut,.krCut,.pqCut,.smCut,.jwCut,.jwRing,.seaFight) #invSideBtn{display:none!important}';
+    + '#phone:not(.land):is(.hasChat,#_x._x) #invSideBtn,#phone:is(.bossCut,.krCut,.pqCut,.smCut,.jwCut,.jwRing,.seaFight) #invSideBtn{display:none!important}';
   document.head.appendChild(st);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); });
   b.addEventListener('click', e => { e.stopPropagation(); if (!b.classList.contains('on') || document.querySelector('.modal.on')) return; sfx('click'); openColl(); });
@@ -450,6 +454,7 @@
     if (window.jwBusy && jwBusy()) return true;
     if (typeof FISH !== 'undefined' && FISH.on && FISH.ph !== 'idle' && FISH.ph !== 'wait') return true;   // charging, the float in the air, a bite, reeling, the catch
     return false; }
+  window.hudBusy = busy;   // uikit.js: when the row of buttons gets out of the way
   // under the last button of the left column; on a short landscape screen, beside the trophy instead
   function place() { const ph = $('#phone'), j = $('#joy'); let col = null, bot = 0;
     for (const q of ['#menuBtn', '#playersBtn', '#chatBtn', '#boardBtn', '#pqBtn', '#mapBtn']) { const e = $(q); if (!vis(e) || e.classList.contains('side')) continue;

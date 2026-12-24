@@ -217,6 +217,9 @@ const OPS = {
     let r = Math.random() * 100, k = 0; while (k < C.wheel.length - 1 && r >= C.wheel[k][2]) { r -= C.wheel[k][2]; k++; }
     const g = C.wheel[k]; let win = null, dupe = false;
     if (g[0] === 'c') w.c += g[1];
+    else if (g[0] === 'y') w.kit.cry = (w.kit.cry | 0) + g[1];   // (23 Dec 2026) a whole crystal: 2 in 100, about 10,000 coins of spins each, so the market's 2,500 is still the cheap way
+    else if (g[0] === 's') w.kit.sh = (w.kit.sh | 0) + g[1];   // a shard: the Blacksmith makes 5 into a crystal
+    else if (g[0] === 'b') w.kit.bait = Math.max(w.kit.bait | 0, Math.min(200, (w.kit.bait | 0) + g[1]));
     else { win = pick(C.skins.filter(s => s.rar === g[1] && s.rar !== 'secret')).id; if (w.own[win]) { dupe = true; w.c += Math.round(C.spinPrice * C.caseDupe); } else w.own[win] = 1; }
     return { k, win, dupe, free };
   }),
@@ -249,15 +252,15 @@ const OPS = {
   fcast: (uid, d) => tx(uid, w => {
     // THE DEEP OCEAN (World Update 3, 1 Dec 2026): d.deep = this cast is out at sea. Only a rod with deep:1 that you own may (Titanium and better); it rolls
     // from C.fishOddsDeep over the deep fish only, and a lake cast never brings a deep fish (the junk is shared). The Glimmer Bait is the lake's.
-    const K = w.kit, deep = !!d.deep;
-    if (K.pend && !!K.pend.d === deep) return K.pend.shark ? { k: K.pend.k, shark: 1 } : K.pend.bottle ? { k: K.pend.k, bottle: 1 } : { k: K.pend.k };   // the same fish waits for you till you land it or lose it (no re-rolling); one hooked in the other water is let go
+    const K = w.kit, deep = !!d.deep, pond = !deep && !!d.pond;   // (24 Dec 2026, his ask: "in the small ponds, you can only catch the smaller to medium fish. the bigger the ocean or the lake the bigger the fish") a pond only holds what never grows past C.fishPond cm
+    if (K.pend && !!K.pend.d === deep && !!K.pend.p === pond) return K.pend.shark ? { k: K.pend.k, shark: 1 } : K.pend.bottle ? { k: K.pend.k, bottle: 1 } : { k: K.pend.k };   // the same fish waits for you till you land it or lose it (no re-rolling); one hooked in the other water is let go
     const rod = C.rods.find(r => r.id === d.rod && K.rods[r.id]) || C.rods[0];
     if (deep && !rod.deep) bad('You need a Titanium Rod.');
     let z = Math.max(0, Math.min(2, d.z | 0)); if (rod.range < .85) z = Math.min(z, 1);   // only the Steel and Golden rods reach the deep water
     // THE GLIMMER BAIT (26 Nov): d.gb = this cast uses one (kit.gb, bought from Pip) in place of Joe's bait. Only at night (Sydney's clock); a refused cast costs nothing.
     // Only such a cast can bring the Glimmer Koi (rarity Secret): C.fishKoi out of 100 by distance. No bait or daytime: the Koi can never be picked.
     if (!INV.anyFish(w)) bad(INV.FULL);   // (4 Dec) no room for any fish at all: no cast, no bait spent (functions/inv.js)
-    const glim = !!d.gb && !deep; K.gb = Math.max(0, K.gb | 0);
+    const glim = !!d.gb && !deep && !pond; K.gb = Math.max(0, K.gb | 0);
     if (glim) { if (K.gb <= 0) bad('No Glimmer Bait.'); if (!fishNight()) bad('The Glimmer Bait only glows at night.'); K.gb--; }
     else { if (K.bait <= 0) bad('Out of bait.'); K.bait--; }
     // THE SHARK: one deep cast in C.fishShark. It is never landed (fland refuses it): the phone plays the line snapping and sends flose. The bait is gone.
@@ -270,8 +273,8 @@ const OPS = {
     let r = Math.random() * 100, rar = 'common'; for (const k of ['legendary', 'epic', 'rare', 'common']) { if (r < O[k]) { rar = k; break; } r -= O[k]; }
     if (Math.random() * 100 < Math.max(1, C.fishJunk[z] - rod.luck)) rar = 'junk';   // the boot, the can, the trolley, the thong (26 Nov: junk was never picked before)
     if (glim && Math.random() * 100 < C.fishKoi[z]) rar = 'secret';
-    const k = pick(C.fishes.map((f, i) => i).filter(i => C.fishes[i].rar === rar && (rar === 'junk' || rar === 'secret' || !!C.fishes[i].deep === deep)));
-    K.pend = { k, t: Date.now() }; if (deep) K.pend.d = 1; return { k };
+    const k = pick(C.fishes.map((f, i) => i).filter(i => C.fishes[i].rar === rar && (rar === 'junk' || rar === 'secret' || !!C.fishes[i].deep === deep) && (!pond || C.fishes[i].max <= C.fishPond)));
+    K.pend = { k, t: Date.now() }; if (deep) K.pend.d = 1; if (pond) K.pend.p = 1; return { k };
   }),
   // a real catch (wait for the bite, hook it, reel it in) never takes under about 4.5 s, even with the Golden Rod: sooner is a script
   fland: (uid) => tx(uid, w => {
@@ -338,7 +341,8 @@ const OPS = {
     const g = (await db.ref(path + '/game').get()).val();
     if (!g || !g.id || !g.win || !g.roles || !g.roles[uid] || !g.pl || !g.pl[uid]) bad('No finished game.');
     if (Object.keys(g.pl).length < 4) bad('Too few players.');
-    if (Date.now() - (g.t0 || 0) < 120000) bad('Too quick.');
+    // how long the game really went on: g.id is the server time it started (base 36). g.t0 is no use here: it is set again at every step, the end included, so it refused honest claims
+    const len = Date.now() - parseInt(String(g.id), 36); if (!(len >= 120000 && len <= 12 * 36e5)) bad('Too quick.');
     const r = g.roles[uid], won = g.win === 'town' ? r !== 'mafia' && r !== 'jester' && r !== 'framer' : g.win === 'mafia' ? r === 'mafia' || r === 'framer' : g.win === r;
     const pay = won ? (r === 'jester' ? 1000 : r === 'mafia' ? 500 : 250) : 100;
     return tx(uid, w => {
@@ -490,6 +494,7 @@ Object.assign(OPS, KEEP.ops);
 global.M2_EGG = KEEP.eggRoll;   // the mine and the lake roll for a pet egg with it
 // materials for world projects (28 Nov, batch 3): the axe and chopping wood: functions/build.js (stone comes from functions/mine.js mbreak)
 Object.assign(OPS, require('./build.js')({ tx, bad, spend, db }).ops);
+Object.assign(OPS, require('./park.js')({ tx, bad, spend, db }));   // PARKVILLE (24 Dec 2026): pkIn, pkLot, pkRoom, pkBuy, pkSave: land, rooms and things with real coins, and the house itself (functions/park.js)
 Object.assign(OPS, INV.ops({ tx, bad, spend }));   // THE BACKPACK (4 Dec 2026): invUp, more slots (functions/inv.js)
 
 exports.act = onCall({ region: 'asia-southeast1', maxInstances: 10 }, async req => {

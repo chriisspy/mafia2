@@ -19,32 +19,44 @@
 const MR = {
   picks: [{id: 'wood', name: 'Wooden pickaxe', price: 0, pow: 1}, {id: 'stone', name: 'Stone pickaxe', price: 250, pow: 2}, {id: 'iron', name: 'Iron pickaxe', price: 500, pow: 3},
     {id: 'steel', name: 'Steel pickaxe', price: 1000, pow: 5}, {id: 'gold', name: 'Gold pickaxe', price: 2500, pow: 8},
-    {id: 'diamond', name: 'Diamond pickaxe', price: 3500, cry: 5, pow: 12}],   // (25 Nov, his ask) crafted: 3500 coins + 5 crystals   // pickaxe n digs down to level n + 1; only the last one breaks crystal
-  levels: 12, lvmul: [1, 1.3, 1.7, 2.2, 2.8, 3.5, 4.4, 5.4, 6.6, 8, 9.6, 11.5],   // (25 Nov, his ask) 12 levels, two to a pickaxe (mNeed); lvmul = how much harder each level's stone is
-  hp: {s: 3, g: 4, r: 6, w: 4, G: 5, R: 7, e: 30, u: 36, d: 44},            // s stone, g gold rock, r rich rock, w plain wall, G gold vein, R rich vein, e emerald, u ruby, d diamond
-  rocks: 16, veins: 8, rockOdds: [[70, 28, 2], [64, 32, 4], [58, 36, 6], [53, 38, 9], [48, 40, 12], [44, 41, 15], [40, 42, 18], [36, 43, 21], [32, 44, 24], [28, 45, 27], [24, 45, 31], [20, 45, 35]],   // per level: stone, gold, rich (out of 100)
-  cryFrom: 7, cryOdds: [0, 0, 0, 0, 0, 0, 1 / 400, 1 / 300, 1 / 200, 1 / 80, 1 / 100, 1 / 110]   /* (4 Dec, his intent: level 10 is THE level for finds; 11-12 rarer finds, bigger crystals via cryMix) */   /* (3 Dec, his call: 'less common in the mines' but 'slightly more common in level 10'. Level 10 is now the best level to find one; 11-12 still give the bigger ones (cryMix). Was 280, 200, 140, 96, 68, 48) */   /* (27 Nov 2026, his call) 1 in 350 rocks on level 7, easier each level down */, cryMix: [0, 0, 0, 0, 0, 0, [90, 10, 0], [80, 20, 0], [70, 25, 5], [62, 30, 8], [50, 35, 15], [40, 38, 22]], cryYield: {e: 1, u: 2, d: 4}, cryKeep: 3,   // a crystal rock under a break: the chance, which one, how many crystals
-  goldMul: [1.2, 1.5, 1.8, 2.16, 2.52, 3, 3.6, 4.2, 4.8, 5.52, 6.36, 7.2],                                     // round 3, his note: "the lower you go ... the more gold chunks there are in each rock": gold rocks and veins pay this many times more per level. (8 Dec 2026, "pay slightly more": all 1.2x; was 1, 1.25, 1.5, 1.8, 2.1, 2.5, 3, 3.5, 4, 4.6, 5.3, 6)
+    {id: 'diamond', name: 'Diamond pickaxe', price: 3500, cry: 5, pow: 12},
+    {id: 'obsidian', name: 'Obsidian pickaxe', price: 6000, need: {obs: 10}, pow: 17}, {id: 'ember', name: 'Ember pickaxe', price: 10000, need: {emb: 10}, pow: 24},
+    {id: 'moonsteel', name: 'Moonsteel pickaxe', price: 16000, need: {moss: 8, steel: 4}, pow: 34}, {id: 'kingstone', name: 'Kingstone pickaxe', price: 25000, need: {king: 3}, pow: 48}],   // (23 Dec 2026, his ask) 20 levels: 13-20 with four new pickaxes; crystals per rock there never beat level 10's (odds x what is in them); level 12's gold doubled (7.2 -> 14.4) and up about 8% a level after it. pipLv = Pip's level (his cracked wall, his shop), it was the bottom one   // (25 Nov, his ask) crafted: 3500 coins + 5 crystals   // pickaxe n digs down to level n + 1; only the last one breaks crystal
+  levels: 20, pipLv: 12, lvmul: [1, 1.3, 1.7, 2.2, 2.8, 3.5, 4.4, 5.4, 6.6, 8, 9.6, 11.5, 16.5, 19.5, 24, 28, 35, 41, 50, 59],   // (25 Nov, his ask) 12 levels, two to a pickaxe (mNeed); lvmul = how much harder each level's stone is
+  hp: {s: 3, g: 4, r: 6, w: 4, G: 5, R: 7, e: 30, u: 36, d: 44, o: 8, l: 7, m: 4},
+  // (24 Dec 2026, his ask: "crystals get easier to find as the levels go down ... but harder to break" and "gold chunks pay even more") cryOdds = a find under a break, now easier every level down;
+  // cryTick = the old odds, still used for the ones that turn up while you wait; cryHard = how much tougher a crystal is there (5 swings on level 7, 10 to 14 with the right pickaxe from 13 down)
+  cryTick: [0, 0, 0, 0, 0, 0, 1 / 400, 1 / 300, 1 / 200, 1 / 80, 1 / 100, 1 / 110, 1 / 111, 1 / 112, 1 / 114, 1 / 115, 1 / 117, 1 / 118, 1 / 120, 1 / 122],
+  cryHard: [1, 1, 1, 1, 1, 1, 1, 1.1, 1.3, 1.5, 2.6, 2.9, 4.5, 4.9, 7.4, 8, 12, 13, 17, 18.5],
+  // ORES in the walls: o obsidian, l a lava rock (ember ore), m moonmoss. kit.or = {obs, emb, moss, steel, king}: no backpack slot, only the Blacksmith wants them (picks: need)
+  ores: {o: {lv: [11, 12], n: 3, id: 'obs'}, l: {lv: [13, 14], n: 3, id: 'emb'}, m: {lv: [15, 16], n: 3, id: 'moss'}}, oreRegrowMs: 480000, steel: {stone: 20, price: 400},
+  camp: {lv: 15}, chest: 7500, hoard: {mend: 500, cry: 10},   // level 15's doorway to the camp (minegear.js), the bottom's chest, the Gold Hoarder's crown (hoarder.js)
+  golem: {lv: [17, 18], ms: 720000, odds: .25, two: .4},   // the King's Golem: 1 Kingstone, two of them this often            // s stone, g gold rock, r rich rock, w plain wall, G gold vein, R rich vein, e emerald, u ruby, d diamond
+  rocks: 16, veins: 8, rockOdds: [[70, 28, 2], [64, 32, 4], [58, 36, 6], [53, 38, 9], [48, 40, 12], [44, 41, 15], [40, 42, 18], [36, 43, 21], [32, 44, 24], [28, 45, 27], [24, 45, 31], [20, 45, 35], [18, 45, 37], [16, 45, 39], [14, 45, 41], [12, 45, 43], [11, 44, 45], [10, 43, 47], [9, 42, 49], [8, 40, 52]],   // per level: stone, gold, rich (out of 100)
+  cryFrom: 7, cryOdds: [0, 0, 0, 0, 0, 0, 1 / 300, 1 / 220, 1 / 150, 1 / 80, 1 / 70, 1 / 62, 1 / 54, 1 / 48, 1 / 42, 1 / 37, 1 / 33, 1 / 29, 1 / 25, 1 / 22]   /* (4 Dec, his intent: level 10 is THE level for finds; 11-12 rarer finds, bigger crystals via cryMix) */   /* (3 Dec, his call: 'less common in the mines' but 'slightly more common in level 10'. Level 10 is now the best level to find one; 11-12 still give the bigger ones (cryMix). Was 280, 200, 140, 96, 68, 48) */   /* (27 Nov 2026, his call) 1 in 350 rocks on level 7, easier each level down */, cryMix: [0, 0, 0, 0, 0, 0, [90, 10, 0], [80, 20, 0], [70, 25, 5], [62, 30, 8], [50, 35, 15], [40, 38, 22], [39, 38, 23], [38, 38, 24], [36, 39, 25], [35, 39, 26], [34, 39, 27], [33, 39, 28], [31, 40, 29], [30, 40, 30]], cryYield: {e: 1, u: 2, d: 4}, cryKeep: 3,   // a crystal rock under a break: the chance, which one, how many crystals
+  goldMul: [1.2, 1.5, 1.8, 2.16, 2.52, 3, 3.6, 4.2, 4.8, 5.52, 6.36, 14.4, 17, 20, 23.5, 27.5, 32, 37.5, 44, 52],                                     // round 3, his note: "the lower you go ... the more gold chunks there are in each rock": gold rocks and veins pay this many times more per level. (8 Dec 2026, "pay slightly more": all 1.2x; was 1, 1.25, 1.5, 1.8, 2.1, 2.5, 3, 3.5, 4, 4.6, 5.3, 6)
   regrowMs: 120000, stoneRegrowMs: 45000, wallRegrowMs: 90000, cryTickMs: 120000, resetHours: 3, resetDays: 7, resetTz: 'Australia/Sydney',                            // (8 Dec 2026) THE MINE THAT STAYS THE SAME (functions/minegen.js): gold grows back one spot every 2 min per level, stone one every 45 s, a dug wall one every 90 s; every 2 min a level rolls once for a new crystal; a new layout every 7 days (Monday, Sydney)
   bait: {n: 5, price: 150, max: 20},                                          // (26 Nov) GLIMMER BAIT, sold by Pip once he is mended: this many for this many coins, and the most you can carry (op gbuy)
   crackHits: 5,                                                               // (25 Nov) the cracked wall on level 12 (THE GLIMMERKIN, further down): this many swings with any pickaxe
   hearts: 3, fallLoss: .2,                                                    // (25 Nov) 3 hearts in the mine; passing out costs this share of the gold chunks you carry
   dayGold: Infinity, dayCry: Infinity,   /* (26 Nov, his call) NO limit and no reset any more: the same as functions/mine.js */ cryGold: 1000, smeltIn: 20, smeltOut: 25, smeltMin: 100, smeltMs: 300000, smeltPer: 36735, smeltMax: 21600000,   /* (4 Dec, his calls) pays 1.25x (was 10 -> 15 = 1.5x); 5 min for the first 20 chunks, +36.7 s per 20 more: 1000 chunks = 35 min, and it keeps growing past that (2000 ~66 min), only a 6 h safety cap. Was 5 min +1 min per 10, max 30 */ smeltCool: 600000, swingMs: 520};   // smeltMs: he takes 5 minutes over 10 chunks, smeltPer more for every 10 after that, never over smeltMax; smeltCool: his rest after a job is done (26 Nov, his asks)
-const mHits = (k, lv, pick) => k === 'c' ? MR.crackHits : Math.max(1, Math.ceil(MR.hp[k] * ('eud'.includes(k) ? 1 : MR.lvmul[lv - 1]) / MR.picks[pick].pow));
-const isCry = k => 'eud'.includes(k);
-const mNeed = lv => (lv - 1) >> 1;   // the pickaxe a level asks for: wood 1-2, stone 3-4, iron 5-6, steel 7-8, gold 9-10, diamond 11-12
+const mHits = (k, lv, pick) => k === 'c' ? MR.crackHits : Math.max(1, Math.ceil(MR.hp[k] * ('eud'.includes(k) ? MR.cryHard[lv - 1] : MR.lvmul[lv - 1]) / MR.picks[pick].pow));
+const isCry = k => 'eud'.includes(k), isOre = k => k === 'o' || k === 'l' || k === 'm';   // (24 Dec 2026) obsidian, lava rock, moonmoss: MR.ores
+const mNeed = lv => (lv - 1) >> 1;   // the pickaxe a level asks for: wood 1-2, stone 3-4, iron 5-6, steel 7-8, gold 9-10, diamond 11-12, obsidian 13-14, ember 15-16, moonsteel 17-18, kingstone 19-20
+const ORE_IT = {obs: ['obsidian', 'Obsidian'], emb: ['emberore', 'Ember ore'], moss: ['moonmoss', 'Moonmoss'], steel: ['steelbar', 'Steel bar'], king: ['kingstone', 'Kingstone']}, oreImg = (id, sc) => { const im = IMG['mitem/' + id]; return im ? iconImg(im, sc) : ''; };
 const CRY_NAME = {e: 'emerald', u: 'ruby', d: 'diamond'}, CRY_GLOW = {e: '90,255,170', u: '255,110,120', d: '150,225,255'};
 
 function mineLoad() {
   const L = (k, src) => load(k, src).catch(() => {});
   const lay = fetch('assets/smithy/layout.json?v=' + av('assets/smithy/layout.json')).then(r => r.ok ? r.json() : null).then(smithyLayout).catch(e => console.warn(e))   /* (27 Nov 2026, his ask) the map builder's file, before the mask is made */
     .then(() => Promise.all([...new Set(SM_PROPS.map(q => q.lib))].map(k => L('sp/' + k, `assets/builder/props/${k}.png`)).concat(SM_D.walk ? [L('smwalk', 'assets/interiors/smithy-walk.png')] : [])));
-  return Promise.all([lay, addScript('functions/minegen.js').catch(e => console.warn(e))   /* (8 Dec 2026) the mine's layout and memory, the very file the server runs */, L('hall/smithy', 'assets/interiors/smithy.png'), L('smith/front', 'assets/final/smith/front.png'),
+  return Promise.all([lay, addScript('functions/minegen.js').catch(e => console.warn(e))   /* (8 Dec 2026) the mine's layout and memory, the very file the server runs */, addScript('minedeep.js').catch(e => console.warn(e)), addScript('minegear.js').catch(e => console.warn(e)), addScript('hoarder.js').catch(e => console.warn(e))   /* level 20's chest and who lives in it */   /* the camp's things and its doorway */, addScript('minemood.js').catch(e => console.warn(e))   /* what moves in the ten themes */   /* (23 Dec 2026) levels 13 to 20: the carts, the steam, the pits, the creatures */, L('hall/smithy', 'assets/interiors/smithy.png'), L('smith/front', 'assets/final/smith/front.png'),
     L('mine/rocks', 'assets/mine/rocks.png'), L('mine/props', 'assets/mine/props.png'), L('smith/work', 'assets/final/smith/work.png'),
     fetch('assets/final/smith/work.json?v=' + BUILD).then(r => r.json()).then(j => { SMW.rows = j.rows; SMW.cell = j.cell; }).catch(() => {}), L('mine/walls', 'assets/mine/walls.png'), L('mine/floor', 'assets/mine/floor.png'), L('mine/lift', 'assets/mine/lift.png'),
     ...['forge', 'anvil', 'counter', 'toolrack', 'barrel', 'coal', 'grindstone', 'coins'].map(k => L('sm/' + k, `assets/smithy/${k}.png`)),
     ...['front', 'right', 'back', 'left'].map(d => L('pip/' + d, `assets/final/pip/${d}.png`)),
-    ...['wood', 'stone', 'iron', 'steel', 'gold', 'diamond'].flatMap(k => [L('pick/' + k, `assets/mine/picks/${k}.png`), L('pick/' + k + '-swing', `assets/mine/picks/${k}-swing.png`)])]).then(mineMasks);
+    ...Object.entries(ORE_IT).map(([k, q]) => L('mitem/' + k, `assets/mine/items/${q[0]}.png`)),
+    ...MR.picks.map(p => p.id).flatMap(k => [L('pick/' + k, `assets/mine/picks/${k}.png`), L('pick/' + k + '-swing', `assets/mine/picks/${k}-swing.png`)])]).then(mineMasks);
 }
 function mineMasks() {
   const sm = IMG['hall/smithy']; if (sm) IMG['hallw/smithy'] = maskCanvas(sm.width, sm.height, [[14, 82, 296, 214], [146, 212, 165, 226]], [...SMITHY_OBJS.filter(o => o.solid).map(o => o.solid), ...SM_PROPS.filter(q => q.solid !== false).map(propFoot).filter(Boolean)], (SM_D.walk && IMG.smwalk) || undefined);   // (27 Nov 2026) the floor is his painted mask once the map builder has saved one; the feet of his props are solid
@@ -52,13 +64,15 @@ function mineMasks() {
 }
 
 /* ---------- WHAT YOU CARRY: gold chunks, crystals, your best pickaxe ---------- */
-const GOLD = {n: 0, cry: 0, pick: 0, gb: 0, job: null, local: false};   // job = your gold at the Blacksmith's: {c: coins it makes, t: when he started}
+const GOLD = {n: 0, cry: 0, pick: 0, gb: 0, job: null, local: false, kit: {or: {}, cg: {}, arm: 0, lk: 0, ch20: 0, hq: null, ring: 0}};   // kit = (24 Dec 2026) the ores, the camp's things, the chest and the Hoarder's quest, straight from the wallet   // job = your gold at the Blacksmith's: {c: coins it makes, t: when he started}
 const pxIcon = (rows, C) => { const c = mk(rows[0].length, rows.length), x = c.getContext('2d'); rows.forEach((r, y) => [...r].forEach((ch, i) => { if (C[ch]) { x.fillStyle = C[ch]; x.fillRect(i, y, 1, 1); } })); return c; };
 const GOLD_ICON = pxIcon(['..KKKK...', '.KYYWYK..', 'KYYYYYgK.', 'KYGYYYgK.', 'KGGYYggK.', '.KgggggK.', '..KKKKK..'], {K: '#1a1430', Y: '#ffd25e', W: '#fff6cf', G: '#e8b13a', g: '#b9781f'});
 const CRY_ICON = pxIcon(['...KKK...', '..KWCCK..', '.KWCCCDK.', 'KWCCCCDDK', 'KCCCCDDDK', '.KCCDDDK.', '..KCDDK..', '...KDK...', '....K....'], {K: '#1a1430', W: '#ffffff', C: '#8fe6ff', D: '#3d9fe0'});
-const iconImg = (ic, sc) => { const c = mk(ic.width * sc, ic.height * sc), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(ic, 0, 0, c.width, c.height); return `<img src="${c.toDataURL()}" style="width:${c.width}px;height:${c.height}px;image-rendering:pixelated;vertical-align:-2px" alt="">`; };
+const iconImg = (ic, sc) => { const M = iconImg.m || (iconImg.m = new Map()); let k = M.get(ic); if (!k) M.set(ic, k = {}); return k[sc] || (k[sc] = iconImg1(ic, sc)); };   // (23 Dec 2026) made once: a canvas into a picture's address is slow, and the hearts asked for three of them at the very moment you are hit
+const iconImg1 = (ic, sc) => { const c = mk(ic.width * sc, ic.height * sc), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(ic, 0, 0, c.width, c.height); return `<img src="${c.toDataURL()}" style="width:${c.width}px;height:${c.height}px;image-rendering:pixelated;vertical-align:-2px" alt="">`; };
 const goldImg = sc => iconImg(GOLD_ICON, sc), cryImg = sc => iconImg(CRY_ICON, sc);
-{ const _wa = walletApply; walletApply = function (w) { _wa(w); if (!GOLD.local) { const k = (w && w.kit) || {}; GOLD.n = k.gold | 0; GOLD.cry = k.cry | 0; GOLD.pick = clamp(k.pick | 0, 0, MR.picks.length - 1); GOLD.gb = Math.max(0, k.gb | 0); GOLD.job = k.sm && k.sm.t ? {c: k.sm.c | 0, t: +k.sm.t, d: +k.sm.d || 0} : null; GOLD.smd = +k.smd || 0; } goldChip(); if ($('#baitModal') && $('#baitModal').classList.contains('on')) baitUI(); if ($('#smithModal').classList.contains('on')) smithUI(); if ($('#pickModal').classList.contains('on')) pickUI(); }; }
+const kitTake = k => { if (!k) return; const o = v => v && typeof v === 'object' ? v : null; Object.assign(GOLD.kit, {or: {...o(k.or)}, cg: {...o(k.cg)}, arm: k.arm | 0, lk: +k.lk || 0, ch20: k.ch20 | 0, hq: o(k.hq) && {s: k.hq.s | 0, p: k.hq.p | 0}, ring: k.ring | 0}); if (window.MGEAR && MGEAR.took) MGEAR.took(); };
+{ const _wa = walletApply; walletApply = function (w) { _wa(w); kitTake(w && w.kit); if (!GOLD.local) { const k = (w && w.kit) || {}; GOLD.n = k.gold | 0; GOLD.cry = k.cry | 0; GOLD.pick = clamp(k.pick | 0, 0, MR.picks.length - 1); GOLD.gb = Math.max(0, k.gb | 0); GOLD.job = k.sm && k.sm.t ? {c: k.sm.c | 0, t: +k.sm.t, d: +k.sm.d || 0} : null; GOLD.smd = +k.smd || 0; } goldChip(); if ($('#baitModal') && $('#baitModal').classList.contains('on')) baitUI(); if ($('#smithModal').classList.contains('on')) smithUI(); if ($('#pickModal').classList.contains('on')) pickUI(); }; }
 function goldChip() {   // gold and crystals beside the coins, in the Blacksmith and the Mine
   const row = $('#hallBar .lrow'); if (!row) return; let c = $('#goldChip'), d = $('#cryChip');
   if (!c) { c = document.createElement('span'); c.className = 'lchip'; c.id = 'goldChip'; row.appendChild(c); d = document.createElement('span'); d.className = 'lchip'; d.id = 'cryChip'; row.appendChild(d); }
@@ -98,11 +112,11 @@ function mineLocal(op, d) {
     let grow = null; const lab = typeof LABLOCAL !== 'undefined' && LABLOCAL && LABM.cryAlways ? LABM.cryAlways : '';   // the lab only: LABM.cryAlways = 'e' | 'u' | 'd' puts a crystal under every break, to look at them
     if (!isCry(kk) && lv >= MR.cryFrom && MG.cryWaiting(mn, K) < MR.cryKeep && (lab || Math.random() < MR.cryOdds[lv - 1])) { const x = MG.under(R, G, T, L, k); if (x) { const c = lab || 'eud'[roll(MR.cryMix[lv - 1])]; L.c[x] = c; grow = {x, k: c}; } }
     W.cs = K.cs; W.mine.t = now; sync(); return {got, gc, st, gold: W.gold, cry: W.cry, grow, cap: W.m >= MR.dayGold, full, now, v: JSON.parse(JSON.stringify(MG.view(R, L, K, lv, mn)))}; }
-  if (op === 'qcrack' || op === 'qpip') { const Q = W.q || (W.q = {s: 0}); if (!W.mine || W.mine.lv !== MR.levels) bad('You are not there.');   // the same order as functions/quest.js
+  if (op === 'qcrack' || op === 'qpip') { const Q = W.q || (W.q = {s: 0}); if (!W.mine || W.mine.lv !== MR.pipLv) bad('You are not there.');   // the same order as functions/quest.js
     if (op === 'qcrack') { if (Q.s < 1) Q.s = 1; QUEST.s = Q.s; save(); return {s: Q.s}; }
     if (Q.s < 1) bad('Not yet.'); const got = Q.s === 1; if (got) Q.s = 2; QUEST.s = Q.s; save(); return {s: Q.s, got}; }
   if (op === 'qmoss' || op === 'qheal') { const Q = W.q || (W.q = {s: 0}), heal = op === 'qheal';   // batch 2, the same order as functions/quest.js: the moss is cut in the forest (107), Pip is mended on level 12
-    if (heal ? !W.mine || W.mine.lv !== MR.levels : (d.at | 0) !== 107) bad('You are not there.'); if (Q.s < (heal ? 3 : 2)) bad('Not yet.');
+    if (heal ? !W.mine || W.mine.lv !== MR.pipLv : (d.at | 0) !== 107) bad('You are not there.'); if (Q.s < (heal ? 3 : 2)) bad('Not yet.');
     const got = Q.s === (heal ? 3 : 2); if (got) Q.s++; QUEST.s = Q.s; save(); return {s: Q.s, got}; }
   if (/^q(moon|fang|hcrack|forge|ember)$/.test(op)) { const Q = W.q || (W.q = {s: 0}), at = d.at | 0;   // batch 3, THE FOUR KEYSTONES, the same order as functions/quest.js: the place, then Pip mended (and the cracked stone, for the forge); each flag set once; all four = step 5
     const [flag, here, need] = {qmoon: ['moon', at === 102], qfang: ['fang', at === 107], qhcrack: ['hc', at === 107], qforge: ['hearth', at === 104, 'hc'], qember: ['ember', !!W.mine && W.mine.lv === 11]}[op];
@@ -112,7 +126,7 @@ function mineLocal(op, d) {
   if (op === 'qking') { const Q = W.q || (W.q = {s: 0}); if ((d.at | 0) !== 109) bad('You are not there.'); if ((Q.s | 0) < 6) bad('Not yet.'); const got = Q.s === 6;   // batch 5, THE REWARD, the same order as functions/quest.js: asked from the throne hall (109), never before the doors are open, once
     if (got) { Q.s = 7; if (typeof LABOWN !== 'undefined') { for (const id of ['stag', 'r_temple']) { LABOWN.add(id); OWNED.add(id); } try { localStorage.setItem('m2lab_own', JSON.stringify([...LABOWN])); } catch (e) {} } WALLET.dec = WALLET.dec || {}; WALLET.dec.keystoneplaque = (WALLET.dec.keystoneplaque || 0) + 1; }
     QUEST.s = Q.s; save(); return {s: Q.s, got}; }
-  if (op === 'gbuy') { const Q = W.q || {s: 0}, B = MR.bait; if ((Q.s | 0) < 4) bad('Not yet.'); if (!W.mine || W.mine.lv !== MR.levels) bad('You are not there.');   // GLIMMER BAIT, the same order as functions/mine.js: Pip mended, asked from level 12 (his den), room to carry it, then the coins
+  if (op === 'gbuy') { const Q = W.q || {s: 0}, B = MR.bait; if ((Q.s | 0) < 4) bad('Not yet.'); if (!W.mine || W.mine.lv !== MR.pipLv) bad('You are not there.');   // GLIMMER BAIT, the same order as functions/mine.js: Pip mended, asked from level 12 (his den), room to carry it, then the coins
     const have = labBait(); if (have + B.n > B.max) bad('You cannot carry more bait.'); if (coins < B.price) bad('Not enough coins.'); coins -= B.price; paintCoins(); W.gb = have + B.n; labBait(W.gb); save(); return {gb: W.gb}; }
   if (op === 'mfall') { if (!W.mine) bad('You are not in the mine.'); const lost = Math.floor(W.gold * MR.fallLoss); W.gold -= lost; delete W.mine; sync(); return {lost, gold: W.gold}; }
   if (op === 'mpick') { const t = MR.picks.findIndex(p => p.id === d.id); if (t < 0) bad('No such pickaxe.'); if (W.pick >= t) return {pick: W.pick}; const P = MR.picks[t]; if (P.cry && W.cry < P.cry) bad('You need ' + P.cry + ' crystals.'); if (coins < P.price) bad('Not enough coins.'); coins -= P.price; if (P.cry) W.cry -= P.cry; paintCoins(); W.pick = t; sync(); return {pick: t}; }
@@ -140,7 +154,10 @@ const coolLeft = () => GOLD.job ? 0 : Math.max(0, (+GOLD.smd || 0) + smeltCool()
 async function mop(op, d) {
   const r = await mop0(op, d); if (op === 'mgo' && r && r.v && r.s != null) mineGot(r); return r;
 }
+/* (24 Dec 2026) the lab: its own bank runs the server's real mine code (labsrv.js), so digging, falling, pickaxes and the camp go there; the smelter and Pip still use mineLocal */
+const labMine = op => typeof LABLOCAL !== 'undefined' && LABLOCAL && !!window.labSrv && /^(mgo|mbreak|mfall|mpick|msteel|mgolem|campbuy|campuse|mchest|mhq)$/.test(op);
 async function mop0(op, d) {
+  if (labMine(op)) return srv(op, d);
   if ((typeof LABLOCAL !== 'undefined' && LABLOCAL) || GOLD.local) return mineLocal(op, d);
   try { return await srv(op, d); } catch (e) { throw e; }   // (10 Dec 2026, his call) the live game NEVER falls back to this phone's own pretend numbers any more: a mine action the server does not know is an error. (Crystals mined in that mode were gone on the next reload.) Only the lab on this computer uses mineLocal
 }
@@ -170,9 +187,10 @@ function smithSet() {
   SP.smith = {front: ds};
 }
 /* the pickaxe wall: a board with the five hanging on it. Yours and the ones under it in full colour, the next one too (it blinks), the rest dark. */
-const pickSlot = t => [Math.round(((t % 3) + .5) * PICKWALL.w / 3) - 12, 2 + Math.floor(t / 3) * 22];   // where pickaxe t hangs on the board (its 24 x 24 picture's corner)
+/* (23 Dec 2026) ten pickaxes now, in two rows of five on the same board */
+const pickSlot = t => [Math.round(((t % 5) + .5) * (PICKWALL.w - 2) / 5) - 11, 2 + Math.floor(t / 5) * 22];   // where pickaxe t hangs on the board (its 24 x 24 picture's corner)
 function pickWall() {
-  const sig = GOLD.pick + '|' + !!IMG['pick/diamond']; if (pickWall.c && pickWall.sig === sig) return pickWall.c; pickWall.sig = sig;
+  const sig = GOLD.pick + '|' + PICK_ART.filter(k => IMG['pick/' + k]).length; if (pickWall.c && pickWall.sig === sig) return pickWall.c; pickWall.sig = sig;
   const W = PICKWALL.w, H = PICKWALL.h, c = pickWall.c || (pickWall.c = mk(W, H)), x = c.getContext('2d'), F = (col, a, b, w, h) => { x.fillStyle = col; x.fillRect(a, b, w, h); }; x.clearRect(0, 0, W, H);
   /* (25 Nov, his note) the same wood as the tool rack beside it: wide flat planks lying across, a light top edge on each, dark seams, grain streaks */
   const BH = H - 3, R = n => { n = Math.sin(n * 12.9898) * 43758.5453; return n - Math.floor(n); };
@@ -182,14 +200,14 @@ function pickWall() {
     for (let k = 0; k < 9; k++) { const gy = y + 3 + Math.floor(R(row * 31 + k) * (h - 4)), gx = 1 + Math.floor(R(row * 57 + k * 3) * (W - 12)), gw = 3 + Math.floor(R(k * 7 + row) * 9);
       F(k % 3 ? '#59242d' : '#662c2c', gx, gy, gw, 1); if (k % 2) F('#833e2b', gx + 2, gy - 1, Math.max(1, gw - 4), 1); } }
   F('rgba(18,28,58,.38)', 1, H - 3, W - 2, 2);                                                         // its flat shadow on the wall
-  for (let t = 0; t < 6; t++) { const [px, py] = pickSlot(t), s = IMG['pick/' + PICK_ART[t]]; if (!s) continue;
+  for (let t = 0; t < PICK_ART.length; t++) { const [px, py] = pickSlot(t), s = IMG['pick/' + PICK_ART[t]]; if (!s) continue;
     F('#3a1f12', px + 12, py + 7, 2, 2);                                                               // the peg it hangs on, under the head
     if (t <= GOLD.pick + 1) x.drawImage(s, px, py);
     else { const d = mk(24, 24), dx = d.getContext('2d'); dx.drawImage(s, 0, 0); dx.globalCompositeOperation = 'source-in'; dx.fillStyle = '#4a2812'; dx.fillRect(0, 0, 24, 24); x.drawImage(d, px, py); } }
   return c;
 }
 function pickWallAfter(t) {   // the next one to buy: yellow corners blinking round it
-  const n = GOLD.pick + 1; if (n > 5 || Math.floor(t / 450) % 2) return; const [qx, qy] = pickSlot(n), cx = X(PICKWALL.x + qx + 12), y = Y(PICKWALL.y + qy + 1); lx.fillStyle = '#ffd25e';
+  const n = GOLD.pick + 1; if (n >= PICK_ART.length || Math.floor(t / 450) % 2) return; const [qx, qy] = pickSlot(n), cx = X(PICKWALL.x + qx + 12), y = Y(PICKWALL.y + qy + 1); lx.fillStyle = '#ffd25e';
   for (const [a, b, sx, sy] of [[-11, 0, 1, 1], [11, 0, -1, 1], [-11, 22, 1, -1], [11, 22, -1, -1]]) { lx.fillRect(cx + a, y + b, 1, 1); lx.fillRect(cx + a + sx, y + b, 1, 1); lx.fillRect(cx + a, y + b + sy, 1, 1); }
 }
 
@@ -306,21 +324,24 @@ function smithUI() {
   const pick = $('#smeltPick'), show = !J && !cool && max > minL; pick.style.display = show ? '' : 'none';
   if (show) { const r = $('#smeltN'); if (+r.max !== max) r.max = max; if (+r.min !== minL) r.min = minL; if (+r.value !== lots) r.value = lots; $('#smeltLess').disabled = lots <= minL; $('#smeltMore').disabled = lots >= max; }
   $('#smithGold').innerHTML = goldImg(2) + ' ' + n; $('#smithCry').innerHTML = cryImg(2) + ' ' + GOLD.cry;
-  const html = J ? (left > 0 ? `Ready in ${mmss(left)}` : `Collect ${ic('coin', 2)} ${J.c}`) : cool ? `Next smelt in ${mmss(cool)}` : lots ? `Smelt ${lots * MR.smeltIn} ${goldImg(2)} for ${ic('coin', 2)} ${lots * MR.smeltOut} <span class="smT">${mmss(smeltDur(lots))}</span>` : `Need ${MR.smeltMin} gold chunks`;
+  const html = J ? (left > 0 ? `Ready in ${mmss(left)}` : `Collect ${ic('coin', 2)} ${nf(J.c)}`) : cool ? `Next smelt in ${mmss(cool)}` : lots ? `Smelt ${nf(lots * MR.smeltIn)} ${goldImg(2)} for ${ic('coin', 2)} ${nf(lots * MR.smeltOut)} <span class="smT">${mmss(smeltDur(lots))}</span>` : `Need ${nf(MR.smeltMin)} gold chunks`;
   b.disabled = J ? left > 0 : cool > 0 || lots < 1; if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; }
-  const c = $('#cryYes'), ch = GOLD.cry ? `Trade ${GOLD.cry} ${cryImg(2)} for ${goldImg(2)} ${GOLD.cry * MR.cryGold}` : `1 ${cryImg(2)} = ${goldImg(2)} ${MR.cryGold}`; c.disabled = GOLD.cry < 1; if (c.dataset.h !== ch) { c.dataset.h = ch; c.innerHTML = ch; }
+  const c = $('#cryYes'), ch = GOLD.cry ? `Trade ${GOLD.cry} ${cryImg(2)} for ${goldImg(2)} ${nf(GOLD.cry * MR.cryGold)}` : `1 ${cryImg(2)} = ${goldImg(2)} ${nf(MR.cryGold)}`; c.disabled = GOLD.cry < 1; if (c.dataset.h !== ch) { c.dataset.h = ch; c.innerHTML = ch; }
 }
+const oreN = o => GOLD.kit.or[o] | 0;
+{ const st = document.createElement('style'); st.textContent = '#pickPicks .jneed{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 2px}#pickPicks .jneed span{display:inline-flex;align-items:center;gap:6px;opacity:.85}#pickPicks .jneed i{font-style:normal;font-size:12px;line-height:1.15}#pickPicks .jneed .ok{opacity:1;color:#8df0a0}#steelGo{margin-top:6px;font-size:12px;padding:5px 9px 7px;line-height:1.2}'; document.head.append(st); }
 function pickUI() {
   $('#pickPicks').innerHTML = MR.picks.map((p, t) => { const own = GOLD.pick >= t, on = GOLD.pick === t, next = t === GOLD.pick + 1;
-    return `<div class="jrod${on ? ' on' : ''}"><img class="jimg" src="${pickIcon(t)}" alt=""${own || next ? '' : ' style="filter:brightness(.35)"'}><div class="jt"><b>${p.name}</b><div class="small">${t === 5 ? 'Levels 11-12. Crafted.' : t === 4 ? 'Levels 9-10. Breaks crystal.' : 'Levels ' + (t * 2 + 1) + '-' + (t * 2 + 2)}</div></div>` +
-      `<button class="btn${own ? '' : ' go'}" data-p="${p.id}"${own || !next || coins < p.price || (p.cry && GOLD.cry < p.cry) ? ' disabled' : ''}>${on ? 'Yours' : own ? 'Owned' : ic('coin', 2) + ' ' + p.price + (p.cry ? '<br>' + cryImg(2) + ' ' + p.cry : '')}</button></div>`; }).join('');
+    return `<div class="jrod${on ? ' on' : ''}"><img class="jimg" src="${pickIcon(t)}" alt=""${own || next ? '' : ' style="filter:brightness(.35)"'}><div class="jt"><b>${p.name}</b><div class="small">${'Levels ' + (t * 2 + 1) + '-' + (t * 2 + 2) + (p.cry || p.need ? '. Crafted.' : t === 4 ? '. Breaks crystal.' : '')}</div>${p.need && !own ? `<div class="jneed">${Object.entries(p.need).map(([o, n]) => `<span class="${oreN(o) >= n ? 'ok' : ''}">${oreImg(o, 2)}<i>${ORE_IT[o][1]}<br>${Math.min(n, oreN(o))}/${n}</i></span>`).join('')}</div>${next && p.need.steel ? `<button class="btn" id="steelGo"${coins < MR.steel.price || !(window.matHave && matHave().stone >= MR.steel.stone) ? ' disabled' : ''}>Make a steel bar<br>${MR.steel.stone} stone + ${ic('coin', 2)} ${MR.steel.price}</button>` : ''}` : ''}</div>` +
+      `<button class="btn${own ? '' : ' go'}" data-p="${p.id}"${own || !next || coins < p.price || (p.cry && GOLD.cry < p.cry) || (p.need && Object.keys(p.need).some(o => oreN(o) < p.need[o])) ? ' disabled' : ''}>${on ? 'Yours' : own ? 'Owned' : ic('coin', 2) + ' ' + nf(p.price) + (p.cry ? '<br>' + cryImg(2) + ' ' + p.cry : '')}</button></div>`; }).join('');
   for (const q of $('#pickPicks').querySelectorAll('button[data-p]')) q.onclick = () => pickBuy(q.dataset.p);
+  const sg = $('#steelGo'); if (sg) sg.onclick = async () => { if (sg.disabled) return; sg.disabled = true; try { await mop('msteel'); sfx('rare'); } catch (e) { wlSay(e.message, 'bad'); } pickUI(); };
 }
 function smithOpen() { sfx('click'); document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); paintCoins(); smithUI(); $('#smithModal').classList.add('on'); }
 function pickOpen() { sfx('click'); document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); paintCoins(); pickUI(); $('#pickModal').classList.add('on'); }
 async function smeltGo() {
   const b = $('#smeltYes'); if (b.disabled) return; b.disabled = true;
-  try { if (GOLD.job) { const r = await mop('smeltGet'); GOLD.job = null; if (r.smd) GOLD.smd = +r.smd; sfx('coin'); wlSay(`The Blacksmith paid you ${r.coins} coins.`, 'good'); }
+  try { if (GOLD.job) { const r = await mop('smeltGet'); GOLD.job = null; if (r.smd) GOLD.smd = +r.smd; sfx('coin'); wlSay(`The Blacksmith paid you ${nf(r.coins)} coins.`, 'good'); }
     else { const r = await mop('smelt', {n: GOLD.lots}); if (r.job) GOLD.job = {c: r.job.c | 0, t: Date.now(), d: +r.job.d || 0}; sfx('click'); forgeBurst(); $('#smithModal').classList.remove('on'); } }   // off he goes to the forge
   catch (e) { wlSay(e.message, 'bad'); }
   smithUI();
@@ -359,6 +380,8 @@ function mineGeo(lv, seed) {
   const M = MN; M.den = false; M.crack = null; M.lift = null; M.lv = lv; M.rocks = []; M.veins = new Map(); M.wdmg = new Map(); M.lamps = []; M.fx = []; M.shaft = null; DIG.on = null; M.k = ''; M.st = null; M.spot = []; M.kpos = [];
   if (seed == null) seed = mineSeed(lv); M.gs = seed; const G = M.G = MG.geo(MR, seed, lv);
   M.cell.set(G.cell); M.keep = new Set(G.keep); M.entry = G.entry.slice(); M.lift = G.lift.slice(); M.shaft = G.shaft ? G.shaft.slice() : null;
+  M.deep = G.st || null; M.clr = G.st ? new Set(G.st.clear) : null;   // (23 Dec 2026) levels 13 to 20 (minedeep.js): what the level's danger is made from, and the floor no rock may stand on
+  M.camp = G.camp || null;   // (24 Dec 2026) level 15: the doorway to the camp (minegear.js)
   if (G.crack) M.crack = {i: G.crack.i, gx: G.crack.gx, gy: G.crack.gy, open: QUEST.s >= 1};
   const mr = Math.random; Math.random = MG.stream(seed, 'haz'); try { mineHaz(); } finally { Math.random = mr; }   // (only while it lays the danger out: the seed's dice)
   M.cell0 = M.cell.slice(); M.dirty = true;
@@ -383,11 +406,11 @@ function mineFill(k) {
   const stop = (x, y) => !!rockAt(x, y) || (M.shaft && M.shaft[0] === x && M.shaft[1] === y) || hazStop(x, y);
   const okAll = () => { const d = mineFlood(ex, ey, stop), near = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const X0 = x + a, Y0 = y + b; return X0 >= 0 && Y0 >= 0 && X0 < MGW && Y0 < MGH && d[mci(X0, Y0)] >= 0; });
     return M.rocks.every(r => near(r.gx, r.gy)) && (!M.shaft || near(M.shaft[0], M.shaft[1])); };
-  const free = []; for (let y = 3; y <= MGH - 3; y++) for (let x = 2; x <= MGW - 3; x++) if (!M.cell[mci(x, y)] && !nearLadder(x, y) && !M.haz.has(mci(x, y))) free.push([x, y]);
+  const free = []; for (let y = 3; y <= MGH - 3; y++) for (let x = 2; x <= MGW - 3; x++) if (!M.cell[mci(x, y)] && !nearLadder(x, y) && !M.haz.has(mci(x, y)) && !(M.clr && M.clr.has(mci(x, y)))) free.push([x, y]);
   MG.shuffle(free, rnd);
   const put = () => { while (free.length) { const [x, y] = free.pop(); M.rocks.push(mkRock(x, y, 's', -1)); if (okAll()) return [x, y]; M.rocks.pop(); } return null; };
   if (k) { for (let i = 0; i < MR.rocks && i < k.length; i++) { const p = put(); M.spot[i] = p ? {gx: p[0], gy: p[1]} : null; }
-    for (let j = 0; j < MR.veins; j++) { const c = M.G.veins[j]; M.spot[MR.rocks + j] = c != null && M.cell[c] && !M.keep.has(c) ? {cell: c, gx: c % MGW, gy: (c / MGW) | 0} : null; }   // (level 11's Ember pool can take a vein's wall: that one is not there)
+    for (let j = 0; j < M.G.veins.length; j++) { const c = M.G.veins[j]; M.spot[MR.rocks + j] = c != null && M.cell[c] && !M.keep.has(c) ? {cell: c, gx: c % MGW, gy: (c / MGW) | 0} : null; }   // (level 11's Ember pool can take a vein's wall: that one is not there)
     for (let n = 0; n < MR.cryKeep; n++) { const p = put(); M.kpos[n] = p ? {gx: p[0], gy: p[1]} : null; } }   // crystals waiting from an older week (kit.cs)
   M.rocks = [];
   const vc = new Set(M.G.veins), faces = []; for (let y = 3; y <= MGH - 3; y++) for (let x = 2; x <= MGW - 3; x++) { const i = mci(x, y); if (M.cell[i] && !M.keep.has(i) && !vc.has(i) && isFloor(x, y + 1)) faces.push(i); }
@@ -442,7 +465,8 @@ SFX.mgrow = () => { tone(1175, .09, {type: 'sine', vol: .05}); tone(1568, .12, {
 function mkRock(gx, gy, k, i) { return {gx, gy, k, i, hp: 0, max: 0, st: 0, a: hash(mci(gx, gy) * 29 + (MN.gs | 0)) % 16, shake: 0, flash: 0, born: 0}; }   // (8 Dec) the same turn every visit
 
 /* ---------- drawing the stacks ---------- */
-function rockRow(r) { return (isCry(r.k) ? MR.levels * 9 + 'eud'.indexOf(r.k) * 3 : (MN.lv - 1) * 9 + 'sgr'.indexOf(r.k) * 3) + r.st; }
+const ART_LV = 12, artLv = () => Math.min(ART_LV, MN.lv);   // (23 Dec 2026) the pictures have twelve kinds of stone: 13 and below are level 12's black rock
+function rockRow(r) { return (isCry(r.k) ? ART_LV * 9 + 'eud'.indexOf(r.k) * 3 : (artLv() - 1) * 9 + 'sgr'.indexOf(r.k) * 3) + r.st; }
 function wallRow(idx) { const v = MN.veins.get(idx), d = MN.wdmg.get(idx), st = d ? d.st : 0; return (mArt() - 1) * 12 + (v ? (v.k === 'G' ? 2 : 3) : hash(idx * 7 + MN.lv) % 2) * 3 + st; }
 /* a rock at one of 16 turns: slices bottom to top, each turned, squashed and one pixel higher; ONE navy line round the lot; a flat 2 px shadow under it */
 function rockSprite(row, a, white) {
@@ -513,44 +537,96 @@ function mineBake() {
   for (let gy = 0; gy < MGH; gy++) for (let gx = 0; gx < MGW; gx++) { const lf = liftAt(gx, gy); if (M.cell[mci(gx, gy)] && !lf) continue; const X0 = gx * CS, Y0 = gy * CS, hh = hash(mci(gx, gy) * 13 + M.lv);
     if (fl) x.drawImage(fl, (hh % 8 < 5 ? 0 : 1 + hh % 3) * CS, (mArt() - 1) * CS, CS, CS, X0, Y0, CS, CS); if (lf) continue;   // the elevator stands on floor, but nobody walks on its square
     if (!isFloor(gx, gy - 1)) { x.fillStyle = 'rgba(7,6,15,.45)'; x.fillRect(X0, Y0, CS, 2); x.fillStyle = 'rgba(7,6,15,.22)'; x.fillRect(X0, Y0 + 2, CS, 2); }   // the wall's shade on the ground at its foot
-    const l = isFloor(gx - 1, gy) ? 0 : 5, r = isFloor(gx + 1, gy) ? 0 : 5, t = isFloor(gx, gy - 1) ? 0 : 1, b = isFloor(gx, gy + 1) || gy === MGH - 1 ? 0 : 4;
+    const l = isFloor(gx - 1, gy) ? 0 : 5, r = isFloor(gx + 1, gy) ? 0 : 5, t = isFloor(gx, gy - 1) ? 0 : in3() ? 4 : 1, b = isFloor(gx, gy + 1) || gy === MGH - 1 ? 0 : 4;
     mx.fillRect(X0 + l, Y0 + t, CS - l - r, CS - t - b); }
   if (M.lv === 1) { const X0 = M.entry[0] * CS; for (let i = 0; i < 20; i++) { x.fillStyle = `rgba(255,226,170,${.03 + i * .014})`; x.fillRect(X0, H - 20 + i, CS, 1); } }   // daylight at the way out
   mineDeco(x);
   mx.fillStyle = '#000';
   for (const r of M.rocks) mx.fillRect(r.gx * CS - 1, r.gy * CS + 2, CS + 2, CS - 1);
   if (M.den) denMask(mx);
+  if (M.deep && window.MDEEP) MDEEP.bake(x);
   M.wobj = [];
-  if (M.shaft) { const [sx, sy] = M.shaft, im = shaftSprite(M.lv); mx.fillRect(sx * CS - 1, sy * CS + 1, CS + 2, CS); if (im) M.wobj.push({img: im, x: sx * CS + 8 - 14, y: sy * CS + 9 - im.gy, base: sy * CS + 12}); }
+  if (M.shaft) { const [sx, sy] = M.shaft, im = shaftSprite(artLv()); mx.fillRect(sx * CS - 1, sy * CS + 1, CS + 2, CS); if (im) M.wobj.push({img: im, x: sx * CS + 8 - 14, y: sy * CS + 9 - im.gy, base: sy * CS + 12}); }
   for (let gy = 0; gy < MGH; gy++) for (let gx = 0; gx < MGW; gx++) { const i = mci(gx, gy); if (!M.cell[i] || M.dist[i] > 3 || liftAt(gx, gy)) continue; const h = wallH(gx, gy), im = wallSprite(wallRow(i), h, M.dist[i] - 1); if (!im) continue;
     M.wobj.push({img: im, x: gx * CS, y: gy * CS - (h - 1), base: gy * CS + CS, i}); }
   M.lamps = M.lamps.filter(i => M.cell[i] && wallH(i % MGW, (i / MGW) | 0) === WZ && isFloor(i % MGW, ((i / MGW) | 0) + 1));   // a lamp hangs on a full wall face only
   for (const i of M.lamps) { const gx = i % MGW, gy = (i / MGW) | 0; M.wobj.push({img: lampSprite(), x: gx * CS + 4, y: gy * CS - 2, base: gy * CS + CS + .2}); }
   if (M.lv > 1 && !M.den) { const [ex, ey] = M.entry, im = ladderSprite(); if (im) M.wobj.push({img: im, x: ex * CS + 8 - 12, y: ey * CS + 2 - im.gy, base: ey * CS + .3}); }
+  if (M.deep && M.deep.chest && !M.den) { const [a, b] = M.deep.chest, q = mask.getContext('2d'); q.clearRect(a - 12, b - 14, 24, 15); }   // (24 Dec) level 20's chest is solid
   IMG['hall/mine'] = bg; IMG['hallw/mine'] = mask; MNH.g = null; mineGridHaz();
 }
 
 /* ---------- coming and going ---------- */
-const mineSpawn = () => MN.lv === 1 || MN.den ? [MN.entry[0] * CS + 8, (MGH - 2) * CS + 6, 'back'] : [MN.entry[0] * CS + 8, MN.entry[1] * CS + 9, 'front'];
+// (3D, 23 Dec 2026: a step lower, in the mouth of the way out: straight on, the timber over it hid your head)
+const mineSpawn = () => MN.lv === 1 || MN.den ? [MN.entry[0] * CS + 8, (MGH - 2) * CS + (in3() ? 14 : 6), 'back'] : [MN.entry[0] * CS + 8, MN.entry[1] * CS + 9, 'front'];
 function mineHead() { wlHead('The Mine', 'Tap a rock or a wall to dig'); $('#hallLine').innerHTML = 'LEVEL ' + MN.lv + '<span id="mineHp" style="display:inline-flex;gap:2px;margin-left:8px;vertical-align:-1px"></span>'; mineHearts(); }
-MNH.from = () => { mineGeo(1); mineFill(''); mineBake(); return mineSpawn(); };
-MNH.enter = () => { LIFT.ride = null; mineHeal(); goldChip.sig = ''; goldChip(); mineHead(); mineStock(1); };   // your hearts are full again every time you walk in
+MNH.from = was => { if (typeof CAMP !== 'undefined' && was === CAMP) { mineGeo(15); mineFill(''); mineBake(); MN.back = true; if (MN.camp) return MGEAR.spot(); } MN.back = false; mineGeo(1); mineFill(''); mineBake(); return mineSpawn(); };
+MNH.enter = () => { LIFT.ride = null; climbClear(); CLB.off = false; mineHeal(); goldChip.sig = ''; goldChip(); mineHead(); mineStock(MN.back ? 15 : 1); };   // (out of the camp: level 15, at its doorway) your hearts are full again every time you walk in
+/* the 3D mine has built the level you are on (w3more.js does it a little at a time, behind the loader): when that is so */
+const mine3Up = () => !MN.shown || !in3() || !WL.me || WL.me.loc !== MINE || MN.shown();
+const mineShown = () => new Promise(ok => { const go = () => mine3Up() ? ok() : setTimeout(go, 20); go(); });
 /* ask the server what is in this level; the screen stays dark until it answers */
 function mineStock(lv, then) {
-  const xf = $('#xfade'); let done = false; MN.busy = true;
-  Promise.resolve().then(() => mop('mgo', {lv})).then(r => { done = true; const m = WL.me; if (m && m.loc === MINE && MN.lv === lv && !MN.den) {
-      if (r.s != null && MN.gs !== r.s) { mineGeo(lv, r.s); const sp = mineSpawn(); m.x = sp[0]; m.y = sp[1]; m.dir = sp[2]; m.path = []; m.todo = null; m.walk = false; netMove(); }   // (8 Dec) not the seed this phone guessed (a new week): the real level, and you at its ladder
-      mineFill(r.k || ''); mineBake(); } }, e => { done = true; wlSay(e.message, 'bad'); })
-    .then(() => { MN.busy = false; xf.classList.remove('on'); if (then) then(); });
+  const xf = $('#xfade'), my = MN.stockN = (MN.stockN || 0) + 1; let done = false; MN.busy = MN.stock = true;   // (stock: not known yet what is in it, so the 3D mine does not begin to build it)
+  /* (23 Dec 2026) an answer that got lost is asked for again, twice, behind the same loader: before, one lost answer left you on a level without a single rock in it until you took a ladder */
+  const ask = n => mop('mgo', {lv}).catch(e => { if (!n || MN.stockN !== my || /pickaxe|no such/i.test(String(e && e.message))) throw e; return new Promise(ok => setTimeout(ok, 900)).then(() => ask(n - 1)); });
+  ldWait(Promise.resolve().then(() => ask(2)), {full: true, max: 50000}).then(r => { const m = WL.me; if (m && m.loc === MINE && MN.lv === lv && !MN.den) {
+      if (r.s != null && MN.gs !== r.s) { mineGeo(lv, r.s); const sp = MN.back && MN.camp ? MGEAR.spot() : mineSpawn(); m.x = sp[0]; m.y = sp[1]; m.dir = sp[2]; m.path = []; m.todo = null; m.walk = false; netMove(); }   // (8 Dec) not the seed this phone guessed (a new week): the real level, and you at its ladder
+      mineFill(r.k || ''); mineBake(); } }, e => { wlSay(ldWhy(e, 'No connection. Try again.'), 'bad'); })
+    .then(() => { if (MN.stockN === my) MN.stock = false; return mineShown(); }).then(() => { done = true; MN.back = false; MN.busy = false; xf.classList.remove('on'); if (then) then(); });
   setTimeout(() => { if (!done) xf.classList.add('on'); }, 0);
 }
 function mineTo(lv, viaShaft) {   // down the shaft, or back up the ladder
   const m = WL.me; if (MN.busy || WL.fading || !m) return;
   if (lv > MN.lv && GOLD.pick < mNeed(lv)) { if (performance.now() - MN.said > 1500) { MN.said = performance.now(); const pn = MR.picks[mNeed(lv)].name.toLowerCase(); wlSay(`You need a${/^[aeiou]/.test(pn) ? 'n' : ''} ${pn} to go deeper.`, 'bad'); } return; }
+  if (in3() && !W3D.dead) { climbGo(lv); return; }   // the 3D mine: you climb
   MN.busy = true; WL.fading = true; DIG.on = null; sfx('door'); const xf = $('#xfade'); xf.classList.add('on');
   setTimeout(() => { const up = lv < MN.lv; mineGeo(lv); mineFill(''); mineBake(); m.path = []; m.todo = null; m.walk = false;
     let sp = mineSpawn(); if (up && MN.shaft) { const [sx, sy] = MN.shaft, n = [[0, 1], [1, 0], [-1, 0], [0, -1]].map(([a, b]) => [sx + a, sy + b]).find(([a, b]) => isFloor(a, b)); if (n) sp = [n[0] * CS + 8, n[1] * CS + 9, 'front']; }
     m.x = sp[0]; m.y = sp[1]; m.dir = sp[2]; mineHead(); netMove(); WL.fading = false; mineStock(lv); }, 240);
+}
+/* THE LADDERS IN 3D (23 Dec 2026, his ask: "make walking up to the ladder have an animation of going down the ladder and the player gets darker"): you hop on, climb, and it gets dark round you before the screen does.
+   On the other level you come climbing out of the dark and step off. h3c = how high over the floor you are, dk3 = how much light is left on you (w3d.js draws both). off = just got off: let go of the stick first */
+const CLB = {on: null, off: false}, CLB_DN = 40, CLB_UP = 30;
+const ladAt = down => down ? [MN.shaft[0] * CS + 8, MN.shaft[1] * CS + 6.8] : [MN.entry[0] * CS + 8, MN.entry[1] * CS - .3];
+function climbClear() { const m = WL.me; CLB.on = null; if (m) m.h3c = m.dk3 = null; }
+function climbSet(hole, k) {   // k = 0 on the floor, 1 gone into the dark
+  const m = WL.me, s = clamp(k + Math.sin(k * Math.PI * 8) / (Math.PI * 8) * .8, 0, 1); m.h3c = (hole ? -CLB_DN : CLB_UP) * s; m.dk3 = 1 - .96 * clamp((k - .08) / .72, 0, 1);
+}
+function climbGo(lv) {
+  const m = WL.me, down = lv > MN.lv, a = ladAt(down); MN.busy = true; DIG.on = null; m.path = []; m.todo = null;
+  CLB.on = {lv, down, hole: down, ph: 0, t: 0, a: [m.x, m.y], b: a, T: clamp(Math.hypot(a[0] - m.x, a[1] - m.y) / 75, .14, .4), rung: 0};
+}
+function climbTick(dt) {
+  if (CLB.off && !JOY.on) CLB.off = false; const R = CLB.on, m = WL.me; if (!R) return; if (!m || m.loc !== MINE) { climbClear(); return; }
+  R.t += Math.min(dt, .05); let k = clamp(R.t / R.T, 0, 1); m.walk = m.moving = R.ph !== 2; m.path = []; m.todo = null;
+  if (R.ph === 0 || R.ph === 4) {   // on to the ladder, or off it
+    m.x = R.a[0] + (R.b[0] - R.a[0]) * k; m.y = R.a[1] + (R.b[1] - R.a[1]) * k; const dx = R.b[0] - R.a[0], dy = R.b[1] - R.a[1]; m.dir = Math.abs(dx) > Math.abs(dy) ? dx < 0 ? 'left' : 'right' : dy < 0 ? 'back' : 'front';
+    m.h3c = R.hole ? Math.sin(k * Math.PI) * 6 : 0; if (k < 1) return;
+    if (R.ph === 0) { R.ph = 1; R.t = 0; R.T = .95; } else { m.dir = 'front'; m.walk = m.moving = false; climbClear(); CLB.off = true; MN.busy = false; netMove(); }
+    return;
+  }
+  if (R.ph === 2) { [m.x, m.y] = ladAt(!R.down); m.dir = 'back'; climbSet(R.hole, 1); return; }   // in the dark, till the level is there
+  m.dir = 'back'; [m.x, m.y] = R.b; climbSet(R.hole, R.ph === 1 ? k : 1 - k); const n = Math.floor(k * 4); if (n !== R.rung) { R.rung = n; if (k < 1) sfx('rung'); }
+  if (R.ph === 1) { if (k > .62 && !R.dark) { R.dark = true; WL.fading = true; $('#xfade').classList.add('on'); } if (k >= 1) climbSwap(R); }
+  else if (k >= 1) { R.ph = 4; R.t = 0; R.a = R.b; R.b = climbOff(R); R.T = clamp(Math.hypot(R.b[0] - R.a[0], R.b[1] - R.a[1]) / 75, .14, .4); }
+}
+function climbSwap(R) {
+  R.ph = 2; mineGeo(R.lv); mineFill(''); mineBake(); R.hole = !R.down; if (R.hole && !MN.shaft) R.hole = false; climbSet(R.hole, 1); [WL.me.x, WL.me.y] = ladAt(R.hole); mineHead(); netMove(); WL.fading = false;
+  mineStock(R.lv, () => { if (CLB.on !== R) return; const m = WL.me; if (!m || m.loc !== MINE || MN.lv !== R.lv) { climbClear(); return; } MN.busy = true; R.ph = 3; R.t = 0; R.T = .85; R.rung = 0; R.b = ladAt(R.hole); [m.x, m.y] = R.b; m.dir = 'back'; climbSet(R.hole, 1); });
+}
+function climbOff(R) {   // where you step off to
+  if (R.hole) { const [sx, sy] = MN.shaft, n = [[0, 1], [1, 0], [-1, 0], [0, -1]].map(([a, b]) => [sx + a, sy + b]).find(([a, b]) => isFloor(a, b) && !rockAt(a, b)); if (n) return [n[0] * CS + 8, n[1] * CS + 9]; }
+  return mineSpawn().slice(0, 2);
+}
+SFX.rung = () => { tone(150, .05, {type: 'triangle', vol: .09, to: 92}); hiss(.02, {vol: .035, bp: 900}); };
+/* is the stick pushed at a ladder you stand by? r = how near its edge counts. The level it goes to, or 0. Near and pushed is enough: before, you had to be stopped dead right in front of it, and sliding along the edge never counted */
+function ladPush(m, J, r) {
+  const p = Math.hypot(J.x, J.y); if (p < .25) return 0; const by = (o, q) => Math.abs(o) > 5 && o * q < -.2 * p;   // by = at its edge and pushing away from its middle: you are walking past it (23 Dec 2026: going round the ladder you had just come down took you straight back up)
+  if (MN.shaft) { const dx = MN.shaft[0] * CS + 8 - m.x, dy = MN.shaft[1] * CS + 9 - m.y, ax = Math.abs(dx) - 9, ay = Math.abs(dy) - 8;
+    if (ay >= ax ? ay <= r && Math.abs(dx) <= 11 && !by(dx, J.x) && Math.sign(dy) * J.y / p > .5 : ax <= r && Math.abs(dy) <= 10 && !by(dy, J.y) && Math.sign(dx) * J.x / p > .5) return MN.lv + 1; }
+  if (MN.lv > 1 && !MN.den && Math.abs(m.x - MN.entry[0] * CS - 8) <= 10 && m.y <= MN.entry[1] * CS + 5 + r && m.y > MN.entry[1] * CS - 6 && !by(MN.entry[0] * CS + 8 - m.x, J.x) && J.y / p < -.5) return MN.lv - 1;
+  return 0;
 }
 function mineLeave() { DIG.on = null; wlDoor(SOUTH); }
 
@@ -564,8 +640,8 @@ function tgtInfo(T) {   // its kind, the server's number for it, and how hurt it
 }
 /* where to stand to hit it: beside a rock if you can (you see the swing best side on); under a wall's face */
 function tgtStands(T) {
-  const X0 = T.gx * CS, Y0 = T.gy * CS, c = [];
-  const E = [X0 + CS + 11, Y0 + CS - 3, 'left'], Wd = [X0 - 11, Y0 + CS - 3, 'right'], S = [[X0 - 1, Y0 + CS + 5, 'back'], [X0 + CS + 1, Y0 + CS + 5, 'back'], [X0 + 8, Y0 + CS + 5, 'back']], N = [[X0 - 1, Y0 - 5, 'front'], [X0 + CS + 1, Y0 - 5, 'front'], [X0 + 8, Y0 - 5, 'front']];
+  const X0 = T.gx * CS, Y0 = T.gy * CS, c = [], q = in3() ? 5 : 11;
+  const E = [X0 + CS + q, Y0 + CS - 3, 'left'], Wd = [X0 - q, Y0 + CS - 3, 'right'], S = [[X0 - 1, Y0 + CS + 5, 'back'], [X0 + CS + 1, Y0 + CS + 5, 'back'], [X0 + 8, Y0 + CS + 5, 'back']], N = [[X0 - 1, Y0 - 5, 'front'], [X0 + CS + 1, Y0 - 5, 'front'], [X0 + 8, Y0 - 5, 'front']];
   for (const p of T.r ? [E, Wd, ...S, ...N] : [...S, E, Wd, ...N]) if (hallOk(MINE, p[0], p[1])) c.push(p);
   return c;
 }
@@ -573,14 +649,17 @@ MNH.tap = (e, m, x, y) => {
   if (MN.busy) return true; if (MN.dirty) mineBake();
   const gx = Math.floor(x / CS); let T = null;
   if (PIP.talk) { pipNext(); return true; }   // Pip is talking: a tap anywhere is the next line
+  if (MN.deep && window.MDEEP && MDEEP.tap(m, x, y)) return true;   // a creature: turn to it and swing
   if (MN.lift && Math.abs(x - (MN.lift[0] * CS + 8)) < 17 && y > MN.lift[1] * CS - 50 && y < MN.lift[1] * CS + 19) { const [a, b] = MN.lift; DIG.on = null; wlGo(m, a * CS + 8, (b + 1) * CS + 6, liftOpen); return true; }   // the elevator
+  if (window.HOARD && HOARD.tap(m, x, y)) return true;
+  if (window.MGEAR && MGEAR.tap(m, x, y)) return true;   // the camp's doorway
   if (MN.den && Math.abs(x - PIP_AT[0]) < 16 && y > PIP_AT[1] - 40 && y < PIP_AT[1] + 8) { wlGo(m, PIP_STAND[0], PIP_STAND[1], pipTalk); return true; }
   { const C = MN.crack; if (C && C.open && Math.abs(x - (C.gx * CS + 8)) < 9 && y > C.gy * CS - 8 && y < C.gy * CS + 18) { DIG.on = null; wlGo(m, C.gx * CS + 8, (C.gy + 1) * CS + 5, denGo); return true; } }
   if ((MN.lv === 1 || MN.den) && y > (MGH - 2) * CS + 4 && Math.abs(x - (MN.entry[0] * CS + 8)) < 16) { DIG.on = null; wlGo(m, MN.entry[0] * CS + 8, MGH * CS - 3, MN.den ? denLeave : mineLeave); return true; }
-  if (MN.shaft && Math.abs(x - (MN.shaft[0] * CS + 8)) < 10 && y > MN.shaft[1] * CS - 6 && y < MN.shaft[1] * CS + 17) { const [sx, sy] = MN.shaft; DIG.on = null; mineWalk(m, [[sx * CS + 8, sy * CS + CS + 4], [sx * CS + CS + 6, sy * CS + 10], [sx * CS - 6, sy * CS + 10], [sx * CS + 8, sy * CS - 4]], () => mineTo(MN.lv + 1)); return true; }
-  if (MN.lv > 1 && Math.abs(x - (MN.entry[0] * CS + 8)) < 8 && y > MN.entry[1] * CS - 30 && y < MN.entry[1] * CS + 4) { DIG.on = null; wlGo(m, MN.entry[0] * CS + 8, MN.entry[1] * CS + 4, () => mineTo(MN.lv - 1)); return true; }
+  if (MN.shaft && Math.abs(x - (MN.shaft[0] * CS + 8)) < 12 && y > MN.shaft[1] * CS - 8 && y < MN.shaft[1] * CS + 17) { const [sx, sy] = MN.shaft; DIG.on = null; mineWalk(m, [[sx * CS + 8, sy * CS + CS + 4], [sx * CS + CS + 6, sy * CS + 10], [sx * CS - 6, sy * CS + 10], [sx * CS + 8, sy * CS - 4], [sx * CS + 1, sy * CS + CS + 5], [sx * CS + 15, sy * CS + CS + 5], [sx * CS + CS + 6, sy * CS + 5], [sx * CS - 6, sy * CS + 5]], () => mineTo(MN.lv + 1)); return true; }
+  if (MN.lv > 1 && Math.abs(x - (MN.entry[0] * CS + 8)) < 11 && y > MN.entry[1] * CS - 30 && y < MN.entry[1] * CS + 5) { DIG.on = null; const X0 = MN.entry[0] * CS, Y0 = MN.entry[1] * CS; mineWalk(m, [[X0 + 8, Y0 + 5], [X0 + 8, Y0 + 8], [X0 + 8, Y0 + 11]], () => mineTo(MN.lv - 1)); return true; }
   const r = MN.rocks.find(r => Math.abs(x - (r.gx * CS + 8)) < 11 && y > r.gy * CS - 12 && y < r.gy * CS + 17); if (r) T = {r, gx: r.gx, gy: r.gy};
-  if (!T) for (let gy = Math.min(MGH - 1, Math.floor(y / CS) + 2); gy >= Math.floor(y / CS); gy--) if (gx >= 0 && gx < MGW && MN.cell[mci(gx, gy)] && y >= gy * CS - (wallH(gx, gy) - 1)) { if (mineable(gx, gy)) T = {w: mci(gx, gy), gx, gy}; break; }   // the wall block drawn over that spot
+  if (!T) for (let gy = Math.min(MGH - 1, Math.floor(y / CS) + (in3() ? 0 : 2)); gy >= Math.floor(y / CS); gy--) if (gx >= 0 && gx < MGW && MN.cell[mci(gx, gy)] && y >= gy * CS - (wallH(gx, gy) - 1)) { if (mineable(gx, gy)) T = {w: mci(gx, gy), gx, gy}; break; }   // the wall block drawn over that spot
   if (!T) { DIG.on = null; return false; }
   DIG.on = null; mineWalk(m, tgtStands(T), () => digStart(T)); return true;
 };
@@ -594,10 +673,11 @@ MNH.joy = (m, J) => {
   if (MN.den && dy < 0 && !m.walk && Math.abs(m.x - PIP_AT[0]) < 15 && m.y > PIP_AT[1] && m.y < PIP_AT[1] + 40) { pipTalk(); return true; }   // walked up to Pip
   if ((MN.lv === 1 || MN.den) && J.y > .5 && m.y > MGH * CS - 9) { if (MN.den) denLeave(); else mineLeave(); return true; }
   const gx = Math.floor((m.x + dx * 12) / CS), gy = Math.floor((m.y - 3 + dy * 10) / CS);
+  if (window.HOARD && HOARD.joy(m, J)) return true;   // up to the chest, or to the Gold Hoarder
+  if (dy < 0 && !m.walk && window.MGEAR && MGEAR.at(gx, gy)) { MGEAR.go(); return true; }   // walked into the camp's doorway
   if (dy < 0 && liftAt(gx, gy) && !m.walk) { liftOpen(); return true; }   // walked into the elevator
-  if (MN.shaft && MN.shaft[0] === gx && MN.shaft[1] === gy && !m.walk) { mineTo(MN.lv + 1); return true; }
+  { const to = ladPush(m, J, 3); if (CLB.off) { if (!ladPush(m, J, 16)) CLB.off = false; } else if (to) { mineTo(to); if (MN.busy) return true; } }   // walked up to a ladder
   if (MN.crack && MN.crack.open && dy < 0 && gx === MN.crack.gx && gy === MN.crack.gy && !m.walk) { denGo(); return true; }   // into the hole in level 12's wall
-  if (MN.lv > 1 && dy < 0 && gx === MN.entry[0] && gy === MN.entry[1] - 1 && !m.walk) { mineTo(MN.lv - 1); return true; }
   if (DIG.on) { if (m.walk && !PICK.held && !DIG.on.air) DIG.on = null; return true; }
   const T = !m.walk && Math.max(Math.abs(J.x), Math.abs(J.y)) > .6 ? tgtOf(gx, gy) : null;   // pushing into a rock or a wall: dig it
   if (!T) { MN.pushT = now; return true; }
@@ -626,33 +706,40 @@ function digTick(dt) {
   const free = PICK.held || d.air;   // (25 Nov, his ask) a held or button swing may walk; a tap or a push into a rock stops if you move off
   if (m.loc !== MINE || (!free && (Math.hypot(m.x - d.x, m.y - d.y) > 2 || (m.path && m.path.length))) || document.querySelector('.modal.on')) { DIG.on = null; return; }
   d.t += dt;
-  if (!d.hit && d.t >= SW * HIT_AT) { d.hit = true; if (free) d.T = pickAim(m);   // whatever is in front of you at the moment the pick lands
-    if (d.T) digHit(d.T); else { sfx('swish'); puffAt(airPt(m)[0], airPt(m)[1] + 4, 2); } }
+  if (!d.hit && d.t >= SW * HIT_AT) { d.hit = true; if (free && MN.deep && window.MDEEP && MDEEP.hit(m)) d.T = null; else { if (free) d.T = pickAim(m);   // whatever is in front of you at the moment the pick lands
+    if (d.T) digHit(d.T); else { sfx('swish'); puffAt(airPt(m)[0], airPt(m)[1] + 4, 2); } } }
   if (d.t >= SW) { if (!DIG.on) return; d.t = 0; d.hit = false; d.n++; if (free && !PICK.held) DIG.on = null; }   // one press = one swing; holding keeps swinging
 }
 function digHit(T) {
   const inf = tgtInfo(T), o = inf.o, [tx, ty] = tgtPt(T); o.hp--; o.shake = .2; if (T.r) T.r.flash = .07; MN.shake = .1;
   const st = o.hp <= 0 ? 2 : o.hp <= o.max / 3 ? 2 : o.hp <= o.max * 2 / 3 ? 1 : 0; if (st !== o.st) { o.st = st; if (T.w != null) MN.dirty = true; }
-  sfx(isCry(inf.k) ? 'mgem' : 'pick'); mineChips(tx, ty, inf.k, 7);
-  if (o.hp <= 0 && inf.k !== 'c' && inf.q && inf.q.i != null && !isCry(inf.k) && window.invRoom && invRoom(inf.k === 's' ? 'stone' : 'gold') < 1) { o.hp = 1; if (window.invFull) invFull(); return; }   // (4 Dec) THE BACKPACK (inv.js): no room for what it gives, so it stays (the server would refuse it too)
+  sfx(isCry(inf.k) || inf.k === 'o' ? 'mgem' : 'pick'); mineChips(tx, ty, inf.k, 7);
+  if (o.hp <= 0 && inf.k !== 'c' && inf.q && inf.q.i != null && !isCry(inf.k) && !isOre(inf.k) && window.invRoom && invRoom(inf.k === 's' ? 'stone' : 'gold') < 1) { o.hp = 1; if (window.invFull) invFull(); return; }   // (4 Dec) THE BACKPACK (inv.js): no room for what it gives, so it stays (the server would refuse it too)
   if (o.hp <= 0) { if (inf.k === 'c') crackBreak(T); else digBreak(T, inf); }
 }
 function mineChips(x, y, k, n) {
-  const P = MINE_COL[MN.lv - 1], gold = 'grGR'.includes(k), gem = isCry(k);
+  const P = in3() ? STONE3[isCry(k) || 'sgr'.includes(k) ? 0 : 1] : MINE_COL[artLv() - 1], gold = 'grGR'.includes(k), gem = isCry(k);
   for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = 20 + Math.random() * 45; MN.fx.push({k: 'chip', x: x + Math.cos(a) * 3, y: y + 4, z: 4 + Math.random() * 8, vx: Math.cos(a) * s, vy: Math.sin(a) * s * .5, vz: 40 + Math.random() * 60,
-    col: gem && i % 2 ? GEM_COL[k][i % 3] : gold && i % 3 === 0 ? ['#ffd25e', '#fff6cf', '#e8b13a'][i % 3] : P[i % 3], sz: i % 4 ? 1 : 2, t: 0, l: .5 + Math.random() * .3}); }
+    col: isOre(k) && i % 2 ? ORE_COL[k][i % 3] : gem && i % 2 ? GEM_COL[k][i % 3] : gold && i % 3 === 0 ? ['#ffd25e', '#fff6cf', '#e8b13a'][i % 3] : P[i % 3], sz: i % 4 ? 1 : 2, t: 0, l: .5 + Math.random() * .3}); }
   puffAt(x, y + 2, 3);
 }
+/* the 3D cave's own stone, light to dark: [its boulders, its walls]. minemood.js puts in what island/place-mine.js says for the level you are on */
+const STONE3 = [['#b7b2b2', '#9d979a', '#858086', '#6c6870'], ['#a8714c', '#8a5a3e', '#6d4531', '#4e3226']];
+function lumps3(x, y, k, n) { const rock = 'sgr'.includes(k), C = STONE3[rock ? 0 : 1], g = 'grGR'.includes(k);
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = 14 + Math.random() * 40; MN.fx.push({k: 'chip', x: x + Math.cos(a) * 5, y: y + 4 + Math.sin(a) * 3, z: 6 + Math.random() * 18, vx: Math.cos(a) * s, vy: Math.sin(a) * s * .5, vz: 50 + Math.random() * 80, col: isOre(k) && i % 3 === 0 ? ORE_COL[k][i % 2] : isCry(k) && i % 3 === 0 ? GEM_COL[k][i % 2] : g && i % 4 === 0 ? '#f5c33f' : C[i % 4], sz: 2 + i % 3, t: 0, l: .6 + Math.random() * .4}); } }
 const MINE_COL = [['#5c4034', '#805c46', '#a47c5c'], ['#523a38', '#725248', '#94705e'], ['#484a5c', '#686c7c', '#8c929e'], ['#3e485e', '#5a6880', '#7c8ea4'], ['#303e62', '#465c84', '#627ea4'], ['#1e425c', '#2c607a', '#468498'],
   ['#422a5c', '#603e7c', '#825a9c'], ['#402052', '#5e2e6c', '#824288'], ['#441c26', '#642a30', '#883e3c'], ['#38181e', '#542226', '#76322e'], ['#221a26', '#342432', '#4e323e'], ['#1a141e', '#281c26', '#3c242c']];   // each level's stone (STONE in tools/make_mine.py)
+const ORE_COL = {o: ['#2b2140', '#725a9e', '#bfaaf0'], l: ['#ff7a1c', '#ffd257', '#463033'], m: ['#2f938a', '#6fe0cf', '#d8fff4']};
 const GEM_COL = {e: ['#36c878', '#82f0aa', '#e0ffec'], u: ['#e43c48', '#ff8282', '#ffe0e0'], d: ['#78cdf5', '#bef0ff', '#ffffff']};
 function digBreak(T, inf) {
   const M = MN, [tx, ty] = tgtPt(T), row = T.r ? rockRow(T.r) : wallRow(T.w); DIG.on = null; M.shake = .22; sfx('mbreak'); mineChips(tx, ty, inf.k, 14); puffAt(tx, ty + 4, 10);
-  // the stack flies apart, slice by slice
-  if (T.r) { const r = T.r, cx = r.gx * CS + 8, cy = r.gy * CS + 11; for (let z = 0; z < RZ; z += 1) M.fx.push({k: 'slice', rock: 1, row, z, x: cx, y: cy, h: z, vx: (Math.random() - .5) * 70, vy: (Math.random() - .5) * 26, vh: 30 + Math.random() * 70 + z * 3, a: r.a / 16 * 6.283, va: (Math.random() - .5) * 9, t: 0, l: .45 + Math.random() * .2});
+  // the stack flies apart, slice by slice (in the 3D world: lumps of the cave's own stone)
+  if (in3()) { lumps3(tx, ty, inf.k, T.r ? 16 : 24); if (T.r) M.rocks.splice(M.rocks.indexOf(T.r), 1); else { M.cell[T.w] = 0; M.veins.delete(T.w); M.wdmg.delete(T.w); } }
+  else if (T.r) { const r = T.r, cx = r.gx * CS + 8, cy = r.gy * CS + 11; for (let z = 0; z < RZ; z += 1) M.fx.push({k: 'slice', rock: 1, row, z, x: cx, y: cy, h: z, vx: (Math.random() - .5) * 70, vy: (Math.random() - .5) * 26, vh: 30 + Math.random() * 70 + z * 3, a: r.a / 16 * 6.283, va: (Math.random() - .5) * 9, t: 0, l: .45 + Math.random() * .2});
     M.rocks.splice(M.rocks.indexOf(r), 1); }
   else { const X0 = T.gx * CS + 8, Y0 = T.gy * CS + 8, h = wallH(T.gx, T.gy); for (let z = 0; z < h; z += 2) M.fx.push({k: 'slice', row, z: z === h - 1 ? WZ - 1 : z, x: X0, y: Y0, h: z, vx: (Math.random() - .5) * 46, vy: 8 + Math.random() * 22, vh: 10 + Math.random() * 50, a: 0, va: (Math.random() - .5) * 3, t: 0, l: .4 + Math.random() * .25});
     M.cell[T.w] = 0; M.veins.delete(T.w); M.wdmg.delete(T.w); }
+  if (in3() && M.gone3) M.gone3(T);
   M.dirty = true; DIG.ask = true;
   const S = M.st, was = S && JSON.parse(JSON.stringify(S)), q = inf.q, lv0 = M.lv;
   if (S) { const K = {cs: S.cs || ''}; MG.take(q.x != null ? {t: 'x', x: q.x} : q.c != null ? {t: 'w', c: q.c} : {t: 'i', i: q.i, k: inf.k}, S, K, Date.now() + (M.off || 0)); S.cs = K.cs; }
@@ -661,7 +748,8 @@ function digBreak(T, inf) {
     if (res.v && M.st && M.lv === lv0 && !M.den) { M.st = JSON.parse(JSON.stringify(res.v)); if (res.now) M.off = res.now - Date.now(); mineShow(true); }
     if (res.got > 0) { sfx('coin'); for (let i = 0; i < Math.min(5, res.got); i++) M.fx.push({k: 'fly', img: GOLD_ICON, x: tx, y: ty, t: -i * .07, l: .5}); headSay(m, `${goldImg(2)} <b>+${res.got}</b>`, {t: 2, cls: 'res'}); }
     if (res.gc > 0) { sfx('rare'); for (let i = 0; i < Math.min(6, res.gc + 2); i++) M.fx.push({k: 'fly', img: CRY_ICON, x: tx, y: ty, t: -i * .08, l: .6}); headSay(m, `${cryImg(2)} <b>+${res.gc}</b>`, {t: 3, cls: 'res'}); if (WL.fx) for (let i = 0; i < 3; i++) WL.fx.push({k: 'spark', x: tx + (Math.random() - .5) * 16, y: ty - 4 + (Math.random() - .5) * 12, t: -i * .1, loc: MINE}); }
-    if (res.cap && !res.got && !res.gc && !isCry(inf.k) && performance.now() - MN.said > 20000) { MN.said = performance.now(); wlSay(`No more gold for now. The mine fills up again in ${Math.max(1, Math.ceil((3600000 - Date.now() % 3600000) / 60000))} min.`); }
+    if (res.or) { sfx('rare'); const im = IMG['mitem/' + res.or.id]; if (im) for (let i = 0; i < res.or.n; i++) M.fx.push({k: 'fly', img: im, x: tx, y: ty, t: -i * .1, l: .6}); headSay(m, `${oreImg(res.or.id, 2)} <b>+${res.or.n}</b>`, {t: 2.6, cls: 'res'}); }
+    if (res.cap && !res.got && !res.gc && !isCry(inf.k) && !isOre(inf.k) && performance.now() - MN.said > 20000) { MN.said = performance.now(); wlSay(`No more gold for now. The mine fills up again in ${Math.max(1, Math.ceil((3600000 - Date.now() % 3600000) / 60000))} min.`); }
     // (a crystal rock under it comes up through mineShow above: res.v has it standing where it was found)
     if (res.full && window.invFull) invFull();
   }, e => { DIG.ask = false; const msg = String(e && e.message || '');
@@ -671,11 +759,11 @@ function digBreak(T, inf) {
 }
 
 /* THE PICKAXE: drawn in code at any angle, on the art's own pixels (so every outfit can swing every pickaxe). Angle 0 = pointing right. */
-const PICK_COL = [['#96683e', '#be8c5a'], ['#787c8c', '#aab0bc'], ['#b0bacc', '#e2e8f0'], ['#568cc4', '#96c8f0'], ['#e8b13a', '#fff0a0']];
+const PICK_COL = [['#96683e', '#be8c5a'], ['#787c8c', '#aab0bc'], ['#b0bacc', '#e2e8f0'], ['#568cc4', '#96c8f0'], ['#e8b13a', '#fff0a0'], ['#2ecbf2', '#86f2ff'], ['#4c2f70', '#a478e0'], ['#d9481a', '#ffb648'], ['#6684e6', '#cfe0ff'], ['#1fb46b', '#a5f7bf']];
 /* THE PICKAXES (25 Nov, his ask: "normal and look good when they are small"): PixelLab art, 24 x 24, plain, no outline (his pick, A).
    Drawn head top-right, handle bottom-left; the hand holds PICK_GRIP. For the swing the picture is TURNED without blur: blown up 8 times,
    turned, then each 8 x 8 block read from its middle, so every pixel stays a hard square in the picture's own colours. */
-const PICK_ART = ['wood', 'stone', 'iron', 'steel', 'gold', 'diamond'], PICK_GRIP = [7, 16], PICK_NAT = Math.atan2(6 - 16, 15 - 7);
+const PICK_ART = ['wood', 'stone', 'iron', 'steel', 'gold', 'diamond', 'obsidian', 'ember', 'moonsteel', 'kingstone'], PICK_GRIP = [7, 16], PICK_NAT = Math.atan2(6 - 16, 15 - 7);
 function pickRot(tier, step, flip) {
   const key = 'r' + tier + '|' + step + '|' + (flip ? 1 : 0); if (MN.cache[key]) return MN.cache[key];
   const im = IMG['pick/' + PICK_ART[tier]]; if (!im) return null;
@@ -715,7 +803,8 @@ function pickSprite(tier, step) {
   for (let Y0 = 0; Y0 < N; Y0++) for (let X0 = 0; X0 < N; X0++) if (!A(X0, Y0) && (A(X0 + 1, Y0) || A(X0 - 1, Y0) || A(X0, Y0 + 1) || A(X0, Y0 - 1))) edge.push((Y0 * N + X0) * 4);
   for (const i of edge) { p[i] = 1; p[i + 1] = 3; p[i + 2] = 46; p[i + 3] = 255; } x.putImageData(d, 0, 0); return MN.cache[key] = c;
 }
-function pickIcon(tier) { const k = 'pi' + tier; if (MN.cache[k]) return MN.cache[k]; const A = IMG['pick/' + PICK_ART[tier]]; if (A) { const c = mk(48, 48), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(A, 0, 0, 48, 48); return MN.cache[k] = c.toDataURL(); } const s = pickSprite(tier, 56), c = mk(64, 64), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(s, 15, 3, 21, 21, 0, 0, 63, 63); return MN.cache[k] = c.toDataURL(); }
+function pickIcon(tier) { const k = 'pi' + tier; if (MN.cache[k]) return MN.cache[k]; const B = window.M2_ART && M2_ART.big['pick-' + PICK_ART[tier]]; if (B) return MN.cache[k] = B.u; if (tier > 5) return MN.cache[k] = 'assets/ui/pick-' + PICK_ART[tier] + '.png?v=' + av('assets/ui/pick-' + PICK_ART[tier] + '.png');   /* (23 Dec) the button's own drawing (icons.js), a head for each tier; the world's swing art below is only the fallback */
+  const A = IMG['pick/' + PICK_ART[tier]]; if (A) { const c = mk(48, 48), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(A, 0, 0, 48, 48); return MN.cache[k] = c.toDataURL(); } const s = pickSprite(tier, 56), c = mk(64, 64), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(s, 15, 3, 21, 21, 0, 0, 63, 63); return MN.cache[k] = c.toDataURL(); }
 /* one swing, k = 0..1: the pick goes up and back, comes down hard, bounces off, settles. Returns how the body moves and where the pick is. */
 function swingPose(m, d) {
   const [tx, ty] = d.T ? tgtPt(d.T) : airPt(m), k = d.t / SW, side = tx >= m.x ? 1 : -1, hx = m.x + side * 6, hy0 = m.y - 11;
@@ -733,42 +822,85 @@ function swingPose(m, d) {
 
 /* ---------- every frame ---------- */
 MNH.frame = (m, people, dt, t, H, img) => {
-  const M = MN; if (M.dirty) { mineBake(); hallGrid(MNH); }
+  const M = MN; climbTick(dt); if (M.dirty) { mineBake(); hallGrid(MNH); }
   const d = DIG.on, sw = d ? swingPose(m, d) : null, sh = M.shake > 0 ? M.shake * 14 : 0, shx = sh ? Math.round(Math.sin(t * .09) * sh) : 0, shy = sh ? Math.round(Math.cos(t * .11) * sh * .6) : 0;
   const tp = $('#townHud #hallBar'), br = tp && tp.getBoundingClientRect(), cr = cv.getBoundingClientRect();
   view(M.bg, m.x + shx, m.y - 8 + shy, 190, {hi: true, void: '#07060f', loose: br && br.height ? clamp((br.top - cr.top + 6) / cr.height, .6, 1) : .85});
+  if (M.wait3 && !LIFT.ride) { lx.fillStyle = '#07060f'; lx.fillRect(0, 0, cam.lw, cam.lh); return new Map(); }   // the 3D level is not there yet: the loader is over this
   /* (25 Nov, his ask) an outfit with its own swing (mine<tier>_right_<n>, PixelLab) swings the pickaxe itself: no separate pickaxe drawn over it */
   const swingStep = k => k < .46 ? (k < .23 ? 1 : 2) : k < HIT_AT ? 3 : k < .74 ? (k < (HIT_AT + .74) / 2 ? 4 : 5) : Math.min(8, 6 + Math.floor((k - .74) / .26 * 3));
   let own = false;
-  const mine = people.filter(p => p.e === m).map(p => { if (!sw) return p; const S0 = SP[p.name], has = d => S0 && S0.poses && S0.poses[`mine${GOLD.pick}_${d}_0`], sd = has(sw.face) ? sw.face : sw.side > 0 ? 'right' : 'left';
+  const mine = people.filter(p => p.e === m).map(p => { if (CLB.on) return {...p, x: m.x, y: m.y, dir: m.dir, walk: m.walk}; if (!sw) return p; const S0 = SP[p.name], has = d => S0 && S0.poses && S0.poses[`mine${GOLD.pick}_${d}_0`], sd = has(sw.face) ? sw.face : sw.side > 0 ? 'right' : 'left';
     if (has(sd)) { own = true; return {...p, dir: sd, pose: 'mine', tier: GOLD.pick, step: swingStep(sw.k), walk: false}; }
     return {...p, x: p.x + sw.ox, y: p.y + sw.oy, lift: (p.lift || 0) + sw.lift, walk: false}; });   // every level is your own cave: only you are in it
   const objs = M.wobj.map(o => { const dm = o.i != null && M.wdmg.get(o.i); return dm && dm.shake > 0 ? {...o, x: o.x + Math.round(Math.sin(dm.shake * 70) * 1.2)} : o; });
   for (const r of M.rocks) { const im = rockSprite(rockRow(r), r.a, r.flash > 0); if (!im) continue; const cx = r.gx * CS + 8, cy = r.gy * CS + 11, sx = r.shake > 0 ? Math.round(Math.sin(r.shake * 70) * 1.4) : 0, up = r.born > 0 ? Math.round(r.born * 12) : 0;
     objs.push({img: im, x: cx - im.width / 2 + sx, y: cy - im.gy + up, base: r.gy * CS + 13, after: isCry(r.k) ? () => gemTwinkle(cx, cy, t, r) : null}); }
-  crackObjs(objs, t); if (M.den) denObjs(objs, t); mineHazObjs(objs, t); liftObjs(objs, dt);
+  crackObjs(objs, t); if (M.den) denObjs(objs, t); mineHazObjs(objs, t); if (M.deep && window.MDEEP) MDEEP.objs(objs, t); if (M.camp && window.MGEAR) MGEAR.door(objs, t); if (window.HOARD) HOARD.draw(objs, t); liftObjs(objs, dt);
   const hits = drawScene((LIFT.ride || (M.inv > 0 && Math.floor(t / 80) % 2) ? [] : mine).concat(M.den ? denPeople(m, t) : []), null, M.bg, objs); if (M.den || PIP.talk) pipBubble(hits);   // just hurt: you blink
   const sf = sw && !own && swingFrame(GOLD.pick, sw.k, sw.aim, sw.side < 0); if (own) {} else if (sf) lx.drawImage(sf, X(sw.hx) - 32, Y(sw.hy) - 32);
   else if (sw) { const st = ((Math.round(sw.a / (Math.PI * 2) * 64) % 64) + 64) % 64, im = pickRot(GOLD.pick, st, sw.side < 0) || pickSprite(GOLD.pick, st); lx.drawImage(im, X(sw.hx) - 20, Y(sw.hy) - 20);
     if (sw.k > .5 && sw.k < HIT_AT + .04) { lx.fillStyle = 'rgba(255,255,255,.7)'; for (let i = 1; i <= 3; i++) { const a = sw.a - sw.side * i * .22; lx.fillRect(X(sw.hx + Math.cos(a) * 14), Y(sw.hy + Math.sin(a) * 14), 1, 1); } } }   // a streak behind the head on the way down
-  mineFx(dt, m); wlFx(dt, m.loc); drawPuffs(dt); mineAmb(dt, t, m);
+  if (in3()) glints(t); mineFx(dt, m); if (M.deep && window.MDEEP) MDEEP.fx(dt, t); wlFx(dt, m.loc); drawPuffs(dt); mineAmb(dt, t, m);
   const LK = mLook(), L = [[m.x, m.y - 14, 52, LK.me, .13, 1]];   // the light changes colour with the depth
   for (const i of M.lamps) if (M.cell[i]) L.push([(i % MGW) * CS + 8, ((i / MGW) | 0) * CS + 4, 38, LK.lt, .24, i]);
   for (const r of M.rocks) if (isCry(r.k)) L.push([r.gx * CS + 8, r.gy * CS + 2, 26, CRY_GLOW[r.k], .3, r.gx * 31 + r.gy]);
-  mineGlow(L, t); lights(L, t); mineDark(); liftOver(t);
+  if (M.deep && window.MDEEP) MDEEP.glow(L, t); mineGlow(L, t); lights(L, t); mineDark(); liftOver(t);
   return hits;
 };
 function gemTwinkle(cx, cy, t, r) { const k = Math.floor(t / 140 + r.gx * 3) % 9; if (k > 2) return; const px = X(cx + [-5, 4, 0][k]), py = Y(cy - [9, 11, 17][k]); lx.fillStyle = '#fff'; lx.fillRect(px - 1, py, 3, 1); lx.fillRect(px, py - 1, 1, 3); }
+/* in the 3D world a square of the mine is twice as wide (w3more.js): in3 = is it drawn that way now; M3at = what is drawn next stands on the floor there */
+const in3 = () => !!(window.W3D && W3D.big && W3D.big(MINE)), M3at = (x, y) => { if (window.W3D && W3D.on) W3D.at(x, y, 16); };
+/* THE SHINE (23 Dec 2026, his ask: "make the gold have a subtle glimmer and the crystals have sparkles coming from it"), in the 3D mine: now and then a small star on the gold,
+   and out of the crystals bright flashes and little motes that float up. No clock of its own: everything comes out of the time and the spot. */
+const gh = (a, b, c) => { const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return v - Math.floor(v); };
+function glint(x, y, h, k, col, big) { if (k <= 0 || k >= 1) return; if (on3m()) { MN3.glint(x, y, h, k, col, big); return; } if (W3D.hid(x, y, h)) return; W3D.at(x, y, h); const a = Math.sin(k * Math.PI), n = Math.round(a * (big ? 3 : 1.4)), px = X(x), py = Y(y);
+  if (px < 0 || py < 0 || px > cam.lw || py > cam.lh) return; lx.globalAlpha = Math.min(1, a * 1.3); lx.fillStyle = col; if (n) { lx.fillRect(px - n, py, n * 2 + 1, 1); lx.fillRect(px, py - n, 1, n * 2 + 1); } lx.fillStyle = '#fff'; lx.fillRect(px, py, 1, 1); if (big && n > 2) lx.fillRect(px - 1, py, 3, 1), lx.fillRect(px, py - 1, 1, 3); lx.globalAlpha = 1; }
+function glints(t) { const M = MN, m = WL.me, near = (x, y) => Math.abs(x - m.x) < 110 && Math.abs(y - m.y) < 150;
+  const gold = (x, y, h0, h1, w, id) => { for (let i = 0; i < 2; i++) { const T = t / 1000 / 3.4 + gh(id, i, 1), n = Math.floor(T), k = (T - n) / .17; if (k < 1) glint(x + (gh(id, i, n) - .5) * w, y, h0 + gh(id, n, i + 5) * (h1 - h0), k, '#ffe382'); } };
+  /* the ores: a hard white glint on the obsidian, embers off the lava rock, slow blue motes off the moss */
+  const ore = (x, y, k, id) => { const C = ORE_COL[k]; if (k === 'o') { const T = t / 1000 / 2.6 + gh(id, 1, 1), n = Math.floor(T), q = (T - n) / .16; if (q < 1) glint(x + (gh(id, 1, n) - .5) * 14, y, 20 + gh(id, n, 6) * 30, q, '#e6dcff', true); return; }
+    for (let i = 0; i < 3; i++) { const T = t / 1000 / (k === 'l' ? 1.7 : 2.8) + i / 3 + gh(id, 3, 3), n = Math.floor(T); if (on3m()) MN3.mote(id * 4 + i + 5000, n, T - n, x + (gh(id, i, n + 9) - .5) * 16, y + 2, C[k === 'l' ? n % 2 : 1 + n % 2]); } };
+  const cry = (x, y, k, id) => { const C = GEM_COL[k] || GEM_COL.d;
+    for (let i = 0; i < 2; i++) { const T = t / 1000 / 1.5 + gh(id, i, 2), n = Math.floor(T), q = (T - n) / .4; if (q < 1) glint(x + (gh(id, i, n) - .5) * 11, y + 5, 21 + gh(id, n, i + 7) * 14, q, C[1], true); }
+    for (let i = 0; i < 4; i++) { const T = t / 1000 / 2.2 + i / 4 + gh(id, 3, 3), n = Math.floor(T), q = T - n, h = 24 + q * 30; if (on3m()) { MN3.mote(id * 4 + i, n, q, x + (gh(id, i, n + 9) - .5) * 14, y + 4, C[1 + (n + i) % 2]); continue; } const sx = x + (gh(id, i, n + 9) - .5) * 14 + Math.sin(q * 6 + i * 2) * 1.6, sy = y + 4; if (W3D.hid(sx, sy, h)) continue; W3D.at(sx, sy, h); lx.globalAlpha = Math.sin(q * Math.PI) * .95; lx.fillStyle = C[1 + (n + i) % 2]; const z = q > .2 && q < .6 && i % 2 ? 2 : 1; lx.fillRect(X(sx), Y(sy), z, z); } lx.globalAlpha = 1; };
+  for (const r of M.rocks) { const x = r.gx * CS + 8, y = r.gy * CS + 8; if (!near(x, y)) continue; const id = r.gx * 7 + r.gy * 31; if (isCry(r.k)) cry(x, y, r.k, id); else if (r.k !== 's') gold(x, y + 5.5, 20, 32, 9, id); }
+  for (const i of M.veins.keys()) { const gx = i % MGW, gy = i / MGW | 0, x = gx * CS + 8, y = gy * CS + 17; if (M.cell[i] && !M.cell[i + MGW] && near(x, y)) { const k = M.veins.get(i).k; if (isOre(k)) ore(x, y, k, i); else gold(x, y, 20, 52, 14, i); } }
+  if (M.den) for (const [gx, gy] of DEN_GEMS) cry(gx * CS + 8, gy * CS + 8, 'd', gx * 7 + gy * 31); }
+/* THE MINE'S LOOSE THINGS, IN THREE DIMENSIONS (24 Dec 2026). Chris: "Even the small props, even the small effects". P3: p3d.js, the models: island/prgrave.js, new kinds of effect: rails, steam, gloom (island/fx3.js).
+   Same spots, same sizes, same beat as the little pictures (they still draw the old flat mine): only what is there is a real thing now. */
+const on3m = () => !!(window.P3 && in3() && P3.on()), hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const MN3 = (() => { const RED = [[20, 2, 6], [255, 43, 43], [255, 154, 138]], seen = new Map(), dust = [], falls = new Set(); let gl = 0, last = 0;
+  const near = (x, y) => { const m = WL.me; return Math.abs(x - m.x) < 100 && Math.abs(y - m.y) < 130; };
+  return {near, RED,
+    glint(x, y, h, k, col, big) { if (gl > 16 || !near(x, y)) return; gl++; const a = Math.sin(k * Math.PI); const n = Math.round(a * (big ? 3 : 1.6)); P3.prop(n ? 'mnglint' + n : 'mndot', x, y, h, {ns: 1, a: -W3D.now().H.yaw, tint: [...hexRgb(col), .6 - a * .45], off: [0, 3, 6]}); },
+    mote(id, n, q, x, y, col) { if (q > .2 || seen.get(id) === n) return; seen.set(id, n); if (near(x, y)) P3.part(x, y, 24, {vx: (Math.random() - .5) * 5, vy: 14, vz: (Math.random() - .5) * 3, g: 0, l: 2, s: n % 2 ? 2 : 1, em: 1, c: hexRgb(col)}); },
+    /* the pop spikes: out of their holes on the beat of popState, down again in a blink */
+    pop(gx, gy, h, t) { const x = gx * CS + 8, y = gy * CS + 9; if (!near(x, y)) return; const P = Math.max(2.2, 3.4 - MN.lv * .1), u = (t / 1000 / P + h.ph) % 1, st = popState(h, t); let up = st === 2 ? 5 + 15 * Math.min(1, (u - .68) * P / .05) : st === 1 ? 5 * Math.min(1, (u - .5) * P / .12) : 20 - 20 * u * P / .13;
+      if (st === 1 && u > .6) up += Math.sin(t * .09) * .7; if (up > 0) P3.prop('mnpop', x, y, up - 20, {key: gx + '.' + gy, ns: st === 2 ? 0 : 1});
+      if (st === 1 && h.b3 !== 1) { h.b3 = 1; P3.burst(x, y, 1, 4, {v: 18, up: 24, c: STONE3[1].slice(0, 3).map(hexRgb), l: .35}); } if (st === 2 && h.b3 !== 2) { h.b3 = 2; P3.burst(x, y, 2, 9, {v: 42, up: 70, c: STONE3[1].slice(0, 3).map(hexRgb), l: .45}); } if (!st) h.b3 = 0; },
+    ring(x, y, r, k, o) { P3.mark('gloom', x, y, r, {k, c: RED, e: [o || 1], d: [2.4, ringEdge() ? 1 : 0], reach: 3}); },
+    /* what comes off the roof: the red ring closes in, grit runs down, then the stone itself */
+    falls(M) { for (const f of M.falls) { const k = clamp(f.t / f.l, 0, 1); falls.add(f); this.ring(f.x, f.y + 3, (14 - 5 * k) * 2, k, 1 / .78); if (Math.random() < .25) P3.part(f.x + (Math.random() - .5) * 6, f.y + (Math.random() - .5) * 5, 60 + Math.random() * 40, {vy: -30, g: 260, l: .62, s: 1, c: hexRgb(STONE3[1][Math.random() * 3 | 0])});
+        if (f.t > f.l - .26) { const q = (f.t - (f.l - .26)) / .26; P3.prop('mnstal', f.x, f.y + 1, (1 - q * q) * 150, {a: f.x, rol: .05, tint: [...hexRgb(spikeCols()[1]), .42], key: 'st' + f.x}); } }
+      for (const f of falls) if (!M.falls.includes(f)) { falls.delete(f); if (f.t >= f.l) { dust.push({x: f.x, y: f.y + 1, t: 0}); P3.burst(f.x, f.y + 1, 4, 18, {v: 95, up: 90, c: [...STONE3[0], ...STONE3[1].slice(0, 2)].map(hexRgb), l: .8}); } } },
+    /* once a picture: the bits of stone and gold go off by themselves, dust hangs for a moment */
+    tick(dt, m) { gl = 0; const F = MN.fx; for (let i = F.length - 1; i >= 0; i--) { const f = F[i]; if (f.k === 'chip') { P3.part(f.x, f.y, f.z, {vx: f.vx * 1.8, vz: f.vy * 2.2, vy: f.vz * 1.15, g: 320, b: 1, l: f.l * 1.25, s: f.sz, c: hexRgb(f.col)}); F.splice(i, 1); }
+        else if (f.k === 'slice') { for (let j = 0; j < 4; j++) P3.part(f.x + (Math.random() - .5) * 12, f.y, f.h + Math.random() * 20, {vx: f.vx * 1.6, vz: f.vy * 2, vy: f.vh + 30, g: 320, b: 1, l: .9, s: 2 + j % 3, c: hexRgb(STONE3[1][j])}); F.splice(i, 1); } }
+      for (let i = dust.length - 1; i >= 0; i--) { const q = dust[i]; q.t += dt; if (q.t > .5) { dust.splice(i, 1); continue; } P3.vol('puff', q.x, q.y, 5 + q.t * 10, 9 + q.t * 14, {k: q.t * 1.7, a: 1 - q.t, s: q.x % 1, c: [STONE3[1][2], STONE3[1][0], STONE3[0][0]].map(hexRgb)}); } },
+    fly(f, k, m) { const q = k * k, n = window.ICON3 && ICON3(f.img, 'mn' + (f.img === GOLD_ICON ? 'gold' : 'cry'), {fat: 2.6, mid: 1}); if (!n) return false; return P3.prop(n, f.x + (m.x - f.x) * q, f.y + (m.y + 1 - f.y) * q, 14 + 6 * q + Math.sin(k * Math.PI) * 22, {a: f.t * 8 + f.x, s: 1 - q * .35, tint: f.img === GOLD_ICON ? [255, 214, 94, .4] : [150, 226, 255, .4], key: 'mf' + MN.fx.indexOf(f)}); }}; })();
 function mineFx(dt, m) {
+  if (on3m()) MN3.tick(dt, m);
   const F = MN.fx, rk = IMG['mine/rocks'], wl = IMG['mine/walls'];
-  for (let i = F.length - 1; i >= 0; i--) { const f = F[i]; f.t += dt; if (f.t < 0) continue; if (f.t > f.l) { F.splice(i, 1); continue; } const k = f.t / f.l;
+  for (let i = F.length - 1; i >= 0; i--) { const f = F[i]; f.t += dt; if (f.t < 0) continue; if (f.t > f.l) { F.splice(i, 1); continue; } const k = f.t / f.l; if (f.k === 'fly' && on3m() && MN3.fly(f, k, m)) continue; if (f.k === 'fly') W3at(m.x, m.y); else M3at(f.x, f.y);
     if (f.k === 'chip') { f.vz -= 320 * dt; f.z += f.vz * dt; f.x += f.vx * dt; f.y += f.vy * dt; if (f.z < 0) { f.z = 0; f.vz *= -.35; f.vx *= .5; f.vy *= .5; } lx.globalAlpha = k > .7 ? 1 - (k - .7) / .3 : 1; lx.fillStyle = f.col; lx.fillRect(X(f.x), Y(f.y - f.z), f.sz, f.sz); lx.globalAlpha = 1; }
     else if (f.k === 'slice') { f.vh -= 300 * dt; f.h += f.vh * dt; if (f.h < 0) { f.h = 0; f.vh *= -.3; f.vx *= .6; f.vy *= .6; f.va *= .5; } f.x += f.vx * dt; f.y += f.vy * dt; f.a += f.va * dt;
       const S0 = f.rock ? RS : WS, im = f.rock ? rk : wl; if (!im) continue; lx.save(); lx.globalAlpha = k > .6 ? 1 - (k - .6) / .4 : 1; lx.translate(X(f.x), Y(f.y - f.h)); lx.scale(1, f.rock ? R_SQ : .8); lx.rotate(f.a); const sc = 1 - k * .35; lx.scale(sc, sc);
       lx.drawImage(im, f.z * S0, f.row * S0, S0, S0, -S0 / 2, -S0 / 2, S0, S0); lx.restore(); }
     else if (f.k === 'fly') { const q = k * k, x = f.x + (m.x - f.x) * q, y = f.y + (m.y - 30 - f.y) * q - Math.sin(k * Math.PI) * 16; lx.drawImage(f.img, X(x) - 4, Y(y) - 4); } }
 }
-{ const fr = scenes.town.frame; scenes.town.frame = function (dt, t) { digTick(dt); return fr.call(this, dt, t); }; }
+/* (23 Dec 2026) while the mine is busy (a level being built, the elevator, a ladder, a fall) the stick does nothing: nobody walks on a level that is not there yet */
+{ const fr = scenes.town.frame; scenes.town.frame = function (dt, t) { digTick(dt); const m = WL.me, jm = JOY.m, still = !!m && m.loc === MINE && MN.busy; if (still) JOY.m = 0; try { return fr.call(this, dt, t); } finally { if (still) JOY.m = jm; } }; }
 setInterval(() => { goldChip(); if ($('#smithModal').classList.contains('on')) smithUI(); }, 1000);
 
 /* ================= DEEPER AND DARKER (25 Nov 2026, his ask): "multiple levels available per pickaxe tier ... as it gets closer to the
@@ -791,8 +923,12 @@ const MLOOK = [   // one per pair of levels: the lamps' light, your own light, t
   {lt: '96,170,255', me: '170,205,255', fl: ['#6ec0ff', '#e6f6ff', '#3a86e0']},    // 5-6 blue
   {lt: '186,110,255', me: '205,170,255', fl: ['#c88cff', '#f4e4ff', '#8a4ee0']},   // 7-8 purple
   {lt: '255,92,52', me: '255,170,140', fl: ['#ff7a3c', '#ffe0a8', '#d83a20']},     // 9-10 red
-  {lt: '255,40,48', me: '255,140,130', fl: ['#ff4040', '#ffc0b0', '#b01828']}];    // 11-12 blood red
-const mLook = () => MLOOK[(mArt() - 1) >> 1];
+  {lt: '255,40,48', me: '255,140,130', fl: ['#ff4040', '#ffc0b0', '#b01828']},      // 11-12 blood red
+  {lt: '200,214,110', me: '226,232,170', fl: ['#e0e070', '#fbffd8', '#98a03a']},   // 13-14 sick yellow (13 and on: only in 3D)
+  {lt: '110,236,180', me: '180,240,214', fl: ['#7af0c0', '#eafff6', '#3a9c78']},   // 15-16 pale green
+  {lt: '255,96,120', me: '255,180,186', fl: ['#ff7088', '#ffe0e0', '#b82a48']},    // 17-18 flesh
+  {lt: '190,210,255', me: '206,220,255', fl: ['#cfe0ff', '#ffffff', '#7f98c8']}];  // 19-20 cold white
+const mLook = () => MLOOK[(in3() && !MN.den ? MN.lv - 1 : mArt() - 1) >> 1];
 function lampSprite() { const th = (mArt() - 1) >> 1, key = 'lamp' + th; if (MN.cache[key]) return MN.cache[key]; const f = MLOOK[th].fl;
   return MN.cache[key] = pxIcon(['..KKK..', '.KwwwK.', '.KKKKK.', 'KYWWYYK', 'KYWWYYK', 'KYYYYgK', '.KKKKK.', '..KKK..'], {K: '#1a1430', w: '#8a5a2b', Y: f[0], W: f[1], g: f[2]}); }
 const mixHex = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
@@ -804,6 +940,7 @@ const lavaAt = (x, y) => { const h = hazAt(x, y); return !!h && h.k === 'lava'; 
 function mineHaz() {
   const M = MN, lv = M.lv, [ex, ey] = M.entry, R = n => Math.floor(Math.random() * n);
   M.haz = new Map(); M.hzc = {}; M.falls = []; M.emb = []; M.pools = []; M.fallT = 4 + Math.random() * 3; M.rumT = 12 + Math.random() * 16; M.seed = R(1e6); M.safe = null;
+  if (window.MDEEP) MDEEP.clear(); if (M.deep && !M.den) { if (window.MDEEP) MDEEP.lay(); return; }   // (23 Dec 2026) 13 to 20 have dangers of their own: minedeep.js
   if (lv < HZ.spike || M.den) return;
   if (typeof emberLay === 'function') emberLay();   // level 11, once Pip is mended: the pool with the hidden stones goes in first, so the rest is laid out round it (keystones.js)
   const far = (x, y) => Math.max(Math.abs(x - ex), Math.abs(y - ey)) > 2 && !nearCrack(x, y, 2) && !nearLift(x, y) && !(M.shaft && Math.max(Math.abs(x - M.shaft[0]), Math.abs(y - M.shaft[1])) <= 2);
@@ -824,7 +961,7 @@ function mineHaz() {
 /* a tapped walk never crosses spike rocks or lava (and goes round the pop spikes it can): the path grid only, the joystick is free */
 function mineGridHaz() {
   const M = MN; if (!M.haz.size || !IMG['hallw/mine']) return; hallGrid(MNH); const G = MNH.g, gw = MNH.gw, n = CS / MNH.gs;
-  for (const [i, h] of M.haz) { if (h.k === 'pop' && !h.block) continue; const gx = (i % MGW) * n, gy = ((i / MGW) | 0) * n; for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) G[(gy + b) * gw + gx + a] = 0; }
+  for (const [i, h] of M.haz) { if (h.k === 'pop' && !h.block || h.k === 'slab' && h.s < 2) continue; const gx = (i % MGW) * n, gy = ((i / MGW) | 0) * n; for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) G[(gy + b) * gw + gx + a] = 0; }
 }
 const popState = (h, t) => { const P = Math.max(2.2, 3.4 - MN.lv * .1), u = ((t / 1000 / P + h.ph) % 1); return u < .5 ? 0 : u < .68 ? 1 : 2; };   // 0 holes, 1 the tips show, 2 up
 
@@ -832,7 +969,7 @@ const popState = (h, t) => { const P = Math.max(2.2, 3.4 - MN.lv * .1), u = ((t 
 function spikeArt(c, list, cols, tip) { const x = c.getContext('2d'), H = c.height - 1;
   for (const [cx, h, w] of list) { for (let r = 0; r < h; r++) { const hw = Math.max(0, Math.round((r + 1) / h * w) - 1), y = H - h + r; x.fillStyle = cols[1]; x.fillRect(cx - hw, y, hw * 2 + 1, 1); if (hw > 0) { x.fillStyle = cols[2]; x.fillRect(cx - hw, y, hw, 1); x.fillStyle = cols[0]; x.fillRect(cx + hw, y, 1, 1); } }
     x.fillStyle = tip; x.fillRect(cx, H - h, 1, Math.min(2, h)); } }
-function spikeCols() { const P = MINE_COL[MN.lv - 1]; return [mixHex(P[1], '#b8b0c8', .2), mixHex(P[2], '#d8d0e0', .3), mixHex(P[2], '#f0ecf8', .62)]; }   // the level's own stone, paler so it reads on the dark floor
+function spikeCols() { const P = in3() ? [3, 2, 1].map(i => STONE3[1][i]) : MINE_COL[artLv() - 1]; return [mixHex(P[1], '#b8b0c8', .2), mixHex(P[2], '#d8d0e0', .3), mixHex(P[2], '#f0ecf8', .62)]; }   // the level's own stone, paler so it reads on the dark floor
 function spikeSprite(v) {
   const key = 'sp' + MN.lv + '|' + v; if (MN.cache[key]) return MN.cache[key]; const c = mk(18, 14);
   spikeArt(c, [[[4, 7, 3], [13, 6, 3], [9, 11, 4]], [[13, 8, 3], [4, 6, 3], [8, 10, 4]], [[4, 8, 3], [14, 5, 2], [10, 11, 4]]][v], spikeCols(), '#ffffff'); navyEdge(c); return MN.cache[key] = c;
@@ -855,65 +992,78 @@ function lavaTile(gx, gy, fr) {   // one cell of a pool, 4 frames; the pattern r
     x.fillStyle = d === 0 ? '#2a0a12' : d === 1 ? '#a8241a' : v > 1.5 ? '#fff0a0' : v > .7 ? '#ffc23c' : v < -1.4 ? '#b8321a' : v < -.7 ? '#e85a1c' : '#ff8a22'; x.fillRect(px, py, 1, 1); }
   return C[key] = c;
 }
+/* on red stone (9 to 12, 17 and 18) a red ring gets a light line on its inside, or it sinks into the floor */
+const ringEdge = () => in3() && !MN.den && [4, 5, 8].includes((MN.lv - 1) >> 1) ? '#ffe2d6' : null;
 function fallShadow(f) {   // the warning where a rock will land: a bold red ring (2px, dark outline both sides so it reads on every floor) that tightens 14 -> 9 px as it nears,
   // a faint red fill that pulses faster as it nears, a flicker in the last moments, a small dark shadow and grit trickling down. Drawn only: the hit test (mineDanger) is a 7.5 px ellipse, the ring stays a little bigger than that (at the end the 7.5 x 5.8 hit area sits just inside the red, at the start the ring is ~2x it)
-  const k = clamp(f.t / f.l, 0, 1), cx = Math.round(X(f.x)), cy = Math.round(Y(f.y)) + 3, rx = Math.round(14 - 5 * k), ry = Math.round(rx * .78);   // centred where the hit test centres (your feet 3 px below the rock's spot), same 1.3 squash
+  const k = clamp(f.t / f.l, 0, 1), cx = Math.round(X(f.x)), cy = Math.round(Y(f.y)) + 3, rx = Math.round((14 - 5 * k) * (window.W3D && W3D.on ? 2 : 1)), ry = Math.round(rx * .78);   // centred where the hit test centres (your feet 3 px below the rock's spot), same 1.3 squash
   const beat = .5 + .5 * Math.sin(f.t * (10 + 11 * k)), hot = k > .8 && Math.floor(f.t * 16) % 2,
-    ink = ['', 'rgba(20,2,6,.85)', hot ? '#ff9a8a' : '#ff2b2b', `rgba(255,40,40,${(.14 + .16 * beat + .12 * k).toFixed(2)})`];
+    ink = ['', 'rgba(20,2,6,.85)', hot ? '#ff9a8a' : '#ff2b2b', `rgba(255,40,40,${(.14 + .16 * beat + .12 * k).toFixed(2)})`, ringEdge() || 'rgba(20,2,6,.85)'];
   const e = (dx, dy, r) => (dx / (rx + r)) ** 2 + (dy / (ry + r)) ** 2;
-  const cls = (dx, dy) => e(dx, dy, 1.5) > 1 ? 0 : e(dx, dy, .5) > 1 ? 1 : e(dx, dy, -1.5) > 1 ? 2 : e(dx, dy, -2.5) > 1 ? 1 : 3;   // 0 outside, 1 dark outline, 2 red ring, 3 fill
+  const cls = (dx, dy) => e(dx, dy, 1.5) > 1 ? 0 : e(dx, dy, .5) > 1 ? 1 : e(dx, dy, -1.5) > 1 ? 2 : e(dx, dy, -2.5) > 1 ? 4 : 3;   // 0 outside, 1 dark outline, 2 red ring, 3 fill, 4 the line inside it
   for (let y = -ry - 2; y < ry + 2; y++) { let run = 0, c0 = 0;
     for (let x = -rx - 2; x <= rx + 2; x++) { const c = x < rx + 2 ? cls(x + .5, y + .5) : 0;
       if (c !== c0) { if (c0) { lx.fillStyle = ink[c0]; lx.fillRect(cx + run, cy + y, x - run, 1); } c0 = c; run = x; } } }
   const hw = Math.round(2 + k * 3); lx.fillStyle = `rgba(4,3,10,${(.35 + k * .35).toFixed(2)})`; lx.fillRect(cx - hw, cy, hw * 2, 1); lx.fillRect(cx - hw + 1, cy - 1, hw * 2 - 2, 1); lx.fillRect(cx - hw + 1, cy + 1, hw * 2 - 2, 1);
   lx.fillStyle = '#d8d0c8'; for (let i = 0; i < 3; i++) { const q = (f.t * 2.2 + i * .37) % 1; lx.fillRect(cx - 3 + i * 3, cy - 3 - Math.round((1 - q) * 34), 1, 1); } }
+const FALL_BOX = mk(68, 76);
 function mineHazObjs(objs, t) {
-  const M = MN; if (!M.haz.size && !M.falls.length) return; const fr = Math.floor(t / 240) % 4;
+  const M = MN; const r3 = on3m(); if (r3) MN3.falls(M); if (!M.haz.size && !M.falls.length) return; const fr = Math.floor(t / 240) % 4;
   for (const [i, h] of M.haz) { const gx = i % MGW, gy = (i / MGW) | 0;
+    if (h.k === 'pit' || h.k === 'slab') continue;   // minedeep.js draws those
     if (h.k === 'lava') objs.push({img: lavaTile(gx, gy, fr), x: gx * CS, y: gy * CS, base: 0});
     else if (h.k === 'ledge') continue;
     else if (h.k === 'sp') objs.push({img: spikeSprite(h.v), x: gx * CS - 1, y: gy * CS, base: gy * CS + 12});
+    else if (r3) MN3.pop(gx, gy, h, t);
     else { const st = popState(h, t); objs.push({img: popSprite(st), x: gx * CS - 1, y: gy * CS, base: st === 2 ? gy * CS + 12 : 0}); } }
-  for (const f of M.falls) objs.push({img: PX1, x: f.x, y: f.y, base: .5, after: () => fallShadow(f)});
+  if (!r3) for (const f of M.falls) objs.push({img: FALL_BOX, w3k: f, x: f.x - 34, y: f.y - 38, base: .5, after: () => fallShadow(f)});   // (23 Dec 2026) the room it is drawn in: with a dot for a picture the 3D world cut the ring off to a square
 }
 
 /* ---------- getting hurt ---------- */
 const HEART_ROWS = ['.KK.KK.', 'KRRKRRK', 'KRWRRRK', 'KRRRRRK', '.KRRRK.', '..KRK..', '...K...'];
 const HEART = [pxIcon(HEART_ROWS, {K: '#1a1430', R: '#ff4a5a', W: '#ffd0d6'}), pxIcon(HEART_ROWS, {K: '#1a1430', R: '#3a2a4a', W: '#3a2a4a'}),
   pxIcon(HEART_ROWS, {K: '#1a1430', R: '#ffc93c', W: '#fff6c2'})];   // [2] gold: a chicken schnitzel from the Tavern is in you (index.html: schnOn), the next hit costs no heart
-function mineHearts() { const el = $('#mineHp'), g = typeof schnOn === 'function' && schnOn(), key = MN.hp + (g ? 'g' : ''); if (!el || el.dataset.n === key) return; el.dataset.n = key; let s = ''; for (let i = 0; i < MR.hearts; i++) s += iconImg(HEART[i < MN.hp ? (g ? 2 : 0) : 1], 2); el.innerHTML = s; }
-function mineHeal() { MN.hp = MR.hearts; MN.inv = 0; MN.flash = 0; MN.out = false; }
+function mineHearts() { const el = $('#mineHp'), g = typeof schnOn === 'function' && schnOn(), H = heartsMax(), key = MN.hp + '/' + H + (g ? 'g' : ''); if (!el || el.dataset.n === key) return; el.dataset.n = key; el.style.display = H > 3 ? 'flex' : 'inline-flex'; el.style.marginLeft = H > 3 ? 0 : '8px'; el.style.justifyContent = 'center'; el.style.marginTop = H > 3 ? '6px' : 0;   /* (more than three: on a line of their own, clear of the coins) */ let s = ''; for (let i = 0; i < H; i++) s += iconImg(HEART[i < MN.hp ? (g ? 2 : 0) : 1], 2); el.innerHTML = s; }
+const heartsMax = () => MR.hearts + (GOLD.kit.arm | 0);   // (24 Dec 2026) the camp's armour: 1 or 2 more
+function mineHeal() { MN.hp = heartsMax(); MN.inv = 0; MN.flash = 0; MN.out = false; }
 function mineHurt(hx, hy, kind) {
+  if (CLB.on || LIFT.ride) return;   // nothing hits you on a ladder or in the lift
   const M = MN, m = WL.me; if (M.inv > 0 || M.out || !m) return;
   if (!(typeof schnUsed === 'function' && schnUsed())) M.hp = Math.max(0, M.hp - 1);   // (28 Nov) a schnitzel takes this hit: no heart lost, and the hearts are red again
   M.inv = HZ.inv; M.flash = .3; M.shake = .25; sfx(kind === 'lava' ? 'mburn' : 'mhurt'); DIG.on = null; PICK.held = false; m.path = []; m.todo = null; m.walk = false;
-  let dx, dy; if (kind !== 'fall' && M.safe) { dx = M.safe[0] - m.x; dy = M.safe[1] - m.y; } else { dx = m.x - hx; dy = m.y - 3 - hy; }   // back the way you came; a falling rock throws you off it
-  let L = Math.hypot(dx, dy); if (L < .5) { dx = 0; dy = 1; L = 1; } const far = kind === 'fall' ? 12 : clamp(L + 3, 8, 22);
+  const off = kind === 'fall' || kind === 'bite' || kind === 'cart' && !M.safe;   // thrown off it, not back the way you came
+  let dx, dy; if (!off && M.safe) { dx = M.safe[0] - m.x; dy = M.safe[1] - m.y; } else { dx = m.x - hx; dy = m.y - 3 - hy; }   // back the way you came; a falling rock throws you off it
+  let L = Math.hypot(dx, dy); if (L < .5) { dx = 0; dy = 1; L = 1; } const far = off ? 12 : clamp(L + 3, 8, 22);
   m.nudge = {t: 0, vx: dx / L * far * 10, vy: dy / L * far * 10};   // wlStep slides you (never through a wall)
   mineHearts(); if (M.hp <= 0) minePassOut();
 }
 function minePassOut() {   // out cold: the server takes its fifth, you wake up outside
   const M = MN; M.out = true; M.busy = true; sfx('mfall'); $('#xfade').classList.add('on');
   // not through mop(): an old server without this op must not switch the whole mine over to this phone's own rules
-  const ask = Promise.resolve().then(() => (typeof LABLOCAL !== 'undefined' && LABLOCAL) || GOLD.local ? mineLocal('mfall') : srv('mfall')).catch(() => null);
-  setTimeout(() => { M.busy = false; WL.fading = false; wlDoor(SOUTH);
-    ask.then(r => setTimeout(() => { const m = WL.me; if (r && r.lost > 0 && m && m.loc === SOUTH) headSay(m, `${goldImg(2)} <b>-${r.lost}</b>`, {t: 3, cls: 'res'}); }, 700)); }, 520);
+  const ask = Promise.resolve().then(() => (typeof LABLOCAL !== 'undefined' && LABLOCAL) || GOLD.local ? (labMine('mfall') ? srv('mfall') : mineLocal('mfall')) : srv('mfall')).catch(() => null);
+  const deep = M.lv >= 15 && typeof CAMP !== 'undefined';   // (24 Dec 2026, his ask) from 15 down it is the camp's people who carry you off, if the server says so
+  setTimeout(() => Promise.race([ask, new Promise(ok => setTimeout(ok, deep ? 4000 : 0))]).then(a => { const to = deep && a && a.camp ? CAMP : SOUTH; M.busy = false; WL.fading = false; wlDoor(to);
+    ask.then(r => setTimeout(() => { const m = WL.me; if (r && r.lost > 0 && m && m.loc === to) headSay(m, `${goldImg(2)} <b>-${r.lost}</b>`, {t: 3, cls: 'res'}); }, 700)); }), 520);
 }
 function mineDanger(dt, t) {
   const M = MN, m = WL.me; if (!m || m.loc !== MINE) return;
   if (M.inv > 0) M.inv -= dt; if (M.flash > 0) M.flash -= dt;
   if (M.busy || M.out || WL.fading) return;
+  if (document.querySelector('.modal.on')) { M.still = .6; return; } if (M.still > 0) M.still -= dt;   // (23 Dec 2026) nothing hurts you while you look at a panel (the creatures and carts waited already, spikes and a falling rock did not)
   const fx = m.x, fy = m.y - 3, gx = Math.floor(fx / CS), gy = Math.floor(fy / CS), h = hazAt(gx, gy);
-  if (!h || h.ok) M.safe = [m.x, m.y];   // a stepping stone is as safe as the floor: a burn throws you back onto the last one
-  else { const cx = gx * CS + 8, cy = gy * CS + 8, px = fx - gx * CS, py = fy - gy * CS; let hit;
-    if (h.k === 'lava') hit = (px >= 3 || lavaAt(gx - 1, gy)) && (px <= 12 || lavaAt(gx + 1, gy)) && (py >= 3 || lavaAt(gx, gy - 1)) && (py <= 12 || lavaAt(gx, gy + 1));
-    else hit = (h.k === 'sp' || popState(h, t) === 2) && Math.abs(fx - cx) < 6 && Math.abs(fy - cy) < 5;
+  const D = M.deep && window.MDEEP ? MDEEP : null; if (D && D.busy()) return;   // falling down a pit
+  if (!h || h.ok || h.k === 'slab') { if (!D || !D.hot(gx, gy)) M.safe = [m.x, m.y]; }   // a stepping stone is as safe as the floor: a burn throws you back onto the last one
+  else { const cx = gx * CS + 8, cy = gy * CS + 8, px = fx - gx * CS, py = fy - gy * CS, b3 = h.k === 'lava' && MN.burn3 && in3() ? MN.burn3(fx, fy) : null; let hit;
+    if (h.k === 'pit') hit = false; else if (h.k === 'lava' && b3 != null) hit = Math.min(b3, MN.burn3(fx, m.y)) > 2;   // (23 Dec 2026) in 3D the shore of the lava wanders: what burns is what you see, heel and toe
+    else if (h.k === 'lava') hit = (px >= 3 || lavaAt(gx - 1, gy)) && (px <= 12 || lavaAt(gx + 1, gy)) && (py >= 3 || lavaAt(gx, gy - 1)) && (py <= 12 || lavaAt(gx, gy + 1));
+    else hit = (h.k === 'sp' || popState(h, t) === 2 && !(M.still > 0)) && Math.abs(fx - cx) < 6 && Math.abs(fy - cy) < 5;
     if (hit) mineHurt(cx, cy, h.k); }
   for (const [i, q] of M.haz) if (q.k === 'pop') { const st = popState(q, t); if (st === 2 && q.ls !== 2 && Math.hypot((i % MGW) * CS + 8 - fx, ((i / MGW) | 0) * CS + 8 - fy) < 56) sfx('mspike'); q.ls = st; }
-  if (M.lv >= HZ.fall && !M.den) { M.fallT -= dt;
-    if (M.fallT <= 0) { M.fallT = Math.max(2.5, 9 - (M.lv - HZ.fall) * 1.5) * (.7 + Math.random() * .6);
+  if (D) D.tick(dt, t);
+  if (M.lv >= HZ.fall && !M.den && !(D && !D.falls())) { M.fallT -= dt;
+    if (M.fallT <= 0) { M.fallT = (D ? D.falls() : Math.max(2.5, 9 - (M.lv - HZ.fall) * 1.5)) * (.7 + Math.random() * .6);
       const a = Math.random() * 6.283, r = Math.random() * 26, x = Math.round(fx + Math.cos(a) * r), y = Math.round(fy + Math.sin(a) * r * .8), cx = Math.floor(x / CS), cy = Math.floor(y / CS);
-      if (inCave(cx, cy) && isFloor(cx, cy) && !rockAt(cx, cy) && !nearLadder(cx, cy) && !nearLadder(gx, gy) && !(h && h.ok) && !document.querySelector('.modal.on')) { M.falls.push({x, y, t: 0, l: 1.15}); sfx('mcrack'); } } }
+      if (inCave(cx, cy) && isFloor(cx, cy) && !rockAt(cx, cy) && !nearLadder(cx, cy) && !nearLadder(gx, gy) && !(h && h.ok) && !(D && M.haz.has(mci(cx, cy))) && !document.querySelector('.modal.on')) { M.falls.push({x, y, t: 0, l: 1.15}); sfx('mcrack'); } } }
   for (let i = M.falls.length - 1; i >= 0; i--) { const f = M.falls[i]; f.t += dt; if (f.t < f.l) continue; M.falls.splice(i, 1); mineChips(f.x, f.y - 4, 's', 9); M.shake = .2; sfx('mbreak'); if (Math.hypot(m.x - f.x, (m.y - 3 - f.y) * 1.3) < 7.5) mineHurt(f.x, f.y, 'fall'); }
   if (M.lv >= 7 && !M.den) { M.rumT -= dt; if (M.rumT <= 0) { M.rumT = 18 + Math.random() * 22; sfx('mrumble'); M.shake = Math.max(M.shake, .3); } }   // the deep groans now and then
 }
@@ -929,7 +1079,7 @@ function webSprite(flip) { const key = 'web' + flip; if (MN.cache[key]) return M
 function shroomSprite(th) { const key = 'shroom' + th; if (MN.cache[key]) return MN.cache[key];
   return MN.cache[key] = pxIcon(['.CCC....', 'CWCCC...', '..S..CC.', '..S.CWCC', '......S.'], th === 2 ? {C: '#3ed8c4', W: '#d8fff6', S: '#cfe8e4'} : {C: '#c060f0', W: '#f6dcff', S: '#e0d0e8'}); }
 function mineDeco(x) {   // called by mineBake with the ground picture; the same cells get the same things every time (M.seed)
-  const M = MN, lv = M.lv, th = (lv - 1) >> 1; M.shrooms = []; M.eyes = []; M.drips = []; if (M.den) { denDeco(x); return; }
+  const M = MN, lv = M.lv, th = (artLv() - 1) >> 1; M.shrooms = []; M.eyes = []; M.drips = []; if (M.den) { denDeco(x); return; }
   for (let gy = 3; gy <= MGH - 3; gy++) for (let gx = 2; gx <= MGW - 3; gx++) { const i = mci(gx, gy); if (M.cell[i] || M.haz.has(i) || nearLadder(gx, gy)) continue;
     const h = hash(i * 31 + M.seed), r = h % 1000, X0 = gx * CS, Y0 = gy * CS, wN = !isFloor(gx, gy - 1), wW = !isFloor(gx - 1, gy), wE = !isFloor(gx + 1, gy);
     if (lv >= 3 && wN && (wW || wE) && r < 150 + lv * 25) x.drawImage(webSprite(wW ? 0 : 1), wW ? X0 + 5 : X0 + 2, Y0 + 1);   // a cobweb in the corner
@@ -948,16 +1098,16 @@ function mineAmb(dt, t, m) {   // drawn over the cave, every frame: a handful of
     lx.fillRect(X(e.x), Y(e.y), small ? 1 : 2, 1); lx.fillRect(X(e.x) + (small ? 2 : 4), Y(e.y), small ? 1 : 2, 1); }
   for (const d of M.drips) { const p = (s + d.s % 53) % (3.1 + d.s % 3); lx.fillStyle = lv >= 7 ? '#d2b0ff' : '#9fd4ff';
     if (p < .5) lx.fillRect(X(d.x), Y(d.y + p * p * 4 * 22), 1, 2); else if (p < .7) { const q = Math.round((p - .5) * 20); lx.fillRect(X(d.x - q), Y(d.y + 22), 1, 1); lx.fillRect(X(d.x + q), Y(d.y + 22), 1, 1); } }
-  if (M.pools.length) { if (M.emb.length < 14 && Math.random() < dt * 1.6 * M.pools.length) { const P = M.pools[Math.floor(Math.random() * M.pools.length)]; M.emb.push({x: P[0] + (Math.random() - .5) * 22, y: P[1] + (Math.random() - .5) * 10, t: 0, l: .8 + Math.random() * .7, w: Math.random() * 6}); }
-    for (let i = M.emb.length - 1; i >= 0; i--) { const e = M.emb[i]; e.t += dt; if (e.t > e.l) { M.emb.splice(i, 1); continue; } const k = e.t / e.l; lx.fillStyle = k < .4 ? '#fff0a0' : k < .75 ? '#ffb24a' : '#c8361a'; lx.fillRect(X(e.x + Math.sin(e.t * 5 + e.w) * 2), Y(e.y - e.t * 16), 1, 1); } }   // embers off the lava
-  for (const f of M.falls) if (f.t > f.l - .2) { const q = (f.t - (f.l - .2)) / .2, im = stalSprite(); lx.drawImage(im, X(f.x) - 5, Y(f.y - (1 - q) * 120) - 14); }   // the rock itself, the last moment
+  if (M.pools.length) { if (M.emb.length < 14 && Math.random() < dt * 1.6 * M.pools.length) { const P = M.pools[Math.floor(Math.random() * M.pools.length)]; const e = {x: P[0] + (Math.random() - .5) * 22, y: P[1] + (Math.random() - .5) * 10, t: 0, l: .8 + Math.random() * .7, w: Math.random() * 6}; if (on3m()) P3.part(e.x, e.y, 1, {vx: (Math.random() - .5) * 10, vy: 18 + Math.random() * 14, vz: (Math.random() - .5) * 6, g: -6, l: e.l, s: Math.random() < .3 ? 2 : 1, em: 1, c: Math.random() < .5 ? [255, 240, 160] : [255, 150, 60]}); else M.emb.push(e); }
+    for (let i = M.emb.length - 1; i >= 0; i--) { const e = M.emb[i]; e.t += dt; if (e.t > e.l) { M.emb.splice(i, 1); continue; } M3at(e.x, e.y); const k = e.t / e.l; lx.fillStyle = k < .4 ? '#fff0a0' : k < .75 ? '#ffb24a' : '#c8361a'; lx.fillRect(X(e.x + Math.sin(e.t * 5 + e.w) * 2), Y(e.y - e.t * 16), 1, 1); } }   // embers off the lava
+  if (!on3m()) for (const f of M.falls) if (f.t > f.l - .2) { const q = (f.t - (f.l - .2)) / .2, im = stalSprite(); M3at(f.x, f.y); lx.drawImage(im, X(f.x) - 5, Y(f.y - (1 - q) * 120) - 14); }   // the rock itself, the last moment
 }
 function mineGlow(L, t) {   // the lava and the mushrooms light the cave
   const M = MN; for (const [x, y, n] of M.pools) L.push([x, y, 26 + n * 4, '255,104,36', .3, x + y]);
   if (M.den) denGlow(L); if (M.lift) L.push([M.lift[0] * CS + 23, M.lift[1] * CS - 17, 30, mLook().lt, .22, 91]); const C = M.crack; if (C && M.cell[C.i]) L.push([C.gx * CS + 8, C.gy * CS + 8, C.open ? 22 : 14, '110,190,255', C.open ? .26 : .2, 80]);   // the crack's cold light
   const c = mArt() >= 7 ? '200,110,255' : '70,230,205'; for (const [x, y] of M.shrooms) L.push([x, y, 14, c, .26, x * 3 + y]);
 }
-function mineDark() { const M = MN; vignette(M.den ? .44 : Math.min(.74, .3 + .038 * M.lv)); if (M.flash > 0) { lx.fillStyle = `rgba(255,36,36,${Math.min(.34, M.flash * 1.2).toFixed(2)})`; lx.fillRect(0, 0, cam.lw, cam.lh); } }
+function mineDark() { const M = MN; if (window.W3D && W3D.on) W3D.whole(); vignette(M.den ? .44 : Math.min(.74, .3 + .038 * M.lv)); if (M.flash > 0) { lx.fillStyle = `rgba(255,36,36,${Math.min(.34, M.flash * 1.2).toFixed(2)})`; lx.fillRect(0, 0, cam.lw, cam.lh); } }
 SFX.mhurt = () => { tone(220, .12, {type: 'square', vol: .1, to: 90}); tone(140, .18, {type: 'triangle', vol: .14, to: 60, at: .02}); hiss(.08, {vol: .08, bp: 1800}); };
 SFX.mburn = () => { hiss(.35, {vol: .12, hp: 3000}); tone(200, .14, {type: 'square', vol: .09, to: 80}); };
 SFX.mfall = () => { tone(300, .5, {type: 'triangle', vol: .14, to: 50}); tone(150, .6, {type: 'sine', vol: .1, to: 40, at: .1}); };
@@ -979,7 +1129,7 @@ function labPlaque() { if (typeof LABLOCAL !== 'undefined' && LABLOCAL && LABM.q
 questKeys(null); if (typeof LABLOCAL !== 'undefined' && LABLOCAL && LABM.q) { QUEST.s = LABM.q.s | 0; questKeys(LABM.q); labPlaque(); }
 // not through mop(): an old server without these ops must not switch the whole mine over to this phone's own rules
 const qop = (op, d) => Promise.resolve().then(() => (typeof LABLOCAL !== 'undefined' && LABLOCAL) || GOLD.local ? mineLocal(op, d) : srv(op, d)).then(r => { if (r && r.s != null) QUEST.s = Math.max(QUEST.s, r.s | 0); if (r && r.k) questKeys(r.k); return r; });
-const mArt = () => MN.den ? 6 : MN.lv;   // the stone a place is drawn in: the den is cold teal, not level 12's black rock
+const mArt = () => MN.den ? 6 : artLv();   // the stone a place is drawn in: the den is cold teal, not level 12's black rock
 
 /* ---------- the crack, on level 12 ---------- */
 const crackAt = i => !!MN.crack && MN.crack.i === i, crackShut = i => crackAt(i) && !MN.crack.open;
@@ -1008,18 +1158,18 @@ const DEN_LIFT = [12, 9];   // (26 Nov) the elevator's nook in the tunnel wall, 
 const DEN_CAGE = [15, 8], PIP_AT = [264, 76], PIP_STAND = [264, 120], DEN_GEMS = [[13, 4, 3], [19, 6, 9], [17, 3, 14]], DEN_PUDDLE = [226, 104];
 const DEN_SHROOMS = [[52, 211], [98, 195], [134, 178], [170, 163], [214, 164], [246, 150], [298, 118]];
 function denGeo() {
-  const M = MN; M.lv = MR.levels; M.cell.fill(1); M.rocks = []; M.veins = new Map(); M.wdmg = new Map(); M.lamps = []; M.keep = new Set(); M.fx = []; M.shaft = null; M.crack = null; DIG.on = null;
+  const M = MN; M.lv = MR.pipLv; M.deep = null; M.clr = null; M.cell.fill(1); M.rocks = []; M.veins = new Map(); M.wdmg = new Map(); M.lamps = []; M.keep = new Set(); M.fx = []; M.shaft = null; M.crack = null; DIG.on = null;
   for (const y in DEN_SPANS) for (let x = DEN_SPANS[y][0]; x <= DEN_SPANS[y][1]; x++) M.cell[mci(x, +y)] = 0;
   M.den = true; M.entry = [3, MGH - 3]; M.lift = DEN_LIFT.slice(); mineHaz(); M.dirty = true;
 }
 function denGo() {   // through the hole
   const m = WL.me; if (MN.busy || WL.fading || !m) return; MN.busy = true; WL.fading = true; DIG.on = null; sfx('door'); $('#xfade').classList.add('on');
-  setTimeout(() => { MN.den = true; denGeo(); mineBake(); m.path = []; m.todo = null; m.walk = false; const sp = mineSpawn(); m.x = sp[0]; m.y = sp[1]; m.dir = sp[2]; netMove(); WL.fading = false; MN.busy = false; $('#xfade').classList.remove('on'); }, 260);
+  setTimeout(() => { MN.den = true; denGeo(); mineBake(); m.path = []; m.todo = null; m.walk = false; const sp = mineSpawn(); m.x = sp[0]; m.y = sp[1]; m.dir = sp[2]; netMove(); WL.fading = false; mineShown().then(() => { MN.busy = false; $('#xfade').classList.remove('on'); }); }, 260);
 }
 function denLeave() {   // back out to level 12, in front of the hole
   const m = WL.me; if (MN.busy || WL.fading || !m) return; MN.busy = true; WL.fading = true; pipHush(); sfx('door'); $('#xfade').classList.add('on');
-  setTimeout(() => { mineGeo(MR.levels); mineFill(''); mineBake(); m.path = []; m.todo = null; m.walk = false; const C = MN.crack, sp = C ? [C.gx * CS + 8, (C.gy + 1) * CS + 9, 'front'] : mineSpawn();
-    m.x = sp[0]; m.y = sp[1]; m.dir = sp[2]; netMove(); WL.fading = false; mineStock(MR.levels); }, 260);
+  setTimeout(() => { mineGeo(MR.pipLv); mineFill(''); mineBake(); m.path = []; m.todo = null; m.walk = false; const C = MN.crack, sp = C ? [C.gx * CS + 8, (C.gy + 1) * CS + 9, 'front'] : mineSpawn();
+    m.x = sp[0]; m.y = sp[1]; m.dir = sp[2]; netMove(); WL.fading = false; mineStock(MR.pipLv); }, 260);
 }
 function barsSprite() {   // straight on: a rail, twelve iron bars, the two in the middle bent apart at the foot
   const key = 'bars'; if (MN.cache[key]) return MN.cache[key]; const c = mk(50, 30), x = c.getContext('2d'), P = (col, a, b, w, h) => { x.fillStyle = col; x.fillRect(a, b, w || 1, h || 1); };
@@ -1045,7 +1195,7 @@ function denMask(mx) {   // what you cannot walk through: the bars either side o
 }
 function denObjs(objs, t) {
   const [cx, cy] = DEN_CAGE, b = barsSprite(); objs.push({img: b, x: cx * CS - 1, y: cy * CS + 14 - b.height, base: cy * CS + 9});
-  for (const [gx, gy, a] of DEN_GEMS) { const im = rockSprite(MR.levels * 9 + 6, a); if (!im) continue; const X0 = gx * CS + 8, Y0 = gy * CS + 11; objs.push({img: im, x: X0 - im.width / 2, y: Y0 - im.gy, base: gy * CS + 13, after: () => gemTwinkle(X0, Y0, t, {gx})}); }
+  for (const [gx, gy, a] of DEN_GEMS) { const im = rockSprite(ART_LV * 9 + 6, a); if (!im) continue; const X0 = gx * CS + 8, Y0 = gy * CS + 11; objs.push({img: im, x: X0 - im.width / 2, y: Y0 - im.gy, base: gy * CS + 13, after: () => gemTwinkle(X0, Y0, t, {gx})}); }
 }
 function denGlow(L) { for (const [gx, gy] of DEN_GEMS) L.push([gx * CS + 8, gy * CS + 2, 26, CRY_GLOW.d, .3, gx * 31 + gy]);
   L.push([PIP_AT[0] + 10, PIP_AT[1] - 6, 18, '150,215,255', .22, 77], [DEN_PUDDLE[0], DEN_PUDDLE[1], 14, '90,160,255', .14, 78], [DEN_CAGE[0] * CS + 24, DEN_CAGE[1] * CS + 4, 30, '110,180,255', .1, 79]); }
@@ -1109,14 +1259,14 @@ const SNIPS_ICON = pxIcon(['.....K....K.....', '....KWK..KWK....', '....KWK..KWK
   '..KSSK....KSSK..', '.KS..SK..KS..SK.', '.KS..SK..KS..SK.', '..KSSK....KSSK..', '...KK......KK...'], {K: '#1a1430', W: '#ffffff', S: '#b8c2d4', B: '#6ec8ff'});
 function itemGot(name, icon, glow, next) {   // next: what happens when the card is put away (a second thing handed over)
   const tall = icon.height > 32 && icon.height <= 56 && icon.width <= 48, H = tall ? icon.height * 2 + 12 : 64;   // (26 Nov) the 3D Warden stands taller than the card: the card grows for him, so he is shown at the same double size as the flat outfits were
-  const c = $('#itCv'), x = c.getContext('2d'), sc = tall ? 2 : icon.height > 32 || icon.width > 48 ? 1 : icon.height > 21 ? 2 : 3; if (c.height !== H) c.height = H; c.style.height = H * 2 + 'px'; x.clearRect(0, 0, c.width, c.height); const g = x.createRadialGradient(48, H / 2, 2, 48, H / 2, 34 + (H - 64) / 2); g.addColorStop(0, `rgba(${glow},.55)`); g.addColorStop(1, `rgba(${glow},0)`); x.fillStyle = g; x.fillRect(0, 0, 96, H);
+  const c = $('#itCv'), x = c.getContext('2d'), sc = tall ? 2 : icon.height > 32 || icon.width > 48 ? 1 : icon.height > 21 ? 2 : 3; if (c.height !== H) c.height = H; c.style.height = H * 2 + 'px'; x.clearRect(0, 0, c.width, c.height); const g = x.createRadialGradient(48, H / 2, 2, 48, H / 2, Math.min(47, 34 + (H - 64) / 2)); g.addColorStop(0, `rgba(${glow},.55)`); g.addColorStop(1, `rgba(${glow},0)`); x.fillStyle = g; x.fillRect(0, 0, 96, H);
   x.imageSmoothingEnabled = false; x.drawImage(icon, Math.round(48 - icon.width * sc / 2), Math.round(H / 2 - icon.height * sc / 2), icon.width * sc, icon.height * sc);
-  itemGot.next = next || null; $('#itName').textContent = name; document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); $('#itemModal').classList.add('on'); sfx('rare');
+  itemGot.at = performance.now(); itemGot.next = next || null; $('#itName').textContent = name; document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); $('#itemModal').classList.add('on'); sfx('rare');
 }
 (() => {
   const ref = $('#beerModal'), d = document.createElement('div'); d.className = 'modal panel'; d.id = 'itemModal';
   d.innerHTML = '<div class="mhead"><b>YOU GOT</b></div><div id="itStage"><canvas id="itCv" width="96" height="64"></canvas></div><h3 id="itName"></h3><div class="row"><button class="btn go" id="itOk">OK</button></div>';
-  ref.parentNode.insertBefore(d, ref); $('#itOk').onclick = () => { d.classList.remove('on'); sfx('close'); const n = itemGot.next; itemGot.next = null; if (n) n(); };
+  ref.parentNode.insertBefore(d, ref); $('#itOk').onclick = () => { if (performance.now() - (itemGot.at || 0) < 350) return; d.classList.remove('on'); sfx('close'); const n = itemGot.next; itemGot.next = null; if (n) n(); if (!d.classList.contains('on')) { const v = document.createElement('div'); v.style.cssText = 'position:absolute;inset:0;z-index:99'; d.parentNode.appendChild(v); setTimeout(() => v.remove(), 350); } };
   const st = document.createElement('style'); st.textContent = '#itemModal{text-align:center;padding:12px;z-index:10}#itemModal .mhead{text-align:left}#itemModal .btn{font-size:17px;padding:8px 22px 11px}#itemModal .row{justify-content:center}'
     + '#itStage{position:relative;width:240px;max-width:100%;margin:2px auto 8px;padding:14px 0;border:3px solid #6ec8ff;border-radius:6px;background:#16233f;box-shadow:inset 0 0 0 3px #1a1430}#itCv{width:192px;height:128px;image-rendering:pixelated;display:block;margin:0 auto}'
     + '.hb.say.side::after{display:none}'
@@ -1150,7 +1300,7 @@ SFX.quench = () => { hiss(.9, {vol: .1, hp: 2500}); hiss(.4, {vol: .08, bp: 1200
   p.innerHTML = `<div class="mhead"><b>PICKAXES</b><span class="wal">${ic('coin', 2, 'solo')}<span class="coinN">0</span></span><button class="btn" id="pickX">${ic('cross', 2, 'solo')}</button></div>
     <div class="small">A better one breaks rock faster and digs deeper.</div><div id="pickPicks"></div>`;
   ref.parentNode.insertBefore(p, ref);
-  const st = document.createElement('style'); st.textContent = '#smithModal .btn.wide{display:flex;width:100%;justify-content:center;align-items:center;gap:6px;font-size:17px;padding:8px 8px 11px;margin-top:6px}#smithModal .btn:disabled,#pickModal .btn:disabled{opacity:.5}#smithModal .mhead{gap:8px}#smithModal .mhead b{font-size:19px}#smithModal .mhead .wal{font-size:15px}#pickModal .jimg{width:48px;height:48px;margin:0}#smithModal,#pickModal{bottom:auto}'
+  const st = document.createElement('style'); st.textContent = '#smithModal .btn.wide{display:flex;width:100%;justify-content:center;align-items:center;gap:6px;font-size:17px;padding:8px 8px 11px;margin-top:6px}#smithModal .mhead{gap:8px}#smithModal .mhead b{font-size:19px}#smithModal .mhead .wal{font-size:15px}#pickModal .jimg{width:48px;height:48px;margin:0}#smithModal,#pickModal{bottom:auto}#phone:not(.land) #pickModal{max-height:calc(100% - 154px)}'   /* (23 Dec 2026) ten of them now: the panel stops above the bottom bar and scrolls */
     + '#smeltPick{display:flex;align-items:center;gap:8px;margin-top:8px}#smeltPick .btn{flex:none;width:40px;font-size:20px;line-height:1;padding:5px 0 8px}#smeltYes .smT{font-size:13px;opacity:.75;margin-left:4px}'
     + '#smeltN{flex:1;min-width:0;height:28px;margin:0;background:none;-webkit-appearance:none;appearance:none;touch-action:none}#smeltN::-webkit-slider-runnable-track{height:8px;background:#1a1430;border-radius:0;box-shadow:inset 0 0 0 2px #1a1430,inset 0 3px 0 #3a3052}#smeltN::-moz-range-track{height:8px;background:#1a1430}'
     + '#smeltN::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:24px;margin-top:-8px;background:#ffd25e;border:3px solid #1a1430;border-radius:2px}#smeltN::-moz-range-thumb{width:12px;height:18px;background:#ffd25e;border:3px solid #1a1430;border-radius:2px}'; document.head.appendChild(st);
@@ -1179,8 +1329,7 @@ const PICK_ICON = pxIcon([
   '........K.......'], {K: '#1a1430', S: '#b8c2d4', W: '#eef2fa', b: '#a8723a', B: '#7a4a2a'});
 (() => {
   const b = document.createElement('button'); b.id = 'pickBtn'; b.title = 'Mine';
-  const c = mk(48, 48), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(PICK_ICON, 0, 0, 48, 48);
-  b.innerHTML = `<img src="${c.toDataURL()}" alt="Mine">`; $('#fishRodBtn').after(b);
+  b.innerHTML = `<img src="${pickIcon(0)}" alt="Mine">`; b.dataset.t = 0; $('#fishRodBtn').after(b);   /* (23 Dec) the pickaxe you own: pickBtnTick keeps its head on your tier */
   const st = document.createElement('style');
   st.textContent = '#pickBtn{position:absolute;right:22px;bottom:143px;width:84px;height:84px;z-index:8;display:none;align-items:center;justify-content:center;border:0;padding:0;background:none;touch-action:none;pointer-events:auto;cursor:pointer}'
     + '#pickBtn::before{content:"";position:absolute;inset:0;background:var(--pb) 0 0/100% 100%;image-rendering:pixelated;opacity:.72}'
@@ -1204,6 +1353,7 @@ function pickBtnTick() {
   const show = !!m && m.loc === MINE && scene === scenes.town && $('#joy').classList.contains('on') && !document.querySelector('.modal.on');
   if (show) { if (!b.style.getPropertyValue('--pb')) { const v = $('#punchBtn').style.getPropertyValue('--pb'); if (v) b.style.setProperty('--pb', v); }
     b.style.bottom = (parseFloat($('#joy').style.bottom) + 23) + 'px';   // level with the joystick, like the fishing rod button
+    const t = Math.max(0, Math.min(PICK_ART.length - 1, GOLD.pick | 0)); if (b.dataset.t !== String(t)) { b.dataset.t = t; b.firstElementChild.src = pickIcon(t); }
     if (b.disabled) b.disabled = false; }   /* (25 Nov) always pressable: it swings at nothing when nothing is in front */
   if (b.classList.contains('on') !== show) b.classList.toggle('on', show);
 }
@@ -1255,14 +1405,15 @@ function liftObjs(objs, dt) {
     else if (R.ph === 3) { const k = 1 - clamp(R.t / .36, 0, 1); dy = -Math.round(k * k * 22) * R.adir; } else dy = 99 * R.dir; }
   const im = liftDraw(mArt(), dy); if (im) objs.push({img: im, x: M.lift[0] * CS + 8 - LIFT.gx + sx, y: M.lift[1] * CS + 7 - LIFT.gy, base: M.lift[1] * CS + CS + .5});
 }
-const liftHere = () => MN.den ? 13 : MN.lv;   // the stops, top to bottom: 0 the surface, 1-12 the levels, 13 Pip's cave
-function liftLabel(n) { const el = $('#hallLine'); if (el && el.firstChild) el.firstChild.nodeValue = n <= 0 ? 'SURFACE' : n >= 13 ? "PIP'S CAVE" : 'LEVEL ' + n; }
+const stopOf = lv => lv > 12 ? lv + 1 : lv, stopLv = n => n > 13 ? n - 1 : n === 13 ? MR.pipLv : n;   // (23 Dec 2026) the stops, top to bottom: 0 the surface, 1-12 the levels, 13 Pip's cave (beside level 12), 14-21 levels 13-20
+const liftHere = () => MN.den ? 13 : stopOf(MN.lv);
+function liftLabel(n) { const el = $('#hallLine'); if (el && el.firstChild) el.firstChild.nodeValue = n <= 0 ? 'SURFACE' : n === 13 && (QUEST.s >= 2 || MN.den) ? "PIP'S CAVE" : 'LEVEL ' + stopLv(n); }
 function liftGo(to) {
   const m = WL.me, from = liftHere(); $('#liftModal').classList.remove('on'); if (!m || m.loc !== MINE || MN.busy || WL.fading || LIFT.ride || to === from) return;
   MN.busy = true; DIG.on = null; if (PIP.talk) pipHush(); m.path = []; m.todo = null; m.walk = false;
-  const R = LIFT.ride = {from, to, dir: to > from ? 1 : -1, adir: 1, ph: 0, t: 0, pos: from, tick: from, dur: Math.min(2.6, .9 + .17 * Math.abs(to - from)), runT: 0, res: null, err: null};
+  const R = LIFT.ride = {from, to, dir: to > from ? 1 : -1, adir: 1, ph: 0, t: 0, pos: from, tick: from, dur: in3() ? Math.min(3.8, 1.35 + .21 * Math.abs(to - from)) : Math.min(2.6, .9 + .17 * Math.abs(to - from)), runT: 0, res: null, err: null};
   sfx('liftgo');   // the surface asks the server nothing (like walking out); a level is the ladders' own op, so it is rolled and checked as ever
-  (to === 0 ? Promise.resolve({}) : Promise.resolve().then(() => mop('mgo', {lv: to === 13 ? MR.levels : to}))).then(r => { R.res = r || {}; }, e => { R.err = e || new Error('Try again.'); });
+  (to === 0 ? Promise.resolve({}) : Promise.resolve().then(() => mop('mgo', {lv: stopLv(to)}))).then(r => { R.res = r || {}; }, e => { R.err = e || new Error('Try again.'); });
 }
 function liftTick(dt) {
   const R = LIFT.ride; if (!R) return; R.t += dt;
@@ -1270,44 +1421,68 @@ function liftTick(dt) {
   if (R.ph === 1) { const k = clamp(R.t / R.dur, 0, 1), e = k < .5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k); R.pos = R.from + (R.to - R.from) * e;
     const n = Math.round(R.pos); if (n !== R.tick) { R.tick = n; liftLabel(n); sfx('ltick'); }
     R.runT -= dt; if (R.runT <= 0 && k < 1) { R.runT = 1.05; sfx('liftrun'); }
-    if (k >= 1 && (R.res || R.err)) liftLand(); return; }
+    if (R.res && R.to && !R.set && R.t > .22) liftSet(R);   // nothing of the cave can be seen now: the next level is built while you ride
+    if (k >= 1 && (R.err || R.res && (!R.to || R.set && mine3Up()))) liftLand(); return; }
   if (R.ph === 3 && R.t >= .46) { LIFT.ride = null; MN.busy = false; LIFT.coolT = performance.now() + 500; }
+}
+function liftSet(R) {   // the level it goes to, and you in front of its lift
+  const m = WL.me; R.set = true; if (!m || m.loc !== MINE) return; if (R.to === 13) denGeo(); else { mineGeo(stopLv(R.to)); mineFill(R.res.k || ''); } mineBake();
+  m.path = []; m.todo = null; m.walk = false; m.x = MN.lift[0] * CS + 8; m.y = (MN.lift[1] + 1) * CS + (isFloor(MN.lift[0], MN.lift[1] + 2) ? 13 : 9); m.dir = 'front';
 }
 function liftLand() {
   const R = LIFT.ride, m = WL.me;
   if (R.err) { wlSay(R.err.message || 'Try again.', 'bad'); mineHead(); R.ph = 3; R.t = 0; R.adir = -R.dir; return; }   // refused: the cage comes back to where it was
-  if (R.to === 0) { R.ph = 2; mineLeave(); setTimeout(() => { if (LIFT.ride === R) { LIFT.ride = null; MN.busy = false; } }, 600); return; }
-  if (R.to === 13) denGeo(); else { mineGeo(R.to); mineFill(R.res.k || ''); } mineBake();
-  m.path = []; m.todo = null; m.walk = false; m.x = MN.lift[0] * CS + 8; m.y = (MN.lift[1] + 1) * CS + (isFloor(MN.lift[0], MN.lift[1] + 2) ? 13 : 9); m.dir = 'front'; mineHead(); netMove(); sfx('liftstop'); R.ph = 3; R.t = 0; R.adir = R.dir;
+  if (R.to === 0) { R.ph = 2; mineLeave(); setTimeout(() => { if (LIFT.ride === R) { LIFT.ride = null; MN.busy = false; if (m && m.loc === MINE) mineHead(); } }, 600); return; }
+  mineHead(); netMove(); sfx('liftstop'); R.ph = 3; R.t = 0; R.adir = R.dir;
 }
 /* over the cave: the dark closing in as the cage leaves, the shaft while it travels, the dark lifting where you get out */
 function liftOver(t) {
-  const R = LIFT.ride; if (!R) return; const dark = a => { if (a > 0) { lx.fillStyle = `rgba(7,6,15,${Math.min(1, a).toFixed(2)})`; lx.fillRect(0, 0, cam.lw, cam.lh); } };
+  const R = LIFT.ride; if (!R) return; if (window.W3D && W3D.on) W3D.whole(); const dark = a => { if (a > 0) { lx.fillStyle = `rgba(7,6,15,${Math.min(1, a).toFixed(2)})`; lx.fillRect(0, 0, cam.lw, cam.lh); } };
   if (R.ph === 0) { dark((R.t - .32) / .28); return; } if (R.ph === 3) { dark(1 - R.t / .3); return; }
   liftScene(R, t); if (R.ph === 1) dark(1 - R.t / .2);
 }
+/* THE RIDE IN 3D (23 Dec 2026, his ask: "lets also make a new 3D elevator animation going up and down the levels"): the whole shaft is one tall picture made of cubes, from the shed at the
+   top to Pip's cave (mafia2-art/town3d/make_lift3d.py: LV rows a level, TOP rows above the shed's floor); the cage is two, what is behind you and what is in front of you. */
+const SH3 = {LV: 160, TOP: 230, a: null, ok: false, m: null, c: null, dust: []};
+function shaft3() { if (SH3.a) return SH3.ok; SH3.a = 1; Promise.all(['shaft3d', 'cage3d'].map(n => loadImg('assets/mine/' + n + '.png').then(i => { SH3[n] = i; }))).then(() => { SH3.ok = true; }).catch(() => { SH3.a = null; }); return false; }
+const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src + '?v=' + av(src); });
+function liftScene3(R, t) {
+  const W = cam.lw, H = cam.lh, I = SH3.shaft3d, C = SH3.cage3d, cx = Math.round(W / 2), cy = Math.round(H / 2) + 6, go = R.ph === 1 && R.t < R.dur, v = go ? Math.min(1, R.t * 2, (R.dur - R.t) * 2) : 0;
+  const jx = go ? Math.round(Math.sin(t * .021) * .6 * v) : 0, jy = go ? Math.round(Math.sin(t * .05) * .55 * v) : 0, row = Math.round(R.pos * SH3.LV) + SH3.TOP - cy, x0 = cx - I.width / 2;
+  lx.fillStyle = '#07060f'; lx.fillRect(0, 0, W, H); const a = Math.max(0, row), b = Math.min(I.height, row + H); if (b > a) lx.drawImage(I, 0, a, I.width, b - a, x0, a - row, I.width, b - a);
+  /* the lamp in the cage: the same stones once more on top of themselves, brighter, in a round patch that goes along with you */
+  const Q = 184; if (!SH3.m) { const m = SH3.m = mk(Q, Q), x = m.getContext('2d'), d = x.createImageData(Q, Q), B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]; for (let j = 0; j < Q; j++) for (let i = 0; i < Q; i++) { const k = clamp(1.05 - Math.hypot(i - Q / 2, (j - Q / 2) * .92) / (Q / 2), 0, 1); d.data[(j * Q + i) * 4 + 3] = clamp(Math.floor(k * 5 + B[(i & 3) + 4 * (j & 3)] / 16), 0, 5) * 40; } x.putImageData(d, 0, 0); SH3.c = mk(Q, Q); }
+  { const c = SH3.c, x = c.getContext('2d'), ox = cx - Q / 2, oy = cy - 24 - Q / 2; x.globalCompositeOperation = 'copy'; x.drawImage(SH3.m, 0, 0); x.globalCompositeOperation = 'source-in'; const sy = row + oy, s0 = Math.max(0, sy), s1 = Math.min(I.height, sy + Q); if (s1 > s0) { x.drawImage(I, ox - x0, s0, Q, s1 - s0, 0, s0 - sy, Q, s1 - s0); lx.globalCompositeOperation = 'lighter'; lx.globalAlpha = .72 + Math.sin(t * .011) * .03; lx.drawImage(c, ox, oy); lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over'; } }
+  /* grit shaken loose, falling past */
+  const D = SH3.dust; if (go && D.length < 14 && Math.random() < .25 * v) D.push([cx - 34 + Math.random() * 70, R.dir > 0 ? H + 4 : -4, Math.random() < .4 ? 2 : 1]); const sp = R.v3 || 0; R.v3 = row - (R.r3 == null ? row : R.r3); R.r3 = row; for (let i = D.length; i--;) { const q = D[i]; q[1] += 1.4 - sp; if (q[1] < -8 || q[1] > H + 8) { D.splice(i, 1); continue; } lx.fillStyle = q[2] > 1 ? '#4c454e' : '#857c84'; lx.fillRect(Math.round(q[0]), Math.round(q[1]), q[2], 1); }
+  const gx = cx - 48 + jx, gy = cy - 84 + jy, rope = s => { lx.fillStyle = '#2a2c3a'; lx.fillRect(cx - 1 + jx, 0, 3, cy - 64 + jy); lx.fillStyle = '#8e98b0'; lx.fillRect(cx + jx, 0, 1, cy - 64 + jy); lx.fillStyle = '#3a4054'; for (let y = ((-s % 6) + 6) % 6 - 6; y < cy - 64; y += 6) lx.fillRect(cx - 1 + jx, y + jy, 2, 2); };
+  rope(0); lx.drawImage(C, 0, 0, 96, 112, gx, gy, 96, 112);
+  const m = WL.me, c0 = [cam.x, cam.y], h0 = cam.hi; cam.x = cam.y = 0; cam.hi = false; try { drawChar({...wlDraw(m, t), e: null, name: PEOPLE[0].skin, x: cx + jx, y: cy + jy + 1, dir: 'front', walk: false, moving: false, noShadow: true, pose: null, lift: 0, label: null, tag: null}); } catch (e) { console.warn('lift', e); } [cam.x, cam.y] = c0; cam.hi = h0;
+  lx.drawImage(C, 96, 0, 96, 112, gx, gy, 96, 112);
+}
 function liftScene(R, t) {
+  if (window.W3D && !W3D.dead && shaft3()) return liftScene3(R, t);
   const W = cam.lw, H = cam.lh, cx = Math.round(W / 2), cy = Math.round(H / 2) + 4, BL = WZ - 1, BAND = BL * 4, S0 = R.pos * BAND, go = R.ph === 1 && R.t < R.dur;
-  const jx = go ? Math.round(Math.sin(t * .06) * .7) : 0, jy = go ? Math.round(Math.cos(t * .083) * .7) : 0, artOf = li => li <= 0 ? 1 : li >= 13 ? 6 : li;
+  const jx = go ? Math.round(Math.sin(t * .06) * .7) : 0, jy = go ? Math.round(Math.cos(t * .083) * .7) : 0, artOf = li => li <= 0 ? 1 : li === 13 ? 6 : Math.min(ART_LV, li);
   lx.fillStyle = '#07060f'; lx.fillRect(0, 0, W, H); lx.fillStyle = '#0d0a1a'; lx.fillRect(cx - 32, 0, 64, H);
   for (let b = Math.floor((S0 - cy) / BL) - 1, b1 = Math.floor((S0 + H - cy) / BL) + 1; b <= b1; b++) {   // the rock either side: each level's own wall blocks, a level four blocks deep
-    const art = artOf(clamp(Math.floor((b * BL + BL / 2) / BAND + .5), 0, 13)), sy = Math.round(b * BL - S0) + cy + jy;
+    const art = artOf(clamp(Math.floor((b * BL + BL / 2) / BAND + .5), 0, stopOf(MR.levels))), sy = Math.round(b * BL - S0) + cy + jy;
     for (let c = 0; cx - 32 - c * WS > -WS; c++) for (const sd of [-1, 1]) { const im = wallSprite((art - 1) * 12 + (hash(b * 31 + c * 7 + sd + 99) % 2) * 3, WZ, Math.min(2, c)); if (im) lx.drawImage(im, 0, WS, WS, BL, (sd < 0 ? cx - 32 - (c + 1) * WS : cx + 32 + c * WS) + jx, sy, WS, BL); }
     if (((b % 2) + 2) % 2 === 0) for (const sd of [-1, 1]) { const X0 = sd < 0 ? cx - 32 + jx : cx + 22 + jx; lx.fillStyle = '#683e22'; lx.fillRect(X0, sy + 10, 10, 3); lx.fillStyle = '#966234'; lx.fillRect(X0, sy + 10, 10, 1); }   // the struts that hold the guide rails
   }
   for (const sd of [-1, 1]) { lx.fillStyle = '#2c3044'; lx.fillRect(cx + sd * 22 + (sd < 0 ? -1 : 0) + jx, 0, 2, H); lx.fillStyle = '#4a5068'; lx.fillRect(cx + sd * 22 + (sd < 0 ? -1 : 0) + jx, 0, 1, H); }   // the guide rails
   if (R.pos < 1.2) { const a = clamp(1 - R.pos / 1.2, 0, 1); for (let i = 0; i < 7; i++) { lx.fillStyle = `rgba(255,232,180,${(a * (.42 - i * .06)).toFixed(3)})`; lx.fillRect(0, i * 8, W, 8); } }   // daylight, near the top
   const top = cy - LIFT.gy + 26; lx.fillStyle = '#c4a874'; lx.fillRect(cx, 0, 1, top); lx.fillStyle = '#78603a'; for (let y = (Math.floor(-S0 * 0) % 4); y < top; y += 4) lx.fillRect(cx, y, 1, 1);   // the rope
-  const cg = liftCage(), th = (artOf(clamp(Math.round(R.pos), 0, 13)) - 1) >> 1; if (cg) lx.drawImage(cg, cx - LIFT.gx, cy - LIFT.gy);
+  const cg = liftCage(), th = (artOf(clamp(Math.round(R.pos), 0, stopOf(MR.levels))) - 1) >> 1; if (cg) lx.drawImage(cg, cx - LIFT.gx, cy - LIFT.gy);
   lx.drawImage(liftLamp(th), cx + 8, cy - 24);
   lights([[cam.x + cx + 10, cam.y + cy - 18, 46, MLOOK[th].lt, .3, 91], [cam.x + cx, cam.y + cy - 10, 60, MLOOK[th].me, .1, 92]], t); vignette(.6);
 }
 function liftUI() {
   const here = liftHere(), B = (to, label, wide) => `<button class="btn${wide ? ' wide' : ''}" data-to="${to}"${to === here ? ' disabled' : ''}>${label}</button>`;
-  let h = B(0, 'Surface', true); for (let lv = 1; lv <= MR.levels; lv++) if (GOLD.pick >= mNeed(lv)) h += B(lv, 'Level ' + lv);
+  let h = B(0, 'Surface', true); for (let lv = 1; lv <= MR.levels; lv++) if (GOLD.pick >= mNeed(lv)) h += B(stopOf(lv), 'Level ' + lv);
   if (QUEST.s >= 2) h += B(13, "Pip's Cave", true); $('#liftList').innerHTML = h;
 }
-function liftOpen() {
+function liftOpen() { if (in3()) shaft3();
   const m = WL.me; if (!m || m.loc !== MINE || !MN.lift || MN.busy || WL.fading || LIFT.ride || PIP.talk || performance.now() < LIFT.coolT || $('#liftModal').classList.contains('on')) return;
   m.path = []; m.todo = null; m.walk = false; m.dir = 'back'; DIG.on = null; sfx('click'); document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); liftUI(); $('#liftModal').classList.add('on');
 }
@@ -1315,11 +1490,12 @@ function liftOpen() {
   const ref = $('#beerModal'), d = document.createElement('div'); d.className = 'modal big panel'; d.id = 'liftModal';
   d.innerHTML = `<div class="mhead"><b>ELEVATOR</b><button class="btn" id="liftX">${ic('cross', 2, 'solo')}</button></div><div id="liftList"></div>`;
   ref.parentNode.insertBefore(d, ref);
-  const st = document.createElement('style'); st.textContent = '#liftModal{bottom:auto}#liftList{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#liftList .btn{font-size:16px;padding:8px 2px 11px;white-space:nowrap}#liftList .btn.wide{grid-column:1/-1}#liftList .btn:disabled{opacity:.45}'
+  const st = document.createElement('style'); st.textContent = '#liftModal{bottom:auto}#liftList{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#liftList .btn{font-size:16px;padding:8px 2px 11px;white-space:nowrap}#liftList .btn.wide{grid-column:1/-1}'
     + '#phone.land #liftList{grid-template-columns:repeat(6,1fr)}'; document.head.appendChild(st);
   $('#liftX').onclick = () => { d.classList.remove('on'); sfx('close'); LIFT.coolT = performance.now() + 500; };
   $('#liftList').onclick = e => { const b = e.target.closest('button[data-to]'); if (b && !b.disabled) liftGo(+b.dataset.to); };
 })();
+// (a press on the elevator's list counts only if it began there: index.html, THE FINGER THAT OPENS A WINDOW)
 SFX.liftgo = () => { tone(1300, .03, {type: 'square', vol: .05, to: 700}); tone(170, .1, {type: 'triangle', vol: .13, to: 80, at: .01}); hiss(.7, {vol: .1, lp: 170, at: .12}); tone(330, .11, {type: 'sawtooth', vol: .028, to: 262, at: .16}); tone(250, .14, {type: 'sawtooth', vol: .026, to: 318, at: .34}); };   // the latch, the first lurch, a creak
 SFX.liftrun = () => { hiss(1.15, {vol: .11, lp: 150}); tone(50, 1.1, {type: 'sine', vol: .09, to: 42}); tone(296, .1, {type: 'sawtooth', vol: .022, to: 244, at: .28}); tone(236, .13, {type: 'sawtooth', vol: .02, to: 290, at: .74}); for (let i = 0; i < 5; i++) tone(1700, .012, {type: 'square', vol: .012, at: .1 + i * .21}); };   // the rumble, the frame creaking, the chain
 SFX.ltick = () => { tone(940, .028, {type: 'square', vol: .04, to: 700}); };
@@ -1347,10 +1523,10 @@ function baitBuy() {
 (() => {
   const ref = $('#beerModal'), d = document.createElement('div'); d.className = 'modal panel'; d.id = 'baitModal'; const B = MR.bait;
   d.innerHTML = `<div class="mhead"><b>GLIMMER BAIT</b><span class="wal">${ic('coin', 2, 'solo')}<span class="coinN">0</span></span><button class="btn" id="gbX">${ic('cross', 2, 'solo')}</button></div>
-    <div id="gbStage"><canvas id="gbCv" width="96" height="64"></canvas><span id="gbHave"></span></div><div class="row"><button class="btn go" id="gbBuy">Buy ${B.n} · ${ic('coin', 2, 'solo')} ${B.price}</button></div>`;
+    <div id="gbStage"><canvas id="gbCv" width="96" height="64"></canvas><span id="gbHave"></span></div><div class="row"><button class="btn go" id="gbBuy">Buy ${B.n} · ${ic('coin', 2, 'solo')} ${nf(B.price)}</button></div>`;
   ref.parentNode.insertBefore(d, ref); $('#gbX').onclick = () => { d.classList.remove('on'); sfx('close'); }; $('#gbBuy').onclick = baitBuy;
   const st = document.createElement('style');   // the YOU GOT card's own colours (the temple's, never the Christmas paper)
-  st.textContent = '#baitModal{text-align:center;padding:12px;z-index:10}#baitModal .mhead{text-align:left}#baitModal .mhead b{font-size:19px}#baitModal .btn.go{font-size:17px;padding:8px 18px 11px;display:inline-flex;align-items:center;gap:6px}#baitModal .btn:disabled{opacity:.5}#baitModal .row{justify-content:center}'
+  st.textContent = '#baitModal{text-align:center;padding:12px;z-index:10}#baitModal .mhead{text-align:left}#baitModal .mhead b{font-size:19px}#baitModal .btn.go{font-size:17px;padding:8px 18px 11px;display:inline-flex;align-items:center;gap:6px}#baitModal .row{justify-content:center}'
     + '#phone #baitModal,#phone.xmas #baitModal{background:#1b2650;color:#dff3ff;border:4px solid #8fb0d8;border-image:none;border-radius:6px;box-shadow:inset 0 0 0 3px #4a6494,inset 0 -8px 0 #131b3d,0 5px 0 #0009}'
     + '#phone #baitModal .mhead b,#phone.xmas #baitModal .mhead b{color:#9fe4ff;text-shadow:0 2px 0 #0b1030}#baitModal .mhead .wal{color:#eaf8ff;font-size:15px}'
     + '#gbStage{position:relative;width:240px;max-width:100%;margin:2px auto 8px;padding:14px 0;border:3px solid #7fd8ff;border-radius:6px;background:#0f1633;box-shadow:inset 0 0 0 3px #2e3f6e,0 0 0 3px #0b1030}#gbCv{width:192px;height:128px;image-rendering:pixelated;display:block;margin:0 auto}'

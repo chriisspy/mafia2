@@ -459,7 +459,7 @@ def rot_place(F, C, regs, spr):
     return out
 
 # points of the drawn pictures, in the base pose's frame (x, y from its top left): eyes (their glow), gem (the Seeing Stone / Koral's), for the lights
-AT_G = {'mon': [{"eyes": [[3, -67]]}, {"eyes": [[6, -62]]}, {"eyes": [[12, -64]]}, {}, {}, {}, {"eyes": [[-10, -66]]}, {"eyes": [[0, -62]]}],   # (concept A rebuild: from his foot point, by eye, _eyes-mon.png)
+AT_G = {'mon': [{"eyes": [[0, -88], [12, -88]]}, {"eyes": [[7, -90], [15, -91]]}, {"eyes": [[26, -78]]}, {}, {}, {}, {"eyes": [[-11, -80]]}, {"eyes": [[5, -72], [12, -72]]}],   # (from his foot point; 23 Dec 2026: the old ones lay on his chest)
         'koral': [{"eyes": [[-10, -19], [11, -19]], "gem": [1, -37]}, {"eyes": [[5, -28], [17, -34]], "gem": [11, -59]}, {"eyes": [[20, -46]], "gem": [16, -58]}, {}, {}, {},
                   {"eyes": [[-13, -36]], "gem": [-10, -50]}, {"eyes": [[-7, -18]], "gem": [-11, -45]}]}
 AT = {}

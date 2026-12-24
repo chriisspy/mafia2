@@ -22,7 +22,7 @@
 const CRAB = 100 + HALLS.length;
 HALLS.push({k: 'crabpit', name: 'Amethyst Cay', step: 'stone', door: [-999, -999], spawn: [256, 312, 'back'], out: true, spots: [], hint: ' ', back: [280, 436]});
 const CRH = HALLS[CRAB - 100];
-const CSQ = .55, CNA = 8;                                    // the ground's squash | how many facings he has (3 Dec: the 8 directions of his drawn art; was 24 stack angles)
+let CSQ = .55; const CNA = 8;                                // the ground's squash | how many facings he has (3 Dec: the 8 directions of his drawn art; was 24 stack angles)
 const C_MID = [256, 198], C_RX = 116, C_RY = 86;             // where his middle may go: an oval inside the floor
 const C_PIL = [[160, 150, 'pillar1'], [352, 150, 'pillar3'], [186, 268, 'pillar2'], [326, 268, 'pillar2']];   // the crystal pillars: where each stands (its foot)
 const C_EDGE = [440, 198], C_EDGE2 = [72, 198];              // where he climbs out of the water (the ring of sea round the floor), and the two places he may sink back into it
@@ -38,6 +38,9 @@ const CR = {
 };
 const KC = {on: false, art: null, J: null, cb: {}, from: null, ph: '', t: 0, hp: 3, inv: 0, rot: 9, stage: 3, K: null, fx: [], orbs: [], rocks: [], cracks: [], pil: [],
   bake: new Map(), q: [], shake: 0, stop: 0, slow: 1, flash: 0, red: 0, cam: null, lock: false, swing: null, jewel: null, lab: null, rockT: 0, ms: 0, msN: 0, msMax: 0, hitAt: 0, last: []};
+/* IN THE 3D WORLD (23 Dec 2026, w3cay.js): the floor is not squashed there and the camera is turned. C3 = the 3D arena is what you see (null: the flat one); cQ(v) = a squash of the flat picture (none there),
+   cE(a, b) = this much there, that much on the flat picture, cB = how much room a thing needs round its foot, for what may stand in front of it */
+let C3 = null; const cE = (a, b) => C3 ? a : b, cQ = v => C3 ? 1 : v, c3set = () => { C3 = window.crab3 && crab3.on() ? crab3 : null; CSQ = C3 ? 1 : .55; }, cB = (k, x, y, w, u, d) => C3 ? {w3k: k, w3b: [x - w, y - u, w * 2, u + d], glow: true} : {};
 const cTAU = Math.PI * 2, cAngd = (a, b) => ((a - b) % cTAU + cTAU * 1.5) % cTAU - Math.PI;   // the short way round from b to a
 const cRnd = (a, b) => a + Math.random() * (b - a);
 
@@ -49,7 +52,7 @@ const BOSSES = {J: null, jp: null, P: {}, ld: {}};
 function bossArt(who) {
   if (BOSSES.ld[who]) return BOSSES.ld[who]; const v = f => 'assets/bosses/' + f, q = f => '?v=' + (typeof av === 'function' ? av(f) : BUILD);
   const jp = BOSSES.jp || (BOSSES.jp = fetch(v('bosses.json') + q(v('bosses.json'))).then(r => r.json()).then(J => (BOSSES.J = J)).catch(e => { BOSSES.jp = null; throw e; }));
-  return BOSSES.ld[who] = jp.then(J => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('boss art ' + who)); im.src = v(J[who].sheet) + q(v(J[who].sheet)); }))
+  return BOSSES.ld[who] = jp.then(J => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('missing boss art ' + who)); im.src = v(J[who].sheet) + q(v(J[who].sheet)); }))
     .then(im => { const D = BOSSES.J[who], cut = r => { const c = mk(r[2], r[3]); c.getContext('2d').drawImage(im, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3]); return c; }, P = {};
       for (const k in D.f) P[k] = D.f[k].map(r => ({c: cut(r), ax: r[4], ay: r[5]})); if (D.rs) P._rot = D.rs.map(cut); if (D.ro) P._rotO = D.ro.map(cut); BOSSES.P[who] = P; return P; })
     .catch(e => { BOSSES.ld[who] = null; throw e; });
@@ -104,7 +107,7 @@ function bossAt(who, base, x, y, ai, what) {   // a point of a boss's drawn pict
   const A = BOSSES.J && BOSSES.J.at && BOSSES.J.at[who], d = bossDir(ai), a = A && A[d], P = BOSSES.P[who], F = P && P[base] && P[base][d];
   if (!a || !a[what] || !F) return what === 'eyes' ? [] : [x, y - 40];
   const p = q => [x - F.ax + q[0], y - F.ay + q[1]]; return what === 'eyes' ? a.eyes.map(p) : p(a[what]); }
-const kAt = (K, what) => bossAt('king', 'idleC', K.x, K.y, kAi(K), what);
+const kAt = (K, what) => bossAt('king', 'idleC', K.x, K.y, kPic(K), what);
 window.bossAt = bossAt;
 window.kAt = kAt;
 // a whole stage, queued: the poses he is most likely to need first. crabBakeTick does a few each frame, inside a time budget
@@ -132,11 +135,15 @@ const CSP = {
   pipOn: pxIcon(['.KKKK.', 'KrrRRK', 'KrgRRK', 'KrrRgK', 'KrRRRK', '.KKKK.'], {K: C_K, r: '#241a1e', R: '#4a3836', g: '#a8c848'}), pipOff: pxIcon(['.KKKK.', 'K....K', 'K....K', 'K....K', 'K....K', '.KKKK.'], {K: C_K}),
 };
 const C_BLANK = mk(1, 1);
-function cFx(k, x, y, z, vx, vy, vz, l, g) { if (KC.fx.length < 140) KC.fx.push({k, i: (Math.random() * 3) | 0, x, y, z, vx, vy, vz, t: 0, l, g: g == null ? 260 : g}); }
-function cBurst(k, x, y, z, n, sp, up) { for (let i = 0; i < n; i++) { const a = Math.random() * cTAU, v = sp * (.35 + Math.random() * .65); cFx(k, x, y, z, Math.cos(a) * v, Math.sin(a) * v * .6, up * (.4 + Math.random() * .6), .5 + Math.random() * .5); } }
-function cFxDraw(dt) { for (let i = KC.fx.length - 1; i >= 0; i--) { const p = KC.fx[i]; p.t += dt; if (p.t >= p.l) { KC.fx[i] = KC.fx[KC.fx.length - 1]; KC.fx.pop(); continue; }
+/* (24 Dec 2026) in the 3D arena every bit is a real one (p3d.js); only what starts on the King himself stays a dot, for he is a picture over that world */
+const C_BIT = {rot: [[30, 22, 28], [56, 42, 46], [128, 156, 52]], stone: [[52, 50, 74], [74, 72, 98], [160, 158, 186]], crys: [[122, 47, 192], [170, 76, 255], [234, 188, 255]], dust: [[106, 104, 132], [140, 138, 166], [163, 162, 188]], drop: [[127, 208, 216], [191, 238, 244], [232, 251, 255]], spark: [[234, 188, 255], [246, 224, 255], [255, 255, 255]]};
+function cBit3(k, x, y, z, vx, vy, vz, l, g) { const K = KC.K, C = C_BIT[k]; if (!C3 || !C || K && Math.abs(x - K.x) < 52 && y > K.y - 40 && y < K.y + 14 && z > 9 || !(window.P3 && P3.on())) return false; const u = Math.random(), hot = k === 'crys' || k === 'spark';
+  return P3.part(x, y, Math.max(1, z), {vx, vy: vz, vz: vy, g: k === 'dust' ? g * .5 : g, l: l * 1.25, s: k === 'spark' || k === 'drop' ? 1 : u < .3 ? 3 : u < .7 ? 2 : 1, c: C[Math.random() * 3 | 0], em: hot ? 1 : 0, b: k === 'drop' ? 0 : 1, soft: k === 'dust' ? 1 : 0, grow: k === 'dust' ? 5 : 0, drag: k === 'dust' ? 2 : 0}); }
+function cFx(k, x, y, z, vx, vy, vz, l, g) { if (cBit3(k, x, y, z, vx, vy, vz, l, g == null ? 260 : g)) return; if (KC.fx.length < 140) KC.fx.push({k, i: (Math.random() * 3) | 0, x, y, z, vx, vy, vz, t: 0, l, g: g == null ? 260 : g}); }
+function cBurst(k, x, y, z, n, sp, up) { for (let i = 0; i < n; i++) { const a = Math.random() * cTAU, v = sp * (.35 + Math.random() * .65); cFx(k, x, y, z, Math.cos(a) * v, Math.sin(a) * v * cQ(.6), up * (.4 + Math.random() * .6), .5 + Math.random() * .5); } }
+function cFxDraw(dt) { if (C3) C3.pen(); for (let i = KC.fx.length - 1; i >= 0; i--) { const p = KC.fx[i]; p.t += dt; if (p.t >= p.l) { KC.fx[i] = KC.fx[KC.fx.length - 1]; KC.fx.pop(); continue; }
     p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= p.g * dt; if (p.z < 0) { p.z = 0; p.vz = -p.vz * .35; p.vx *= .5; p.vy *= .5; }
-    const S0 = CSP[p.k], im = p.k === 'dust' || p.k === 'spark' ? S0[Math.min(2, (p.t / p.l * 3) | 0)] : S0[p.i]; lx.drawImage(im, X(p.x) - (im.width >> 1), Y(p.y) - Math.round(p.z) - (im.height >> 1)); } }
+    const S0 = CSP[p.k], im = p.k === 'dust' || p.k === 'spark' ? S0[Math.min(2, (p.t / p.l * 3) | 0)] : S0[p.i]; if (C3) { C3.speck(im, p.x, p.y, p.z); continue; } lx.drawImage(im, X(p.x) - (im.width >> 1), Y(p.y) - Math.round(p.z) - (im.height >> 1)); } }
 
 /* ---------- sounds: the game's own synth, heavy ---------- */
 SFX.crab_step = () => { tone(62, .09, {type: 'triangle', vol: .09, to: 40}); hiss(.05, {vol: .03, lp: 420}); };
@@ -170,7 +177,8 @@ TUNES.crab = {bpm: 132, step: .5, vol: .46, leadType: 'square',
 TUNES.crab3 = Object.assign({}, TUNES.crab, {bpm: 152, drum: SEQ('k h h k s h k h  k h k h s h s s')});
 
 /* ---------- THE KING: where a point of him is on the ground and on the screen ---------- */
-const kAi = K => ((Math.round(K.a / cTAU * CNA) % CNA) + CNA) % CNA, kQa = K => kAi(K) / CNA * cTAU;
+const kAi = K => ((Math.round((K.a - (K.y0 || 0)) / cTAU * CNA) % CNA) + CNA) % CNA, kQa = K => kAi(K) / CNA * cTAU + (K.y0 || 0);   // (y0: his 8 ways are counted from where the 3D camera stood when he last chose one)
+const kPic = K => C3 ? C3.pic(K) : kAi(K);                   // which of his 8 pictures shows that way, seen from the camera
 function kPt(K, mx, my, z) { const a = kQa(K), c = Math.cos(a), s = Math.sin(a); return [K.x + mx * c - my * s, K.y + (mx * s + my * c) * CSQ - (z || 0)]; }   // (z lifts it up the screen)
 function kModel(K, wx, wy) { const a = kQa(K), c = Math.cos(a), s = Math.sin(a), dx = wx - K.x, dy = (wy - K.y) / CSQ; return [dx * c + dy * s, -dx * s + dy * c]; }   // a spot on the ground, in his own frame (x across, y ahead)
 const kFace = (K, wx, wy) => Math.atan2(-(wx - K.x), (wy - K.y) / CSQ);                 // the angle that points his face at a spot
@@ -179,7 +187,7 @@ const C_CLAW = [27, 53];                                     // where a slammed 
 function kTurn(K, want, rate, dt) { K.a += clamp(cAngd(want, K.a), -rate * dt, rate * dt); }
 function kInside(x, y, pad) { const p = pad || 0; return ((x - C_MID[0]) / (C_RX - p)) ** 2 + ((y - C_MID[1]) / (C_RY - p)) ** 2 <= 1; }
 function kMove(K, vx, vy, dt) { let nx = K.x + vx * dt, ny = K.y + vy * dt; if (!kInside(nx, ny)) { const a = Math.atan2((ny - C_MID[1]) / C_RY, (nx - C_MID[0]) / C_RX); nx = C_MID[0] + Math.cos(a) * C_RX; ny = C_MID[1] + Math.sin(a) * C_RY; }
-  for (const p of KC.pil) if (p.up) { const dx = nx - p.x, dy = (ny - p.y) / .6, d = Math.hypot(dx, dy); if (d < 40 && d > .01) { nx = p.x + dx / d * 40; ny = p.y + dy / d * 40 * .6; } }   // he walks round the pillars
+  for (const p of KC.pil) if (p.up) { const dx = nx - p.x, dy = (ny - p.y) / cQ(.6), d = Math.hypot(dx, dy); if (d < 40 && d > .01) { nx = p.x + dx / d * 40; ny = p.y + dy / d * 40 * cQ(.6); } }   // he walks round the pillars
   const mv = Math.hypot(nx - K.x, ny - K.y); K.x = nx; K.y = ny; K.walked = (K.walked || 0) + mv; if (K.walked > 15) { K.walked = 0; K.leg = !K.leg; sfx('crab_step'); if (K.st === 'charge') cBurst('dust', K.x, K.y + 6, 1, 3, 30, 40); } return mv; }
 function kSet(K, st) { K.st = st; K.t = 0; K.sub = 0; }
 const cPhase = () => 4 - KC.stage;                            // 1, 2, 3
@@ -188,11 +196,11 @@ const cPhase = () => 4 - KC.stage;                            // 1, 2, 3
 function pilSolid(p, on) { const H = CRH; for (let dy = -5; dy <= 4; dy++) for (let dx = -14; dx <= 14; dx++) { if ((dx / 14) ** 2 + (dy / 5) ** 2 > 1) continue; const xx = Math.round(p.x + dx), yy = Math.round(p.y + dy), i = yy * H.w + xx; H.m[i] = on ? 0 : KC.m0[i]; }
   for (let gy = Math.floor((p.y - 8) / 4); gy <= Math.floor((p.y + 8) / 4); gy++) for (let gx = Math.floor((p.x - 18) / 4); gx <= Math.floor((p.x + 18) / 4); gx++) H.g[gy * H.gw + gx] = H.m[Math.min(H.h - 1, gy * 4 + 2) * H.w + Math.min(H.w - 1, gx * 4 + 2)]; }
 function pilBreak(p) { p.up = false; p.back = CR.regrow; pilSolid(p, false); cBurst('crys', p.x, p.y - 4, 22, 26, 95, 150); cBurst('stone', p.x, p.y, 4, 8, 60, 80); cBurst('spark', p.x, p.y - 4, 30, 8, 50, 60); sfx('crab_clang'); sfx('crab_break'); }
-function pilBlocks(x0, y0, x1, y1, r) { for (const p of KC.pil) { if (!p.up) continue; const dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy || 1, k = clamp(((p.x - x0) * dx + (p.y - 3 - y0) * dy) / L, 0, 1); if (Math.hypot(x0 + dx * k - p.x, (y0 + dy * k - (p.y - 3)) * 1.6) < r) return p; } return null; }
+function pilBlocks(x0, y0, x1, y1, r) { for (const p of KC.pil) { if (!p.up) continue; const dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy || 1, k = clamp(((p.x - x0) * dx + (p.y - 3 - y0) * dy) / L, 0, 1); if (Math.hypot(x0 + dx * k - p.x, (y0 + dy * k - (p.y - 3)) * cQ(1.6)) < r) return p; } return null; }
 
 /* ---------- starting, resetting ---------- */
 function crabReset(intro) {
-  const m = WL.me; KC.hp = CR.hearts; KC.inv = 0; KC.rot = CR.pips; KC.stage = 3; KC.fx.length = 0; KC.orbs.length = 0; KC.rocks.length = 0; KC.cracks.length = 0; KC.shake = 0; KC.stop = 0; KC.slow = 1; KC.flash = 0; KC.red = 0; KC.swing = null; KC.jewel = null; KC.rockT = 3; KC.last = []; KC.t = 0;
+  c3set(); const m = WL.me; KC.hp = CR.hearts; KC.inv = 0; KC.rot = CR.pips; KC.stage = 3; KC.fx.length = 0; KC.orbs.length = 0; KC.rocks.length = 0; KC.cracks.length = 0; KC.shake = 0; KC.stop = 0; KC.slow = 1; KC.flash = 0; KC.red = 0; KC.swing = null; KC.jewel = null; KC.rockT = 3; KC.last = []; KC.t = 0;
   for (const p of KC.pil) if (!p.up) { p.up = true; }
   KC.pil = C_PIL.map(([x, y, k], i) => ({x, y, img: KC.prop[i === 3 ? 'pillar2f' : k], up: true, back: 0, a: 1, grow: 1})); CRH.m.set(KC.m0); for (const p of KC.pil) pilSolid(p, true);
   KC.K = {x: C_MID[0], y: C_MID[1] - 6, a: 0, st: 'rise', t: 0, sub: 0, sink: 150, gap: 1.2, side: 1, spot: null, hot: null, leg: false, n: 0};
@@ -205,9 +213,9 @@ function crabReset(intro) {
 function crabFight(o) {
   const m = WL.me; if (!m || KC.on || KC.going || scene !== scenes.town) return false; KC.going = true; KC.cb = o || {}; KC.from = {loc: m.loc, x: m.x, y: m.y, dir: m.dir};
   const xf = $('#xfade'); xf.classList.add('on'); m.path = []; m.todo = null; m.walk = false; WL.sel = null; wlMenu();
-  crabLoad().then(() => crabBakeAll(3, C_FIRST)).then(() => { KC.going = false; if (!WL.me || scene !== scenes.town) { xf.classList.remove('on'); return; }
+  ldWait(crabLoad().then(() => crabBakeAll(3, C_FIRST)), {full: true, max: 40000, live: () => scene === scenes.town && WL.me === m}).then(() => { KC.going = false; if (!WL.me || scene !== scenes.town) { xf.classList.remove('on'); return; }
     if (KC.from.loc < 0) CRH.back = [KC.from.x, KC.from.y]; WL.fading = false; KC.on = true; wlDoor(CRAB); },
-    e => { KC.going = false; xf.classList.remove('on'); console.warn('crab', e); wlSay('The Cay is not loading. Try again.', 'bad'); });
+    e => { KC.going = false; xf.classList.remove('on'); if (e.left) return; console.warn('crab', e); wlSay('The Cay is not loading. Try again.', 'bad'); });
   return true;
 }
 window.crabFight = crabFight;
@@ -236,7 +244,7 @@ function crabLost(dt) {   // out cold: fade, and you come to at the edge of the 
 }
 
 /* ---------- your attack: the game's own punch (a short lunge), aimed at the rot if any is in reach ---------- */
-function crabVuln() { const K = KC.K; if (!K || KC.ph !== 'fight') return null; if (K.st === 'slam' && K.sub === 2) return {x: K.spot[0], y: K.spot[1], rx: 31, ry: 22, claw: true}; if (K.st === 'stun') return {x: K.x, y: K.y + 4, rx: 62, ry: 38}; return null; }
+function crabVuln() { const K = KC.K; if (!K || KC.ph !== 'fight') return null; if (K.st === 'slam' && K.sub === 2) return {x: K.spot[0], y: K.spot[1], rx: 31, ry: cE(31, 22), claw: true}; if (K.st === 'stun') return {x: K.x, y: K.y + cE(0, 4), rx: 62, ry: cE(62, 38)}; return null; }
 function crabHit() {
   const m = WL.me, now = performance.now(); if (!m || !KC.on || KC.ph !== 'fight' || KC.lock || m.ko || m.act || now < KC.hitAt || document.querySelector('.modal.on')) return;
   KC.hitAt = now + 430; const v = crabVuln(); let dx, dy;
@@ -248,7 +256,7 @@ function crabSwing() {   // the moment the punch lands (wlStep runs the lunge it
   const m = WL.me, S0 = KC.swing; if (!S0) return; if (m.act !== S0.a) { KC.swing = null; return; } if (S0.a.t < .14) return; KC.swing = null;
   const v = crabVuln(), K = KC.K; if (!v || ((m.x - v.x) / v.rx) ** 2 + ((m.y - v.y) / v.ry) ** 2 >= 1 || KC.rot <= 0) { sfx('crab_whiff'); return; }
   KC.rot--; KC.stop = .075; KC.shake = Math.max(KC.shake, .16); K.flinch = .22; sfx('crab_crack'); sfx('punch');
-  const hx = v.claw ? v.x : lerp(m.x, K.x, .55), hy = v.claw ? v.y : lerp(m.y, K.y, .55); WL.fx.push({k: 'pow', x: hx, y: hy - 14, t: 0, loc: CRAB}); cBurst('rot', hx, hy, 10, 9, 70, 120); cBurst('spark', hx, hy, 12, 4, 50, 60);
+  const hx = v.claw ? v.x : lerp(m.x, K.x, .55), hy = v.claw ? v.y : lerp(m.y, K.y, .55); WL.fx.push({k: 'pow', x: hx, y: hy - cE(0, 14), t: 0, loc: CRAB}); cBurst('rot', hx, hy, 10, 9, 70, 120); cBurst('spark', hx, hy, 12, 4, 50, 60);
   if (KC.rot % 3 === 0) crabBreak();
 }
 function crabBreak() {   // a third of the rot cracks off: he roars, and is faster after
@@ -270,15 +278,17 @@ function crabWinTick(dt, m) {
   if (K.sub === 0 && T > .9) { K.sub = 1; sfx('crab_free'); }                                    // purple light pours from the cracks (crabLights)
   if (K.sub === 1 && T > 2.3) { K.sub = 2; }                                                     // his eyes soften
   if (T > 1.2 && T < 4.6) kTurn(K, kFace(K, m.x, m.y), 1.1, dt);
-  if (K.sub === 2 && T > 3.5) { K.sub = 3; const g = kAt(K, 'gem'), p = [g[0], K.y + 2]; KC.jz = Math.max(4, p[1] - g[1]); let tx = m.x + (K.x >= m.x ? 18 : -18), ty = m.y + 3;   /* beside you, in plain sight (not behind your head) */
+  if (K.sub === 2 && T > 3.5) { K.sub = 3; const g = kAt(K, 'gem'), p = [cE(K.x, g[0]), K.y + 2]; KC.jz = Math.max(4, p[1] - g[1]); let tx = m.x + (K.x >= m.x ? 18 : -18), ty = m.y + 3;   /* beside you, in plain sight (not behind your head) */
     if (!hallOk(CRAB, tx, ty)) { tx = m.x - (tx - m.x); if (!hallOk(CRAB, tx, ty)) { tx = m.x; ty = m.y + 12; } }
     /* (4 Dec QA) never in the water: by the floor's edge both sides AND below you can be off the floor, and a jewel there could not be picked up (softlock) */
-    if (!hallOk(CRAB, tx, ty)) { const C = [[0, -12], [12, -6], [-12, -6], [0, -20], [18, 0], [-18, 0], [0, 0]].map(([dx, dy]) => [m.x + dx, m.y + dy]).find(([x, y]) => hallOk(CRAB, x, y)) || [m.x, m.y]; tx = C[0]; ty = C[1]; } KC.jewel = {x: p[0], y: p[1], z: KC.jz, fx: p[0], fy: p[1], tx, ty, t: 0, l: .9, down: false}; sfx('crab_jewel'); cBurst('spark', p[0], p[1], J.at.jewel[2], 8, 40, 60); }
+    if (!hallOk(CRAB, tx, ty)) { const C = [[0, -12], [12, -6], [-12, -6], [0, -20], [18, 0], [-18, 0], [0, 0]].map(([dx, dy]) => [m.x + dx, m.y + dy]).find(([x, y]) => hallOk(CRAB, x, y)) || [m.x, m.y]; tx = C[0]; ty = C[1]; }
+    /* (23 Dec 2026) and never behind a crystal: in the 3D arena one could hide it altogether. The nearest spot you can see and walk to */
+    if (C3 && C3.open && !C3.open(tx, ty)) { let bd = 1e9; const x0 = tx, y0 = ty; for (let r = 14; r <= 62; r += 6) for (let i = 0; i < 16; i++) { const x = m.x + Math.cos(i * Math.PI / 8) * r, y = m.y + Math.sin(i * Math.PI / 8) * r, d = Math.hypot(x - x0, y - y0); if (d < bd && hallOk(CRAB, x, y) && hallOk(CRAB, (x + m.x) / 2, (y + m.y) / 2) && C3.open(x, y)) { bd = d; tx = x; ty = y; } } } KC.jewel = {x: p[0], y: p[1], z: KC.jz, fx: p[0], fy: p[1], tx, ty, t: 0, l: .9, down: false}; sfx('crab_jewel'); cBurst('spark', p[0], p[1], J.at.jewel[2], 8, 40, 60); }
   if (K.sub === 3 && T > 5.4) { K.sub = 4; K.fromX = K.x; K.fromY = K.y; }                       // a long look at you, then he backs away to the water
   if (K.sub === 4) { const far = m.x > C_MID[0] ? C_EDGE2 : C_EDGE, d = Math.hypot(far[0] - K.x, far[1] - K.y); if (d > 2) { const v = 30; K.x += (far[0] - K.x) / d * v * dt; K.y += (far[1] - K.y) / d * v * dt; K.walked = (K.walked || 0) + v * dt; if (K.walked > 15) { K.walked = 0; K.leg = !K.leg; sfx('crab_step'); } K.mv = .2; } else { K.sub = 5; K.t = 0; sfx('crab_sink'); } }
-  if (K.sub === 5) { K.t += dt; K.sink = Math.min(130, K.t * 26); if (Math.random() < dt * 14) { const a = Math.random() * cTAU; cFx('drop', K.x + Math.cos(a) * 34, K.y + Math.sin(a) * 14 + 6, 2, Math.cos(a) * 20, Math.sin(a) * 8, cRnd(40, 90), .6); } if (K.sink >= 130) K.sub = 6; }
+  if (K.sub === 5) { K.t += dt; K.sink = Math.min(130, K.t * 26); if (Math.random() < dt * 14) { const a = Math.random() * cTAU; cFx('drop', K.x + Math.cos(a) * 34, K.y + Math.sin(a) * cE(34, 14) + cE(0, 6), 2, Math.cos(a) * 20, Math.sin(a) * 8, cRnd(40, 90), .6); } if (K.sink >= 130) K.sub = 6; }
   const G = KC.jewel; if (G) { G.t += dt; if (!G.down) { const k = Math.min(1, G.t / G.l); G.x = lerp(G.fx, G.tx, k); G.y = lerp(G.fy, G.ty, k); G.z = (1 - k) * KC.jz + Math.sin(k * Math.PI) * 26; if (k >= 1) { G.down = true; G.z = 0; G.t = 0; sfx('crab_jewel'); cBurst('spark', G.x, G.y, 2, 10, 46, 70); KC.shake = .08; } }
-    else { if (G.t > .5 && KC.lock) { KC.lock = false; hallBars(false); } if (!G.got && G.t > .5 && Math.hypot(m.x - G.x, (m.y - G.y) * 1.4) < 10) { G.got = true; crabDone(); } } }
+    else { if (G.t > .5 && KC.lock) { KC.lock = false; hallBars(false); } if (!G.got && G.t > .5 && Math.hypot(m.x - G.x, (m.y - G.y) * cQ(1.4)) < 10) { G.got = true; crabDone(); } } }
 }
 function crabDone() {   // you have the jewel: fade out, and the quest takes it from here
   const m = WL.me, xf = $('#xfade'), cb = KC.cb, from = KC.from; KC.lock = true; KC.ph = 'done'; sfx('rare'); cBurst('spark', KC.jewel.x, KC.jewel.y, 6, 16, 60, 90); m.path = []; m.walk = false;
@@ -311,7 +321,7 @@ function kSlam(K, m, dt) {
   } else if (K.sub === 1) {   // it lands
     const s = K.spot; sfx('crab_slam'); KC.shake = Math.max(KC.shake, .42); KC.stop = .06; if (window.bossFx) bossFx.hit('big', s[0], s[1]); if (KC.cracks.length > 5) KC.cracks.shift(); KC.cracks.push({x: s[0], y: s[1], t: 0});
     cBurst('dust', s[0], s[1], 2, 12, 80, 60); cBurst('stone', s[0], s[1], 3, 7, 70, 130);
-    if (((m.x - s[0]) / 17) ** 2 + ((m.y - s[1]) / 11) ** 2 < 1) crabHurt(s[0], s[1]);
+    if (((m.x - s[0]) / 17) ** 2 + ((m.y - s[1]) / cE(17, 11)) ** 2 < 1) crabHurt(s[0], s[1]);
     K.sub = 2; K.t = 0; K.hold = K.combo === 1 ? .32 : CR.stuck[ph];
   } else if (K.sub === 2) {   // stuck in the ground: the rot on it is in reach
     if (K.combo !== 1 && K.t > K.hold - .5 && Math.floor(K.t * 14) !== Math.floor((K.t - dt) * 14)) { K.tug = (K.tug | 0) + 1; if (K.tug % 3 === 0) sfx('crab_tick'); }
@@ -327,7 +337,7 @@ function kSweep(K, m, dt) {
     const p1 = Math.min(1, K.t / D), n = 5;
     for (let i = 1; i <= n && K.sub === 1; i++) { const p = K.p + (p1 - K.p) * i / n; K.a = K.a0 + K.side * .85 * p; const [e, tip] = sweepSeg(K, p);
       const pl = pilBlocks(e[0], e[1], tip[0], tip[1], 9); if (pl) { K.sub = 2; K.t = 0; K.hold = .9; K.pEnd = p; sfx('crab_clang'); KC.shake = .25; KC.stop = .05; cBurst('spark', pl.x, pl.y - 6, 26, 12, 70, 80); cBurst('crys', pl.x, pl.y - 4, 30, 5, 50, 90); break; }   // a crystal pillar stops it dead
-      const dx = tip[0] - e[0], dy = tip[1] - e[1], L = dx * dx + dy * dy || 1, k = clamp(((m.x - e[0]) * dx + (m.y - 4 - e[1]) * dy) / L, -.25, 1.08); if (Math.hypot(e[0] + dx * k - m.x, (e[1] + dy * k - (m.y - 4)) * 1.5) < 13) crabHurt(K.x, K.y, true);
+      const dx = tip[0] - e[0], dy = tip[1] - e[1], L = dx * dx + dy * dy || 1, k = clamp(((m.x - e[0]) * dx + (m.y - cE(0, 4) - e[1]) * dy) / L, -.25, 1.08); if (Math.hypot(e[0] + dx * k - m.x, (e[1] + dy * k - (m.y - cE(0, 4))) * cQ(1.5)) < 13) crabHurt(K.x, K.y, true);
       if (i % 2 === 0) cFx('dust', tip[0], tip[1], 1, 0, 0, 30, .3); }
     if (K.sub === 1) { K.p = p1; if (p1 >= 1) { K.sub = 2; K.t = 0; K.hold = .5; K.pEnd = 1; } }
   } else if (K.t >= K.hold) { if (K.again === 1) { K.again = 2; K.side = -K.side; K.sub = 0; K.t = 0; K.a0 = K.a; sfx('crab_raise'); } else { kSet(K, 'chase'); K.gap = CR.gap[ph]; } }
@@ -336,7 +346,7 @@ function kVolley(K, m, dt) {
   const ph = cPhase(); kTurn(K, kFace(K, m.x, m.y), 2, dt);
   if (K.sub === 0 && K.t >= .75) { K.sub = 1; K.t = 0; K.shot = 0; }
   if (K.sub === 1) { if (K.shot < K.waves && K.t >= K.shot * .7) { const n = CR.orbN[ph] + (K.shot ? -1 : 0), o = kPt(K, 0, 36), base = Math.atan2(m.y - o[1], m.x - o[0]), v = CR.orbV[ph]; K.shot++; sfx('crab_orb'); KC.shake = Math.max(KC.shake, .1);
-      for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * .27; if (KC.orbs.length < 24) KC.orbs.push({x: o[0], y: o[1], vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8, t: 0, ph: i}); } cBurst('drop', o[0], o[1], 8, 8, 50, 70); }
+      for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * .27; if (KC.orbs.length < 24) KC.orbs.push({x: o[0], y: o[1], vx: Math.cos(a) * v, vy: Math.sin(a) * v * cQ(.8), t: 0, ph: i}); } cBurst('drop', o[0], o[1], 8, 8, 50, 70); }
     if (K.t >= K.waves * .7 + .35) { kSet(K, 'chase'); K.gap = CR.gap[ph]; } }
 }
 function kCharge(K, m, dt) {
@@ -344,20 +354,20 @@ function kCharge(K, m, dt) {
   if (K.sub === 0) { if (K.t < T * .7) kTurn(K, kFace(K, m.x, m.y), 3, dt); if (K.t >= T) { K.sub = 1; K.t = 0; const a = kQa(K); K.vx = -Math.sin(a); K.vy = Math.cos(a) * CSQ; const L = Math.hypot(K.vx, K.vy); K.vx /= L; K.vy /= L; sfx('crab_roar'); } }
   else if (K.sub === 1) {
     const v = CR.chargeV, nx = K.x + K.vx * v * dt, ny = K.y + K.vy * v * dt; let hitP = null;
-    for (const p of KC.pil) if (p.up && Math.abs(nx - p.x) < 34 && Math.abs(ny - p.y) < 21) hitP = p;
+    for (const p of KC.pil) if (p.up && (C3 ? Math.hypot(nx - p.x, ny - p.y) < 38 : Math.abs(nx - p.x) < 34 && Math.abs(ny - p.y) < 21)) hitP = p;
     if (hitP) { pilBreak(hitP); KC.shake = .6; KC.stop = .1; if (window.bossFx) bossFx.hit('big', hitP.x, hitP.y - 6, {fire: false}); kSet(K, 'stun'); K.hold = CR.stun[ph]; sfx('crab_stun'); cBurst('dust', K.x, K.y + 6, 2, 12, 70, 60); return; }   // he has knocked himself silly
-    if (!kInside(nx, ny, -4)) { kSet(K, 'skid'); KC.shake = .3; sfx('crab_slam'); cBurst('dust', K.x + K.vx * 30, K.y + K.vy * 20, 2, 10, 70, 60); cBurst('drop', K.x + K.vx * 44, K.y + K.vy * 28, 4, 14, 80, 130); return; }
-    K.x = nx; K.y = ny; K.walked = (K.walked || 0) + v * dt; if (K.walked > 15) { K.walked = 0; K.leg = !K.leg; sfx('crab_step'); cBurst('dust', K.x - K.vx * 20, K.y - K.vy * 12 + 6, 1, 3, 30, 40); }
+    if (!kInside(nx, ny, -4)) { kSet(K, 'skid'); KC.shake = .3; sfx('crab_slam'); cBurst('dust', K.x + K.vx * 30, K.y + K.vy * cE(30, 20), 2, 10, 70, 60); cBurst('drop', K.x + K.vx * 44, K.y + K.vy * cE(44, 28), 4, 14, 80, 130); return; }
+    K.x = nx; K.y = ny; K.walked = (K.walked || 0) + v * dt; if (K.walked > 15) { K.walked = 0; K.leg = !K.leg; sfx('crab_step'); cBurst('dust', K.x - K.vx * 20, K.y - K.vy * cE(20, 12) + cE(0, 6), 1, 3, 30, 40); }
     const mp = kModel(K, m.x, m.y); if ((mp[0] / 40) ** 2 + ((mp[1] - 14) / 44) ** 2 < 1) crabHurt(K.x, K.y, true);
   }
 }
 function kRocks(dt, m) {   // the last phase: the volcano throws rocks. A shadow first, always
-  if (cPhase() === 3 && KC.ph === 'fight' && KC.K.st !== 'break') { KC.rockT -= dt; if (KC.rockT <= 0 && KC.rocks.length < 4) { KC.rockT = CR.rockGap * cRnd(.7, 1.2); const a = Math.random() * cTAU, r = Math.random() * 34; let x = m.x + Math.cos(a) * r, y = m.y + Math.sin(a) * r * .7; if (!hallOk(CRAB, x, y)) { x = m.x; y = m.y; } KC.rocks.push({x, y, t: 0}); sfx('mcrack'); } }
-  for (let i = KC.rocks.length - 1; i >= 0; i--) { const r = KC.rocks[i]; r.t += dt; if (r.t < CR.rockFall) continue; KC.rocks.splice(i, 1); sfx('crab_rock'); KC.shake = Math.max(KC.shake, .2); if (window.bossFx) bossFx.hit('small', r.x, r.y); cBurst('stone', r.x, r.y, 3, 8, 70, 120); cBurst('dust', r.x, r.y, 2, 6, 50, 40); if (Math.hypot(m.x - r.x, (m.y - 3 - r.y) * 1.4) < 10) crabHurt(r.x, r.y); }
+  if (cPhase() === 3 && KC.ph === 'fight' && KC.K.st !== 'break') { KC.rockT -= dt; if (KC.rockT <= 0 && KC.rocks.length < 4) { KC.rockT = CR.rockGap * cRnd(.7, 1.2); const a = Math.random() * cTAU, r = Math.random() * 34; let x = m.x + Math.cos(a) * r, y = m.y + Math.sin(a) * r * cQ(.7); if (!hallOk(CRAB, x, y)) { x = m.x; y = m.y; } KC.rocks.push({x, y, t: 0}); sfx('mcrack'); } }
+  for (let i = KC.rocks.length - 1; i >= 0; i--) { const r = KC.rocks[i]; r.t += dt; if (r.t < CR.rockFall) continue; KC.rocks.splice(i, 1); sfx('crab_rock'); KC.shake = Math.max(KC.shake, .2); if (window.bossFx) bossFx.hit('small', r.x, r.y); cBurst('stone', r.x, r.y, 3, 8, 70, 120); cBurst('dust', r.x, r.y, 2, 6, 50, 40); if (Math.hypot(m.x - r.x, (m.y - cE(0, 3) - r.y) * cQ(1.4)) < 10) crabHurt(r.x, r.y); }
 }
 function kOrbs(dt, m) { for (let i = KC.orbs.length - 1; i >= 0; i--) { const o = KC.orbs[i]; o.t += dt; o.x += o.vx * dt; o.y += o.vy * dt; let dead = o.t > 8 || !kInside(o.x, o.y, -58);
     if (!dead && pilBlocks(o.x, o.y, o.x, o.y, 12)) dead = true;
-    if (!dead && o.t > .15 && Math.hypot(m.x - o.x, (m.y - 5 - o.y) * 1.3) < 7) { crabHurt(o.x, o.y); dead = KC.inv > 0; }
+    if (!dead && o.t > .15 && Math.hypot(m.x - o.x, (m.y - cE(0, 5) - o.y) * cQ(1.3)) < cE(8, 7)) { crabHurt(o.x, o.y); dead = KC.inv > 0; }
     if (dead) { KC.orbs.splice(i, 1); cBurst('drop', o.x, o.y, 6, 5, 40, 50); if (o.t < 8) sfx('crab_pop'); } } }
 
 function crabKing(dt, m) {
@@ -386,7 +396,7 @@ const C_SEEN = 'm2crabIntro';
 const cSeen = () => { try { return localStorage.getItem(C_SEEN) === '1'; } catch (e) { return false; } };
 function crabCracks(K) {   // the cracks across the middle of the floor: pixels in the order they open (d = how far from the middle)
   const px = []; let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const walk = (x, y, a, L, d0, depth) => { for (let d = 0; d < L; d++) { a += (rnd() - .5) * .9; x += Math.cos(a); y += Math.sin(a) * .55; px.push([Math.round(x), Math.round(y), d0 + d]);
+  const walk = (x, y, a, L, d0, depth) => { for (let d = 0; d < L; d++) { a += (rnd() - .5) * .9; x += Math.cos(a); y += Math.sin(a) * cQ(.55); px.push([Math.round(x), Math.round(y), d0 + d]);
       if (depth < 1 && d > 8 && rnd() < .05) walk(x, y, a + (rnd() < .5 ? -1 : 1) * (.7 + rnd() * .6), L * .45 - d * .3, d0 + d, depth + 1); } };
   for (let i = 0; i < 8; i++) walk(K.x, K.y, i / 8 * cTAU + rnd() * .5, 34 + rnd() * 30, 0, 0);
   px.sort((a, b) => a[2] - b[2]); return {t: 0, px, max: px[px.length - 1][2], open: 0, glow: 0, vT: 0, line: -1, rT: 0}; }
@@ -401,7 +411,7 @@ function crabRise(K, m, dt) {
       cBurst('stone', K.x, K.y, 4, 22, 120, 200); cBurst('dust', K.x, K.y + 4, 2, 18, 110, 70); cBurst('crys', K.x, K.y, 6, 12, 100, 170); } }
   else if (K.sub === 2) {                                                                                         // up out of the ground
     const k = 1 - Math.pow(1 - ramp(K.t, 0, .85), 3); K.sink = Math.round(150 * (1 - k)); KC.shake = Math.max(KC.shake, .35 * (1 - k) + .1);
-    if (Math.random() < dt * 30) { const a = Math.random() * cTAU; cFx(Math.random() < .55 ? 'stone' : 'dust', K.x + Math.cos(a) * 38, K.y + Math.sin(a) * 17 + 4, 2, Math.cos(a) * 60, Math.sin(a) * 30, cRnd(80, 170), cRnd(.5, .9)); }
+    if (Math.random() < dt * 30) { const a = Math.random() * cTAU; cFx(Math.random() < .55 ? 'stone' : 'dust', K.x + Math.cos(a) * 38, K.y + Math.sin(a) * cE(38, 17) + cE(0, 4), 2, Math.cos(a) * 60, Math.sin(a) * 30, cRnd(80, 170), cRnd(.5, .9)); }
     if (K.t >= .85) { K.sink = 0; K.sub = 3; K.t = 0; sfx('crab_roar'); KC.shake = .6; cBurst('dust', K.x, K.y + 6, 2, 14, 90, 50); } }
   else if (K.sub === 3) { if (K.t > 1.6) { K.sub = 4; K.t = 0; crabSay(0); } }                                    // the roar, then he speaks
   else if (K.sub === 4) { I.vT -= dt; if (I.vT <= 0) { I.vT = 1.1; sfx('crab_voice'); } }                          // (his voice, under the words)
@@ -439,7 +449,7 @@ function kPose(K, t) {   // which picture he is in right now
 /* ---------- drawing ---------- */
 function ringDots(cx, cy, rx, ry, n, col, ph) { lx.fillStyle = col; for (let i = 0; i < n; i++) { const a = (i + ph) / n * cTAU; lx.fillRect(Math.round(cx + Math.cos(a) * rx), Math.round(cy + Math.sin(a) * ry), 1, 1); } }
 function crabGround(t) {   // on the floor, under everyone: the cracks his claws leave, and the warnings
-  const K = KC.K, ph = cPhase(); crabCrackDraw(t);
+  const K = KC.K, ph = cPhase(); if (C3) return C3.ground(t, K, ph); crabCrackDraw(t);
   for (const c of KC.cracks) { if (c.t > 14) continue; lx.globalAlpha = c.t > 11 ? (14 - c.t) / 3 : 1; lx.drawImage(CSP.crack, X(c.x) - 7, Y(c.y) - 4); } lx.globalAlpha = 1;
   if (K.st === 'slam' && K.spot && K.sub === 0) { const T = CR.slamT[ph] * (K.combo === 2 ? .7 : 1), k = Math.min(1, K.t / T), locked = K.t >= T * CR.slamLock, sx = X(K.spot[0]), sy = Y(K.spot[1]);
     shadow(sx, sy, 5 + 13 * k, 3 + 8 * k, .28 + .3 * k); ringDots(sx, sy, 18, 11, 28, locked ? (Math.floor(t / 70) % 2 ? '#ffffff' : '#ff5ae0') : '#b45cff', t / 90); }
@@ -451,27 +461,30 @@ function crabGround(t) {   // on the floor, under everyone: the cracks his claws
 }
 function crabObjs(m, dt, t) {
   const out = [], K = KC.K;
-  for (const p of KC.pil) { if (!p.up) { p.back -= dt; const b = KC.prop.broken; out.push({img: b, x: p.x - (b.width >> 1), y: p.y - b.height + 5, base: p.y - 1});
-      if (p.back <= 0 && KC.ph === 'fight' && Math.hypot(m.x - p.x, (m.y - p.y) * 2) > 22 && Math.hypot(K.x - p.x, (K.y - p.y) * 1.6) > 48) { p.up = true; p.grow = 0; pilSolid(p, true); cBurst('spark', p.x, p.y - 8, 20, 10, 40, 70); sfx('crab_jewel'); } continue; }
-    p.grow = Math.min(1, p.grow + dt * 2.2); const im = p.img, hgt = Math.round(im.height * ease(p.grow)), o = {img: C_BLANK, x: 0, y: 0, base: p.y};
+  for (const p of KC.pil) { if (!p.up) { p.back -= dt; const b = KC.prop.broken; if (!C3) out.push({img: b, x: p.x - (b.width >> 1), y: p.y - b.height + 5, base: p.y - 1});
+      if (p.back <= 0 && KC.ph === 'fight' && Math.hypot(m.x - p.x, (m.y - p.y) * cQ(2)) > 22 && Math.hypot(K.x - p.x, (K.y - p.y) * cQ(1.6)) > 48) { p.up = true; p.grow = 0; pilSolid(p, true); cBurst('spark', p.x, p.y - 8, 20, 10, 40, 70); sfx('crab_jewel'); } continue; }
+    p.grow = Math.min(1, p.grow + dt * 2.2); if (C3) continue;   /* (blocks there: crab3 says how much of each stands) */ const im = p.img, hgt = Math.round(im.height * ease(p.grow)), o = {img: C_BLANK, x: 0, y: 0, base: p.y};
     const hid = m.y < p.y && m.y > p.y - im.height + 12 && Math.abs(m.x - p.x) < im.width / 2 - 3; p.a = clamp(p.a + (hid ? -1 : 1) * dt * 4, .45, 1);
     o.after = () => { lx.globalAlpha = p.a; lx.drawImage(im, 0, im.height - hgt, im.width, hgt, X(p.x) - (im.width >> 1), Y(p.y) + 5 - hgt, im.width, hgt); lx.globalAlpha = 1; }; out.push(o); }
   // the King: one baked picture. Sunk in the water, only the top of it is drawn, lower down
-  const f = crabFrame(kPose(K, t), KC.stage, kAi(K)), jit = K.flinch > 0 || (KC.ph === 'intro' && K.sub === 4 && sayTyping()) || (K.st === 'charge' && K.sub === 0) || (K.st === 'slam' && K.sub === 2 && K.combo !== 1 && K.t > K.hold - .5) ? (Math.floor(t / 45) % 2 ? 1 : -1) : 0, sink = Math.round(K.sink || 0);
-  out.push({img: C_BLANK, x: 0, y: 0, base: K.y + 2, after() { const bx = XP(K.x) - f.ax + jit, by = YP(K.y) - f.ay, hgt = f.c.height - sink; if (hgt <= 0) return;
-      if (!sink) shadow(X(K.x), Y(K.y) + 2, 46, 21, .34);
+  const f = crabFrame(kPose(K, t), KC.stage, kPic(K)), jit = K.flinch > 0 || (KC.ph === 'intro' && K.sub === 4 && sayTyping()) || (K.st === 'charge' && K.sub === 0) || (K.st === 'slam' && K.sub === 2 && K.combo !== 1 && K.t > K.hold - .5) ? (Math.floor(t / 45) % 2 ? 1 : -1) : 0, sink = Math.round(K.sink || 0);
+  out.push({img: C_BLANK, x: 0, y: 0, base: K.y + cE(0, 2), ...cB('crabKing', K.x, K.y, 98, 138, 20), after() { const bx = XP(K.x) - f.ax + jit, by = YP(K.y) - f.ay, hgt = f.c.height - sink; if (hgt <= 0) return;
+      if (!sink) shadow(X(K.x), Y(K.y) + 2, 46, cE(24, 21), .34);
       if (K.flinch > 0 && Math.floor(t / 50) % 2) { lx.globalAlpha = .55; }
       const dz = sink && hgt > 8 && typeof seaDitherRows === 'function';   // (QA, 2 Dec) half in the water or the hole, his lowest rows thin out in an ordered dither: not one hard line across him
-      if (dz) { lx.save(); lx.beginPath(); lx.rect(bx - 2, by + sink, f.c.width + 4, hgt - 6); seaDitherRows(bx - 2, f.c.width + 4, by + sink + hgt - 6, [14, 11, 8, 5, 3, 1]); lx.clip(); }
+      if (dz && C3) { lx.save(); lx.beginPath(); C3.mouth(K, bx, by, f.c.width); lx.clip(); }   // (in 3D: as round in front as the hole or the water he stands in)
+      else if (dz) { lx.save(); lx.beginPath(); lx.rect(bx - 2, by + sink, f.c.width + 4, hgt - 6); seaDitherRows(bx - 2, f.c.width + 4, by + sink + hgt - 6, [14, 11, 8, 5, 3, 1]); lx.clip(); }
       lx.drawImage(f.c, 0, 0, f.c.width, hgt, bx, by + sink, f.c.width, hgt); if (dz) lx.restore(); lx.globalAlpha = 1;
-      if (sink) { const gr = KC.ph === 'intro'; lx.fillStyle = gr ? '#2a2638' : '#e8fbff'; for (let i = 0; i < 16; i++) { const a = i / 16 * cTAU + (gr ? 0 : t / 400); lx.fillRect(Math.round(X(K.x) + Math.cos(a) * 40), Math.round(by + f.c.height + Math.sin(a) * 6 - 8), 2, gr ? 2 : 1); } }   // (the rim of the hole, or of the water)
-      if (K.st === 'stun') for (let i = 0; i < 4; i++) { const a = t / 260 + i * cTAU / 4, c = kPt(K, 0, 12, 50); lx.drawImage(CSP.star, Math.round(X(c[0]) + Math.cos(a) * 20) - 1, Math.round(Y(c[1]) + Math.sin(a) * 6) - 1); } }});
-  for (const o of KC.orbs) { const im = CSP.orb[Math.floor(t / 130 + o.ph) % 2], bob = Math.round(Math.sin(t / 160 + o.ph) * 1.5); out.push({img: C_BLANK, x: 0, y: 0, base: o.y, after() { shadow(X(o.x), Y(o.y), 3, 1.5, .3); lx.drawImage(im, X(o.x) - 3, Y(o.y) - 10 + bob); }}); }
-  for (const r of KC.rocks) { const k = r.t / CR.rockFall, z = Math.round((1 - k * k) * 150); out.push({img: C_BLANK, x: 0, y: 0, base: r.y + .5, after() { lx.drawImage(CSP.rock, X(r.x) - 4, Y(r.y) - z - 6); }}); }
-  const G = KC.jewel; if (G && !G.got) { const jm = stackFrame('crab_jewel', 0, Math.floor(t / 90) % 48); if (jm) out.push({img: C_BLANK, x: 0, y: 0, base: G.y + (G.down ? 0 : 40), after() { if (G.down) shadow(X(G.x), Y(G.y), 5, 2.5, .3); lx.drawImage(jm, X(G.x) - (jm.width >> 1), Y(G.y) - jm.height + 4 - Math.round(G.z) - (G.down ? Math.round(1.5 + Math.sin(t / 300) * 1.5) : 0)); }}); }
+      if (sink && C3) C3.rim(K, t); else if (sink) { const gr = KC.ph === 'intro'; lx.fillStyle = gr ? '#2a2638' : '#e8fbff'; for (let i = 0; i < 16; i++) { const a = i / 16 * cTAU + (gr ? 0 : t / 400); lx.fillRect(Math.round(X(K.x) + Math.cos(a) * 40), Math.round(by + f.c.height + Math.sin(a) * 6 - 8), 2, gr ? 2 : 1); } }   // (the rim of the hole, or of the water)
+      if (K.st === 'stun') for (let i = 0; i < 4; i++) { const a = t / 260 + i * cTAU / 4, c = C3 ? [K.x, K.y - 58] : kPt(K, 0, 12, 50); lx.drawImage(CSP.star, Math.round(X(c[0]) + Math.cos(a) * 20) - 1, Math.round(Y(c[1]) + Math.sin(a) * 6) - 1); } if (C3) C3.eyes(K, t, sink); }});
+  let n3 = 0; if (!(C3 && C3.fly(t))) {
+  for (const o of KC.orbs) { const im = CSP.orb[Math.floor(t / 130 + o.ph) % 2], bob = Math.round(Math.sin(t / 160 + o.ph) * 1.5); out.push({img: C_BLANK, x: 0, y: 0, base: o.y, ...cB('crabOrb' + n3++, o.x, o.y, 8, 18, 6), after() { shadow(X(o.x), Y(o.y), 3, 1.5, .3); lx.drawImage(im, X(o.x) - 3, Y(o.y) - 10 + bob); }}); }
+  for (const r of KC.rocks) { const k = r.t / CR.rockFall, z = Math.round((1 - k * k) * cE(128, 150)); out.push({img: C_BLANK, x: 0, y: 0, base: r.y + .5, ...cB('crabRock' + n3++, r.x, r.y, 8, z + 12, 5), after() { lx.drawImage(CSP.rock, X(r.x) - 4, Y(r.y) - z - 6); }}); } }
+  const G = KC.jewel; if (G && !G.got && !(C3 && C3.gem(G, t))) { const jm = stackFrame('crab_jewel', 0, Math.floor(t / 90) % 48); if (jm) out.push({img: C_BLANK, x: 0, y: 0, base: G.y + (G.down || C3 ? 0 : 40), ...cB('crabJewel', G.x, G.y, 18, jm.height + Math.round(G.z) + 8, 8), after() { if (G.down) shadow(X(G.x), Y(G.y), 5, 2.5, .3); lx.drawImage(jm, X(G.x) - (jm.width >> 1), Y(G.y) - jm.height + 4 - Math.round(G.z) - (G.down ? Math.round(1.5 + Math.sin(t / 300) * 1.5) : 0)); }}); }
   return out;
 }
 function crabLights(t) {
+  if (C3) return;   /* (its lamps are the 3D arena's own; the glows of the fight lie on the floor: crab3.ground) */
   const K = KC.K, J = KC.J, L = [[203, 70, 60, '255,120,40', .34, 1], [300, 70, 60, '255,120,40', .34, 2], [203, 20, 40, '255,170,60', .3, 3], [300, 20, 40, '255,170,60', .3, 4]];
   for (const p of KC.pil) if (p.up) L.push([p.x, p.y - 34, 30, '170,90,255', .26, p.x]);
   const I = KC.intro; if (I && KC.ph === 'intro' && K.sub <= 2) { const g = K.sub === 2 ? 1 - ramp(K.t, 0, .85) * .6 : I.glow || 0; L.push([K.x, K.y, 18 + 46 * g, '190,90,255', .2 + .5 * g, 40], [K.x, K.y, 8 + 12 * g, '240,200,255', .3 * g, 41]); }
@@ -484,9 +497,11 @@ function crabLights(t) {
   const G = KC.jewel; if (G && !G.got) L.push([G.x, G.y - 5 - G.z, 20, '220,130,255', .6, 20], [G.x, G.y - 5 - G.z, 8, '255,240,255', .6, 21]);
   lights(L, t);
 }
+let cHx = 6, cHt = 0;   // where the hearts begin: beside the round button that stands in that corner (the talk button; sideways the menu button)
 function crabHud(t) {   // game state only: your hearts, and the rot that is left on him
-  if (KC.ph !== 'fight') { if (window.bossFx && bossFx.barHide) bossFx.barHide(); return; } const top = Math.max(youTop(), 6) + 4, g = typeof schnOn === 'function' && schnOn();
-  for (let i = 0; i < CR.hearts; i++) { const im = HEART[i < KC.hp ? (g ? 2 : 0) : 1], sh = KC.red > 0 && i === KC.hp ? (Math.floor(t / 40) % 2 ? 1 : -1) : 0; lx.drawImage(im, 0, 0, 7, 7, 6 + i * 16 + sh, top, 14, 14); }
+  if (KC.ph !== 'fight') { if (window.bossFx && bossFx.barHide) bossFx.barHide(); return; } const top = LAND ? 6 : Math.max(youTop(), 6) + 4, g = typeof schnOn === 'function' && schnOn();
+  if (t - cHt > 400 || t < cHt) { cHt = t; try { const c = $('#c').getBoundingClientRect(), e = LAND ? $('#menuBtn') : $('#chatBtn'), b = e && e.offsetParent && e.getBoundingClientRect(); cHx = b && b.width && c.width ? Math.ceil((b.right - c.left) / c.width * cam.lw) + 5 : 6; } catch (e) { cHx = 6; } }
+  for (let i = 0; i < CR.hearts; i++) { const im = HEART[i < KC.hp ? (g ? 2 : 0) : 1], sh = KC.red > 0 && i === KC.hp ? (Math.floor(t / 40) % 2 ? 1 : -1) : 0; lx.drawImage(im, 0, 0, 7, 7, cHx + i * 16 + sh, top, 14, 14); }
   if (window.bossFx && bossFx.bar) { if (bossFx.barBottom() == null) bossFx.bar({name: 'King Karkos', theme: 'crystal', icon: 'crab', phases: [1 / 3, 2 / 3], max: CR.pips, below: 20}); bossFx.barSet(KC.rot, CR.pips); return; }   // (3 Dec, his ask: the shared boss bar, bossfx.js; the pips below are the fallback)
   const n = CR.pips, w = n * 7 + 4, x0 = Math.round(cam.lw / 2 - w / 2); for (let i = 0; i < n; i++) lx.drawImage(i < KC.rot ? CSP.pipOn : CSP.pipOff, x0 + i * 7 + Math.floor(i / 3) * 2, top + 20);
   lx.fillStyle = C_K; pxText(lx, 'KING KARKOS', Math.round(cam.lw / 2 - 21) + 1, top + 13); lx.fillStyle = '#eabcff'; pxText(lx, 'KING KARKOS', Math.round(cam.lw / 2 - 21), top + 12);
@@ -494,28 +509,28 @@ function crabHud(t) {   // game state only: your hearts, and the rot that is lef
 
 /* ================= the frame ================= */
 CRH.frame = (m, people, dt, t, H, img) => {
-  const f0 = performance.now(), K = KC.K; if (!KC.on || !K) { view(img, m.x, m.y, 190, {hi: true}); return drawScene(people, null, img, []); }
+  const f0 = performance.now(), K = KC.K; c3set(); if (!KC.on || !K) { view(img, m.x, m.y, 190, {hi: true}); return drawScene(people, null, img, []); }
   let sdt = dt * KC.slow; if (KC.stop > 0) { KC.stop -= dt; sdt = 0; }
   if (KC.inv > 0 && KC.ph === 'fight') KC.inv -= dt; if (KC.red > 0) KC.red -= dt; if (KC.flash > 0) KC.flash -= dt; KC.shake = Math.max(0, KC.shake - dt);
-  for (const c of KC.cracks) c.t += sdt;
+  for (const c of KC.cracks) c.t += sdt; if (C3) C3.turn(K, m);
   if (KC.lock) { m.path = []; m.todo = null; m.walk = false; if (KC.ph === 'intro') m.dir = dirFrom(K.x - m.x, K.y - m.y); }
   if (KC.ph === 'lost') crabLost(dt); else if (KC.ph === 'win' || KC.ph === 'done') { if (KC.ph === 'win') crabWinTick(sdt, m); } else if (sdt > 0) { crabSwing(); crabKing(sdt, m); if (KC.ph === 'fight') { kOrbs(sdt, m); kRocks(sdt, m); } }
   // the camera: between you and him, nearer you; it shakes with the blows
   /* (4 Dec QA) once the jewel is out after the win the camera eases back onto you and the jewel (it stayed pulled toward where he sank, which put you
      both under the joystick in portrait) */
-  const G = (KC.ph === 'win' || KC.ph === 'done') && KC.jewel, kc = G ? 0 : KC.ph === 'intro' ? .5 : .3, ax = G ? (m.x + G.x) / 2 : m.x, ay = G ? (m.y + G.y) / 2 : m.y;
+  const G = (KC.ph === 'win' || KC.ph === 'done') && KC.jewel, kc = G ? 0 : KC.ph === 'intro' ? .5 : .3, ax = G ? m.x + clamp((G.x - m.x) / 2, -45, 45) : m.x, ay = G ? m.y + clamp((G.y - m.y) / 2, -40, 40) : m.y;   // (and you never walk out of the picture)
   /* (8 Dec, his note: sideways "you can't see much above") sideways the fight is one whole scale step further out (he is 134 px tall: at the game's own
      zoom only his legs showed under the top of the screen), and the camera sits higher: over him while he rises, then on the two of you */
-  const fx = lerp(ax, K.x, kc), fy = LAND ? (G ? ay - 6 : KC.ph === 'intro' ? lerp(ay, K.y, .78) - 16 : lerp(ay, K.y, .45) - 30) : lerp(ay, K.y, kc) + 8; if (!KC.cam) KC.cam = [fx, fy]; const ck = Math.min(1, dt * (G ? 2.2 : 5)); KC.cam[0] += (fx - KC.cam[0]) * ck; KC.cam[1] += (fy - KC.cam[1]) * ck;
+  const q3 = C3 ? C3.look(ax, ay, K, G) : null, fx = q3 ? q3[0] : lerp(ax, K.x, kc), fy = q3 ? q3[1] : LAND ? (G ? ay - 6 : KC.ph === 'intro' ? lerp(ay, K.y, .78) - 16 : lerp(ay, K.y, .45) - 30) : lerp(ay, K.y, kc) + 8; if (!KC.cam) KC.cam = [fx, fy]; const ck = Math.min(1, dt * (G ? 2.2 : 5)); KC.cam[0] += (fx - KC.cam[0]) * ck; KC.cam[1] += (fy - KC.cam[1]) * ck;
   const sh = KC.shake > 0 ? KC.shake * 7 : 0, vb = VW(), vw = LAND ? vb / Math.max(1, Math.min(Math.round(vb / 190), Math.floor(cv.height / 250))) : 190;   // (sideways: at least ~250 art px of height; cv.height = the screen's H, which this frame's own H hides)
-  view(img, KC.cam[0] + Math.round(Math.sin(t * .09) * sh), KC.cam[1] + Math.round(Math.cos(t * .12) * sh * .7), vw, {hi: true, void: '#07060f'});
+  view(img, KC.cam[0] + Math.round(Math.sin(t * .09) * sh), KC.cam[1] + Math.round(Math.cos(t * .12) * sh * .7), vw, {hi: true, void: '#07060f'}); if (C3 && !(W3D.on)) { C3 = null; CSQ = .55; }
   crabGround(t);
   if (KC.inv > 0 && KC.ph === 'fight' && KC.hp > 0) for (const p of people) if (p.e === m && Math.floor(t / 70) % 2) p.alpha = .45;   // a blink while nothing can hurt you
   const hits = drawScene(people, null, img, crabObjs(m, dt, t)); wlFx(dt, m.loc); drawPuffs(dt); cFxDraw(sdt || dt * .2); crabBfx('world');
-  crabLights(t); lx.fillStyle = 'rgba(30,12,70,.16)'; lx.fillRect(0, 0, cam.lw, cam.lh); vignette(.5);
+  if (C3) W3D.whole(); else { crabLights(t); lx.fillStyle = 'rgba(30,12,70,.16)'; lx.fillRect(0, 0, cam.lw, cam.lh); vignette(.5); }
   if (KC.red > 0) { lx.fillStyle = `rgba(255,40,60,${(KC.red * .8).toFixed(2)})`; lx.fillRect(0, 0, cam.lw, cam.lh); }
   if (KC.flash > 0) { lx.fillStyle = `rgba(240,220,255,${Math.min(.85, KC.flash * 4).toFixed(2)})`; lx.fillRect(0, 0, cam.lw, cam.lh); }
-  crabBfx('screen'); crabHud(t);
+  crabBfx('screen'); crabHud(t); if (C3) W3D.at(m.x, m.y);
   rndShow($('#crabBtn'), KC.ph === 'fight' && !KC.lock && KC.hp > 0 && !WL.fading);
   { const d = performance.now() - f0; KC.ms += d; KC.msN++; if (d > KC.msMax) KC.msMax = d; }
   return hits;
@@ -526,8 +541,8 @@ CRH.tap = (e, m, x, y) => {
   if (!KC.on || KC.lock || KC.hp <= 0 || KC.ph === 'lost') return true;
   const v = crabVuln(); if (v && ((x - v.x) / (v.rx + 8)) ** 2 + ((y - v.y) / (v.ry + 8)) ** 2 < 1) {   // tap the stuck claw (or him, stunned): run in and hit it
     if (((m.x - v.x) / v.rx) ** 2 + ((m.y - v.y) / v.ry) ** 2 < .8) { crabHit(); return true; }
-    const dx = m.x - v.x, dy = m.y - v.y, d = Math.hypot(dx, dy) || 1, k = v.claw ? 20 : 46; wlGo(m, v.x + dx / d * k, v.y + dy / d * k * .65, crabHit); return true; }
-  wlGo(m, x, y + 6); holdWalk(e, scenes.town, (x, y) => { const m = WL.me; if (m.loc === CRAB && !m.ko && !KC.lock) wlGo(m, x, y + 6); });
+    const dx = m.x - v.x, dy = m.y - v.y, d = Math.hypot(dx, dy) || 1, k = v.claw ? 20 : 46; wlGo(m, v.x + dx / d * k, v.y + dy / d * k * cQ(.65), crabHit); return true; }
+  wlGo(m, x, y + cE(0, 6)); holdWalk(e, scenes.town, (x, y) => { const m = WL.me; if (m.loc === CRAB && !m.ko && !KC.lock) wlGo(m, x, y + cE(0, 6)); });
   return true;
 };
 
@@ -609,7 +624,7 @@ function crabWater(dt, t) { if (!CW.ok) { crabWaterBuild(); if (!CW.ok) return; 
     if (b.f >= T.length) { CW.bub.splice(i, 1); continue; } const im = CW_IMG[b.k][b.f]; lx.drawImage(im, X(b.x) - (im.width >> 1), Y(b.y) - (im.height >> 1)); }
   lx.fillStyle = '#dfe9ee'; for (let i = CW.st.length - 1; i >= 0; i--) { const s = CW.st[i]; s.t += dt; if (s.t > s.l) { CW.st.splice(i, 1); continue; } s.z += dt * 11; const u = s.t / s.l; if (u > .55 && Math.floor(s.t * 14) % 2) continue;
     const x = X(s.x + Math.sin(s.t * 4 + s.sw) * 1.5), y = Y(s.y) - Math.round(s.z); lx.fillRect(x, y, 1, 1); if (u < .5) lx.fillRect(x + (s.sw > 3 ? 1 : -1), y - 1, 1, 1); } }
-{ const cg = crabGround; crabGround = function (t) { try { const now = performance.now(), dt = Math.min(.05, (now - (CW.lt || now)) / 1000); CW.lt = now; if (KC.on) crabWater(dt, t); } catch (e) { console.error(e); } return cg.apply(this, arguments); }; }
+{ const cg = crabGround; crabGround = function (t) { try { const now = performance.now(), dt = Math.min(.05, (now - (CW.lt || now)) / 1000); CW.lt = now; if (KC.on) C3 ? C3.water(dt) : crabWater(dt, t); } catch (e) { console.error(e); } return cg.apply(this, arguments); }; }
 { const cl0 = crabLoad; crabLoad = function () { return cl0.apply(this, arguments).then(r => { try { crabWaterBuild(); } catch (e) { console.error(e); } return r; }); }; }
 
 

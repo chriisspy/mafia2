@@ -66,7 +66,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #decorPlace{display:flex;align-items:center;gap:8px}#dpPic{image-rendering:pixelated;max-height:44px;max-width:52px}
 #dpName{flex:1;min-width:0;font:700 17px "Pixelify Sans";line-height:1.1}#dpName small{display:flex;align-items:center;gap:3px;font:600 13px "Pixelify Sans";opacity:.75}#dpName small img{width:12px;height:12px}
 #decorPlace .btn{height:42px;display:inline-flex;align-items:center;justify-content:center;padding:0 10px 4px;font-size:14px;flex:none}#decorPlace .dpb{width:44px;padding:0 0 4px}#dpName{font-size:15px!important}
-#decorYes:disabled{opacity:.45}
+
 #dpName small.poor,.dit em.poor{color:#c0392b;opacity:1}
 .dit.mk{background:#ffe08a}.dit.mk .pic{align-items:center}
 .dit em{font-style:normal;display:flex;align-items:center;gap:2px}.dit em img{width:12px;height:12px}
@@ -85,7 +85,7 @@ const decorSrc=id=>id[0]==='@'?((DECOR.by[id]||{}).png||''):(DECOR.by[id]||{}).t
 function decorObj(p,where,slot,pond){const im=decorIm(p[0],p[3],p[1]),d=DECOR.by[p[0]];if(!im||!d){decorNeed(p[0]);return null;}if(d.code&&pond)return pondObj(p,pond);
   let base=d.flat?p[2]-im.height:p[2];
   if(d.wall){const h=where==='out'&&decorHut(slot);base=h?h.base+.5:p[2]-im.height-40;}   /* on the wall: behind anyone stood there */
-  return{x:p[1]-Math.floor(im.width/2),y:p[2]-im.height,img:im,base,shadow:d.shadow||null};}
+  return{x:p[1]-Math.floor(im.width/2),y:p[2]-im.height,img:im,base,shadow:d.shadow||null,p3:p};}
 /* your cabin's own picture in the town (where its walls are) */
 function decorHut(slot){try{return(dayImg('cabins')||[]).find(o=>o.ci===slot)||null;}catch(e){return null;}}
 /* the ghost: the thing tinted green where it can go, red where it cannot (his call) */
@@ -106,10 +106,10 @@ function decorObjs(where,loc){decorSync();if(!NET.world)return[];const out=[],li
   for(const[uid,m]of Object.entries(WORLD.members||{})){if(where==='in'&&+m.s!==loc)continue;
     const list=DECOR.on&&uid===NET.uid&&DECOR.where===where?DECOR.list:((DECOR.all[uid]||{})[where]||[]);
     pondFix(list,where,+m.s);lists.push([list,+m.s]);for(const p of list)if(p[0]==='water')pond.add((p[1]-PGRID/2)+','+(p[2]-PGRID));}
-  for(const[list,sl]of lists)for(const p of list){const o=decorObj(p,where,sl,pond);if(o)out.push(o);}   /* every pond square knows its neighbours, whoever dug them */
+  for(const[list,sl]of lists)for(const p of list){const o=decorObj(p,where,sl,pond);if(o){o.p3=p;out.push(o);}}   /* every pond square knows its neighbours, whoever dug them */
   if(DECOR.on&&DECOR.where===where&&(where==='out'||loc===NET.slot)){out.push(decorGrid());
-    const g=DECOR.ghost,o=g&&decorObj([g.id,g.x,g.y,g.r],where,NET.slot);if(o){o.img=decorTint(g.id,decorOk(where,g.x,g.y),g.r);o.alpha=.8;o.base=1e6;out.push(o);}}   /* the grid under everything; the ghost on top, fainter where it cannot go */
-  return out;}
+    const g=DECOR.ghost,o=g&&decorObj([g.id,g.x,g.y,g.r],where,NET.slot);if(o){o.img=decorTint(g.id,decorOk(where,g.x,g.y),g.r);o.alpha=.8;o.base=1e6;o.p3=[g.id,g.x,g.y,g.r,decorOk(where,g.x,g.y)?1:2];out.push(o);}}   /* the grid under everything; the ghost on top, fainter where it cannot go */
+  return window.decor3?decor3(out,where):out;}   /* (24 Dec) in the 3D world they are real things (drops.js) */
 /* the ground you may decorate, as a grid of little squares (drawn under the people) */
 const DBLANK=mk(1,1);
 const decorWall=()=>{const g=DECOR.ghost,d=g&&DECOR.by[g.id];return!!(d&&d.wall);};
@@ -132,9 +132,9 @@ const decorSnap=(x,y)=>{const[x0,y0]=decorZone(),g=DECOR.ghost,G=g&&g.id==='wate
 const decorLeft=id=>((WALLET.dec||{})[id]||0)-[...(DECOR.on?(DECOR.where==='in'?DECOR.list:(decorMine().in||[])):(decorMine().in||[])),...(DECOR.on&&DECOR.where==='out'?DECOR.list:(decorMine().out||[]))].filter(p=>p[0]===id).length;
 function decorTray(){const g=DECOR.ghost;$('#decorPick').style.display=g?'none':'';$('#decorPlace').style.display=g?'flex':'none';paintCoins();
   if(g){const d=DECOR.by[g.id],buy=!g.from&&decorLeft(g.id)<=0;{const im=decorIm(g.id,g.r)||{height:22};$('#dpPic').src=im.toDataURL?(DTHUMB[g.id+(g.r|0)]||(DTHUMB[g.id+(g.r|0)]=((DIMG[g.id]||{})[g.r|0]||[im])[0].toDataURL())):decorSrc(g.id);$('#dpPic').style.height=Math.min(44,im.height*2)+'px';}$('#decorTurn').style.display=d.dirs?'':'none';
-    const poor=buy&&coins<d.price;$('#dpName').innerHTML=esc(d.name)+(buy?`<small class="${poor?'poor':''}">${ic('coin',2)}${d.price}${poor?' · not enough coins':''}</small>`:'');$('#decorPut').style.display=g.from?'':'none';$('#decorYes').disabled=!decorOk(DECOR.where,g.x,g.y)||(buy&&coins<d.price);return;}
+    const poor=buy&&coins<d.price;$('#dpName').innerHTML=esc(d.name)+(buy?`<small class="${poor?'poor':''}">${ic('coin',2)}${nf(d.price)}${poor?' · not enough coins':''}</small>`:'');$('#decorPut').style.display=g.from?'':'none';$('#decorYes').disabled=!decorOk(DECOR.where,g.x,g.y)||(buy&&coins<d.price);return;}
   const own=Object.keys(WALLET.dec||{}).filter(k=>k[0]==='@');own.forEach(decorNeed);const mine=own.map(k=>DECOR.by[k]).filter(Boolean);
-  $('#decorTray').innerHTML=(PROP_MAKER?`<button class="dit mk" id="decorMake"><span class="pic">${ic('aPencil',3,'solo')}</span>${typeof MK!=='undefined'&&MK.me.maker?'':`<em class="${coins<PROP_PRICE?'poor':''}">${ic('coin',2)}${PROP_PRICE}</em>`}</button>`:'')+[...mine,...DECOR.cat].map(d=>{const n=decorLeft(d.id);if((d.png||d.quest)&&n<=0)return'';   /* a thing you were GIVEN (the Keystone Plaque) cannot be bought: it is only here while you hold one */return`<button class="dit" data-id="${d.id}"><span class="pic"><img class="d" src="${decorSrc(d.id)}" alt="" style="height:${Math.min(46,(IMG['decor/'+d.id]||{height:23}).height*2)}px"></span><em class="${n<=0&&coins<d.price?'poor':''}">${n>0?'x'+n:ic('coin',2)+d.price}</em></button>`;}).join('');}
+  $('#decorTray').innerHTML=(PROP_MAKER?`<button class="dit mk" id="decorMake"><span class="pic">${ic('aPencil',3,'solo')}</span>${typeof MK!=='undefined'&&MK.me.maker?'':`<em class="${coins<PROP_PRICE?'poor':''}">${ic('coin',2)}${nf(PROP_PRICE)}</em>`}</button>`:'')+[...mine,...DECOR.cat].map(d=>{const n=decorLeft(d.id);if((d.png||d.quest)&&n<=0)return'';   /* a thing you were GIVEN (the Keystone Plaque) cannot be bought: it is only here while you hold one */return`<button class="dit" data-id="${d.id}"><span class="pic"><img class="d" src="${decorSrc(d.id)}" alt="" style="height:${Math.min(46,(IMG['decor/'+d.id]||{height:23}).height*2)}px"></span><em class="${n<=0&&coins<d.price?'poor':''}">${n>0?'x'+n:ic('coin',2)+d.price}</em></button>`;}).join('');}
 function decorStart(){const w=decorSpot();if(!w)return;DECOR.on=true;DECOR.where=w;DECOR.list=pondFix((decorMine()[w]||[]).map(p=>[...p]),w,NET.slot);DECOR.ghost=null;DECOR.drag=null;document.querySelectorAll('.modal.on').forEach(q=>q.classList.remove('on'));
   $('#townHud').classList.add('decorating');$('#decorBar').style.display='';decorTray();sfx('click');}
 function decorCancel(){const g=DECOR.ghost;if(!g)return;if(g.from)DECOR.list.push(g.from);DECOR.ghost=null;DECOR.drag=null;decorTray();}   /* a thing you were moving goes back where it was */
@@ -151,7 +151,7 @@ $('#decorNo').onclick=()=>{sfx('close');decorCancel();};
 $('#decorPut').onclick=()=>{sfx('close');DECOR.ghost=null;decorTray();};   /* back in your pocket */
 $('#decorYes').onclick=async()=>{const g=DECOR.ghost;if(!g||DECOR.busy||!decorOk(DECOR.where,g.x,g.y))return;if(DECOR.list.length>=DMAX){sfx('nope');return;}
   if(!g.from&&decorLeft(g.id)<=0&&(DECOR.by[g.id]||{}).quest){sfx('nope');return;}
-  if(!g.from&&decorLeft(g.id)<=0){DECOR.busy=true;const done=btnBusy($('#decorYes'),'…');   /* none spare: this is when it is bought */
+  if(!g.from&&decorLeft(g.id)<=0){DECOR.busy=true;const done=btnBusy($('#decorYes'));   /* none spare: this is when it is bought */
     try{await srv('decorBuy',{id:g.id});WALLET.dec=WALLET.dec||{};WALLET.dec[g.id]=(WALLET.dec[g.id]||0)+1;sfx('coin');}catch(err){done();DECOR.busy=false;wlSay(err.message,'bad');return;}done();DECOR.busy=false;}
   DECOR.list.push(g.r?[g.id,g.x,g.y,g.r]:[g.id,g.x,g.y]);DECOR.ghost=null;sfx('sit');
   if(g.id==='water'&&!g.from){const[x0,y0,x1]=decorZone(),nx=g.x+PGRID<x1?g.x+PGRID:g.x-PGRID;DECOR.ghost={id:'water',x:nx,y:g.y,from:null};}   /* digging a pond: the next square is ready beside it (X when you are done) */

@@ -91,7 +91,7 @@ function peekTick(m, dt) {
   const t0 = PK.t; PK.t += dt; const at = k => t0 < PKT[k] && PK.t >= PKT[k], T = PK.t; m.walk = false; m.path = [];
   if (at('sayOff')) sayOff();
   const bot = m.y - Y(m.y) + cam.lh;   // (his note: "pip should walk in from the bottom slowly creeping up") the bottom edge of the screen in the world (Y() turns world y into screen y)
-  if (T >= PKT.peek && T < PKT.run) { const k = clamp((T - PKT.peek) / PKT.peekIn, 0, 1); PK.x = m.x - 14; const y0 = bot + 4, y1 = m.y + 64; PK.y = Math.round(y0 + (y1 - y0) * k); PK.dir = 'back'; PK.hop = k < 1 && T < PKT.bang ? Math.floor(T * 6) % 2 : 0; }   // tiptoes up from below, one small step at a time, and stops behind you
+  if (T >= PKT.peek && T < PKT.run) { const k = clamp((T - PKT.peek) / PKT.peekIn, 0, 1); PK.x = m.x - 14; const y0 = bot + 4, y1 = m.y + 64; PK.y = Math.round(y0 + (y1 - y0) * k); PK.dir = 'back'; if (window.W3D && W3D.on) { PK.x = m.x + 130 - 92 * k; PK.y = Math.round(m.y + 100 - 72 * k); }   /* (3D: the shack stands in front of the spot below you, so he comes up the open grass beside it) */ PK.hop = k < 1 && T < PKT.bang ? Math.floor(T * 6) % 2 : 0; }   // tiptoes up from below, one small step at a time, and stops behind you
   if (at('turn')) { m.dir = 'front'; sfx('click'); }   // you turn round
   if (at('bang')) { sfx('alert');   // the Mafia intro's own "!" alarm (his ask)
     try { navigator.vibrate && navigator.vibrate(40); } catch (e) {} }
@@ -182,7 +182,7 @@ function ksPopAll(extra) {   // wrong: it will not sit, and it shakes every othe
 }
 function ksLand(i) {
   if (i !== TPL.set) { ksPopAll(i); return; }
-  TPL.set++; const [x, y] = sockAt(i); for (let k = 0; k < 6; k++) KEYS.fx.push({x: x + Math.random() * 6 - 3, y: y - 1, vx: Math.random() * 24 - 12, vy: -14 - Math.random() * 18, g: 60, t: 0, l: .4, c: '#e8fbff', d: '#6ee2ff'});
+  TPL.set++; const [x, y] = sockAt(i); for (let k = 0; k < 6; k++) KEYS.fx.push({x: x + Math.random() * 6 - 3, y: y - 1, b: A_AT.y + 21, vx: Math.random() * 24 - 12, vy: -14 - Math.random() * 18, g: 60, t: 0, l: .4, c: '#e8fbff', d: '#6ee2ff'});
   if (TPL.set < 4) return; TPL.ask = true;   // all four, in the mural's order: the server opens it (and remembers), or it does not open
   qop('qopen', {at: HOLLOW}).then(r => { TPL.ask = false; if (r && r.s >= 6) { TPL.anim = {t: 0, k: {}}; WL.sel = null; wlMenu(); } else ksPopAll(); }, e => { TPL.ask = false; ksPopAll(); wlSay(e.message, 'bad'); });
 }
@@ -308,13 +308,13 @@ HOL.frame = (m, people, dt, t, H, img) => {
   tplTick(dt, t, m); const A = TPL.anim, sh = tplShake(), want = A ? 170 + TD[1] : m.y + (LAND ? 2 : 24) - clamp((340 + TD[1] - m.y) / 90, 0, 1) * (LAND ? 40 : 96);   // near the temple the camera looks up at it (it is as tall as the screen); for the opening it lifts all the way, and comes back
   TPL.camY = TPL.camY == null || (!A && Math.abs(TPL.camY - want) < 1) ? want : TPL.camY + (want - TPL.camY) * Math.min(1, dt * 2.2);
   view(img, m.x + (sh ? Math.round((Math.random() - .5) * sh * 2) : 0), TPL.camY + (sh ? Math.round((Math.random() - .5) * sh * 2) : 0), 190, {hi: true});
-  if (WL.sel && WL.sel.loc === m.loc) { const q = Math.floor(t / 200) % 2; lx.strokeStyle = q ? '#ffd25e' : '#fff2a8'; lx.lineWidth = 1; lx.beginPath(); lx.ellipse(X(WL.sel.x) + .5, Y(WL.sel.y) + .5, 9 + q, 3 + q * .5, 0, 0, 7); lx.stroke(); }
+  if (WL.sel && WL.sel.loc === m.loc) { W3at(WL.sel.x, WL.sel.y); const q = Math.floor(t / 200) % 2; lx.strokeStyle = q ? '#ffd25e' : '#fff2a8'; lx.lineWidth = 1; lx.beginPath(); lx.ellipse(X(WL.sel.x) + .5, Y(WL.sel.y) + .5, 9 + q, 3 + q * .5, 0, 0, 7); lx.stroke(); }
   const hits = drawScene(people, null, img, hollowObjs(m, dt, t)); wlFx(dt, m.loc); drawPuffs(dt); wlCases(dt, m.loc);
-  for (let i = KEYS.fx.length - 1; i >= 0; i--) { const p = KEYS.fx[i]; p.t += dt; if (p.t > p.l) { KEYS.fx.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g || 0) * dt; lx.fillStyle = p.t / p.l < .5 ? p.c : p.d; lx.fillRect(X(p.x), Y(p.y), 1, 1); }   // sparks off a stone that sat (keystones.js's own list)
-  for (const p of TPL.dust) { lx.fillStyle = p.c; lx.fillRect(X(p.x + TD[0]), Y(p.y + TD[1]), p.s, p.s); }   // (the dust is worked out where the temple was drawn, and shown where it stands now)
+  for (let i = KEYS.fx.length - 1; i >= 0; i--) { const p = KEYS.fx[i]; p.t += dt; if (p.t > p.l) { KEYS.fx.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g || 0) * dt; if (KS3.bit(p, p.b, 1)) continue; W3at(p.x, p.b ?? p.y); lx.fillStyle = p.t / p.l < .5 ? p.c : p.d; lx.fillRect(X(p.x), Y(p.y), 1, 1); }   // sparks off a stone that sat (keystones.js's own list)
+  for (const p of TPL.dust) if (window.P3 && P3.on()) { if (!p.p3) { p.p3 = 1; P3.part(p.x, 143 + Math.random() * 3, 70, {abs: 1, vx: p.vx, vz: 2 + Math.random() * 16, vy: -p.vy * .6, g: 190, b: 1, l: 1.2 + Math.random() * .6, s: p.b ? 2 + (Math.random() * 2 | 0) : 1, c: hexRGB(p.c)}); if (Math.random() < .18) P3.part(p.x, 146, 66 - Math.random() * 30, {abs: 1, vy: -12, vz: 8, l: 1.3, s: 3, grow: 5, soft: 1, mix: .7, drag: 1, c: [150, 166, 200]}); } } else { W3at(p.x + TD[0], p.fl + TD[1]); lx.fillStyle = p.c; lx.fillRect(X(p.x + TD[0]), Y(p.y + TD[1]), p.s, p.s); }   // (the dust is worked out where the temple was drawn, and shown where it stands now)
   const row = altarRow(), open = tplOpen(), wake = tplRow(), sl = tplSlide(), tcx = 200 + TD[0], L = [[tcx, 132 + TD[1], 34, '120,200,255', wake ? .2 : .08, 1], [tcx, T_AT.y + 42, 14, '150,225,255', wake ? .5 : .14, 2], [200 + AD[0], A_AT.y + 16, 24, KS_GLOW, row === 5 ? .5 : .1 + row * .06, 3]];
   if (sl > 0) L.push([tcx, 132 + TD[1], 46, '170,225,255', .25 + sl * .03, 4]); if (A && A.t > TT.beam) L.push([tcx, 200 + TD[1], 90, '150,215,255', .3 * (1 - clamp((A.t - TT.beam - TT.hold) / 1, 0, 1)), 5]);
-  lights(L, t); lx.fillStyle = 'rgba(70,120,255,.05)'; lx.fillRect(0, 0, cam.lw, cam.lh); vignette(.5);   // the forest's own cold moon
+  lights(L, t); if (!(window.W3D && W3D.on)) { lx.fillStyle = 'rgba(70,120,255,.05)'; lx.fillRect(0, 0, cam.lw, cam.lh); vignette(.5); }   // the forest's own cold moon
   return hits;
 };
 HOL.joy = (m, J) => {
@@ -468,7 +468,7 @@ function hallCutEnd(skip) { const m = WL.me, C = HALL.cut; if (!C) return; HALL.
 function hallCutTick(dt, m) {
   const C = HALL.cut; C.t += dt; const once = (k, at, fn) => { if (C.t >= at && !C.k[k]) { C.k[k] = 1; fn(); } }, u = clamp((C.t - HC.go) / HC.walk, 0, 1);
   m.x = KING_STAND[0]; m.y = lerp(THR.spawn[1], KING_STAND[1], u); m.dir = 'back'; m.walk = u > 0 && u < 1; m.path = []; m.todo = null;   // you walk up the carpet by yourself
-  HC.fire.forEach((at, i) => once('f' + i, at, () => { sfx('hwhoosh'); for (const j of [i * 2, i * 2 + 1]) { const [x, y] = TH_STANDS[j]; for (let k = 0; k < 12; k++) HALL.sparks.push({x: x + Math.random() * 8 - 4, y: y - 18, vx: Math.random() * 40 - 20, vy: -30 - Math.random() * 50, t: 0, l: .4 + Math.random() * .4}); } }));
+  HC.fire.forEach((at, i) => once('f' + i, at, () => { sfx('hwhoosh'); for (const j of [i * 2, i * 2 + 1]) { const [x, y] = TH_STANDS[j]; for (let k = 0; k < 12; k++) HALL.sparks.push({x: x + Math.random() * 8 - 4, y: y - 18, b: y, vx: Math.random() * 40 - 20, vy: -30 - Math.random() * 50, t: 0, l: .4 + Math.random() * .4}); } }));
   once('falls', HC.falls, () => sfx('hflare')); TH_CRYS.forEach((q, i) => { if (i % 2 === 0) once('c' + i, HC.cry + (i >> 1) * HC.cryGap, () => { TSN.i = i; sfx('hcry'); TSN.i = i + 3; sfx('hcry2'); }); });
   once('crown', HC.crown, () => { sfx('hcrown'); try { navigator.vibrate && navigator.vibrate(80); } catch (e) {} });
   if (C.t >= HC.end) hallCutEnd(false);
@@ -482,8 +482,8 @@ THR.frame = (m, people, dt, t, H, img) => {
   view(img, HALL.cut ? KING_STAND[0] : m.x, HALL.camY, 190, o);
   const K = kingSet() ? (KING.p = {name: 'king', dir: 'front', x: KING_AT[0], y: KING_AT[1], sortY: KING_AT[1], t, phase: 400, walk: false, noShadow: true}) : null;
   const hits = drawScene(K ? people.concat(K) : people, null, img, hallObjs(m, dt, t)); if (K) { crownDraw(hits.get(K), t); hits.delete(K); } wlFx(dt, m.loc); drawPuffs(dt); wlCases(dt, m.loc);
-  for (let i = HALL.sparks.length - 1; i >= 0; i--) { const p = HALL.sparks[i]; p.t += dt; if (p.t > p.l) { HALL.sparks.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 90 * dt; lx.fillStyle = p.t / p.l < .5 ? '#e8fbff' : '#6ec8ff'; lx.fillRect(X(p.x), Y(p.y), 1, 1); }
-  const T = hallT(), nlit = HC.fire.filter(a => T >= a).length, dark = T < 0 ? .5 : [.5, .44, .37, .3, .22, .12, 0][nlit]; if (dark > 0) { lx.fillStyle = `rgba(4,8,34,${dark})`; lx.fillRect(0, 0, cam.lw, cam.lh); }   // asleep: a dim room; each pair of fires takes some of the dark away
+  for (let i = HALL.sparks.length - 1; i >= 0; i--) { const p = HALL.sparks[i]; p.t += dt; if (p.t > p.l) { HALL.sparks.splice(i, 1); continue; } if (window.P3 && P3.on()) { if (!p.p3) { p.p3 = 1; P3.part(p.x, p.b, 30, {vx: p.vx * 1.4, vz: (Math.random() - .5) * 50, vy: -p.vy * 1.3, g: 120, l: p.l * 1.5, s: Math.random() < .4 ? 2 : 1, em: 1, c: Math.random() < .5 ? [232, 251, 255] : [110, 200, 255]}); } continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 90 * dt; W3at(p.x, p.b); lx.fillStyle = p.t / p.l < .5 ? '#e8fbff' : '#6ec8ff'; lx.fillRect(X(p.x), Y(p.y), 1, 1); }
+  const T = hallT(), nlit = HC.fire.filter(a => T >= a).length, dark = T < 0 ? .5 : [.5, .44, .37, .3, .22, .12, 0][nlit]; if (dark > 0) { const w3 = window.W3D && W3D.on; if (w3) W3D.whole(); lx.fillStyle = `rgba(4,8,34,${dark})`; lx.fillRect(0, 0, cam.lw, cam.lh); if (w3) W3at(m.x, m.y); }   // asleep: a dim room; each pair of fires takes some of the dark away
   const fl = .5 + .5 * noise(t * 1.7, 2), L = []; TH_STANDS.forEach(([x, y], i) => { if (standLit(i)) L.push([x, y - 20, 22, '110,190,255', .22 + .1 * fl, i + 1]); });
   TH_FALLS.forEach(([x0, y0, x1, y1], c) => L.push([(x0 + x1) / 2, y1, 30, '90,210,255', fallsLit() ? .3 : .12, 20 + c])); TH_CRYS.forEach(([x, y], i) => { if (crysLit(i)) L.push([x, y - 16, 20, '150,225,255', .3, 30 + i]); });
   if (crownLit()) L.push([KING_AT[0], KING_AT[1] - 36, 26, '170,230,255', .3, 41]); lights(L, t);

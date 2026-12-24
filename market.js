@@ -55,7 +55,7 @@ async function mkOp(op, d) {
 
 /* ---------- drawing on the stalls: the keeper's awning colour, a name plate, what is for sale ---------- */
 window.marketCol = i => { const s = mkKeeper(i); return s ? s.col : i % 3; };
-function marketStallDraw(i, x, y) {
+function marketStallDraw(i, x, y) { if (window.W3D && W3D.on) return;   /* (23 Dec, his ask) no name plates in the 3D world */
   const s = mkKeeper(i); if (!s) return;
   const nm = marketClosed() ? 'CLOSED' : s.name.slice(0, 12), w = nm.length * 4 + 3, px = X(x + 24) - Math.floor(w / 2), py = Y(y + 40);
   lx.fillStyle = '#1a1430'; lx.fillRect(px - 1, py - 1, w + 2, 9); lx.fillStyle = '#fff6df'; lx.fillRect(px, py, w, 7); lx.fillStyle = '#1a1430'; pxText(lx, nm, px + 2, py + 1);
@@ -165,7 +165,7 @@ function mkPaint() {
   mkScene();
 }
 async function mkDo(op, d, ok, after) {
-  const b = document.activeElement && document.activeElement.tagName === 'BUTTON' ? document.activeElement : null, done = b ? btnBusy(b, '…') : () => {};
+  const b = document.activeElement && document.activeElement.tagName === 'BUTTON' ? document.activeElement : null, done = b ? btnBusy(b) : () => {};
   $('#mkMsg').textContent = '';
   try { const r = await mkOp(op, d); done(); if (ok) wlSay(ok, 'good'); sfx('coin'); if (after) after(r); mkPaint(); return r; }
   catch (e) { done(); $('#mkMsg').textContent = e.message; sfx('nope'); mkPaint(); return null; }
@@ -246,7 +246,7 @@ const cosWatch = {};
 })();
 function cosPaint() {
   const g = $('#cosGrid'); if (!g) return; const own = Object.keys(MK.me.cos || {}).concat(mkLocalOk() ? Object.keys(COS).filter(id => !MK.me.cos[id]) : []);
-  g.innerHTML = `<div class="ocard" data-cos="make" style="--rc:#d39b2a">${ic('pencil', 4, 'solo')}<span>Make</span><em>${MK.me.maker ? '' : ic('coin', 2) + ' ' + MAKER_PRICE}</em></div>`
+  g.innerHTML = `<div class="ocard" data-cos="make" style="--rc:#d39b2a">${ic('pencil', 4, 'solo')}<span>Make</span><em>${MK.me.maker ? '' : ic('coin', 2) + ' ' + nf(MAKER_PRICE)}</em></div>`
     + own.map(id => { const C = COS[id]; if (!C) { cosNeed(id); return ''; } const c = mk(32, 40), x = c.getContext('2d'); const man = IMG['man/front']; if (man) { x.globalAlpha = .35; x.drawImage(man, 0, 0); x.globalAlpha = 1; } x.drawImage(C.front, 0, 0);
       return `<div class="ocard${MY_COS === id ? ' sel' : ''}" data-cos="${id}" style="--rc:#9a48ad"><img src="${c.toDataURL()}" alt="" style="image-rendering:pixelated"><span>${esc2(C.name)}</span></div>`; }).join('');
 }

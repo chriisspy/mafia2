@@ -83,7 +83,8 @@ function forestObjs(m, dt, t) {
   if (typeof keyForestObjs === 'function') keyForestObjs(out, m, t);   // the Keystones that are found here (keystones.js)
   return out;
 }
-function mossTwinkle(cx, cy, t, i) { const k = Math.floor(t / 170 + i * 4) % 11; if (k > 3) return; const px = X(cx + [-5, 4, -1, 6][k]), py = Y(cy - [1, 3, -3, -2][k]); lx.fillStyle = '#fff'; lx.fillRect(px - 1, py, 3, 1); lx.fillRect(px, py - 1, 1, 3); }
+const MTW = [];
+function mossTwinkle(cx, cy, t, i) { const k = Math.floor(t / 170 + i * 4) % 11; if (k > 3) return; if (KS3.on()) { if (MTW[i] !== k) { MTW[i] = k; P3.part(cx + [-5, 4, -1, 6][k], cy + 5, 7 + [1, 3, -3, -2][k] + Math.random() * 4, {vy: 5, l: .5, s: 1, em: 1, c: [255, 255, 255]}); P3.part(cx + [-5, 4, -1, 6][k], cy + 5, 8 + Math.random() * 8, {vx: Math.random() * 6 - 3, vy: 8, l: .9, s: 1, em: 1, c: [143, 214, 255]}); } return; } const px = X(cx + [-5, 4, -1, 6][k]), py = Y(cy - [1, 3, -3, -2][k]); lx.fillStyle = '#fff'; lx.fillRect(px - 1, py, 3, 1); lx.fillRect(px, py - 1, 1, 3); }
 /* MIST: a few long low wisps of solid pale pixels drifting slowly over everything (pixel rows, no blur) */
 function forestMist(dt, t) {
   if (!FOR.mist) FOR.mist = Array.from({length: 9}, (_, i) => ({x: (i * 197) % 900, y: 110 + (i * 83) % 640, w: 60 + (i * 37) % 70, v: 3 + (i % 4) * 1.6, ph: i * 1.7}));
@@ -94,14 +95,14 @@ function forestMist(dt, t) {
 FRH.frame = (m, people, dt, t, H, img) => {
   const S = FOR.snip; if (S) { m.x = S.x; m.y = S.y; m.walk = false; m.path = []; m.dir = S.dir; }   // you kneel still while you cut
   view(img, m.x, m.y + (LAND ? 2 : 24), 190, {hi: true});
-  if (WL.sel && WL.sel.loc === m.loc) { const q = Math.floor(t / 200) % 2; lx.strokeStyle = q ? '#ffd25e' : '#fff2a8'; lx.lineWidth = 1; lx.beginPath(); lx.ellipse(X(WL.sel.x) + .5, Y(WL.sel.y) + .5, 9 + q, 3 + q * .5, 0, 0, 7); lx.stroke(); }
+  if (WL.sel && WL.sel.loc === m.loc) { W3at(WL.sel.x, WL.sel.y); const q = Math.floor(t / 200) % 2; lx.strokeStyle = q ? '#ffd25e' : '#fff2a8'; lx.lineWidth = 1; lx.beginPath(); lx.ellipse(X(WL.sel.x) + .5, Y(WL.sel.y) + .5, 9 + q, 3 + q * .5, 0, 0, 7); lx.stroke(); }
   const hits = drawScene(people, null, img, forestObjs(m, dt, t)); wlFx(dt, m.loc); drawPuffs(dt); wlCases(dt, m.loc);
-  for (let i = FOR.fx.length - 1; i >= 0; i--) { const p = FOR.fx[i]; p.t += dt; if (p.t > p.l) { FOR.fx.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 30 * dt; lx.fillStyle = p.t / p.l < .5 ? '#eaf8ff' : '#8fd6ff'; lx.fillRect(X(p.x), Y(p.y), 1, 1); }   // snipped moss
+  for (let i = FOR.fx.length - 1; i >= 0; i--) { const p = FOR.fx[i]; p.t += dt; if (p.t > p.l) { FOR.fx.splice(i, 1); continue; } if (window.P3 && P3.on()) { if (!p.p3) { p.p3 = 1; P3.part(p.x, p.y + 6, 10, {vx: p.vx, vz: (Math.random() - .5) * 34, vy: -p.vy * 1.8, g: 90, drag: .8, l: p.l * 1.7, s: Math.random() < .5 ? 2 : 1, em: 1, b: 1, c: Math.random() < .5 ? [234, 248, 255] : [143, 214, 255]}); } continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 30 * dt; W3at(p.x, p.y); lx.fillStyle = p.t / p.l < .5 ? '#eaf8ff' : '#8fd6ff'; lx.fillRect(X(p.x), Y(p.y), 1, 1); }   // snipped moss
   // (25 Nov, his note on the forest look) no mist: forestMist(dt, t) left unused
   const L = [[190, 632, 60, '150,200,255', .16, 3]]; F_MOSS.forEach(([x, y], i) => { if (FOR.cut !== i) L.push([x, y - 6, 22, '140,215,255', .34, i * 7 + 1]); });   // the moon in the pond, the moss
   { const mu = IMG['f/mural']; if (mu) [.15, .385, .615, .85].forEach((k, i) => L.push([F_MURAL.x + mu.width * k, F_MURAL.y + mu.height / 2, 11, '150,220,255', .2, 40 + i])); }
   if (typeof keyForest === 'function') keyForest(dt, t, m, L);   // the fireflies and the two stones: drawn over the scene, lit like the rest (keystones.js)
-  lights(L, t); lx.fillStyle = 'rgba(70,120,255,.05)'; lx.fillRect(0, 0, cam.lw, cam.lh); vignette(.5);   // a cold blue moon over all of it
+  lights(L, t); if (!(window.W3D && W3D.on)) { lx.fillStyle = 'rgba(70,120,255,.05)'; lx.fillRect(0, 0, cam.lw, cam.lh); vignette(.5); }   // a cold blue moon over all of it
   snipTick(dt, m);
   return hits;
 };
@@ -142,7 +143,7 @@ SFX.snip = () => { tone(2300, .035, {type: 'square', vol: .05, to: 1500}); tone(
   st.textContent = '#mossBtn{position:absolute;left:50%;bottom:calc(250px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:8;display:none;font-size:18px;padding:8px 18px 11px;white-space:nowrap;background:#3f86e0;border-color:#163a78;box-shadow:inset 0 -4px 0 #2a63b8,0 3px 0 #0009;pointer-events:auto;touch-action:none}'
     + '#mossBtn.on{display:block}#mossBtn:active{transform:translateX(-50%) scale(.96)}#phone.land #mossBtn{bottom:calc(var(--lb) + 18px)}'
     + '#mapBtn{position:absolute;left:10px;top:calc(216px + env(safe-area-inset-top));width:48px;height:48px;box-sizing:border-box;z-index:7;display:none;align-items:center;justify-content:center;padding:0;border:3px solid #1a1430;border-radius:6px;background:#16233f;box-shadow:0 3px 0 #0009;pointer-events:auto;cursor:pointer}'
-    + '#mapBtn.on{display:flex}#mapBtn img{width:32px;height:32px;image-rendering:pixelated}#mapBtn:active{transform:scale(.94)}#phone.land #mapBtn{left:calc(10px + var(--sl));top:210px}#phone:has(#pqBtn.on) #mapBtn{top:calc(266px + env(safe-area-inset-top))}#phone.land:has(#pqBtn.on) #mapBtn{top:260px}'   /* (4 Dec, his note: it sat under the leaderboard button) in the left column under the trophy, and under the quest scroll when that shows */
+    + '#mapBtn.on{display:flex}#mapBtn img{width:32px;height:32px;image-rendering:pixelated}#mapBtn:active{transform:scale(.94)}#phone.land #mapBtn{left:calc(10px + var(--sl));top:210px}#phone:is(.hasPq,#_x._x) #mapBtn{top:calc(266px + env(safe-area-inset-top))}#phone.land:is(.hasPq,#_x._x) #mapBtn{top:260px}'   /* (4 Dec, his note: it sat under the leaderboard button) in the left column under the trophy, and under the quest scroll when that shows */
     + '#mapModal{padding:12px;z-index:10;bottom:auto;top:calc(110px + env(safe-area-inset-top));background:#16233f;border:3px solid #6ec8ff;border-radius:6px;box-shadow:inset 0 0 0 3px #1a1430,0 5px 0 #0009}#mapModal canvas{width:100%;height:auto;image-rendering:pixelated;display:block}'
     + '#phone.land #mapModal{top:10px;left:0;right:0;margin:0 auto;width:min(430px,calc((100vh - 40px) * 1.33))}';
   document.head.appendChild(st);

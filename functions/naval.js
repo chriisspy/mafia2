@@ -23,7 +23,9 @@
 // Hooked into index.js with ONE line after the pirate quest's:   Object.assign(OPS, require('./naval.js')({ tx, bad, spend, flag }));
 // THE SAME NUMBERS LIVE IN naval.js (NAV): change both.
 const NAV = { hullWood: 60, plates: 8, ironGold: 30, ironCoins: 200, guns: 4, gunCoins: 2500, huntGap: 150000, crateWood: [8, 14], crateIron: 1,
-  kinds: { sloop: { coins: 600, min: 90, crate: 0.35 }, pair: { coins: 900, min: 120, crate: 0.5 }, brig: { coins: 1200, min: 135, crate: 1 } } };
+  crateSmall: [4, 7],   // (24 Dec 2026, Chris: "they didn't leave any rewards. So let's make them drop coins, make them drop loot") no luck with the crate: a small one with wood, never nothing
+  /* min: the shortest fight there can be, s. (24 Dec 2026: was 90 / 120 / 135, and he could not sink before that. What limits the coins is huntGap and NAV_DAY) */
+  kinds: { sloop: { coins: 600, min: 12, crate: 0.35 }, pair: { coins: 900, min: 24, crate: 0.5 }, brig: { coins: 1200, min: 20, crate: 1 } } };
 const NAV_DAY = 3000;   // (4 Dec) the most coins the hunters pay one player in a day
 const FIX = { cost: { h: { wood: 4 }, r: { wood: 3 }, s: { coins: 150 }, g: { iron: 1 }, f: {} }, cap: { sloop: 4, pair: 5, brig: 6 }, per: 8, window: 20 * 60000 };
 const SPOT = /^(h[0-5]|r[0-3]|s[01]|g[0-3]|f[0-5])$/;
@@ -65,15 +67,16 @@ module.exports = ({ tx, bad, spend, flag, dayKey }) => {
     navHunt: (uid) => tx(uid, w => {
       if ((w.pq | 0) < 7) bad('Not yet.'); const N = nav(w), now = Date.now(); if (now - (+N.hn || 0) < NAV.huntGap) bad('Not yet.');
       const r = Math.random(); N.hy = (w.pq | 0) < 8 ? 'sloop' : r < 0.2 ? 'brig' : r < 0.45 ? 'pair' : 'sloop';
-      N.hn = now; N.ht = now; return { t: now, k: N.hy };
+      N.hn = now; N.ht = now; const pay = Math.max(0, Math.min(NAV.kinds[N.hy].coins, NAV_DAY - (w.day && w.day.nvd === dayKey() ? w.day.nv | 0 : 0))); return { t: now, k: N.hy, pay };
     }),
-    navSink: (uid) => tx(uid, w => {
+    navSink: (uid, d) => tx(uid, w => {
       if ((w.pq | 0) < 8) bad('Not yet.'); const N = nav(w), K = kit(w); if (!N.ht) bad('No hunter.');
       const Y = NAV.kinds[N.hy] || NAV.kinds.sloop, big = N.hy === 'brig' ? 2 : 1; if (Date.now() - N.ht < Y.min * 1000) bad('Too quick.');
       N.ht = 0; N.hk = (N.hk | 0) + 1; let crate = null;
-      const dk = dayKey(); if (w.day.nvd !== dk) { w.day.nvd = dk; w.day.nv = 0; } const pay = Math.max(0, Math.min(Y.coins, NAV_DAY - (w.day.nv | 0))); w.day.nv = (w.day.nv | 0) + pay; w.c += pay;
+      const dk = dayKey(); if (w.day.nvd !== dk) { w.day.nvd = dk; w.day.nv = 0; } const pay = Math.max(0, Math.min(N.hy === 'pair' && d && d.n === 1 ? Y.coins / 2 : Y.coins, NAV_DAY - (w.day.nv | 0))); w.day.nv = (w.day.nv | 0) + pay; w.c += pay;
       const u0 = global.M2_INV ? global.M2_INV.used(w) : -1;   // (4 Dec) THE BACKPACK (functions/inv.js): a crate that does not fit floats away (crate.full); the coins are still paid
       if (Math.random() < Y.crate) { if (Math.random() < 0.5) { const n = (NAV.crateWood[0] + Math.floor(Math.random() * (NAV.crateWood[1] - NAV.crateWood[0] + 1))) * big; K.wood = (K.wood | 0) + n; crate = { wood: n }; } else { K.iron = (K.iron | 0) + NAV.crateIron * big; crate = { iron: NAV.crateIron * big }; } }
+      else { const n = NAV.crateSmall[0] + Math.floor(Math.random() * (NAV.crateSmall[1] - NAV.crateSmall[0] + 1)); K.wood = (K.wood | 0) + n; crate = { wood: n }; }
       if (crate && u0 >= 0 && global.M2_INV.over(w, u0)) { if (crate.wood) K.wood -= crate.wood; else K.iron -= crate.iron; crate.full = 1; }
       return { got: pay, crate, c: w.c, wood: K.wood | 0, iron: K.iron | 0, hk: N.hk };
     }).catch(async e => { if (e && e.message === 'Too quick.' && flag) await flag(uid, 'hunter sunk too fast'); throw e; }),

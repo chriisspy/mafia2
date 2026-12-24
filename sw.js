@@ -17,7 +17,8 @@ async function keep(req, res) { try { const c = await caches.open(CACHE), u = ne
   } catch (e) {} }
 self.addEventListener('fetch', e => { const req = e.request; if (req.method !== 'GET') return; let u; try { u = new URL(req.url); } catch (x) { return; }
   if (u.origin !== self.location.origin || req.headers.has('range')) return;
-  if (req.mode === 'navigate') { e.respondWith((async () => { try { const r = await fetch(req); if (good(r)) keep(new Request(u.origin + u.pathname), r.clone()); return r; }
+  if (req.mode === 'navigate') { e.respondWith((async () => { try { const r = await fetch(u.href, {cache: 'no-cache', credentials: 'same-origin'});   /* (24 Dec 2026) past the browser's own 10 minute memory: that gave the old page again just after an update */
+      if (good(r)) keep(new Request(u.origin + u.pathname), r.clone()); return r; }
       catch (x) { const c = await caches.open(CACHE), r = await c.match(u.origin + u.pathname); if (r) return r; throw x; } })()); return; }
   if (!u.searchParams.has('v') || /version\.txt$/.test(u.pathname) || u.searchParams.has('fresh')) return;
   e.respondWith((async () => { const c = await caches.open(CACHE), hit = await c.match(req); if (hit) return hit;

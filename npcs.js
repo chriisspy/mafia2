@@ -210,7 +210,7 @@
     nell: [["Can't tell a leaf from a weed in this light.", "I'm away home."], ['Home to hang these up to dry.', 'Then sleep. Mostly sleep.']],
     barnaby: [['Turning in. Old habit, early nights.', "The bed still doesn't rock."], ["Dark's coming in. I'm for my bunk.", 'Goodnight to you.']]};
   const homeTime = p => { let f = .5; try { f = gameClock().f; } catch (e) { return false; } return f >= .8 + p.i * .005 || f < .245 + p.i * .004; };
-  function exitOf(p) { if (p.exit) return p.exit; const [side, v] = HOME[p.w.id] || ['left', 300], X0 = 16 - MAPX, X1 = MAPW - MAPX - 17, Y0 = 30, Y1 = MAPH - 8; let best = null, bd = 1e9;
+  function exitOf(p) { if (p.exit) return p.exit; const [side, v] = HOME[p.w.id] || ['left', 300], X0 = 16 - MAPX, X1 = MAPW - MAPX - 17, Y0 = 30, Y1 = TOWNB() - 8; let best = null, bd = 1e9;
     if (side === 'left' || side === 'right') { for (let y = Y0; y <= Y1; y += 4) for (const d of [0, 4, 8]) { const x = side === 'left' ? X0 + d : X1 - d; if (townOk(x, y) && Math.abs(y - v) < bd) { bd = Math.abs(y - v); best = [x, y]; } }
       best = best || [side === 'left' ? X0 : X1, v]; return p.exit = {at: best, off: [side === 'left' ? X0 - 44 : X1 + 48, best[1]]}; }
     for (let x = X0; x <= X1; x += 4) for (const d of [0, 4, 8]) { const y = side === 'top' ? Y0 + d : Y1 - d; if (townOk(x, y) && Math.abs(x - v) < bd) { bd = Math.abs(x - v); best = [x, y]; } }

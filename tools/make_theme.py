@@ -52,6 +52,8 @@ def main():
                     dec.append('background-color:' + (NAVY_L if 'sel' in sel else CARD))
             col = re.search(r'(?<![-\w])color:\s*(#[0-9a-fA-F]{3,6}|var\(--(?:text|wood)\))', body)
             light = LIGHT_BG.search(body) and not dec
+            if light and col and col.group(1).lower() == 'var(--text)':      # var(--text) is white now: on a tile that stays pale it is no colour at all (the world cards)
+                col = None
             if col and col.group(1).lower() in DARK_TEXT and not light:
                 dec.append('color:#fff')
             elif light and not col:
@@ -72,6 +74,12 @@ def main():
 #phone .ocard.sel,#phone .card.sel{{border-color:#ffd25e}}
 #phone #homeName{{background:#16112b;color:#fff;border-color:{EDGE}}}#phone #homeName small{{color:#b9a8e0}}
 #phone .btn.go,#phone .btn.sel{{color:#1a1430;text-shadow:none}}
+#phone .btn:disabled:not(.fside):not(.cxB),#phone .hbig:disabled{{opacity:1;background-color:#45415f;color:#c9c2e6;text-shadow:none;--bl:transparent;--bh:transparent}}#phone .btn:disabled:not(.fside):not(.cxB)>img{{opacity:.6}}
+#phone .btn[id$=X]:has(>img:only-child),#phone #beerNo{{box-sizing:border-box;width:44px;height:44px;min-width:44px;flex:none;padding:0 0 4px;background-color:#3a4467}}#phone .btn[id$=X]>img:only-child,#phone #beerNo>img{{margin:auto}}
+#phone .modal:not(.big)>.mhead{{margin-top:-4px;margin-right:-4px}}#phone .mhead .wal:has(.coinN){{cursor:pointer}}
+@media (pointer:coarse){{#phone .btn,#phone .stakes button,#phone .hlink{{min-height:44px}}#phone .btn.xb{{min-width:44px}}}}
+#phone #homeMsg.bad,#phone #devMsg,#phone #worldNewErr,#phone #joinErr,#phone #gfMsg,#phone #unMsg{{color:#ff8a8a}}#phone #homeMsg.good{{color:#7dff9c}}
+#phone .unAt{{background-color:#16112b}}#phone #flipModal .mhead .wal{{background:#0b0918;padding:3px 9px 5px;border-radius:4px}}#phone #worldModal .btn.sure,#phone #friendsModal .btn.sure{{background-color:#e4524e;color:#fff;opacity:1}}
 #phone .hlink{{color:#c9c2e6}}#phone #wmLeave,#phone .mlbl{{color:#ff8a8a}}
 #phone #dawnNote,#phone .lastnote,#phone #winCard{{background:#332b57;color:#fff}}
 #phone .modal,#phone .panel{{scrollbar-width:none}}#phone .modal::-webkit-scrollbar,#phone .panel::-webkit-scrollbar{{display:none}}'''

@@ -31,9 +31,9 @@
       SK.o = o; SK.at = at; film(fAt(was), fAt(o), o); }, () => {}); }
   /* (15 Dec, his word: "trying to sleep in my new cabin but its not changing") the Evil Postman's Hut has its own bed seat ('tvpB', posthut.js): a bed like any other */
   const isBed = a => !!a && (a.k === 'bed' || a.k === 'tvpB');
-  function sleepers() { let all = 0, bed = 0; for (const e of wlAll()) { if (e !== WL.me && !e.remote) continue; all++; if (isBed(e.seat) && !e.seat.out && (e === WL.me ? SK.zz : e.zz)) bed++; } return {all, bed}; }
+  function sleepers() { let all = 0, bed = 0; for (const e of wlAll()) { if (e !== WL.me && !e.remote) continue; all++; if (e === WL.me && SK.pk || isBed(e.seat) && !e.seat.out && (e === WL.me ? SK.zz : e.zz)) bed++; } return {all, bed}; }
   function check() { listen(); if (SK.film || SK.busy || typeof scene === 'undefined' || scene !== scenes.town || !WL.me) { SK.since = 0; return; }
-    const m = WL.me, mine = !!(isBed(m.seat) && !m.seat.out);
+    const m = WL.me, mine = !!(isBed(m.seat) && !m.seat.out) || !!SK.pk;
     if (!mine || !SK.zz) { SK.bed = 0; SK.since = 0; if (!mine && SK.zz) { SK.zz = false; try { netMove(); } catch (e) {} } return; } if (!SK.bed) SK.bed = sNow();
     const c = sleepers(); if (!(c.bed * 2 > c.all) || SK.bed <= SK.at) { SK.since = 0; return; }
     if (!SK.since) { SK.since = performance.now(); return; } if (performance.now() - SK.since < HOLD) return;
@@ -45,6 +45,8 @@
   setInterval(() => { try { check(); } catch (e) {} }, 400);
   /* THE SLEEP BUTTON (12 Dec, his word: "when going into bed at any time there should be Sleep button"): in a bed, a round button; pressing it is
      choosing to sleep. Only those who pressed it count towards the town's majority (m.z tells the others). Getting out of bed takes it back. */
+  /* a bed in Parkville (24 Dec 2026): it stands in a frame of its own (w3bus.js), so it says so here. sleepPark(true) = to bed, (false) = up again, () = still asleep? */
+  window.sleepPark = on => { if (on === undefined) return !!SK.pk; if (on && !SK.film) { SK.pk = 1; SK.zz = true; SK.bed = sNow(); SK.since = 0; } else if (!on && SK.pk) { SK.pk = 0; SK.zz = false; } try { netMove(); } catch (e) {} return !!SK.pk; };
   window.sleepZ = () => (SK.zz ? 1 : 0);
   try { const btn = rndBtn('sleepZBtn', 'sleep', 'Sleep');
     btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const m = WL.me; if (!m || !isBed(m.seat) || m.seat.out || SK.zz || SK.film) return; SK.zz = true; SK.bed = sNow(); SK.since = 0; try { sfx('sit'); } catch (e2) {} try { netMove(); } catch (e2) {} });
@@ -91,7 +93,7 @@
     const L = land(w, h), lc = mix([44, 62, 84], [8, 10, 30], dk), tmp = SK.tmp || (SK.tmp = cv2(1, 1)); if (tmp.width !== w || tmp.height !== h) { tmp.width = w; tmp.height = h; }
     const tg = tmp.getContext('2d'); tg.globalCompositeOperation = 'source-over'; tg.clearRect(0, 0, w, h); tg.drawImage(L, 0, 0); tg.globalCompositeOperation = 'source-in'; tg.fillStyle = rgb(lc); tg.fillRect(0, 0, w, h); g.drawImage(tmp, 0, 0);
     if (dk > .3) { g.globalAlpha = Math.min(1, (dk - .3) * 2); g.fillStyle = '#ffc878'; for (const [x, y] of SK.roofs || []) g.fillRect(x, y, 2, 2); g.globalAlpha = 1; } }
-  function film(from, to, skew) { if (SK.zz) { SK.zz = false; SK.bed = 0; try { netMove(); } catch (e) {} }   /* the night is slept: the Sleep button is there again */
+  function film(from, to, skew) { SK.pk = 0; if (SK.zz) { SK.zz = false; SK.bed = 0; try { netMove(); } catch (e) {} }   /* the night is slept: the Sleep button is there again */
     if (SK.film) { DN.skew = skew; SK.film.skew = skew; return; }
     const host = (document.querySelector('#xfade') || document.body).parentNode, el = document.createElement('canvas'), r = host.getBoundingClientRect();
     let u = 3; try { u = Math.max(1, S / DPR); } catch (e) {}

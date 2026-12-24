@@ -64,6 +64,7 @@ module.exports = ({ tx, bad, spend, db }) => {
       const n = Math.min(fit, Number.isInteger(d.n) && d.n > 0 ? Math.min(d.n, have) : have); if (have - n > 0) L[i] = have - n; else delete L[i];
       if (Object.keys(L).length) K.logs = L; else delete K.logs; K.wood = (K.wood | 0) + n;
       return { got: n, wood: K.wood, i, left: have - n }; }),
+    // (24 Dec) a transaction's first run may see nothing at all, before the real thing has come down: give nothing back then, never stop. Stopping there made every gift, move and cancel fail on a freshly started server
     // the owner starts one: nothing already going, and not one the town already has
     projStart: async (uid, d) => { const wid = String(d.wid || ''), id = String(d.id || ''), x = Math.round(+d.x), y = Math.round(+d.y); if (!PROJECTS[id]) bad('No such building.');
       if (!(x >= -200 && x <= 900 && y >= -50 && y <= 1100)) bad('It cannot go there.');
@@ -75,7 +76,7 @@ module.exports = ({ tx, bad, spend, db }) => {
       await world(wid, uid); let gave = 0;
       await tx(uid, w => { gave = Math.min(ask, have(w, k)); if (gave < 1) bad(k === 'c' ? 'You have no coins to give.' : 'You have none of that to give.'); take(w, k, gave); return {}; });
       let used = 0, built = null;
-      const r = await db.ref(`worlds/${wid}/proj`).transaction(p => { used = 0; built = null; if (!p || !p.cur) return; const P = PROJECTS[p.cur.id]; if (!P) return;
+      const r = await db.ref(`worlds/${wid}/proj`).transaction(p => { used = 0; built = null; if (p === null) return null; if (!p.cur) return; const P = PROJECTS[p.cur.id]; if (!P) return;
         p.cur.have = p.cur.have || {}; const need = (P[k] | 0) - (p.cur.have[k] | 0); used = Math.max(0, Math.min(gave, need)); if (!used) return;
         p.cur.have[k] = (p.cur.have[k] | 0) + used; p.cur.gave = p.cur.gave || {}; const g = p.cur.gave[uid] = p.cur.gave[uid] || {}; g[k] = (g[k] | 0) + used;
         if (KINDS.every(q => (p.cur.have[q] | 0) >= (P[q] | 0))) { built = p.cur.id; p.done = p.done || {}; p.done[built] = { t: Date.now(), x: p.cur.x | 0, y: p.cur.y | 0 }; p.cur = null; }
@@ -86,12 +87,12 @@ module.exports = ({ tx, bad, spend, db }) => {
       if (built && PERKS.has(built)) { const mem = (await db.ref(`worlds/${wid}/members`).get()).val() || {}; await Promise.all(Object.keys(mem).slice(0, 12).map(u => grant(u, [built]).catch(() => {}))); }
       return { used, built }; },
     projMove: async (uid, d) => { const wid = String(d.wid || ''), id = String(d.id || ''), x = Math.round(+d.x), y = Math.round(+d.y); if (!PROJECTS[id]) bad('No such building.');
-      if (!(x >= -200 && x <= 900 && y >= -50 && y <= 1100)) bad('It cannot go there.'); if (await world(wid, uid) !== uid) bad('Only the owner of the world can move it.');
-      const r = await db.ref(`worlds/${wid}/proj`).transaction(p => { if (!p) return; if (p.cur && p.cur.id === id) { p.cur.x = x; p.cur.y = y; return p; }
-        if (p.done && p.done[id]) { p.done[id] = typeof p.done[id] === 'object' ? p.done[id] : { t: +p.done[id] || Date.now() }; p.done[id].x = x; p.done[id].y = y; return p; } });
-      if (!r.committed) bad('That building is not in this town.'); return { id, x, y }; },
+      if (!(x >= -200 && x <= 900 && y >= -50 && y <= 1100)) bad('It cannot go there.'); if (await world(wid, uid) !== uid) bad('Only the owner of the world can move it.'); let did = false;
+      const r = await db.ref(`worlds/${wid}/proj`).transaction(p => { did = false; if (p === null) return null; if (p.cur && p.cur.id === id) { p.cur.x = x; p.cur.y = y; did = true; return p; }
+        if (p.done && p.done[id]) { p.done[id] = typeof p.done[id] === 'object' ? p.done[id] : { t: +p.done[id] || Date.now() }; p.done[id].x = x; p.done[id].y = y; did = true; return p; } });
+      if (!r.committed || !did) bad('That building is not in this town.'); return { id, x, y }; },
     projCancel: async (uid, d) => { const wid = String(d.wid || ''); if (await world(wid, uid) !== uid) bad('Only the owner of the world can cancel it.');
-      let gone = null; const r = await db.ref(`worlds/${wid}/proj`).transaction(p => { gone = null; if (!p || !p.cur) return; gone = p.cur; p.cur = null; return p; });
+      let gone = null; const r = await db.ref(`worlds/${wid}/proj`).transaction(p => { gone = null; if (p === null) return null; if (!p.cur) return; gone = p.cur; p.cur = null; return p; });
       if (!r.committed || !gone) bad('There is no project to cancel.');
       const gave = gone.gave || {}, left = Object.assign({}, gone.have || {}); let back = 0;
       for (const u of Object.keys(gave)) { const G = gave[u] || {}; await tx(u, w => { for (const k of KINDS) { const n = G[k] | 0; if (n > 0) take(w, k, -n); } return {}; }).then(() => { back++; for (const k of KINDS) left[k] = (left[k] | 0) - (G[k] | 0); }).catch(() => {}); }

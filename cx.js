@@ -82,7 +82,7 @@
 .cxBal{display:flex;align-items:center;gap:8px;margin-bottom:8px}.cxW{flex:1;display:flex;align-items:center;gap:6px;font:700 20px 'Pixelify Sans';color:#fff;background:#1b1532;border:3px solid #0f0b1e;border-radius:6px;padding:4px 10px 5px;min-width:0}
 .cxW small{font:700 12px 'Pixelify Sans';color:#7fe3ff;letter-spacing:1px}.cxBal .btn{font-size:13px;padding:5px 10px 8px;background-color:#3a4467;color:#fff;white-space:nowrap}.cxBal .btn.sel{background-color:#ffd25e;color:#4a2a00}
 .cxHow{background:#1b1532;border:3px solid #0f0b1e;border-radius:6px;padding:6px 8px;margin-bottom:8px;display:flex;flex-direction:column;gap:6px}
-.cxHowR{display:flex;align-items:center;gap:8px;font:700 13px 'Pixelify Sans';color:#fff}.cxHowR span{flex:1;min-width:0}.cxHowR small{display:block;font:700 11px 'Pixelify Sans';color:#b9a8e0;margin-top:1px}
+.cxHowR{display:flex;align-items:center;gap:8px;font:700 13px 'Pixelify Sans';color:#fff}.cxHowR span{flex:1;min-width:0}.cxHowR small{display:block;font:700 12px 'Pixelify Sans';color:#b9a8e0;margin-top:1px}
 .cxHowR .btn{font-size:12px;padding:3px 10px 6px;background-color:#3f86e0;color:#fff}
 .cxCats{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:-6px -12px 4px;padding:6px 12px;position:sticky;top:-12px;z-index:3;background:#2a2346}.cxCats.stuck{padding-right:62px;box-shadow:0 3px 0 #0f0b1e}#phone.land .cxCats{grid-template-columns:repeat(6,1fr)}
 .cxCats .btn{font-size:13px;padding:5px 2px 8px;background-color:#3a4467;color:#fff;white-space:nowrap;min-width:0}.cxCats .btn.sel{background-color:#ffd25e;color:#4a2a00}
@@ -93,8 +93,8 @@
 .cxPic{position:relative;height:104px;background:#1b1532;border-radius:4px;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .cxPic canvas{width:120px;height:104px;image-rendering:pixelated;flex:none}.cxPic canvas[data-pic^=t_]{height:96px}.cxPic.tall{height:162px}.cxPic.tall canvas{width:130px;height:158px}
 .cxPic .cxNm{font:700 15px 'Pixelify Sans';max-width:100%;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 2px 0 #0f0b1e}
-.cxTg{position:absolute;left:4px;top:4px;font:700 10px 'Pixelify Sans';letter-spacing:1px;padding:2px 5px 3px;border-radius:3px;background:#3a4467;color:#fff}.cxC.on .cxTg{background:#ffd25e;color:#4a2a00}
-.cxC b.cxN{font:700 14px 'Pixelify Sans';line-height:1.1}.cxC .cxD{flex:1;font:700 11px 'Pixelify Sans';line-height:1.3;color:#c9c2e6;margin:0}
+.cxTg{position:absolute;left:4px;top:4px;font:700 12px 'Pixelify Sans';letter-spacing:1px;padding:2px 5px 3px;border-radius:3px;background:#3a4467;color:#fff}.cxC.on .cxTg{background:#ffd25e;color:#4a2a00}
+.cxC b.cxN{font:700 14px 'Pixelify Sans';line-height:1.1}.cxC .cxD{flex:1;font:700 12px 'Pixelify Sans';line-height:1.3;color:#c9c2e6;margin:0}
 .cxC .cxB{width:100%;display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:13px;padding:4px 2px 8px;background-color:#ffd25e;color:#4a2a00;white-space:nowrap}
 .cxC .cxB .cxP{font-size:16px;margin-right:1px}.cxC .cxB.eq{background-color:#3f86e0;color:#fff}.cxC .cxB.dk{background-color:#3a4467;color:#fff}.cxC .cxB.ok{background-color:#5fc46f;color:#0f2a12}
 .cxC .cxB.poor{background-color:#3a4467;color:#c9c2e6}.cxC .cxB.poor img{opacity:.6}.cxC .cxB:disabled{opacity:1}
@@ -185,16 +185,17 @@
     if (a === 'poor') { const D = kind === 'pet' ? (PETSHOP.list().find(p => p.id === id) || {}).price : DEF[kind][id][1]; say(key, 'Need ' + Math.max(1, D - cryHave()) + ' more'); return; }
     if (a === 'arm') { CX.arm = key; sfx('click'); clearTimeout(CX.armT); CX.armT = setTimeout(() => { if (CX.arm === key) { CX.arm = null; paint(); } }, 4000); paint(); return; }
     if (a !== 'buy' && a !== 'on' && a !== 'off' && a !== 'hatch') return;
-    t.dataset.busy = '1'; t.textContent = '…'; CX.arm = null;
+    t.dataset.busy = '1'; const free = btnBusy(t, true); CX.arm = null;
     try {
       if (kind === 'egg') await PETSHOP.hatch();
       else if (kind === 'pet') { if (a === 'buy') await PETSHOP.buy(id); else await PETSHOP.set(a === 'on' ? id : null); }
       else if (a === 'buy') { const r = await srv('cxBuy', {k: kind, id}); CX.own[key] = 1; if (FLD[kind]) CX[FLD[kind]] = id; if (kind === 'c' && window.hutFromShop) hutFromShop(id); if (r && typeof r.cry === 'number' && typeof GOLD !== 'undefined' && !GOLD.local) GOLD.cry = r.cry; sfx('rare'); }
       else { const f = FLD[kind], nv = a === 'on' ? id : null; CX[f] = nv; if (kind === 'c' && window.hutFromShop) hutFromShop(nv); sfx('click');   // shown at once, the server told after
         if (!CX.lab) sendQ = sendQ.then(() => srv('cxSet', {k: kind, id: nv || ''}).catch(er => wlSay(er.message, 'bad'))); }
-    } catch (er) { delete t.dataset.busy; say(key, /crystal/i.test(er.message) ? 'Not enough' : 'Try again'); wlSay(er.message, 'bad'); return; }
+    } catch (er) { free(); delete t.dataset.busy; say(key, /crystal/i.test(er.message) ? 'Not enough' : 'Try again'); wlSay(er.message, 'bad'); return; }
     $('#cxShop').dataset.h = ''; redo(); });
   mode('cases');
   window.cxOpen = cat => { if (cat) CX.cat = cat; CX.how = false; openShop(); mode('cry'); };   // open the Shop on the crystal side (cat: pets, pow, ride, ent, style, cab)
+  window.cxLabAll = () => { const o = {}; for (const k in DEF) for (const id in DEF[k]) o[k + '_' + id] = 1; return o; };   // (labsrv.js: everything the crystal shop sells)
   window.cxLab = (trail, nc) => { CX.lab = true; for (const k in DEF) for (const id in DEF[k]) CX.own[k + '_' + id] = 1; CX.trail = trail || null; CX.nc = nc || null; $('#cxShop').dataset.h = ''; paint(); };   // the lab: try them without buying
 })();

@@ -88,7 +88,7 @@
   const cry = s => (typeof CRY_ICON !== 'undefined' && CRY_ICON ? big(CRY_ICON, s) : icn('mystery', s));
   const PICKS = [6, 7, 8, 9].map(t => [t, ['OBSIDIAN', 'EMBER', 'MOONSTEEL', 'KINGSTONE'][t - 6]]);
   const NOTES = [
-    {t: 'A WHOLE NEW 3D WORLD', pic: 0, p: 'The town, the South, the islands, every room: all of it is 3D now.',
+    {t: 'A WHOLE NEW 3D WORLD', pic: 0, p: 'Walk around the town, the South, the islands and the rooms in 3D.',
       more: () => rows([[icn('eye', 2), 'Turn the world with <b>two fingers</b>. Pinch to zoom.'], [icn('menu', 2), 'Miss the old view? Pick <b>Mafia Original</b> under Camera in the Menu.'], [icn('door', 2), 'Doors open, benches are for sitting, and the swing swings.']])},
     {t: 'PARKVILLE', pic: 1, p: 'A brand new suburb. The bus stop is just south of the town.',
       more: () => rows([[icn('coinbig', 2), 'Buy your own two-storey house for <b>35,000 coins</b>.'], [icn('hammer', 2), 'Build it your way, inside and out. <b>Buy</b> new blocks and furniture, or <b>unlock</b> them with quests.'], [icn('car', 2), 'Hop into any parked car and <b>drive</b>.'], [icn('heart', 2), 'Meet your <b>friends</b> there and visit their houses.']])},

@@ -57,8 +57,8 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .lbWho{min-width:0;display:flex;flex-direction:column;line-height:1.15;text-align:left}.lbWho b{font:700 18px "Pixelify Sans";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lbWho small{font:600 12px "Pixelify Sans";opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lbEarn{text-align:right;line-height:1.1;display:flex;flex-direction:column;align-items:flex-end}.lbEarn b{font:700 21px "Pixelify Sans";display:flex;align-items:center;gap:4px}.lbEarn b img{margin:0}
-.lbEarn small{font:600 11px "Pixelify Sans";opacity:.75;letter-spacing:.5px}
-.lbCats{grid-column:2/5;display:flex;justify-content:space-between;gap:4px;font:600 11px "Pixelify Sans";opacity:.85;white-space:nowrap;overflow:hidden;margin-top:4px;text-align:left}.lbCats span{display:inline-flex;align-items:center;gap:4px}.lbI{display:inline-block;flex:none;background:currentColor;-webkit-mask:center/100% 100% no-repeat;mask:center/100% 100% no-repeat;opacity:.85}
+.lbEarn small{font:600 12px "Pixelify Sans";opacity:.75;letter-spacing:.5px}
+.lbCats{grid-column:2/5;display:flex;justify-content:space-between;gap:4px;font:600 12px "Pixelify Sans";opacity:.85;white-space:nowrap;overflow:hidden;margin-top:4px;text-align:left}.lbCats span{display:inline-flex;align-items:center;gap:4px}.lbI{display:inline-block;flex:none;background:currentColor;-webkit-mask:center/100% 100% no-repeat;mask:center/100% 100% no-repeat;opacity:.85}
 /* gold, silver, bronze */
 .lbRow.r1{background:#ffcf4a;color:#4a2a00;box-shadow:inset 0 3px 0 #fff2a8,inset 0 -6px 0 #d39b2a}.lbRow.r1 .lbRank{color:#7a4a00;text-shadow:0 2px 0 #fff2a8}
 .lbRow.r2{background:#cfd8e6;color:#27304a;box-shadow:inset 0 3px 0 #ffffff,inset 0 -6px 0 #8f9bb5}.lbRow.r2 .lbRank{color:#4a5673;text-shadow:0 2px 0 #fff}
@@ -70,7 +70,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .lbArrow{position:absolute;right:8px;top:4px;font:700 13px "Pixelify Sans";color:#3cf06a;text-shadow:0 2px 0 #0c0919;animation:lbArrow 1.6s steps(8) forwards;pointer-events:none}
 .lbRow.r1 .lbArrow,.lbRow.r2 .lbArrow,.lbRow.r3 .lbArrow{color:#0b7a2c;text-shadow:none}
 @keyframes lbArrow{0%{opacity:0;transform:translateY(8px)}15%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
-.lbTi{font:700 11px "Pixelify Sans";font-style:normal;letter-spacing:.5px;color:#4a2a00;background:#ffd25e;border:2px solid #0f0b1e;border-radius:4px;padding:0 4px 1px;vertical-align:1px;white-space:nowrap}   /* the title they wear (keep.js: sets) */
+.lbTi{font:700 12px "Pixelify Sans";font-style:normal;letter-spacing:.5px;color:#4a2a00;background:#ffd25e;border:2px solid #0f0b1e;border-radius:4px;padding:0 4px 1px;vertical-align:1px;white-space:nowrap}   /* the title they wear (keep.js: sets) */
 .lbNone{text-align:center;font:600 14px "Pixelify Sans";opacity:.7;padding:30px 10px}
 #phone.land #boardModal{padding:8px calc(14px + var(--sr)) 8px calc(14px + var(--sl))}#phone.land #lbTitle{margin:2px 0 4px}#phone.land #lbTitle .logoCv{width:min(210px,30%)}#phone.land #lbPrize{margin-bottom:10px}#phone.land #lbScroll{max-width:560px}
 </style>`);
@@ -97,7 +97,7 @@ function render(){const L=$('#lbList');if(!$('#boardModal').classList.contains('
     const was=LB.rank[p.id];el.className='lbRow'+(i<3?' r'+(i+1):'')+(p.me?' me':'');
     const cats=CATS.map(([k,n])=>`<span title="${n}"><i class="lbI" style="width:${CATM[k].w}px;height:${CATM[k].h}px;-webkit-mask-image:url(${CATM[k].u});mask-image:url(${CATM[k].u})"></i>${hrs(p.k[k])}</span>`).join('');
     const held=p.co==null
-      ? (LB.balances?.loading?'<small aria-label="Loading balance">HAS …</small>':'<small aria-label="Balance unavailable">HAS —</small>')
+      ? (LB.balances?.loading?'':'<small aria-label="Balance unavailable">HAS —</small>')
       : `<small>HAS ${p.co.toLocaleString('en-AU')}</small>`;
     const html=`<span class="lbRank">${i+1}</span><img class="lbFace" src="${face(SP[p.sk]?p.sk:'beanie')}" alt=""><span class="lbWho"><b>${window.badgeHTML?`<span class="bdgs">${badgeHTML(p.me&&!LB.mock?myBadges():badgeList(p.bg||badgeLabFlags(p.n)))}</span>`:''/* quest badges (badges.js) */}${esc(p.n)}${p.ti?` <em class="lbTi">${esc(p.ti)}</em>`:''}</b><small>${esc(p.d||'')}${p.d?' · ':''}${hrs(p.t)} played</small></span>
       <span class="lbEarn"><b>${ic('coin',2,'solo')}${num(p.e)}</b>${held}</span><span class="lbCats">${cats}</span>`;
@@ -116,11 +116,11 @@ function last(){const el=$('#lbLast');if(LB.mock||!LB.wid){el.innerHTML='';retur
   if(!top||top.e<=0||!enough||done===undefined){el.innerHTML='';return;}
   const mine=top.id===NET.uid;
   el.innerHTML=`<div class="lbWon"><span>${name}: <b>${esc(top.n)}</b> won</span>${mine&&!done?'<button class="btn go" id="lbClaim">Collect prize</button>':''}</div>`;
-  const b=$('#lbClaim');if(b)b.onclick=async()=>{const fin=btnBusy(b,'…');try{await srv('lbClaim',{wid:LB.wid});fin();LB.win={uid:NET.uid};last();boardShut();if(typeof buyFx==='function')buyFx(500);}catch(e){fin();toast(e.message);}};}
+  const b=$('#lbClaim');if(b)b.onclick=async()=>{const fin=btnBusy(b);try{await srv('lbClaim',{wid:LB.wid});fin();LB.win={uid:NET.uid};last();boardShut();if(typeof buyFx==='function')buyFx(500);}catch(e){fin();toast(e.message);}};}
 
 /* ---------- opening and shutting ---------- */
 function watchBalances(wid){
-  const state=LB.balances={values:{},loading:true,pending:false};
+  const state=LB.balances={values:{},loading:true,pending:false,off:ldHold({after:1000,max:20000})};   /* the loader, if the first answer takes over a second */
   async function refresh(){
     if(state.pending||NET.world!==wid||document.visibilityState!=='visible'||!$('#boardModal').classList.contains('on'))return;
     state.pending=true;
@@ -129,7 +129,7 @@ function watchBalances(wid){
       state.values=balances||{};
     }catch(e){/* Keep any balances already loaded. The next refresh retries. */}
     finally{
-      state.pending=state.loading=false;
+      state.pending=state.loading=false;state.off();
       if(LB.balances===state&&NET.world===wid)render();
     }
   }
@@ -146,7 +146,7 @@ function watch(){unwatch();const wid=NET.world;LB.wid=wid||null;LB.rows={};LB.wi
 function unwatch(){
   for(const r of LB.refs)r.off();
   LB.refs=[];clearInterval(LB.t);LB.t=0;LB.mock=null;
-  clearInterval(LB.balanceTimer);LB.balanceTimer=0;LB.balances=null;LB.wid=null;
+  clearInterval(LB.balanceTimer);LB.balanceTimer=0;if(LB.balances)LB.balances.off();LB.balances=null;LB.wid=null;
 }
 function boardOpen(){document.querySelectorAll('.modal.on').forEach(q=>q.classList.remove('on'));LB.els={};LB.rank={};$('#lbList').innerHTML='';$('#boardModal').classList.add('on');sfx('click');
   {const c=$('#lbTitle canvas');c.style.animation='none';void c.offsetWidth;c.style.animation='';drawLogo(c,performance.now());}

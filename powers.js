@@ -197,7 +197,7 @@
   { const st2 = document.createElement('style'); st2.textContent = `#jetBtn{position:absolute;right:22px;bottom:240px;width:84px;height:84px;z-index:8;display:none;align-items:center;justify-content:center;border:0;padding:0;background:none;touch-action:none;pointer-events:auto;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #jetBtn::before{content:'';position:absolute;inset:0;background:var(--pb) 0 0/100% 100%;image-rendering:pixelated;opacity:.72}#jetBtn.sel::before{opacity:1}#jetBtn.sel{transform:scale(.94)}#jetBtn img{position:relative;image-rendering:pixelated;pointer-events:none}
 #phone.land #jetBtn{right:calc(var(--abR,calc(22px + var(--sr))) + 94px);bottom:var(--abB,calc(var(--lb) + 14px))!important}`; document.head.appendChild(st2); }
-  $('#phone').insertAdjacentHTML('beforeend', `<button id="jetBtn">${pic(PACK, 5)}</button>`);
+  $('#phone').insertAdjacentHTML('beforeend', `<button id="jetBtn">${ic('jetpack', 5, 'solo')}</button>`);
   function boostSet(on) { const m = WL.me; on = !!(on && m && m.fly === 'j' && !m.ko); if (PW.boost === on) return; PW.boost = on; $('#jetBtn').classList.toggle('sel', on); if (on) sfx('pwjet'); if (typeof netMove === 'function') netMove(); }
   { const b = $('#jetBtn'); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (er) {} boostSet(true); });
     for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(k, () => boostSet(false)); b.addEventListener('contextmenu', e => e.preventDefault());

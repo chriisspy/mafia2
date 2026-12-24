@@ -201,6 +201,7 @@
     e.stopImmediatePropagation(); if (best) start(best); else { H.arm = false; btnPaint(); } }, true);
 
   /* ---------- the camera drifts over to them while you have them ---------- */
+  window.hntCam = () => { const m = WL.me, tg = H.camTg; if (!(tg && H.camK > 0 && m && m.loc === -1 && tg.loc === -1)) return null; const k = H.camK * H.camK * (3 - 2 * H.camK); return [m.x + (tg.x - m.x) * k, m.y + (tg.y - m.y) * k]; };   // (w3quest.js: the 3D camera does the same)
   { const v0 = view; view = function (img, cx, cy, ...rest) { const m = WL.me, tg = H.camTg;
       if (tg && H.camK > 0 && m && scene === scenes.town && m.loc === -1 && tg.loc === -1) { const k = H.camK * H.camK * (3 - 2 * H.camK); cx += (tg.x - m.x) * k; cy += (tg.y - m.y) * k; }
       return v0.call(this, img, cx, cy, ...rest); }; }
@@ -218,24 +219,39 @@
       const r = dc(Object.assign({}, c, {alpha: al * .8})); if (r && c.e && r.top != null) TOPS.set(c.e, r.top - fy); return r; }; }
   function flight(a, b, back) { if (!a || !b) return; H.fx.push({a, b, t0: NOW(), back, loc: a.loc}); if (WL.me && a.loc === WL.me.loc && !back) sfx('hntarm'); }
   const ease = k => k * k * (3 - 2 * k);
-  function objs(m, t, add) { const n = NOW();
+  /* the 3D world (w3quest.js): ST = a thing standing at (x, y) and the room it needs; what goes from one body to another is drawn over the picture, A3 = where a spot is on the screen */
+  const in3 = () => !!(window.W3D && W3D.on && window.W3Q), ST = (x, y, w, h) => ({w3b: [x - w, y - h, w * 2, h + 8]}), OVER = () => in3() ? {x: -99, y: -99, base: 1e9} : {}, A3 = (e, up) => in3() ? W3Q.scr(e.x, e.y, up) : [X(e.x), Y(e.y) - up];
+  /* in the 3D world: the ring lies on the ground, the wisps are bits that rise by themselves, the face is a thing over the head, the ghost flies as a light with a tail */
+  const TINT = c => [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16)), G3 = [[122, 92, 214], [95, 201, 192], [234, 255, 248]], RND = v => (Math.random() - .5) * v;
+  const every = (o, k, t, ms) => { if (t < (o[k] || 0)) return false; o[k] = t + ms; return true; };
+  function objs3(m, t) { const n = NOW(), yaw = -W3D.now().H.yaw;
+    for (const e of [m, ...(WL.bots || [])]) { if (!e || e.loc !== m.loc) continue;
+      if (e.hnt) { const h = e.hnt, el = (n - h.t0) / 1000, k = Math.min(1, el * 2.5), top = -(TOPS.get(e) ?? -40);
+        P3.light(e.x, e.y, 16, 30, 1, .5 * k); P3.mark('spook', e.x, e.y, 13, {c: G3, k: 1, a: .9 * k}); if (every(h, 'w3', t, 110)) P3.part(e.x + RND(16), e.y + RND(12), 2, {vx: RND(10), vz: RND(10), vy: top / 1.25, l: 1.3, f: .5, em: 1, s: Math.random() < .5 ? 2 : 1, c: TINT(WISP[Math.random() * 5 | 0])});
+        const f = Math.floor(t / 260) % 2, i3 = window.ICON3 && ICON3(FACE[f], 'hntface' + f, {fat: 3}); if (i3) P3.prop(i3, e.x, e.y, (top + 12) * 1.2 + Math.sin(t * .005) * 2 + (1 - k) * 8, {a: yaw + Math.sin(t * .0016) * .3, ns: 1, tint: [159, 240, 220, .16], fade: 1 - k, key: 'hnt' + (e.uid || e.name || 'me')}); }
+      if (e.hntOut && e.hntOut.tg && e.hntOut.tg.loc === e.loc) { const b = e.hntOut.tg, s = Math.sin(t * .003) * 5; P3.vol('tube', e.x, e.y, 18, 1.2, {c: G3, k: 1, a: .6, via: [(e.x + b.x) / 2 + s, (e.y + b.y) / 2 - s * .6, 34 + Math.min(40, Math.hypot(b.x - e.x, b.y - e.y) * .3) + Math.cos(t * .004) * 4], to: [b.x, b.y, 22], tip: .8, bands: 6}); } }
+    for (let i = H.fx.length - 1; i >= 0; i--) { const f = H.fx[i], el = (n - f.t0) / 1000, T = f.back ? .5 : .65; if (el > T + .35) { H.fx.splice(i, 1); continue; } if (f.loc !== m.loc) continue; const q = ease(Math.min(1, el / T)), x = f.a.x + (f.b.x - f.a.x) * q, y = f.a.y + (f.b.y - f.a.y) * q, h = 20 + Math.sin(q * Math.PI) * 30;
+      if (el < T) { P3.prop('nxwisp' + Math.floor(t / 90) % 2, x, y, h, {ns: 1, a: t * .01, s: 1.1, tint: [200, 255, 240, .85], key: 'hfl' + i}); P3.light(x, y, h, 26, 1, .8); if (every(f, 'w3', t, 22)) P3.part(x + RND(3), y + RND(3), h + RND(3), {vx: RND(8), vz: RND(8), vy: RND(8), l: .6, f: .4, em: 1, s: 2, c: TINT(WISP[Math.random() * 5 | 0])}); }
+      else if (!f.b3) { f.b3 = 1; P3.burst(f.b.x, f.b.y, 20, 12, {v: 60, up: 20, g: 20, l: .5, em: 1, c: [[159, 240, 220], [255, 255, 255], [180, 156, 255]]}); } }
+    if (H.arm) for (const e of WL.bots || []) if (e && e.loc === m.loc && canTake(e)) P3.mark('spook', e.x, e.y, 11, {c: G3, k: 1, a: .9}); }
+  function objs(m, t, add) { if (in3() && window.P3 && P3.on()) { objs3(m, t); return; } const n = NOW();
     for (const e of [m, ...(WL.bots || [])]) { if (!e || e.loc !== m.loc) continue;
       if (e.hnt) { const h = e.hnt, el = (n - h.t0) / 1000, k = Math.min(1, el * 2.5);
-        add.push({img: BLANK, x: 0, y: 0, base: e.y - .5, after() { ring(e.x, e.y, t, k, 13, 5); }});
-        add.push({img: BLANK, x: 0, y: 0, base: e.y + 1.5, after() { const fx = X(e.x), fy = Y(e.y);
+        add.push({img: BLANK, x: 0, y: 0, base: e.y - .5, glow: true, ...ST(e.x, e.y - .5, 18, 12), after() { ring(e.x, e.y, t, k, 13, 5); }});
+        add.push({img: BLANK, x: 0, y: 0, base: e.y + 1.5, glow: true, ...ST(e.x, e.y + 1.5, 24, 90), after() { const fx = X(e.x), fy = Y(e.y);
           const top = TOPS.get(e) ?? -40;
           for (let i = 0; i < 10; i++) { const p = ((t / 1300) + i / 10) % 1, wx = Math.round(fx + Math.sin(i * 2.3 + t / 420) * (7 + p * 6)), wy = Math.round(fy - 2 + p * (top + 6));
             lx.globalAlpha = k * Math.min(1, (1 - p) * 1.6) * .95; lx.fillStyle = WISP[(i + (p > .5 ? 2 : 0)) % WISP.length]; const s = p < .55 ? 2 : 1; lx.fillRect(wx, wy, s, s); }
           const fc = FACE[Math.floor(t / 260) % 2], hy = Math.round(fy + top - 12 - fc.height + Math.sin(t * .005) * 2 - (1 - k) * 8);   // over their name
           lx.globalAlpha = .88 * k; lx.drawImage(fc, Math.round(fx - fc.width / 2), hy); lx.globalAlpha = 1; }}); }
       if (e.hntOut && e.hntOut.tg && e.hntOut.tg.loc === e.loc) { const a = e, b = e.hntOut.tg;   // the wisp that joins the empty body to the one it has
-        add.push({img: BLANK, x: 0, y: 0, base: Math.max(a.y, b.y) + 1, after() { const ax = X(a.x), ay = Y(a.y) - 18, bx = X(b.x), by = Y(b.y) - 22, L = Math.hypot(bx - ax, by - ay), N = Math.max(3, Math.floor(L / 3));
+        add.push({img: BLANK, x: 0, y: 0, base: Math.max(a.y, b.y) + 1, ...OVER(), after() { const [ax, ay] = A3(a, 18), [bx, by] = A3(b, 22), L = Math.hypot(bx - ax, by - ay), N = Math.max(3, Math.floor(L / 3));
           for (let i = 1; i < N; i++) { const q = i / N, s = Math.sin(q * Math.PI), w = Math.sin(q * 9 - t * .008) * 3 * s; if ((i + Math.floor(t / 90)) % 3 === 0) continue;
             lx.globalAlpha = .6 * s + .3; lx.fillStyle = i % 4 ? '#9ff0dc' : '#b49cff'; lx.fillRect(Math.round(ax + (bx - ax) * q + w * .6), Math.round(ay + (by - ay) * q - s * 10 + w), 1, 1); }
           lx.globalAlpha = 1; }}); } }
     // the ghost flying out of one body into the other (and home again)
     for (let i = H.fx.length - 1; i >= 0; i--) { const f = H.fx[i], el = (n - f.t0) / 1000, T = f.back ? .5 : .65; if (el > T + .35) { H.fx.splice(i, 1); continue; } if (f.loc !== m.loc) continue;
-      add.push({img: BLANK, x: 0, y: 0, base: 1e5, after() { const ax = X(f.a.x), ay = Y(f.a.y) - 20, bx = X(f.b.x), by = Y(f.b.y) - 20, cx = (ax + bx) / 2, cy = Math.min(ay, by) - 34;
+      add.push({img: BLANK, x: 0, y: 0, base: 1e5, ...OVER(), after() { const [ax, ay] = A3(f.a, 20), [bx, by] = A3(f.b, 20), cx = (ax + bx) / 2, cy = Math.min(ay, by) - 34;
           const at = q => [(1 - q) * (1 - q) * ax + 2 * (1 - q) * q * cx + q * q * bx, (1 - q) * (1 - q) * ay + 2 * (1 - q) * q * cy + q * q * by];
           const head = ease(Math.min(1, el / T));
           for (let j = 0; j < 16; j++) { const q = head - j * .035; if (q < 0 || el > T + .3) continue; const [x, y] = at(q), wob = Math.sin(j * 1.7 + n * .02) * (j * .25);
@@ -243,7 +259,7 @@
           if (el > T) { const p = (el - T) / .35; for (let j = 0; j < 10; j++) { const a2 = j / 10 * TAU, d = 4 + p * 14; lx.globalAlpha = 1 - p; lx.fillStyle = j % 2 ? '#9ff0dc' : '#ffffff'; lx.fillRect(Math.round(bx + Math.cos(a2) * d), Math.round(by + Math.sin(a2) * d * .6), 1, 1); } }
           lx.globalAlpha = 1; }}); }
     // armed: a cold ring under everyone you could haunt
-    if (H.arm) for (const e of WL.bots || []) if (e && e.loc === m.loc && canTake(e)) add.push({img: BLANK, x: 0, y: 0, base: e.y - .5, after() { ring(e.x, e.y, t, 1, 11, 4); }}); }
+    if (H.arm) for (const e of WL.bots || []) if (e && e.loc === m.loc && canTake(e)) add.push({img: BLANK, x: 0, y: 0, base: e.y - .5, glow: true, ...ST(e.x, e.y - .5, 16, 11), after() { ring(e.x, e.y, t, 1, 11, 4); }}); }
   function ring(wx, wy, t, k, rx, ry) { const fx = X(wx), fy = Y(wy), N = 44, sp = t * .004;   // a dotted ring on the ground, purple and teal chasing round
     for (let i = 0; i < N; i++) { const a = i / N * TAU; if ((i + Math.floor(t / 110)) % 4 === 3) continue; lx.globalAlpha = .85 * k; lx.fillStyle = Math.sin(a * 2 + sp * 3) > 0 ? '#5fc9c0' : '#7a5cd6';
       lx.fillRect(Math.round(fx + Math.cos(a) * rx), Math.round(fy + Math.sin(a) * ry), 1, 1); }

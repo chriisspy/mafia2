@@ -51,11 +51,11 @@
 
   /* where you can land near (x, y) on a map: the end of the walk there from a spot that is surely open ground */
   function landing(loc, x, y) { const m = WL.me; let a = null;
-    try { if (loc === -1) { const from = m.loc === -1 ? [m.x, m.y] : [280, MAPH - 14]; a = townPath(from[0], from[1], x, y); if (a && !a.length) a = [from]; }
+    try { if (loc === -1) { const from = m.loc === -1 ? [m.x, m.y] : [280, TOWNB() - 14]; a = townPath(from[0], from[1], x, y); if (a && !a.length) a = [from]; }
       else { const H = hallOf(loc), from = m.loc === loc ? [m.x, m.y] : H.spawn; a = hallPath(loc, from[0], from[1], x, y); if (a && !a.length) a = [from]; } } catch (e) { a = null; }
     if (!a || !a.length) return null; const p = a[a.length - 1]; return [p[0], p[1]]; }
   /* the way out of a map to the other one: the letter flies here, then the screen fades (his ask) */
-  const wayOut = loc => loc === -1 ? [280, MAPH - 8] : [(S_ENTRY.x0 + S_ENTRY.x1) / 2, 10];
+  const wayOut = loc => loc === -1 ? [280, TOWNB() - 8] : [(S_ENTRY.x0 + S_ENTRY.x1) / 2, 10];
   const flyTime = (ax, ay, bx, by) => Math.min(2.4, Math.max(.7, Math.hypot(bx - ax, by - ay) / DL.SPD));
 
   function go(loc, x, y) { const m = WL.me; if (!can() || cdLeft()) return false; const p = landing(loc, x, y); if (!p) { snd('close'); return false; }
@@ -96,7 +96,18 @@
       f.dl = 1; if (p && p.hn) f.hn = 1; window.pwNet = f; last = f; }; hook(); setInterval(hook, 3000); }   // (powers.js and haunt.js sit in the same chain: stay in it)
 
   /* what is drawn: the shadow on the ground (its own thing, so the gap shows the letter is in the air: his ask), the letter over everything, the paper bits */
-  function draw(F, out) { for (const b of F.bits) out.push({img: BIT[b.k], x: Math.round(b.x), y: Math.round(b.y), base: 99999});
+  /* in the 3D world: a real black letter with its red seal, nose first, rocking on the air, its shadow on the ground under it; the paper bits are little sheets that flutter down (p3d.js, island/prdaily.js) */
+  const BC3 = [[250, 248, 240], [208, 44, 50], [96, 96, 112]];
+  function real3(F) { const g0 = F.s === 9 || !F.s ? (F.ey == null ? null : F.ey + 1) : F.y + 1;
+    for (const b of F.bits) if (!b.p3) { b.p3 = 1; const gy = g0 == null ? b.y + 14 : Math.max(b.y, g0); P3.part(b.x, gy, Math.max(2, gy - b.y), {vx: b.vx, vz: (Math.random() - .5) * 40, vy: Math.max(-6, -b.vy), g: 60, drag: 1.6, l: b.life * 2.2, s: 2, b: 1, c: BC3[b.k]}); }
+    if (!F.s || F.s === 9 || !F.hide || (F === D && D.s === 4 && WL.me.loc !== D.loc)) return; const t = NOW(), k = F.s === 2 ? Math.cos(Math.min(1, F.t / F.dur) * Math.PI) : 0;
+    P3.prop('letter', F.x, F.y, F.z + 8 + Math.sin(t * .006) * 1.4, {a: F.ex === F.fx && F.ey === F.fy ? 0 : P3.yaw(F.ex - F.fx, F.ey - F.fy), pit: -.12 - k * .3 + Math.sin(t * .011) * .08, rol: Math.sin(t * .0085) * .42, hide: 1, key: F === D ? 'me' : 'o' + F.fx}); }
+  function draw3(F, out) { if (window.P3 && P3.on()) { real3(F); return; } const add = (x, y, up, im, dy) => out.push({img: BIT[0], x: 0, y: 0, base: y + .5, glow: true, w3b: [x - 20, y - up - 26, 40, up + 30], after() { lx.drawImage(im, Math.round(X(x) - im.width / 2), Math.round(Y(y) - up) - dy); }});   // the 3D world: how high it flies is height, not further up the map
+    const gone = !F.s || F.s === 9 || !F.hide || (F === D && D.s === 4 && WL.me.loc !== D.loc); for (const b of F.bits) { const gy = F.s === 9 || !F.s ? Math.max(b.y, (F.ey == null ? b.y : F.ey) + 1) : F.y + 1; add(b.x, gy, Math.max(0, gy - b.y), BIT[b.k], 0); } if (gone) return;
+    const s3 = window.W3Q ? W3Q.turnd(F.ex - F.fx, F.ey - F.fy)[0] : F.ex - F.fx, side = Math.abs(s3) < 2 ? (F.side || 'r') : s3 < 0 ? 'l' : 'r'; F.side = side; const f = LET[side][(NOW() / 130 | 0) % 2], sh = SHADOW[F.z > 28 ? 1 : 0];
+    out.push({img: sh, x: Math.round(F.x - sh.width / 2), y: Math.round(F.y) - 2, base: F.y - 1}); add(F.x, F.y, F.z, f, 10); }
+  window.dlvCam = () => D.s && D.hide && WL.me.loc === D.loc && D.s !== 6 ? [D.x, D.y] : null;   // (w3quest.js: the 3D camera rides with it too)
+  function draw(F, out) { if (window.W3D && W3D.on) { draw3(F, out); return; } for (const b of F.bits) out.push({img: BIT[b.k], x: Math.round(b.x), y: Math.round(b.y), base: 99999});
     if (!F.s || F.s === 9 || !F.hide || (F === D && D.s === 4 && WL.me.loc !== D.loc)) return;
     const dx = F.ex - F.fx, side = Math.abs(dx) < 2 ? (F.side || 'r') : dx < 0 ? 'l' : 'r'; F.side = side; const f = LET[side][(NOW() / 130 | 0) % 2], sh = SHADOW[F.z > 28 ? 1 : 0];
     out.push({img: sh, x: Math.round(F.x - sh.width / 2), y: Math.round(F.y) - 2, base: F.y - 1});
@@ -138,7 +149,7 @@
 #dlvIn{position:relative;width:100%;cursor:pointer}#dlvCv{display:block;width:100%;height:auto;image-rendering:pixelated}
 .dlvP{position:absolute;width:30px;height:30px;transform:translate(-50%,-85%);padding:0;margin:0;background:#fff;border:2px solid #0f0b1e;border-radius:5px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .dlvP img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;display:block}
-.dlvP span{position:absolute;left:50%;top:100%;transform:translate(-50%,1px);font:700 10px 'Pixelify Sans';color:#fff;background:#1a1430;border:2px solid #0f0b1e;border-radius:4px;padding:0 4px 1px;white-space:nowrap;pointer-events:none}
+.dlvP span{position:absolute;left:50%;top:100%;transform:translate(-50%,1px);font:700 12px 'Pixelify Sans';color:#fff;background:#1a1430;border:2px solid #0f0b1e;border-radius:4px;padding:0 4px 1px;white-space:nowrap;pointer-events:none}
 .dlvP.me{background:#ffd25e;pointer-events:none;animation:tmBob 1s steps(2) infinite}`;
   document.head.appendChild(st);
   const ref = $('#beerModal'), d = document.createElement('div'); d.className = 'modal'; d.id = 'dlvModal';
@@ -148,23 +159,24 @@
   ref.parentNode.insertBefore(d, ref);
   const M = {which: 'town', W: 1, H: 1, ox: 0};
   const locOf = () => M.which === 'south' ? SOUTH : -1;
-  function paint() { const c = $('#dlvCv'), x = c.getContext('2d');
+  function paint() { const c = $('#dlvCv'), x = c.getContext('2d'); M.ph = window.mapPhoto ? mapPhoto(M.which) : null; c.style.imageRendering = M.ph ? 'auto' : '';
+    if (M.ph) { const {P, im} = M.ph, k = M.which; M.W = c.width = P.w; M.H = c.height = P.h; M.ox = 0; x.fillStyle = '#3f8f35'; x.fillRect(0, 0, P.w, P.h); const put = () => { if (M.which === k) x.drawImage(im, 0, 0); }; if (im.complete && im.width) put(); else im.addEventListener('load', put, {once: true}); return; }
     if (M.which === 'south') { const g = IMG['hall/south']; M.W = g.width; M.H = g.height; M.ox = 0; c.width = M.W; c.height = M.H; x.drawImage(g, 0, 0);
       try { southObjs({x: -9999, y: -9999}, 0).sort((a, b) => a.base - b.base).forEach(o => { if (o.img) x.drawImage(o.img, o.x, o.y); }); } catch (e) {} }
     else { const g = dayTown(); M.W = g.width; M.H = g.height; M.ox = g.ox || 0; c.width = M.W; c.height = M.H; x.drawImage(g, 0, 0); try { const w = wheelObj(); if (w && w.img) x.drawImage(w.img, w.x + M.ox, w.y); } catch (e) {} } }
   function heads() { const box = $('#dlvIn'), m = WL.me, L = locOf(); box.querySelectorAll('.dlvP').forEach(e => e.remove());
     for (const e of wlAll()) { if (!e || e.loc !== L || e.ko) continue; const p = PEOPLE[e.i]; if (!p) continue; const src = face(e === m ? looksLike(0) : p.skin); if (!src) continue;
-      const b = document.createElement('button'); b.className = 'dlvP' + (e === m ? ' me' : ''); b.style.left = clamp((e.x + M.ox) / M.W * 100, 4, 96) + '%'; b.style.top = clamp(e.y / M.H * 100, 5, 100) + '%';
+      const b = document.createElement('button'); b.className = 'dlvP' + (e === m ? ' me' : ''); const [bx, by] = M.ph ? M.ph.at(e.x, e.y) : [e.x + M.ox, e.y]; b.style.left = clamp(bx / M.W * 100, 4, 96) + '%'; b.style.top = clamp(by / M.H * 100, 5, 100) + '%';
       b.innerHTML = `<img src="${src}" alt="">` + (e === m ? '' : `<span></span>`); if (e !== m) { b.querySelector('span').textContent = p.n || ''; b.onclick = ev => { ev.stopPropagation(); go(L, e.x + (e.x > m.x || m.loc !== L ? -14 : 14), e.y + 2); }; }
       box.appendChild(b); } }
   function tab(k) { M.which = k === 'south' && hasSouth() ? 'south' : 'town'; d.querySelectorAll('#dlvTabs .btn').forEach(b => b.classList.toggle('sel', b.dataset.k === M.which)); paint(); heads();
-    const m = WL.me, sc = $('#dlvScroll'); requestAnimationFrame(() => { sc.scrollTop = m.loc === locOf() ? Math.max(0, m.y / M.H * $('#dlvIn').clientHeight - sc.clientHeight / 2) : 0; }); }
+    const m = WL.me, sc = $('#dlvScroll'); requestAnimationFrame(() => { sc.scrollTop = m.loc === locOf() ? Math.max(0, (M.ph ? M.ph.at(m.x, m.y)[1] : m.y) / M.H * $('#dlvIn').clientHeight - sc.clientHeight / 2) : 0; }); }
   function open() { const m = WL.me; if (!m) return; document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on'));
     $('#dlvTabs').style.display = hasSouth() ? '' : 'none'; d.classList.add('on'); tab(m.loc === -1 ? 'town' : 'south'); snd('click'); }
   function shut() { d.classList.remove('on'); }
   $('#dlvX').onclick = () => { shut(); snd('close'); };
   d.querySelectorAll('#dlvTabs .btn').forEach(b => { b.onclick = () => { snd('click'); tab(b.dataset.k); }; });
-  $('#dlvIn').addEventListener('click', e => { const r = $('#dlvCv').getBoundingClientRect(); if (!r.width) return; go(locOf(), (e.clientX - r.left) / r.width * M.W - M.ox, (e.clientY - r.top) / r.height * M.H); });
+  $('#dlvIn').addEventListener('click', e => { const r = $('#dlvCv').getBoundingClientRect(); if (!r.width) return; const px = (e.clientX - r.left) / r.width * M.W, py = (e.clientY - r.top) / r.height * M.H; if (M.ph) go(locOf(), ...M.ph.from(px, py)); else go(locOf(), px - M.ox, py); });
   setInterval(() => { if (d.classList.contains('on')) { if (!can()) shut(); else heads(); } }, 700);
 
   window.deliverLab = (k, x, y, loc) => { if (typeof LABLOCAL === 'undefined' || !LABLOCAL) return;

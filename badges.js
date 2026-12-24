@@ -131,7 +131,7 @@ img.bdg{width:24px;height:24px;image-rendering:pixelated;vertical-align:middle;f
 #phone.land #playersModal.on{display:flex;flex-direction:column;overflow:hidden}#phone.land #playersModal .mhead{flex:none}
 #phone.land #plList{flex:1 1 auto;min-height:0;max-height:none;padding-bottom:2px}
 .bdgTip{position:absolute;z-index:999;max-width:230px;padding:6px 9px 7px;background:#1a1430;color:#fff;border:2px solid #0c0919;border-radius:6px;box-shadow:0 3px 0 #0c0919;pointer-events:none;text-align:center;font:600 13px "Pixelify Sans";line-height:1.25}
-.bdgTip b{display:block;color:#ffd25e;letter-spacing:.5px}.bdgTip small{display:block;font-size:11px;opacity:.85}
+.bdgTip b{display:block;color:#ffd25e;letter-spacing:.5px}.bdgTip small{display:block;font-size:12px;opacity:.85}
 </style>`);
 
   /* ---------- the backfill: once a session, the server writes your card from your wallet ---------- */

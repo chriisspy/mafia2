@@ -21,11 +21,12 @@
   const LOW = pi(['...KKKKKKK...', '.KKdDdDDdDKK.', 'KdDdddsdddDdK', '.KbbbbbbbbbK.', '..KKKKKKKKK..']);
   const CLOD = pi(['.KK.', 'KdDK', 'KdbK', '.KK.']);
   /* where today's mounds are: the same all day on this phone, somewhere you can stand, not on top of each other */
-  function spots() { const k = today() + '|' + (typeof NET !== 'undefined' && NET.uid || '') + '|' + (typeof XMAS !== 'undefined' && XMAS ? 1 : 0); if (D.spots && D.spotK === k) return D.spots;
-    let s = 7; for (const ch of k) s = (s * 31 + ch.charCodeAt(0)) % 2147483647; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  function spots() { const in3 = !!(window.W3Q && W3Q.free(0, 0) != null), k = (in3 ? '3|' : '') + today() + '|' + (typeof NET !== 'undefined' && NET.uid || '') + '|' + (typeof XMAS !== 'undefined' && XMAS ? 1 : 0); if (D.spots && D.spotK === k) return D.spots;
+    let s = 7; for (const ch of k.replace('3|', '')) s = (s * 31 + ch.charCodeAt(0)) % 2147483647; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
     const out = [], X0 = 40 - MAPX, X1 = MAPW - MAPX - 40, Y0 = 200, Y1 = MAPH - 70;
-    for (let a = 0; a < 200 && out.length < DIGS; a++) { const x = Math.round(X0 + rnd() * (X1 - X0)), y = Math.round(Y0 + rnd() * (Y1 - Y0));
+    for (let a = 0; a < (in3 ? 900 : 200) && out.length < DIGS; a++) { const x = Math.round(X0 + rnd() * (X1 - X0)), y = Math.round(Y0 + rnd() * (Y1 - Y0));
       let ok = false; try { ok = wlOk(-1, x, y) && wlOk(-1, x - 8, y) && wlOk(-1, x + 8, y) && wlOk(-1, x, y - 6) && wlOk(-1, x, y + 8); } catch (e) {}
+      if (ok && in3) ok = W3Q.free(x, y);   /* (3D: nothing in front of it, dry ground you can get to) */
       if (!ok || out.some(q => Math.hypot(q[0] - x, q[1] - y) < 90)) continue;
       try { if (TOWN.cabins.some(c => Math.abs(c.cx - x) < 66 && y > c.top - 150 && y < c.top + 80)) continue;   /* not on a doorstep, and never behind a hut where you could not see it */
         if (BUILDINGS.some(b => { const im = IMG['bld/' + b.k], w = im ? im.width : 120, h = im ? im.height : 120; return x > b.x - 16 && x < b.x + w + 16 && y > b.y - 30 && y < b.y + h + 24; })) continue; } catch (e) {}
@@ -34,8 +35,8 @@
   const left = () => has() ? spots().map((p, i) => ({p, i})).filter(q => q.i >= done()) : [];
   const nearest = () => { const m = WL.me; if (!m || m.loc >= 0) return null; let b = null, bd = NEAR; for (const q of left()) { const d = Math.hypot(q.p[0] - m.x, q.p[1] + 3 - m.y); if (d < bd) { bd = d; b = q; } } return b; };
 
-  function result(q, got) { D.dig = null; const [x, y] = q.p; for (let i = 0; i < 7; i++) D.fx.push({x, y: y - 2, vx: (Math.random() - .5) * 46, vy: -40 - Math.random() * 45, t: 0});
-    if (got > 0) { try { sfx('coin'); setTimeout(() => sfx('coin'), 110); } catch (e) {} wlSay('+' + got + ' coins', 'ynpill'); } else { try { sfx('step'); } catch (e) {} wlSay('Only dirt.'); } }
+  function result(q, got) { D.dig = null; const [x, y] = q.p; for (let i = 0; i < 7; i++) D.fx.push({x, y: y - 2, y0: y, vx: (Math.random() - .5) * 46, vy: -40 - Math.random() * 45, t: 0});
+    if (got > 0) { try { sfx('coin'); setTimeout(() => sfx('coin'), 110); } catch (e) {} wlSay('+' + nf(got) + ' coins', 'ynpill'); } else { try { sfx('step'); } catch (e) {} wlSay('Only dirt.'); } }
   function dig(q) { const m = WL.me; if (!q || D.busy || D.dig || !m || m.ko || m.seat) return; D.busy = true; D.dig = {i: q.i, t: 0}; m.path = []; m.todo = null; m.walk = false; m.dir = q.p[0] < m.x - 2 ? 'left' : q.p[0] > m.x + 2 ? 'right' : m.dir; try { if (typeof netMove === 'function') netMove(); } catch (e) {}
     const thud = () => { try { sfx('punch'); } catch (e) {} }; thud(); setTimeout(thud, 330); setTimeout(thud, 660);
     const wait = new Promise(r => setTimeout(r, 950));
@@ -44,12 +45,16 @@
       .catch(e => { D.dig = null; if (e && /left to dig/.test(e.message)) { D.k = today(); D.n = DIGS; } else wlSay((e && e.message) || 'Try again.', 'bad'); }).then(() => { D.busy = false; }); }
 
   /* the mounds, sorted with the people; the earth that flies */
+  const earth3 = (x, y, n, k = 1) => { const C = P3.PAL.earth; for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = (12 + Math.random() * 30) * k; P3.part(x + Math.cos(a) * 4, y + Math.sin(a) * 3, 4, {vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: (40 + Math.random() * 50) * Math.sqrt(k), g: 240, b: 1, l: .6 + Math.random() * .5, s: Math.random() < .45 ? 3 : 2, c: C[Math.random() * 3 | 0]}); } };
   { const dob = decorObjs; decorObjs = function (where) { const r = dob.apply(this, arguments) || [];
       try { if (where === 'out') { const t = performance.now();
-          for (const q of left()) { const dg = D.dig && D.dig.i === q.i, im = dg && D.dig.t > .45 ? LOW : MOUND, sh = dg ? Math.round(Math.sin(t / 45)) : 0; r.push({img: im, x: q.p[0] - 6 + sh, y: q.p[1] - im.height + 2, base: q.p[1] + 1, k: 'yndig' + q.i}); }
-          for (const f of D.fx) r.push({img: CLOD, x: Math.round(f.x) - 2, y: Math.round(f.y) - 2, base: f.y + 30, flat: true, k: 'ynclod'}); } } catch (e) {}
+          const in3 = !!(window.P3 && P3.on());
+          for (const q of left()) { const dg = D.dig && D.dig.i === q.i;
+            if (in3 && P3.prop(dg && D.dig.t > .45 ? 'moundlow' : 'mound', q.p[0], q.p[1], 0, {a: q.i * 1.7, rol: dg ? Math.sin(t / 45) * .05 : 0, key: q.i})) { if (dg) { const n = Math.floor((D.dig.t + .02) / .33); if (D.dig.th !== n) { D.dig.th = n; earth3(q.p[0], q.p[1], 7); } } continue; }   /* a real heap of earth: every thrust of the shovel throws some */
+            const im = dg && D.dig.t > .45 ? LOW : MOUND, sh = dg ? Math.round(Math.sin(t / 45)) : 0; r.push({img: im, x: q.p[0] - 6 + sh, y: q.p[1] - im.height + 2, base: q.p[1] + 1, k: 'yndig' + q.i}); }
+          for (const f of D.fx) if (in3) { if (!f.p3) { f.p3 = 1; earth3(f.x, f.y0, 2, 1.5); } } else r.push({img: CLOD, x: Math.round(f.x) - 2, y: Math.round(f.y) - 2, base: window.W3D && W3D.on ? Math.max(f.y0, f.y) + 2 : f.y + 30, flat: true, k: 'ynclod'}); } } catch (e) {}
       return r; }; }
-  const btn = rndBtn('shovelBtn', 'chat', 'Dig'); btn.dataset.ic = 'shovel'; btn.innerHTML = '<img src="assets/posthut/shovel-icon.png" alt="">';
+  const btn = rndBtn('shovelBtn', 'chat', 'Dig'); btn.dataset.ic = 'shovel'; btn.innerHTML = ic('shovel', 5, 'solo');
   btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); dig(nearest()); });
   function tick(dt) { const m = WL.me; if (D.dig) D.dig.t += dt;
     for (let i = D.fx.length - 1; i >= 0; i--) { const f = D.fx[i]; f.t += dt; f.vy += 260 * dt; f.x += f.vx * dt; f.y += f.vy * dt; if (f.t > .55) D.fx.splice(i, 1); }

@@ -10,7 +10,7 @@
 /* ---------- the places ---------- */
 const SOUTH = 100 + HALLS.length;
 HALLS.push({k: 'south', name: 'The South', door: [-999, -999], spawn: [400, 24, 'front'], out: true, spots: [],
-  hint: 'Walk up the road to go back to the town', back: [280, 976]});
+  hint: 'Walk up the road to go back to the town', get back() { return [280, TOWNB() - 24]; }});
 const SMITHY = 100 + HALLS.length;
 HALLS.push({k: 'smithy', name: 'The Blacksmith', step: 'stone', door: [155, 218], spawn: [155, 204], spots: [], exit: SOUTH});   // exit: its door opens onto the South
 const MINE = 100 + HALLS.length;
@@ -47,7 +47,7 @@ function southLoad() {
   const side = ['mine.js', 'market.js'].map(f => addScript(f).then(() => { const fn = window[f.replace('.js', 'Load')]; return fn && fn(); }).catch(e => console.warn(e)));
   return Promise.all([...jobs, ...side]).then(southMasks);
 }
-function addScript(src) { return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = src + '?v=' + BUILD; sc.onload = res; sc.onerror = () => rej(new Error('missing ' + src)); document.head.appendChild(sc); }); }
+/* addScript: index.html (23 Dec 2026: asks again when a file does not come) */
 
 /* walk masks (white = floor), made here so the furniture lists below are the only thing to edit */
 function maskCanvas(w, h, floor, blocks, base) {
@@ -68,12 +68,13 @@ function southMasks() {
 
 /* ---------- the town end: down the road at the bottom of the map ---------- */
 const TOWN_ROAD = [264, 296];   // the town's road out (x), at the very bottom of the map
+const TOWNB = () => window.W3D && !W3D.dead && W3D.town ? W3D.town.end : MAPH;   // the very bottom of the town: in 3D that is the end of the path over the road, below the bus stop
 function southGate(m, J) {
-  if (J.y > .5 && m.y > MAPH - 18 && m.x > TOWN_ROAD[0] && m.x < TOWN_ROAD[1]) { wlDoor(SOUTH); return true; }
+  if (J.y > .5 && m.y > TOWNB() - 18 && m.x > TOWN_ROAD[0] && m.x < TOWN_ROAD[1]) { wlDoor(SOUTH); return true; }
   return false;
 }
 function southTownTap(m, x, y) {
-  if (y > MAPH - 40 && x > TOWN_ROAD[0] - 6 && x < TOWN_ROAD[1] + 6) { wlGo(m, 280, MAPH - 10, () => wlDoor(SOUTH)); return true; }
+  if (y > TOWNB() - 40 && x > TOWN_ROAD[0] - 6 && x < TOWN_ROAD[1] + 6) { wlGo(m, 280, TOWNB() - 10, () => wlDoor(SOUTH)); return true; }
   return false;
 }
 
@@ -156,7 +157,7 @@ SH.frame = (m, people, dt, t, H, img) => {
   const tag = (wx, wy, txt, col) => { const w = txt.length * 4 + 1, fx0 = X(wx) - Math.floor(w / 2), fy0 = Y(wy) + Math.round(Math.sin(t * .005) * 1.5);
     lx.fillStyle = '#1a1430'; lx.fillRect(fx0 - 1, fy0 - 1, w + 2, 9); lx.fillRect(fx0 + Math.floor(w / 2) - 1, fy0 + 8, 3, 2); lx.fillStyle = col; lx.fillRect(fx0, fy0, w, 7); lx.fillStyle = '#fff'; pxText(lx, txt, fx0 + 1, fy0 + 1); };
   if (window.plMarks || typeof plMarks === 'function') plMarks(t);   // (28 Nov, his ask) players near you but off the screen show on the edge, as in the town
-  tag(S_RACE.x - 14, S_RACE.y0 - 12, 'RACE', '#4f9be0');   // only the road out gets a tag: the shop sign and the mine say what they are
+  if (!(window.W3D && W3D.on)) tag(S_RACE.x - 14, S_RACE.y0 - 12, 'RACE', '#4f9be0');   // only the road out gets a tag: the shop sign and the mine say what they are
   lx.fillStyle = 'rgba(255,236,190,.06)'; lx.fillRect(0, 0, cam.lw, cam.lh);
   return hits;
 };

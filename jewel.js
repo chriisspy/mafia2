@@ -29,6 +29,9 @@ const JW_T = {float: 1.25, ring: .45, near: 16, far: 30, gl: 2.15,   // the ston
    pauses between them while the change goes on; the last waits for a tap */
 const JW_LINES = [[11.4, 'Well, well, well...'], [15.0, 'The little errand runner found my stone.'], [21.9, 'You should have died on that rock like all the others.'],
   [27.3, 'Enjoy the view while it lasts.'], [31.8, 'You will never make it back alive. I will make sure of it.']];
+/* (23 Dec) the 3D world: JW3() = the Cay is there in blocks (w3cay.js jw3 draws what lies on the ground, the beam and the film there); W3D_() = this very picture is a 3D one */
+const JW3 = () => !!window.jw3 && !(JW.no3 && JW.cut && /[BC]/.test(JW.cut.ph)) && jw3.on(),   // (no3: his island in blocks did not come in time, so this one film is the flat one; at the rock everything stays as it is)
+  W3D_ = () => JW3() && W3D.on;
 const JW_END = 40;   // (no tap: the vision ends by itself here)
 
 /* ---------- sounds: the game's own synth ---------- */
@@ -98,9 +101,16 @@ function jwPlace() { const J = AM.J.spots.jewel, R = JW.J.rock, im = stackFrame(
   const h = Math.round(R.s * R.squash), foot = im.height - 2 - (h >> 1);   // the frame's row the rock's middle stands on
   JW.item = {k: 'jewelrock', img: im, x: J[0] - (im.width >> 1), y: J[1] - foot, base: J[1] + 3, fx: J[0], a: 1};
   const zc = (R.hz[0] + R.hz[1]) / 2; JW.hole = [J[0], J[1] - zc + R.hd * R.squash - 1];   // the middle of the hollow, on the ground's map (x, y as drawn)
-  JW.front = [J[0], J[1] + 12]; AM.items.push(JW.item);
+  JW.front = [J[0], J[1] + 12]; AM.items.push(JW.item);   // (3D: w3cay.js makes it solid there)
   try { const H = AMH; hallGrid(H); for (let y = -5; y <= 5; y++) for (let x = -10; x <= 10; x++) { if ((x / 10.5) ** 2 + (y / 5.5) ** 2 > 1) continue; const xi = J[0] + x, yi = J[1] + y; if (xi >= 0 && yi >= 0 && xi < H.w && yi < H.h) H.m[yi * H.w + xi] = 0; }
     for (let gy = Math.floor((J[1] - 6) / H.gs); gy <= Math.floor((J[1] + 6) / H.gs); gy++) for (let gx = Math.floor((J[0] - 11) / H.gs); gx <= Math.floor((J[0] + 11) / H.gs); gx++) { const px = Math.min(H.w - 1, gx * H.gs + 2), py = Math.min(H.h - 1, gy * H.gs + 2); H.g[gy * H.gw + gx] = H.m[py * H.w + px]; } } catch (e) { console.warn(e); } }
+/* the rock itself, in the 3D world: the same stack of slices, but weathered: cracks, moss, a rougher top, and its runes shine (24 Dec 2026) */
+function jwRock3() { const R = JW.J && JW.J.rock, im = IMG['stack/jw_rock']; if (!R || !im || !window.P3 || !P3.on()) return false; const w = R.s, n = R.n;
+  P3.model('jewelrock', w, n, w, (put, C, K) => { const c = mk(im.width, w), x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, im.width, w).data, G = [0x3a3a4e, 0x4a4a60, 0x5e5e76, 0x76768e, 0x9494aa].map(h => C(h)), M = [0x3e5a34, 0x587a40, 0x7aa04e].map(h => C(h)), DK = C(0x22202f), RU = C(0xc890ff, 7);
+    const at = (a, y, b) => a < 0 || b < 0 || a >= w || b >= w || y < 0 || y >= n ? 0 : d[((b * im.width) + y * w + a) * 4 + 3];
+    for (let y = 0; y < n; y++) for (let b = 0; b < w; b++) for (let a = 0; a < w; a++) { if (!at(a, y, b)) continue; const i = (b * im.width + y * w + a) * 4, r = d[i], g = d[i + 1], q = d[i + 2], pu = q > g + 60, lum = (r + g + q) / 3, top = !at(a, y + 1, b), v = K.n(a >> 1, y >> 1, b >> 1), cr = Math.abs(Math.sin(a * .55 + b * .4 + K.n(a >> 2, y >> 2, b >> 2) * 3 + y * .31)) < .07 && y > 3;
+      if (pu) { put(a, y, b, RU); continue; } if (lum < 34) { put(a, y, b, DK); continue; } if (top && K.n(a, y >> 2, b) < .55 || !top && y < 5 && v < .3 || K.n(a >> 1, 3, b >> 1) < .16 && y > n - 12) { put(a, y, b, M[top ? 1 + (v > .5 ? 1 : 0) : v > .6 ? 1 : 0]); continue; }
+      let t = Math.max(0, Math.min(4, Math.round((lum - 48) / 24 + (v - .5) * 1.7 + (top ? 1 : 0)))); if (cr) t = 0; put(a, y, b, G[t]); } }); return true; }
 const jwStone = t => stackFrame('crab_jewel', 0, Math.floor(t / 90) % 48);
 const jwDist = m => JW.front ? Math.hypot(m.x - JW.front[0], (m.y - JW.front[1]) * 1.3) : 1e9;
 
@@ -128,7 +138,7 @@ function jwStar(x, y, s, a) { lx.globalAlpha = a; lx.fillStyle = '#e8d0ff'; lx.f
 function jwRingOpen() { JW.ring = {t: 0, out: false, hov: -1}; JW.sp = []; sfx('jw_ring'); jwPrefetch(); }
 function jwPrefetch() {   // the places the glimpses show, asked for while the ring is up; and Rot Island and his ship for the vision
   try { const C = OC.J && OC.J.isles.cove; if (C && typeof isleArt === 'function') isleArt(C); } catch (e) {}
-  if (!IMG['hall/crabpit']) load('hall/crabpit', 'assets/crab/arena.png').catch(() => {});
+  if (JW3()) jw3.prep(); else if (!IMG['hall/crabpit']) load('hall/crabpit', 'assets/crab/arena.png').catch(() => {});
   jwRot(); jwShipPrep(); }
 function jwRingDraw(dt, t) { const R = JW.ring; if (!R) return; R.t += dt; if (R.out) { R.ot = (R.ot || 0) + dt; if (R.ot > .32) { JW.ring = null; return; } }
   if (!JW.M) { jwRingOld(t); return; }
@@ -150,7 +160,7 @@ function jwRingDraw(dt, t) { const R = JW.ring; if (!R) return; R.t += dt; if (R
 // the sparks it throws when it is picked (on the ground's map), and the flash in the stone when it sinks in
 function jwSparks(dt) { const S = JW.sp; if (!S || !S.length) return; for (let i = S.length - 1; i >= 0; i--) { const p = S[i]; p.t += dt; if (p.t > p.l) { S.splice(i, 1); continue; }
     p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 60 * dt; p.vx *= 1 - dt * 2; const k = p.t / p.l; lx.globalAlpha = 1 - k; lx.fillStyle = k < .3 ? '#ffffff' : k < .65 ? '#e3b8ff' : '#a05cf0'; lx.fillRect(X(p.x), Y(p.y), 1, 1); } lx.globalAlpha = 1; }
-function jwRingHit(x, y) { const R = JW.ring; if (!R || R.out || R.pick || R.t < .55) return -1; let best = -1, bd = 19; for (let i = 0; i < 4; i++) { const p = jwRingAt(i), d = Math.hypot(x - p[0], y - p[1]); if (d < bd) { bd = d; best = i; } } return best; }
+function jwRingHit(x, y, e) { const R = JW.ring; if (!R || R.out || R.pick || R.t < .55) return -1; if (e && JW3()) [x, y] = jw3.finger(e); let best = -1, bd = 19; for (let i = 0; i < 4; i++) { const p = jwRingAt(i), d = Math.hypot(x - p[0], y - p[1]); if (d < bd) { bd = d; best = i; } } return best; }
 function jwPick(i) { const R = JW.ring; if (!R || R.pick) return; sfx('jw_chosen'); R.pick = {i, t: 0}; R.hov = -1; const m = WL.me; m.path = []; m.todo = null; m.walk = false;
   const p = jwRingAt(i); for (let k = 0; k < 14; k++) { const a = k / 14 * TAU2 + Math.random() * .3, v = 30 + Math.random() * 40; JW.sp.push({x: p[0] + Math.cos(a) * 14, y: p[1] + Math.sin(a) * 14, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 15, t: 0, l: .45 + Math.random() * .35}); } }
 function jwPicked(i) { const k = JW_PICS[i]; JW.ring = null; sfx('jw_set');
@@ -158,7 +168,7 @@ function jwPicked(i) { const k = JW_PICS[i]; JW.ring = null; sfx('jw_set');
 // (a computer) the mouse over one lifts it
 (() => { const c = typeof cv !== 'undefined' ? cv : document.querySelector('#c'); if (!c) return;
   c.addEventListener('pointermove', e => { const R = JW.ring; if (!R) return; if (e.pointerType !== 'mouse' || R.pick || R.out || JW.cut) { R.hov = -1; return; }
-    let i = -1; try { const [x, y] = wxy(e); i = jwRingHit(x, y); } catch (er) {} if (i !== R.hov) { R.hov = i; if (i >= 0) sfx('jw_hover'); } }); })();
+    let i = -1; try { const [x, y] = wxy(e); i = jwRingHit(x, y, e); } catch (er) {} if (i !== R.hov) { R.hov = i; if (i >= 0) sfx('jw_hover'); } }); })();
 // (only while the ring's pictures are still coming in) the old hazy pictures
 function jwRingOld(t) { const R = JW.ring, k = R.out ? 1 - Math.min(1, (R.ot || 0) / .3) : Math.min(1, R.t / JW_T.ring);
   for (let i = 0; i < 4; i++) { const [x, y] = jwRingAt(i), px = X(x), py = Y(y) + Math.round(Math.sin(t / 420 + i * 1.7) * 1.2);
@@ -167,11 +177,11 @@ function jwRingOld(t) { const R = JW.ring, k = R.out ? 1 - Math.min(1, (R.ot || 
   lx.globalAlpha = 1; }
 
 /* ---------- A GLIMPSE (a wrong picture): purple haze over the island, that place under it for a moment, flickering, then back ---------- */
-function jwGlimpseDraw(dt, t) { const G = JW.gl; if (!G) return; G.t += dt; const T = G.t;
+function jwGlimpseDraw(dt, t, place) { const G = JW.gl; if (!G) return; G.t += dt; const T = G.t;
   if (T >= JW_T.gl) { JW.gl = null; return; }
   const haze = T < .25 ? T / .25 : T < .55 ? 1 - .7 * (T - .25) / .3 : T < 1.6 ? .3 + .12 * Math.sin(T * 31) : T < 1.85 ? .3 + .7 * (T - 1.6) / .25 : 1 - (T - 1.85) / .3;
   if (T > .25 && T < 1.85) { if (Math.floor(T * 12) !== G.fl) { G.fl = Math.floor(T * 12); G.jx = Math.random() < .35 ? (Math.random() < .5 ? -1 : 1) : 0; }
-    const cx = cam.x, cy = cam.y; jwPlaceDraw(G.k, t, G.jx); cam.x = cx; cam.y = cy; }
+    const cx = cam.x, cy = cam.y; (place || jwPlaceDraw)(G.k, t, G.jx); cam.x = cx; cam.y = cy; }
   lx.globalAlpha = clamp(haze, 0, 1); lx.fillStyle = '#2a1240'; lx.fillRect(0, 0, cam.lw, cam.lh); lx.globalAlpha = 1; }
 function jwPlaceDraw(k, t, jx) {   // the place itself, the camera on it (the caller puts the camera back)
   const cen = (x, y) => { cam.x = Math.round(x - cam.lw / 2) + jx; cam.y = Math.round(y - cam.lh / 2); };
@@ -181,13 +191,13 @@ function jwPlaceDraw(k, t, jx) {   // the place itself, the camera on it (the ca
   lx.fillStyle = 'rgba(70,20,120,.28)'; lx.fillRect(0, 0, cam.lw, cam.lh); }
 
 /* ---------- THE CUTSCENE ---------- */
-function jwCutStart() { const m = WL.me, c0 = AM.camOk && AM.cx != null ? [AM.cx, AM.cy] : null; JW.cut = {ph: 'A', t: 0, skip: PQ.s >= 7, cam: c0 ? c0.slice() : [m.x, m.y + (LAND ? 2 : 24)], cam0: c0, said: -1, lines: false}; hallBars(true); jwRot(); jwShipPrep(); sfx('jw_rise'); jwCracks(); AM.shx = AM.shy = 0; m.dir = 'back'; }
-function jwCracks() { if (JW.cracks) { for (const c of JW.cracks) c.n = 0; return; } const C = jwCr(), sp = AM.J.spots, rnd = (() => { let s = 9; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+function jwCutStart() { JW.no3 = false; const m = WL.me, c0 = AM.camOk && AM.cx != null ? [AM.cx, AM.cy] : null; JW.cut = {ph: 'A', t: 0, skip: PQ.s >= 7, cam: c0 ? c0.slice() : [m.x, m.y + (LAND ? 2 : 24)], cam0: c0, said: -1, lines: false}; hallBars(true); jwRot(); jwShipPrep(); sfx('jw_rise'); jwCracks(); AM.shx = AM.shy = 0; m.dir = 'back'; }
+function jwCracks() { if (JW.cracks) { for (const c of JW.cracks) c.n = 0; return; } const C = JW3() ? jw3.CR : jwCr(), sp = AM.J.spots, rnd = (() => { let s = 9; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   const starts = [[JW.front[0], JW.front[1] - 8, 1.0], [sp.camp[1][0], sp.camp[1][1], 1.25], [sp.jetty[0], sp.jetty[1] - 40, 1.4], [sp.trap[0] - 60, sp.trap[1] + 90, 1.15], [250, 700, 1.5], [700, 760, 1.6], [560, 380, 1.3], [300, 420, 1.45]];
   JW.cracks = []; for (const [x0, y0, at] of starts) { if (amLevel(x0, y0) < 0) continue; const P = []; let x = x0, y = y0, a = Math.atan2(C[1] - y, C[0] - x);
     for (let i = 0; i < 700 && Math.hypot(C[0] - x, C[1] - y) > 14; i++) { const want = Math.atan2(C[1] - y, C[0] - x); a += (want - a) * .25 + (rnd() - .5) * 1.1; x += Math.cos(a) * 1.6; y += Math.sin(a) * 1.6; P.push(Math.round(x), Math.round(y)); }
     JW.cracks.push({P, at, n: 0}); } }
-function jwCracksDraw(t) { const K = JW.cut; if (!K || K.ph !== 'A' || !JW.cracks) return; const x0 = cam.x - 2, y0 = cam.y - 2, x1 = cam.x + cam.lw + 2, y1 = cam.y + cam.lh + 2;
+function jwCracksDraw(t) { const K = JW.cut; if (!K || K.ph !== 'A' || !JW.cracks) return; if (JW3() && W3D.on) { jw3.cracks(K, t); return; } const x0 = cam.x - 2, y0 = cam.y - 2, x1 = cam.x + cam.lw + 2, y1 = cam.y + cam.lh + 2;
   lx.fillStyle = '#5a1f9a'; lx.beginPath(); for (const c of JW.cracks) { c.n = Math.min(c.P.length, Math.max(0, Math.floor((K.t - c.at) * 190)) * 2); for (let i = 0; i < c.n; i += 2) { const x = c.P[i], y = c.P[i + 1]; if (x > x0 && x < x1 && y > y0 && y < y1) lx.rect(x - cam.x - 1, y - cam.y, 3, 1); } } lx.fill();
   lx.fillStyle = Math.floor(t / 90) % 2 ? '#f6e2ff' : '#d9a8ff'; lx.beginPath(); for (const c of JW.cracks) for (let i = 0; i < c.n; i += 2) { const x = c.P[i], y = c.P[i + 1]; if (x > x0 && x < x1 && y > y0 && y < y1) lx.rect(x - cam.x, y - cam.y, 1, 1); } lx.fill(); }
 // the crater as it is drawn: the top of the volcano's stack (amethyst.js's AM.crater, where its smoke starts, sits above it), and the bowl in it
@@ -207,10 +217,10 @@ function jwBeamDraw(t) { const K = JW.cut; if (!K || K.ph !== 'A' || K.t < 3.6) 
    is only put into the sea at 12): fetched when the ring comes up. Foam where the sea meets its rock (4 pictures, made once from its land mask); crows on
    its gibbet, stakes and trees (read off the props' own pixels, as rot.js does); mist; the rot's purple light; HIS SHIP, THE BLACK TIDE, at his dock
    (shipw.js: her one heading baked in the browser's spare time while the ring is up; if she is not ready the dock is just empty). */
-function jwRot() { if (JW.rotP) return JW.rotP; if (typeof ROT === 'undefined') return Promise.resolve();
+function jwRot() { if (JW.rotP) return JW.rotP; if (typeof ROT === 'undefined') return Promise.resolve();   // (3D: the island is there in blocks, only where it lies is needed)
   const need = ROT.J ? Promise.resolve() : (window.rotLoad ? rotLoad() : Promise.resolve());
   return JW.rotP = need.then(() => { const J = ROT.J; if (!J) throw new Error('no rot.json');
-    return Promise.all([IMG['sea/rot'] ? 0 : load('sea/rot', 'assets/rot/rot.png'), IMG['rot/props'] ? 0 : load('rot/props', 'assets/rot/props.png')]).then(() => jwRotBuild(J)); })
+    if (JW3()) return; return Promise.all([IMG['sea/rot'] ? 0 : load('sea/rot', 'assets/rot/rot.png'), IMG['rot/props'] ? 0 : load('rot/props', 'assets/rot/props.png')]).then(() => jwRotBuild(J)); })
     .catch(e => { JW.rotP = null; console.warn('jewel rot', e); }); }
 function jwRotBuild(J) { const I = J.isle, P = IMG['rot/props'], n = I.w * I.h;
   const props = I.props.map(q => ({k: q.k, img: seaCut(P, J.props[q.k], q.flip), x: I.x + q.x, y: I.y + q.y, base: I.y + q.base}));
@@ -231,7 +241,7 @@ function jwRotBuild(J) { const I = J.isle, P = IMG['rot/props'], n = I.w * I.h;
 // THE BLACK TIDE at his dock (shipw.js's own pictures and sea.js's own drawing of a moored ship)
 function jwShipPrep() { try { if (typeof BTD === 'undefined' || !BTD.J || typeof VES === 'undefined' || !VES.tide || !window.rotSpot) return; const D = rotSpot('dock'); if (!D) return;
     if (!JW.ship) JW.ship = {k: 'tide', x: D[0], y: D[1], a: D[2], v: 0, av: 0, at: -1, lock: true};
-    if (jwShipOk()) return; const ai = swAngle(JW.ship) * 48 / BT_ANG;
+    if (JW3() || jwShipOk()) return; const ai = swAngle(JW.ship) * 48 / BT_ANG;
     swArt().then(() => { try { swJob(BTD.J.helm, ai); } catch (e) {} swQueue(JW.ship, false); }).catch(() => {}); } catch (e) { console.warn(e); } }
 const jwShipOk = () => { const B = JW.ship; if (!B || typeof BTD === 'undefined' || !BTD.J) return false; const ai = swAngle(B) * 48 / BT_ANG; return !!(BTD.fr['0|' + ai] && BTD.parts[ai]); };
 
@@ -276,7 +286,8 @@ function jwVisionTex(w, h, grow) { const c = mk(w, h), x = c.getContext('2d'), i
     const dens = Math.min(16, q * 22), th = B4[(y & 3) * 4 + (X0 & 3)]; if (th >= dens) continue;
     const ci = q > .85 ? 0 : q > .55 ? 1 : q > .25 ? 2 : 3, k = (y * w + X0) * 4; o[k] = cols[ci][0]; o[k + 1] = cols[ci][1]; o[k + 2] = cols[ci][2]; o[k + 3] = 255; }
   x.putImageData(id, 0, 0); return c; }
-function jwVision(t, k) { if (k <= 0) return; const w = cam.lw, h = cam.lh; let V = JW.vt; if (!V || V.w !== w || V.h !== h) V = JW.vt = {w, h, a: jwVisionTex(w, h, 0), b: jwVisionTex(w, h, 1), m: []};
+/* (24 Dec 2026) Chris: "I don't like the edges that it has. There's like very sharp purple edges": vision.js's living smoke now; this ring of dots only where that can not be had */
+function jwVision(t, k, o) { if (k <= 0 && !o) return; if (window.VIS && VIS.draw({edge: k, ...o})) return; if (k <= 0) return; const w = cam.lw, h = cam.lh; let V = JW.vt; if (!V || V.w !== w || V.h !== h) V = JW.vt = {w, h, a: jwVisionTex(w, h, 0), b: jwVisionTex(w, h, 1), m: []};
   const br = .5 + .5 * Math.sin(t / 900); lx.globalAlpha = k; lx.drawImage(V.a, 0, 0); lx.globalAlpha = k * br; lx.drawImage(V.b, 0, 0);
   if (V.m.length < 14 && Math.random() < .3) { const side = Math.random(), e = Math.random(); V.m.push({x: side < .5 ? (side < .25 ? 2 + e * 14 : w - 3 - e * 14) : Math.random() * w, y: side < .5 ? Math.random() * h : (side < .75 ? 2 + e * 14 : h - 3 - e * 14), t: 0, l: 1.2 + Math.random() * 1.6, vy: -4 - Math.random() * 6}); }
   for (let i = V.m.length - 1; i >= 0; i--) { const p = V.m[i]; p.t += 1 / 60; p.y += p.vy / 60; if (p.t > p.l) { V.m.splice(i, 1); continue; } const a = Math.sin(p.t / p.l * Math.PI); lx.globalAlpha = k * a * .9; lx.fillStyle = a > .7 ? '#f4e4ff' : '#c89cff'; lx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
@@ -329,11 +340,12 @@ function jwReveal(dt, t) { const K = JW.cut, T = K.t, P = JW.P, R = JW.R, I = R.
   if (K.beatK > 0 && T >= JW_TF.ink1) L.push([bx + 3, by - 12, 18, '140,50,220', .28 * K.beatK, 9]);
   lights(L, t); try { seaFog(t); } catch (e) {}
   lx.fillStyle = `rgba(${Math.round(90 - 40 * cold)},${Math.round(30 - 10 * cold)},${Math.round(150 - 20 * cold)},${(.08 + .16 * cold).toFixed(3)})`; lx.fillRect(0, 0, cam.lw, cam.lh);   // (colder once the lamp is out)
-  jwVision(t, Math.min(1, T / 1.2)); vignette(.3 + .25 * cold);
+  jwVision(t, Math.min(1, T / 1.2)); vignette(.3 + .25 * cold); jwRevealEnd(K, T, dt); }
+function jwRevealEnd(K, T, dt) {   // his words, and out
   for (let i = 0; i < JW_LINES.length; i++) if (K.said < i && T >= JW_LINES[i][0]) { K.said = i; sayLine(JW_LINES[i][1]); sfx(i === 0 ? 'jw_laugh' : 'jw_sting'); }
   if (T >= JW_END && K.out == null) K.out = 0;
-  const fin = T < .8 ? 1 - T / .8 : 0; if (fin > 0) { lx.globalAlpha = fin; lx.fillStyle = '#05030a'; lx.fillRect(0, 0, cam.lw, cam.lh); lx.globalAlpha = 1; }
-  if (K.out != null) { K.out += dt; lx.globalAlpha = Math.min(1, K.out / .5); lx.fillStyle = '#05030a'; lx.fillRect(0, 0, cam.lw, cam.lh); lx.globalAlpha = 1; if (K.out >= .55) jwToD(); } }
+  const smo = W3D_() && window.VIS && !VIS.bad(), fin = !smo && T < .8 ? 1 - T / .8 : 0; if (fin > 0) { lx.globalAlpha = fin; lx.fillStyle = '#05030a'; lx.fillRect(0, 0, cam.lw, cam.lh); lx.globalAlpha = 1; }
+  if (K.out != null) { K.out += dt; if (!smo) { lx.globalAlpha = Math.min(1, K.out / .5); lx.fillStyle = '#05030a'; lx.fillRect(0, 0, cam.lw, cam.lh); lx.globalAlpha = 1; } if (K.out >= (smo ? .9 : .55)) jwToD(); } }
 // his end of the dock: the crate of bottles at his left, the candle on the corner post, HIM (returns how cold the light has gone, 0..1)
 function jwDock(out, K, T, dt, bx, by, t) {   // (bx, by: where he stands, rotSpot('blight') nudged onto the end plank's middle)
   K.lamp = T < JW_TF.crack ? 1 : T < JW_TF.dark ? (Math.random() < .25 + .5 * ramp(T, JW_TF.crack, JW_TF.dark) ? .15 : 1) * (1 - .5 * ramp(T, JW_TF.crack, JW_TF.dark)) : 0;
@@ -342,25 +354,25 @@ function jwDock(out, K, T, dt, bx, by, t) {   // (bx, by: where he stands, rotSp
   const busy = T < JW_TF.busy, n = Math.min(3, Math.floor(Math.max(0, T - .4) / 1.8)), fly = busy ? (Math.max(0, T - .4) % 1.8) / 1.8 : 1, flying = busy && fly > .45 && n < 3;
   if (n !== K.nb) { K.nb = n; if (T > .6) sfx('jw_bottle'); }
   if (T > 4.3 && !K.sealed) { K.sealed = true; sfx('jw_seal'); K.drip = []; for (let i = 0; i < 7; i++) K.drip.push({x: bx - 5, y: by - 17, vx: Math.random() * 30 - 18, vy: -16 - Math.random() * 20, t: 0}); }
-  const SL = [[0, -1], [6, -1], [3, 0], [0, 1], [6, 1]], inCrate = 2 + n;   // (where each sits in it: two were there already)
-  out.push({img: SEA_BLANK, x: 0, y: 0, base: cyB, after() { for (let i = 0; i < inCrate; i++) lx.drawImage(JW_BOT, X(cxL + SL[i][0]), Y(cT - 6 + SL[i][1]));
+  const SL = [[0, -1], [6, -1], [3, 0], [0, 1], [6, 1]], inCrate = 2 + n, real = !!window.jw3 && W3D_() && jw3.dock(K, {T, dt, bx, by, t, n, inCrate, fly: flying ? (fly - .45) / .55 : 0, lamp});   // (where each sits in it: two were there already)
+  if (!real) out.push({img: SEA_BLANK, x: 0, y: 0, base: cyB, w3b: [cxL - 2, cyB - 26, 16, 26], w3k: 'jwcrate', after() { for (let i = 0; i < inCrate; i++) lx.drawImage(JW_BOT, X(cxL + SL[i][0]), Y(cT - 6 + SL[i][1]));
     lx.drawImage(JW_CRATE, X(cxL), Y(cT));
     if (flying) { const k = ease((fly - .45) / .55), s = SL[inCrate] || SL[4], x = lerp(bx - 7, cxL + s[0], k), y = lerp(by - 22, cT - 6 + s[1], k) - Math.sin(k * Math.PI) * 7; lx.drawImage(n === 2 ? JW_BOT : JW_BOT_OPEN, X(x), Y(y)); } }});
   // his lantern: a candle on the dock's corner post at his right; it flickers while he changes, and dies (a thread of smoke)
   const lx0 = bx + 12, ly0 = by - 9;
-  out.push({img: SEA_BLANK, x: 0, y: 0, base: ly0, after() { lx.drawImage(JW_CANDLE, X(lx0), Y(ly0 - 5));
+  if (!real) out.push({img: SEA_BLANK, x: 0, y: 0, base: ly0, w3b: [lx0 - 6, ly0 - 16, 14, 16], w3k: 'jwcandle', glow: true, after() { lx.drawImage(JW_CANDLE, X(lx0), Y(ly0 - 5));
     if (lamp > .5) { lx.fillStyle = Math.floor(t / 120) % 3 ? '#ffd25e' : '#fff2a8'; lx.fillRect(X(lx0 + 1), Y(ly0 - 7), 1, 1); lx.fillStyle = '#e8501e'; lx.fillRect(X(lx0 + 1), Y(ly0 - 6), 1, 1); }
     if (T > JW_TF.dark && T < JW_TF.dark + 2.5) { lx.fillStyle = 'rgba(180,170,200,.55)'; const u = T - JW_TF.dark; for (let i = 0; i < 4; i++) lx.fillRect(X(lx0 + 1 + Math.round(Math.sin(u * 3 + i) * 1.2)), Y(ly0 - 8 - u * 6 - i * 3), 1, 1); } }});
-  if (K.drip) out.push({img: SEA_BLANK, x: 0, y: 0, base: by + 50, after() { lx.fillStyle = '#e43b44'; for (const d of K.drip) { if (d.t > .55) continue; d.t += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 120 * dt; lx.fillRect(X(d.x), Y(d.y), 1, 1); } }});
-  if (T >= JW_TF.lit && K.creep) { const g = Math.min(16, Math.floor((T - JW_TF.lit) * 5)), hb = K.beatK || 0;   // (under him: drawn just before him)
-    out.push({img: SEA_BLANK, x: 0, y: 0, base: by - .5, after() { for (const P of K.creep) for (let j = 0; j < g; j++) { const [x, y] = P[j]; lx.fillStyle = j > g - 3 || (hb > .6 && j % 3 === 0) ? '#c07cff' : j % 2 ? '#5a1f9a' : '#7a32c8'; lx.fillRect(X(bx + x), Y(by + 1 + y), 1, 1); } }}); }
+  if (K.drip && !real) out.push({img: SEA_BLANK, x: 0, y: 0, base: by + .6, w3b: [bx - 16, by - 40, 32, 40], w3k: 'jwdrip', glow: true, after() { lx.fillStyle = '#e43b44'; for (const d of K.drip) { if (d.t > .55) continue; d.t += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 120 * dt; lx.fillRect(X(d.x), Y(d.y), 1, 1); } }});
+  if (T >= JW_TF.lit && K.creep && !real) { const g = Math.min(16, Math.floor((T - JW_TF.lit) * 5)), hb = K.beatK || 0;   // (under him: drawn just before him)
+    out.push({img: SEA_BLANK, x: 0, y: 0, base: by - .5, w3b: [bx - 20, by - 12, 40, 12], w3k: 'jwcreep', glow: true, after() { for (const P of K.creep) for (let j = 0; j < g; j++) { const [x, y] = P[j]; lx.fillStyle = j > g - 3 || (hb > .6 && j % 3 === 0) ? '#c07cff' : j % 2 ? '#5a1f9a' : '#7a32c8'; lx.fillRect(X(bx + x), Y(by + 1 + y), 1, 1); } }}); }
   // HIM: busy (his back to us, bobbing), still, turned to us; then the change frame by frame; the veins pulse with the heartbeat
   let fr = 'blight/back'; for (const [at, k] of JW_TFS) if (T >= at) fr = k;
   const beat = T >= JW_TF.crack ? jwBeat(K, T) : 0; K.beatK = beat; if (fr === 'blight/rot' && beat > .6) fr = 'blight/pulse';
   if (fr !== K.fr && fr !== 'blight/pulse' && K.fr !== 'blight/pulse') { const S0 = {'blight/front': 'jw_hood', 'blight/slip': 'jw_hood', 'blight/fall': 'jw_hood', 'blight/crack': 'jw_crack', 'blight/ink1': 'jw_ink', 'blight/ink2': 'jw_ink', 'blight/ink3': 'jw_ink', 'blight/rot': 'jw_reveal', 'blight/monster': 'jw_monster'}[fr]; if (S0) sfx(S0); }
   K.fr = fr; if (T >= JW_TF.crack && !K.drone) { K.drone = true; sfx('jw_drone'); }
   const im = JW.P[fr], bob = busy ? Math.round(Math.abs(Math.sin(T * 9))) : 0;
-  out.push({img: SEA_BLANK, x: 0, y: 0, base: by, after() { shadow(XP(bx), YP(by), 7, 2.5, .35); lx.drawImage(im, Math.round(XP(bx) - (im.width >> 1)), Math.round(YP(by) - im.height + 1 - bob)); }});
+  out.push({img: SEA_BLANK, x: 0, y: 0, base: by, w3b: [bx - 24, by - 50, 48, 50], w3k: 'jwblight', glow: true, after() { shadow(XP(bx), YP(by), 7, 2.5, .35); lx.drawImage(im, Math.round(XP(bx) - (im.width >> 1)), Math.round(YP(by) - im.height + 1 - bob)); }});
   return cold; }
 // the crows: sitting on the gibbet, the stakes, the trees, pecking; two circling high; the moment he turns they all go up, cawing
 // a crow with the moon on its back (its top edge a pixel paler), so it reads against the night; made once a picture
@@ -383,12 +395,13 @@ function jwToD() { const K = JW.cut; sayOff(); K.ph = 'D'; K.t = 0; K.out = null
 
 /* ---------- D: back at the rock; the shape of his island hangs there, then goes into the quest button ---------- */
 function jwKeepDraw(dt, t) { const K = JW.cut, T = K.t, sk = JW.P.skull;
-  if (T < .45) { lx.globalAlpha = 1 - T / .45; lx.fillStyle = '#05030a'; lx.fillRect(0, 0, cam.lw, cam.lh); lx.globalAlpha = 1; }
-  if (!sk) return; const fly = ease(ramp(T, 2.3, 3.1)), a = ramp(T, .3, .8) * (1 - fly * .9), sc = lerp(2, .35, fly);
-  let tx = cam.lw / 2, ty = cam.lh * .36; const b = $('#pqBtn'), cv = $('#c'); if (fly > 0 && b && cv) { const r = b.getBoundingClientRect(), c = cv.getBoundingClientRect(); if (r.width && c.width) { tx = lerp(tx, (r.left + r.width / 2 - c.left) / c.width * cam.lw, fly); ty = lerp(ty, (r.top + r.height / 2 - c.top) / c.height * cam.lh, fly); } else ty -= fly * 80; }
+  if (W3D_() && window.VIS && !VIS.bad()) { if (T < 1.3) jwVision(t, 1 - ramp(T, .6, 1.3), {shut: 1 - ease(ramp(T, 0, 1.2))}); }
+  else if (T < .45) { lx.globalAlpha = 1 - T / .45; lx.fillStyle = '#05030a'; lx.fillRect(0, 0, cam.lw, cam.lh); lx.globalAlpha = 1; }
+  if (!sk) return; const fly = ease(ramp(T, 2.3, 3.1)), up3 = window.jw3 && W3D_() && jw3.keep(sk, T, t), a = up3 ? ramp(T, 2.3, 2.45) * (1 - fly * .8) : ramp(T, .3, .8) * (1 - fly * .9), sc = up3 ? lerp(.9, .35, fly) : lerp(2, .35, fly);
+  let tx = up3 ? up3[0] : cam.lw / 2, ty = up3 ? up3[1] : cam.lh * .36; const b = $('#pqBtn'), cv = $('#c'); if (fly > 0 && b && cv) { const r = b.getBoundingClientRect(), c = cv.getBoundingClientRect(); if (r.width && c.width) { tx = lerp(tx, (r.left + r.width / 2 - c.left) / c.width * cam.lw, fly); ty = lerp(ty, (r.top + r.height / 2 - c.top) / c.height * cam.lh, fly); } else ty -= fly * 80; }
   if (T > 2.3 && !K.kept) { K.kept = true; sfx('jw_keep'); }
-  const w = Math.round(sk.width * sc), h = Math.round(sk.height * sc), x = Math.round(tx - w / 2), y = Math.round(ty - h / 2 + Math.sin(t / 500) * 2 * (1 - fly));
-  lights([[tx + cam.x, ty + cam.y, 50 * sc / 2, '170,80,255', .55 * a, 8]], t);
+  const w = Math.round(sk.width * sc), h = Math.round(sk.height * sc), x = Math.round(tx - w / 2), y = Math.round(ty - h / 2 + Math.sin(t / 500) * 2 * (1 - fly)); if (a <= 0) return;
+  if (!up3) (W3D_() ? lightsNow : lights)([[tx + cam.x, ty + cam.y, 50 * sc / 2, '170,80,255', .55 * a, 8]], t);
   lx.globalAlpha = a; lx.imageSmoothingEnabled = false; lx.drawImage(sk, x, y, w, h); lx.globalAlpha = 1; }
 
 /* ---------- the purple island (A, and fading out in D): the colour over everything, the crystals and fires turned purple (amGlows below) ---------- */
@@ -405,9 +418,9 @@ function jwTick(m, dt) { if (!JW.ok || !AM.ok) return; if (!JW.item) jwPlace(); 
       if (K.t >= 3.6 && !K.beam) { K.beam = true; sfx('jw_beam'); }
       const toC = ease(ramp(K.t, 1.4, 3.2)), H = jwHead(K.t), up = ease(ramp(K.t, 4.1, 4.7)), C = jwCr(), c0 = K.cam0 || [m.x, m.y + (LAND ? 2 : 24)], cx0 = c0[0], cy0 = c0[1];   // (8 Dec) from where the camera was, over the rock
       K.cam = [lerp(lerp(cx0, C[0], toC), H[0], up), lerp(lerp(cy0, C[1] + 10, toC), H[1] + cam.lh * .2, up)];
-      if (K.t >= JW_T.A) { K.ph = 'B'; K.t = 0; AM.shx = AM.shy = 0; sfx('jw_whoosh'); } }
+      if (K.t >= JW_T.A && (!JW3() || jw3.ready(dt))) { K.ph = 'B'; K.t = 0; AM.shx = AM.shy = 0; sfx('jw_whoosh'); } }
     else if (K.ph === 'B') { if (K.t >= JW_T.B) { K.ph = 'C'; K.t = 0; } }
-    else if (K.ph === 'C' && !JW.R) { K.t = 0; K.wait = (K.wait || 0) + dt; if (K.wait > 4) jwToD(); }   // (Rot Island's pictures still coming: black a moment; never more than 4 s)
+    else if (K.ph === 'C' && !(JW3() || JW.R)) { K.t = 0; K.wait = (K.wait || 0) + dt; if (K.wait > 4) jwToD(); }   // (Rot Island's pictures still coming: black a moment; never more than 4 s)
     else if (K.ph === 'D') { if (K.t >= JW_T.D) { JW.cut = null; JW.wait = true; hallBars(false); } }   // (the ring comes back only once you have stepped away and come up again)
     return; }
   if (JW.float) { const F = JW.float; F.t += dt; if (F.t >= JW_T.float) { JW.float = null; JW.placed = true; sfx('jw_set'); jwRingOpen(); } return; }
@@ -418,13 +431,14 @@ function jwTick(m, dt) { if (!JW.ok || !AM.ok) return; if (!JW.item) jwPlace(); 
 const jwHold = () => !!(JW.cut || JW.float || JW.gl || (JW.ring && JW.ring.pick));
 function jwStoneDraw(t) {   // the Seeing Stone: floating from you into the hollow, then sitting in it, turning slowly
   if (!JW.item || !(JW.float || JW.placed || PQ.s >= 7)) return; const F = JW.float, im = stackFrame('crab_jewel', 0, Math.floor(t / (F ? 60 : 160)) % 48); if (!im) return;
-  let x = JW.hole[0], y = JW.hole[1]; if (F) { const k = ease(Math.min(1, F.t / JW_T.float)); x = lerp(F.from[0], x, k); y = lerp(F.from[1], y, k) - Math.sin(k * Math.PI) * 14; }
+  let x = JW.hole[0], y = JW.hole[1]; if (F) { if (W3D_()) F.from = jw3.hand(WL.me); const k = ease(Math.min(1, F.t / JW_T.float)); x = lerp(F.from[0], x, k); y = lerp(F.from[1], y, k) - Math.sin(k * Math.PI) * 14; }
   lx.drawImage(im, X(x) - (im.width >> 1), Y(y) - (im.height >> 1) - 3); }
 { const fr = AMH.frame; AMH.frame = (m, people, dt, t, H) => { const f0 = performance.now(); let hits;
     try { if (!JW.art && AM.J && Math.hypot(m.x - AM.J.spots.jewel[0], m.y - AM.J.spots.jewel[1]) < 500) jwArt(); jwTick(m, dt); } catch (e) { console.error(e); }
     const K = JW.cut;
-    if (K && (K.ph === 'B' || K.ph === 'C') && AM.ok && JW.ok) { amView(0, 0); try { if (K.ph === 'B') jwSeaDraw(dt, t); else jwRevealDraw(dt, t); } catch (e) { console.error(e); } hits = new Map(); }
-    else { hits = fr(m, people, dt, t, H); try { if (AM.ok && JW.ok) { jwTint(jwPurple()); if (JW.item) jwRingDraw(dt, t); if (K && K.ph === 'D') jwKeepDraw(dt, t); jwGlimpseDraw(dt, t); } } catch (e) { console.error(e); } }   // (the ring over everything: a vision, not a thing in the scene)
+    if (K && (K.ph === 'B' || K.ph === 'C') && AM.ok && JW.ok) { try { if (!JW3() || !jw3.film(K, dt, t)) { amView(0, 0); if (K.ph === 'B') jwSeaDraw(dt, t); else jwRevealDraw(dt, t); } } catch (e) { console.error(e); } hits = new Map(); }
+    else { hits = fr(m, people, dt, t, H); try { if (AM.ok && JW.ok && W3D_()) jw3.over(m, K, dt, t); else if (AM.ok && JW.ok) { jwTint(jwPurple()); if (JW.item) jwRingDraw(dt, t); if (K && K.ph === 'D') jwKeepDraw(dt, t); jwGlimpseDraw(dt, t); } } catch (e) { console.error(e); } }   // (the ring over everything: a vision, not a thing in the scene)
+    if (window.VIS && !VIS.bad()) { if (JW.ring || JW.float) VIS.warm(); else if (!K && !JW.gl) VIS.off(); }   // the smoke and the tunnel (vision.js): ready while the ring is up, given back when it is all over
     if (K || JW.gl) { hits = new Map();   // (no name tags over a vision or the cutscene)
       const F = JW.fc || (JW.fc = {n: 0, sum: 0, max: 0}), d = performance.now() - f0; F.n++; F.sum += d; F.max = Math.max(F.max, d); }
     return hits; }; }
@@ -448,7 +462,7 @@ window.jwCost = () => { const F = JW.fc; if (!F || !F.n) return null; const r = 
 { const tp = AMH.tap; AMH.tap = (e, m, x, y) => { const K = JW.cut;
     if (K) { if (K.skip && K.ph !== 'D') { sayOff(); K.ph = 'D'; K.t = .3; AM.shx = AM.shy = 0; } else if (K.ph === 'C') jwLineNext(); return true; }
     if (JW.float || JW.gl || (JW.ring && JW.ring.pick)) return true;
-    if (JW.ring && !AM.talk) { const i = jwRingHit(x, y); if (i >= 0) { jwPick(i); return true; } }
+    if (JW.ring && !AM.talk) { const i = jwRingHit(x, y, e); if (i >= 0) { jwPick(i); return true; } }
     return tp(e, m, x, y); }; }
 { const jy = AMH.joy; AMH.joy = (m, J) => jwHold() && m.loc === AMETHYST ? true : jy(m, J); }
 { const ws = wlStep; wlStep = function (e, dt) { if (e === WL.me && e.loc === AMETHYST && jwHold()) { e.walk = false; e.path = []; return; } return ws(e, dt); }; }
@@ -463,7 +477,7 @@ window.amCam = (fx, fy, m) => { if (!JW.item || !JW.hole || PQ.s < 6) return nul
   return [lerp(fx, JW.hole[0], e * .6), lerp(fy, JW.hole[1] - (LAND ? 24 : 16), e)]; };
 /* (4 Dec, his note) THE HUD OUT OF THE WAY: while the ring is up, the left button column (chat, trophy, quest, map) goes, so no medallion sits under it;
    from the pick through the whole vision, every HUD thing goes but the letterbox bars and his words (the joystick and the tabs come back with the ring) */
-(() => { const st = document.createElement('style'); const L = ['#chatBtn', '#boardBtn', '#pqBtn', '#mapBtn', '#mossBtn'].map(q => '#phone.jwRing ' + q).join(',');
+(() => { const st = document.createElement('style'); const L = ['#chatBtn', '#boardBtn', '#pqBtn', '#mapBtn', '#mossBtn'].map(q => '#phone.jwRing ' + q).join(',') + ',#phone.land.jwRing #townHud .tpanel';   // (23 Dec 2026: sideways the row of buttons lay right over you and the rock)
   st.textContent = L + '{visibility:hidden!important}#phone.jwCut>:not(canvas):not(#townHud):not(.modal):not(#xfade):not(#loader){visibility:hidden!important}'
     + '#phone.jwCut #townHud>:not(#talkCap):not(#hbarT):not(#hbarB){visibility:hidden!important}'; document.head.appendChild(st); })();
 function jwHud() { const p = document.querySelector('#phone'); if (!p) return; const m = WL.me, here = m && m.loc === AMETHYST && scene === scenes.town, cut = here && !!(JW.cut || JW.gl || (JW.ring && JW.ring.pick)), ring = here && !!JW.ring;
@@ -474,7 +488,7 @@ setInterval(jwHud, 100);   // (pirate.js: the quest button keeps out of the way 
 window.jewelLab = (k, T0v) => { if (!pqLab()) { toast('Only in the lab on this computer'); return; } if (!AM.J || !PQ.J) { toast('Amethyst Cay is still loading'); return; }
   document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); if (AM.talk) amHush(); if (JW.cut) { JW.cut = null; sayOff(); hallBars(false); } JW.float = null; JW.gl = null; JW.ring = null;
   if (k === 'vision') { const T0 = +T0v || 0;   // (4 Dec) straight into C, the reveal on Rot Island (from T0 s in), wherever you are on Amethyst Cay's rock
-    const run = () => { jwRot(); jwShipPrep(); const w = (n = 0) => { if (JW.R && (jwShipOk() || n > 60)) { JW.ring = null; JW.gl = null; JW.cut = {ph: 'C', t: T0, skip: true, said: -1, cam: [0, 0]}; hallBars(true); } else setTimeout(() => w(n + 1), 100); }; w(); };
+    const run = () => { jwRot(); jwShipPrep(); const w = (n = 0) => { if (JW3() || JW.R && (jwShipOk() || n > 60)) { JW.ring = null; JW.gl = null; JW.cut = {ph: 'C', t: T0, skip: true, said: -1, cam: [0, 0]}; hallBars(true); } else setTimeout(() => w(n + 1), 100); }; w(); };
     if (WL.me && WL.me.loc === AMETHYST && JW.item) { run(); return; } jewelLab('after'); const t0 = performance.now(), iv = setInterval(() => { if (WL.me && WL.me.loc === AMETHYST && JW.item && !WL.fading) { clearInterval(iv); setTimeout(run, 400); } else if (performance.now() - t0 > 15000) clearInterval(iv); }, 120); return; }
   const s = k === 'after' ? 7 : 6; PQL.s = s; PQL.h = 15; delete PQL.next; if (s >= 7) PQL.isle = 1; else delete PQL.isle; pqSave(); pqSet(s, 15); PQ.told = true; JW.placed = s >= 7; AM.done = 1;
   const at = [AM.J.spots.jewel[0], AM.J.spots.jewel[1] + 30, 'back'];

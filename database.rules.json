@@ -54,6 +54,12 @@
         ".write": false
       }
     },
+    "parkhome": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": false
+      }
+    },
     "duels": {
       ".read": false,
       ".write": false

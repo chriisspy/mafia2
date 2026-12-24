@@ -130,52 +130,59 @@
      night=true lays the same faded bands under everything with no sun shadow to sit in, softer still and fainter. It fades in as the sun goes down.
      The game's own round black shadow is never drawn in these places, and nothing that flies has a night shadow. */
   const BANDS={};
+  /* (23 Dec, the lag at the Deep Seas) A SHADOW LAYER IS ONLY LAID WHERE THERE IS A SHADOW: the box round everything put on it. It was the whole screen, softened five to
+     twelve times and laid down again at the phone's full sharpness, for one small shadow under your feet. */
+  const BX=[0,0,0,0],bx0=()=>{BX[0]=BX[1]=1e9;BX[2]=BX[3]=-1e9;},bxAdd=(x,y,w,h)=>{if(x<BX[0])BX[0]=x;if(y<BX[1])BX[1]=y;if(x+w>BX[2])BX[2]=x+w;if(y+h>BX[3])BX[3]=y+h;};
+  const bxBox=e=>{if(DN.wide)return[0,0,cam.lw,cam.lh];/* (a test: the old whole screen) */const x=Math.max(0,Math.floor(BX[0])-e),y=Math.max(0,Math.floor(BX[1])-e),w=Math.min(cam.lw,Math.ceil(BX[2])+e)-x,h=Math.min(cam.lh,Math.ceil(BX[3])+e)-y;return w>0&&h>0?[x,y,w,h]:null;};
   function contacts(people,occ,objs,keep,s,night){
     const k0=cam.hi?Math.min(S,2):1,tw=cam.lw*k0,th=cam.lh*k0;if(cl.width!==tw||cl.height!==th){cl.width=tw;cl.height=th;}clx.setTransform(1,0,0,1,0,0);clx.globalCompositeOperation='source-over';clx.globalAlpha=1;clx.clearRect(0,0,tw,th);clx.setTransform(k0,0,0,k0,0,0);clx.imageSmoothingEnabled=false;
-    const F=[1,1,1,.8,.6,.42,.28,.16,.08];   /* row by row, from 2 rows above the foot (under the thing) down to 6 below it */
-    const band=(x,y,w)=>{w=Math.round(w);let c=BANDS[w];if(!c){c=BANDS[w]=mk(w+12,F.length);const q=c.getContext('2d');q.fillStyle=CCOL;for(let i=0;i<F.length;i++){q.globalAlpha=F[i];const g=i>3?i-3:0;q.fillRect(5-g,i,w+2+g*2,1);}}clx.drawImage(c,x-6,y-2);};
-    const put=(im,wx,wy,gl,wall)=>{if(!im||!im.width)return;const B=baseOf(im),gr=wall?B.wide:Math.min(B.bot,Math.round(gl-wy));if(!wall&&B.lie){if(night){const e=lieOf(im,0,.3125,3),qx=X(wx),qy=Y(wy);if(qx<cam.lw+20&&qx+im.width>-20&&qy<cam.lh+8&&qy+im.height>-8)clx.drawImage(e.c,qx-e.ox,qy+1);}return;}if(gr<3||!B.L||B.L[gr]<0)return;
+    bx0();const F=[1,1,1,.8,.6,.42,.28,.16,.08];   /* row by row, from 2 rows above the foot (under the thing) down to 6 below it */
+    const band=(x,y,w)=>{w=Math.round(w);let c=BANDS[w];if(!c){c=BANDS[w]=mk(w+12,F.length);const q=c.getContext('2d');q.fillStyle=CCOL;for(let i=0;i<F.length;i++){q.globalAlpha=F[i];const g=i>3?i-3:0;q.fillRect(5-g,i,w+2+g*2,1);}}clx.drawImage(c,x-6,y-2);bxAdd(x-6,y-2,c.width,c.height);};
+    const put=(im,wx,wy,gl,wall)=>{if(!im||!im.width)return;const B=baseOf(im),gr=wall?B.wide:Math.min(B.bot,Math.round(gl-wy));if(!wall&&B.lie){if(night){const e=lieOf(im,0,.3125,3),qx=X(wx),qy=Y(wy);if(qx<cam.lw+20&&qx+im.width>-20&&qy<cam.lh+8&&qy+im.height>-8){clx.drawImage(e.c,qx-e.ox,qy+1);bxAdd(qx-e.ox,qy+1,e.c.width,e.c.height);}}return;}if(gr<3||!B.L||B.L[gr]<0)return;
       const px=X(wx),py=Y(wy)+gr;if(px>cam.lw+20||px+im.width<-20||py<-8||py>cam.lh+8)return;
       let l=B.L[gr],r=B.R[gr];for(let y=gr-1;y>=gr-3&&y>=0;y--)if(B.L[y]>=0){l=Math.min(l,B.L[y]);r=Math.max(r,B.R[y]);}band(px+l,py,r-l+1);};
     for(const o of objs||[]){if(!o||!o.img||o.flat||!(o.base>o.y+3))continue;put(o.img,o.x,o.y,o.base,o.prof||o.ci!=null||(o.img.width>=60&&o.fw==null));}
     for(const o of occ||[]){if(o.base>1e8)continue;put(dayImg('prop/'+o.k),o.x,o.y,o.base);}
     for(const p of people){if((!night&&!p.sunSh)||keep.has(p)||FLY[p.name]||p.pose==='dead'||(p.alpha??1)<.5)continue;const D=STACK[p.name],set=SP[p.name];if(!set||!set.front||(D&&!D.ground))continue;
       const w=Math.round((D?D.s*(D.px===1?1:2):set.front.w)*.5);band(XP(p.x)-w/2,YP(p.y)-1,w);}
+    const Q=bxBox(3);if(!Q)return;const[qx,qy,qw,qh]=Q;
     clx.setTransform(1,0,0,1,0,0);clx.globalAlpha=1;if(!night){clx.globalCompositeOperation='destination-in';clx.drawImage(sl,0,0);clx.globalCompositeOperation='source-over';}   /* only where the long shadow is */
     if(cb.width!==cam.lw||cb.height!==cam.lh){cb.width=cam.lw;cb.height=cam.lh;}cbx.globalCompositeOperation='source-over';cbx.globalAlpha=1;cbx.clearRect(0,0,cb.width,cb.height);
-    cbx.globalCompositeOperation='lighter';cbx.imageSmoothingEnabled=true;for(const[dx,dy,w]of night?[[0,0,.2],[1,0,.12],[-1,0,.12],[0,1,.12],[0,-1,.12],[2,0,.06],[-2,0,.06],[0,2,.06],[1,1,.05],[-1,1,.05],[1,-1,.05],[-1,-1,.05]]:[[0,0,.4],[1,0,.15],[-1,0,.15],[0,1,.15],[0,-1,.15]]){cbx.globalAlpha=w;cbx.drawImage(cl,dx,dy,cam.lw,cam.lh);}cbx.globalAlpha=1;
-    lx.save();lx.globalAlpha=night?.34*(1-(s?Math.min(1,s.a/.44):0)):.3*Math.min(1,s.a/.44);lx.drawImage(cb,0,0,cam.lw,cam.lh);lx.restore();}
+    cbx.globalCompositeOperation='lighter';cbx.imageSmoothingEnabled=true;for(const[dx,dy,w]of night?[[0,0,.2],[1,0,.12],[-1,0,.12],[0,1,.12],[0,-1,.12],[2,0,.06],[-2,0,.06],[0,2,.06],[1,1,.05],[-1,1,.05],[1,-1,.05],[-1,-1,.05]]:[[0,0,.4],[1,0,.15],[-1,0,.15],[0,1,.15],[0,-1,.15]]){cbx.globalAlpha=w;cbx.drawImage(cl,qx*k0,qy*k0,qw*k0,qh*k0,qx+dx,qy+dy,qw,qh);}cbx.globalAlpha=1;
+    lx.save();lx.globalAlpha=night?.34*(1-(s?Math.min(1,s.a/.44):0)):.3*Math.min(1,s.a/.44);lx.drawImage(cb,qx,qy,qw,qh,qx,qy,qw,qh);lx.restore();}
   /* (10 Dec: ships and boats had a sun shadow on the Deep Ocean for a few hours; his call the same day: "remove the ships shadows". Gone.) */
   const RIM=new WeakMap();
   function shadows(people,occ,objs,s){
     /* ONE layer for every shadow (his note, 9 Dec: two shadows that meet become one, never a darker patch). In smooth-follow mode the layer is at the screen's sharpness, so a person's shadow sits on the same screen pixel as their feet */
     BUD.n=3;const k0=cam.hi?Math.min(S,2):1,tw=cam.lw*k0,th=cam.lh*k0;   /* (17 Dec) was S: four times the painting on a phone, for a layer that is shrunk to art size straight after */if(sl.width!==tw||sl.height!==th){sl.width=tw;sl.height=th;}slx.setTransform(1,0,0,1,0,0);slx.clearRect(0,0,tw,th);slx.setTransform(k0,0,0,k0,0,0);slx.imageSmoothingEnabled=false;
+    bx0();const lay=(c,x,y)=>{slx.drawImage(c,x,y);bxAdd(x,y,c.width,c.height);};
     const put=(im,wx,wy,gl,wall)=>{if(!im||!im.width)return;const B=baseOf(im),gr=wall?B.wide:Math.min(B.bot,Math.round(gl-wy));if(gr<3)return;
-      if(!wall&&B.lie){const e=lieOf(im,s.sx,s.sy,Math.max(4,Math.min(14,Math.round(B.th*.7)))),px=X(wx),py=Y(wy);if(px>cam.lw+60||px+im.width<-60||py>cam.lh+20||py+im.height<-20)return;slx.drawImage(e.c,px-e.ox,py);return;}
+      if(!wall&&B.lie){const e=lieOf(im,s.sx,s.sy,Math.max(4,Math.min(14,Math.round(B.th*.7)))),px=X(wx),py=Y(wy);if(px>cam.lw+60||px+im.width<-60||py>cam.lh+20||py+im.height<-20)return;lay(e.c,px-e.ox,py);return;}
       const k=gr>70?.5:gr>40?.75:1,sx=Math.round(s.sx*k*16)/16,sy=Math.round(s.sy*k*16)/16;   /* tall things throw a shorter shadow, or a hut's would cross the whole square */
       const px=X(wx),py=Y(wy)+gr;if(px>cam.lw+140||px+im.width<-140||py<-(im.height*Math.abs(sy)+48)||py>cam.lh+90)return;   /* (11 Dec, his catch: "the shadows flicker on and off sometimes" as you walk) a thing whose foot had just gone off the top of the screen lost its whole shadow at once, though the shadow still reached down into view: now it stays until the shadow itself has left */
-      const e=shadowOf(im,gr,sx,sy,false);slx.drawImage(e.c,px-e.ox,py-1);
+      const e=shadowOf(im,gr,sx,sy,false);lay(e.c,px-e.ox,py-1);
       /* a building is a box, not a flat board: the same shadow again from the middle and the back of its floor, so it hugs the side the sun is not on
          and never leaves a bare wedge between the wall and the shadow */
       if(!wall&&B.L){let mw=0;for(let y=gr;y>gr-6&&y>=0;y--)if(B.L[y]>=0)mw=Math.max(mw,B.R[y]-B.L[y]+1);   /* (his note: "the shadow under the bush without any gap") a round-bottomed thing: the shadow starts a little way UNDER it, so no ground shows between the two */
-        if(mw>=8&&gr>8)for(const d of mw>=14?[2,4]:[2])slx.drawImage(e.c,px-e.ox,py-1-d);}
-      if(wall){const dep=Math.min(22,Math.round(gr*.16));for(let d=4;d<=dep;d+=4)slx.drawImage(e.c,px-e.ox,py-1-d);}};
+        if(mw>=8&&gr>8)for(const d of mw>=14?[2,4]:[2])lay(e.c,px-e.ox,py-1-d);}
+      if(wall){const dep=Math.min(22,Math.round(gr*.16));for(let d=4;d<=dep;d+=4)lay(e.c,px-e.ox,py-1-d);}};
     for(const o of objs||[]){if(!o||!o.img||o.flat||!(o.base>o.y+3))continue;   /* a thing sorted at its own top edge lies flat on the ground (a rug, a puddle, a mark): no shadow */
       put(o.img,o.x,o.y,o.base,o.prof||o.ci!=null||(o.img.width>=60&&o.fw==null));}   /* buildings and huts: from the foot of the wall */
     for(const o of occ||[]){if(o.base>1e8)continue;put(dayImg('prop/'+o.k),o.x,o.y,o.base);}
-    for(const p of people){let g=null;try{g=personImg(p);}catch(e){}if(!g)continue;const hov=g.hov||0,q=v=>Math.round(v*S)/S;if(g.lie){const e=stackLie(g.sk[0],g.sk[1],g.sk[2],g.sk[3],s.sx,s.sy,g.lie)||lieOf(g.im,s.sx,s.sy,g.lie);slx.drawImage(e.c,XP(p.x)-g.ax-e.ox,YP(p.y)-g.top);p.sunSh=true;continue;}
+    for(const p of people){let g=null;try{g=personImg(p);}catch(e){}if(!g)continue;const hov=g.hov||0,q=v=>Math.round(v*S)/S;if(g.lie){const e=stackLie(g.sk[0],g.sk[1],g.sk[2],g.sk[3],s.sx,s.sy,g.lie)||lieOf(g.im,s.sx,s.sy,g.lie);lay(e.c,XP(p.x)-g.ax-e.ox,YP(p.y)-g.top);p.sunSh=true;continue;}
       const gr=botOf(g.im,STACK[p.name]?null:SP[p.name]),e=shadowOf(g.im,gr,s.sx,s.sy,g.flip);if(gr<3)continue;
-      slx.drawImage(e.c,XP(p.x)-g.ax-e.ox+q(s.sx*hov),YP(p.y)-(g.top!=null?g.top:g.im.height)+gr-(g.top!=null?1:0)+q(s.sy*hov));   /* from the lowest solid row: the feet, not the picture's edge */p.sunSh=true;}   /* their sun shadow replaces the round one under the feet (two would overlap) */
+      lay(e.c,XP(p.x)-g.ax-e.ox+q(s.sx*hov),YP(p.y)-(g.top!=null?g.top:g.im.height)+gr-(g.top!=null?1:0)+q(s.sy*hov));   /* from the lowest solid row: the feet, not the picture's edge */p.sunSh=true;}   /* their sun shadow replaces the round one under the feet (two would overlap) */
     /* (17 Dec) on the ship a shadow stays on her deck: what would fall past her hull onto the water is cut away */
     for(const o of DN.deck||[]){let R=RIM.get(o.img);const G=48;if(!R){R=mk(o.img.width+G*2,o.img.height+G*2);const q=R.getContext('2d');q.fillRect(0,0,R.width,R.height);q.globalCompositeOperation='destination-out';q.drawImage(o.img,G,G);RIM.set(o.img,R);}
       slx.globalCompositeOperation='destination-out';slx.drawImage(R,X(o.x)-G,Y(o.y)-G);slx.globalCompositeOperation='source-over';}
     /* SOFT EDGES (his note, 9 Dec: "a little less harsh edged"): the layer is laid down five times, one art pixel apart, a fifth each, so every edge
        fades over a couple of art pixels. Done at art size, so the soft steps are still whole pixels of the one grid. */
+    const Q=bxBox(3);if(!Q)return;const[qx,qy,qw,qh]=Q;
     if(sb.width!==cam.lw||sb.height!==cam.lh){sb.width=cam.lw;sb.height=cam.lh;}sbx.globalCompositeOperation='source-over';sbx.clearRect(0,0,sb.width,sb.height);
-    sbx.globalCompositeOperation='lighter';sbx.imageSmoothingEnabled=true;for(const[dx,dy,w]of[[0,0,.68],[1,0,.08],[-1,0,.08],[0,1,.08],[0,-1,.08]]){sbx.globalAlpha=w;sbx.drawImage(sl,dx,dy,cam.lw,cam.lh);}   /* (his note: "SLIGHTLY less hard", not blurry) mostly the sharp shape, with a faint one-pixel fringe */sbx.globalAlpha=1;
+    sbx.globalCompositeOperation='lighter';sbx.imageSmoothingEnabled=true;for(const[dx,dy,w]of[[0,0,.68],[1,0,.08],[-1,0,.08],[0,1,.08],[0,-1,.08]]){sbx.globalAlpha=w;sbx.drawImage(sl,qx*k0,qy*k0,qw*k0,qh*k0,qx+dx,qy+dy,qw,qh);}   /* (his note: "SLIGHTLY less hard", not blurry) mostly the sharp shape, with a faint one-pixel fringe */sbx.globalAlpha=1;
     /* laid ON the ground (not multiplied into it): a multiplied purple all but vanished on the dark green grass and was vivid on snow, so a hut's shadow
        looked as if it only began where the snow did (his "there's a gap"). This way it is the same strength on grass, stone and snow. */
-    lx.save();lx.globalAlpha=s.a*.8;lx.drawImage(sb,0,0,cam.lw,cam.lh);lx.restore();}
+    lx.save();lx.globalAlpha=s.a*.8;lx.drawImage(sb,qx,qy,qw,qh,qx,qy,qw,qh);lx.restore();}
 
   /* ---- the wash, with the lights cut out of it ---- */
   const ll=mk(1,1),llx=ll.getContext('2d');
@@ -252,7 +259,7 @@
     return CF.tex=[make(911),make(4523)];}
   function creepFog(){const now=performance.now(),dt=Math.min(.1,(now-(CF.t||now))/1000);CF.t=now;const m=CM.m;if(m&&!m.run){CF.x=m.x;CF.y=m.y;}
     CF.k=clamp(CF.k+(m&&!m.run?dt*1.2:-dt*.5),0,1);if(CF.k<=0||CF.x==null)return;const F=fogTex(),T=now/1000;
-    for(let L=0;L<2;L++){const im=F[L],dx=Math.round(Math.sin(T*(L?.5:.37)+L*2)*5),dy=Math.round(Math.sin(T*.3+L*1.3)*2);
+    W3at(CF.x,CF.y);for(let L=0;L<2;L++){const im=F[L],dx=Math.round(Math.sin(T*(L?.5:.37)+L*2)*5),dy=Math.round(Math.sin(T*.3+L*1.3)*2);
       lx.globalAlpha=CF.k*(L?.3:.36);lx.drawImage(im,XP(CF.x)-42+dx,YP(CF.y)-30+dy+L*5);}lx.globalAlpha=1;}
   const CW={buf:null,src:null,g:null,ask:false};
   function whisper(on){try{if(on){if(CW.src||!SND.on||!sndCtx())return;const c=SND.ctx;
@@ -270,10 +277,11 @@
     d.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();d.style.opacity=0;setTimeout(()=>{d.remove();CN.el=null;},260);});
     document.body.appendChild(d);CN.el=d;requestAnimationFrame(()=>{d.style.opacity=1;im.style.transform='scale(1)';});try{sfx('paper');}catch(e){}}
   function noteDraw(pl){const n=CN.drop;if(!n)return;const me=WL.me,t=performance.now();if(n.pl!==pl||t-n.t>120000){CN.drop=null;return;}
-    if(CN.pile.width)lx.drawImage(CN.pile,XP(n.x)-Math.floor(CN.pile.width/2),YP(n.y)-CN.pile.height+4);
+    W3at(n.x,n.y);if(CN.pile.width)lx.drawImage(CN.pile,XP(n.x)-Math.floor(CN.pile.width/2),YP(n.y)-CN.pile.height+4);
     if(me&&t-n.t>500&&Math.hypot(me.x-n.x,me.y-(n.y-4))<11){CN.drop=null;try{if(window.questItemGive)questItemGive('creepnote');}catch(e){}noteOpen();}}   /* (it goes into your quest items: inv.js) */
-  DN.note=noteOpen;const noteDef=()=>{if(CN.def||!window.questItemDef)return;CN.def=1;try{questItemDef('creepnote',{name:'Note',img:CN.pile.src,view:noteOpen});}catch(e){}};noteDef();
+  DN.note=noteOpen;DN.noteOff=()=>{if(CN.el){CN.el.remove();CN.el=null;}CN.drop=null;};const noteDef=()=>{if(CN.def||!window.questItemDef)return;CN.def=1;try{questItemDef('creepnote',{name:'Note',img:CN.pile.src,view:noteOpen});}catch(e){}};noteDef();
   const CM={next:0,m:null};DN.creep=()=>{CM.next=1;};
+  const D3=()=>!!(window.W3D&&W3D.on&&window.W3Q);   /* the 3D world: its camera is turned, so the sides of the screen are other spots of the map */
   function creep(people,pl){noteDef();const t=performance.now(),me=WL.me;if(!me||!(SP.creep||SP.mafia))return people;
     /* (9 Dec, his call: "make it so the man only appears once to people since it starts a quest") once you HOLD HIS NOTE he never comes again: the note is on
        your account (inv.js questItemHas -> the server's kit.qi), so that is for good, on any phone. Until you pick it up he can still come, or a player
@@ -281,8 +289,8 @@
     if(!CM.m&&CM.next!==1&&window.questItemHas&&questItemHas('creepnote'))return people;
     /* (10 Dec, his word: "yes unlock it") the creepy man comes for every player now, not only in the test: the quest is live */
     if(!CM.m){if(!CM.next)CM.next=t+(150+Math.random()*210)*1000;   /* (his note: "slightly rare") once every 2.5 to 6 minutes of night, on each player's own dice: nobody else sees yours */if(DN.nk<.95){if(CM.next!==1)CM.next=0;return people;}if(t<CM.next)return people;
-      const left=Math.random()<.5,x=cam.x+(left?5:cam.lw-5),y=cam.y+cam.lh*(Math.random()<.5?.29+Math.random()*.1:.55+Math.random()*.09);   /* (his yes, 9 Dec) never behind the buttons: only the clear strip of the screen's sides, between the chat/trophy buttons and the joystick/action button */   /* (his note: further away) right on the edge, and well above or below you, never level with you */
-      if(Math.abs(x-me.x)<50){CM.next=t+5000;return people;}CM.m={x,y,sx:x,sy:y,left,t0:t,run:false,pl,last:t,px:me.x,py:me.y};CN.drop=null;}
+      const left=Math.random()<.5,sx=left?5:cam.lw-5,sy=cam.lh*(Math.random()<.5?.29+Math.random()*.1:.55+Math.random()*.09);let x=cam.x+sx,y=cam.y+sy;if(D3()){const g=W3Q.ground(sx,sy);if(!g){if(CM.next!==1)CM.next=t+300;return people;}[x,y]=g;}   /* (his yes, 9 Dec) never behind the buttons: only the clear strip of the screen's sides, between the chat/trophy buttons and the joystick/action button */   /* (his note: further away) right on the edge, and well above or below you, never level with you */
+      if(!D3()&&Math.abs(x-me.x)<50){CM.next=t+5000;return people;}CM.m={x,y,sx:x,sy:y,left,t0:t,run:false,pl,last:t,px:me.x,py:me.y};CN.drop=null;}
     const m=CM.m,dt=Math.min(.1,(t-m.last)/1000);m.last=t;
     if(m.pl!==pl||DN.nk<.5){CM.m=null;CM.next=0;return people;}
     /* (9 Dec, his call: "make him only run when you start walking towards him") he stands and stares for as long as you stand still or walk away.
@@ -291,11 +299,12 @@
     /* (his note after: "allow the player to walk closer to the man so they have time to see him") not on your first step: he lets you come until you
        are about four of his own heights away, still walking at him, and only then goes */
     if(!m.run&&((sp>.15&&sp<20&&(vx*dx+vy*dy)/(sp*ds)>.3&&ds<62)||ds<40||t-m.t0>45000))m.run=true;
-    if(!m.run&&(m.x<cam.x-14||m.x>cam.x+cam.lw+14||m.y<cam.y-6||m.y>cam.y+cam.lh+40)){CM.m=null;CM.next=0;return people;}
-    if(m.run){m.x+=(m.left?-1:1)*235*dt;   /* (his note: run quicker; was 150) */if(m.x<cam.x-24||m.x>cam.x+cam.lw+24){CN.drop={x:m.sx+(m.left?12:-12),y:m.sy,pl:m.pl,t};CM.m=null;CM.next=0;return people;}}
+    const at=()=>D3()?W3Q.scr(m.x,m.y):[m.x-cam.x,m.y-cam.y];{const q=at();if(!m.run&&(q[0]<-14||q[0]>cam.lw+14||q[1]<-6||q[1]>cam.lh+40)){CM.m=null;CM.next=0;return people;}}
+    if(m.run){const go=(m.left?-1:1)*235*dt;if(D3()){const v=W3D.cur.H.turn(go,0);m.x+=v[0];m.y+=v[1];}else m.x+=go;   /* (his note: run quicker; was 150) */const q=at()[0];if(q<-24||q>cam.lw+24){CN.drop={x:m.sx+(m.left?12:-12),y:m.sy,pl:m.pl,t};CM.m=null;CM.next=0;return people;}}
     const own=!!SP.creep;return people.concat([{name:own?'creep':'mafia',dir:m.run?(m.left?'left':'right'):(me.x<m.x?'left':'right'),x:m.x,y:m.y,t,phase:3.3,walk:m.run,tint:own?undefined:SHADOW_TINT,noName:true}]);}
   const ds0=drawScene;drawScene=function(people,occ,img,objs){
-    const pl=live(img,people);if(pl){const first=!DN.pending;if(first)Promise.resolve().then(()=>{DN.pending=false;});   /* (12 Dec, his catch again: "the shadows still flicker on and off sometimes when walking") a town picture drawn off to the side (the world card's photo, worlds.js worldShot) left `pending` set with nothing to clear it, so the NEXT real frame thought its shadows were already down and drew none. Now `pending` only lasts for the frame that set it: it is cleared the moment that frame's own code has run. */if(objs)for(const o of objs)if(o&&o.img&&!o.alphaArt)o.img=bare(o.img);DN.f=now();DN.nk=1-sm(.2,.27,DN.f)+sm(.775,.86,DN.f);DN.pending=true;DN.place=pl;if(pl==='town'&&DN.nk>.05&&objs){const tt=performance.now(),nk=DN.nk;objs=objs.map(o=>o&&o.ci!=null&&o.img?{...o,after(){if(o.after)o.after();hutGlow(o.ci,tt,nk,o.alpha??1);}}:o);}   /* (18 Dec) each hut's lights with the hut: see wash() */const s=sun(DN.f);if(first){   /* (a place that draws its people in two goes, the lake, gets its shadows with the first) */if(pl==='south'||(pl!=='south'&&CM.m)){   /* (his call, 9 Dec: "lets just make it in the south only"; anywhere else he just goes) */try{people=creep(people,pl);}catch(e){console.warn('daynight creep',e);}}DN.deck=null;if(pl==='sea'&&objs){const deck=objs.filter(o=>o&&o.img&&o.base<=-1e8);if(deck.length){DN.deck=deck;for(const o of deck)drawObj(o);objs=objs.filter(o=>!deck.includes(o));}}   /* (17 Dec, his catch: "shadows in the deep seas only appear when im fishing") the ship's deck was painted after the shadows, over them */const keep=new Set(people.filter(p=>p.noShadow));for(const p of people)p.sunSh=false;
+    const pl=live(img,people);if(pl&&window.W3D&&W3D.on){   /* (23 Dec) the 3D world has a sun, shadows and a night of its own: only the man, his fog and his note are drawn here. bare = a picture without the shadow painted into it: w3d.js asks for it itself, once it knows which things the 3D place already has */W3D.bare=bare;DN.f=now();DN.nk=1-sm(.2,.27,DN.f)+sm(.775,.86,DN.f);DN.place=pl;if(pl==='south'||CM.m){try{people=creep(people,pl);}catch(e){console.warn('daynight creep',e);}}try{noteDraw(pl);}catch(e){}const R3=ds0.call(this,people,occ,img,objs);try{creepFog();whisper(!!CM.m);}catch(e){}return R3;}
+    if(pl){const first=!DN.pending;if(first)Promise.resolve().then(()=>{DN.pending=false;});   /* (12 Dec, his catch again: "the shadows still flicker on and off sometimes when walking") a town picture drawn off to the side (the world card's photo, worlds.js worldShot) left `pending` set with nothing to clear it, so the NEXT real frame thought its shadows were already down and drew none. Now `pending` only lasts for the frame that set it: it is cleared the moment that frame's own code has run. */if(objs)for(const o of objs)if(o&&o.img&&!o.alphaArt)o.img=bare(o.img);DN.f=now();DN.nk=1-sm(.2,.27,DN.f)+sm(.775,.86,DN.f);DN.pending=true;DN.place=pl;if(pl==='town'&&DN.nk>.05&&objs){const tt=performance.now(),nk=DN.nk;objs=objs.map(o=>o&&o.ci!=null&&o.img?{...o,after(){if(o.after)o.after();hutGlow(o.ci,tt,nk,o.alpha??1);}}:o);}   /* (18 Dec) each hut's lights with the hut: see wash() */const s=sun(DN.f);if(first){   /* (a place that draws its people in two goes, the lake, gets its shadows with the first) */if(pl==='south'||(pl!=='south'&&CM.m)){   /* (his call, 9 Dec: "lets just make it in the south only"; anywhere else he just goes) */try{people=creep(people,pl);}catch(e){console.warn('daynight creep',e);}}DN.deck=null;if(pl==='sea'&&objs){const deck=objs.filter(o=>o&&o.img&&o.base<=-1e8);if(deck.length){DN.deck=deck;for(const o of deck)drawObj(o);objs=objs.filter(o=>!deck.includes(o));}}   /* (17 Dec, his catch: "shadows in the deep seas only appear when im fishing") the ship's deck was painted after the shadows, over them */const keep=new Set(people.filter(p=>p.noShadow));for(const p of people)p.sunSh=false;
       if(s){try{shadows(people,occ,objs,s);}catch(e){console.warn('daynight shadows',e);}}
       if(s){try{contacts(people,occ,objs,keep,s,false);}catch(e){console.warn('daynight contacts',e);}}
       if(!s||s.a<.43){try{contacts(people,occ,objs,keep,s,true);}catch(e){console.warn('daynight night',e);}}
@@ -313,5 +322,8 @@
   document.body.appendChild(bar);const rg=bar.querySelector('#dnRange'),ck=bar.querySelector('#dnClock'),au=bar.querySelector('#dnAuto');
   rg.addEventListener('input',()=>{DN.hold=rg.value/1000;});au.addEventListener('click',()=>{DN.hold=null;});bar.querySelector('#dnCreep').addEventListener('click',()=>{DN.hold=.95;rg.value=950;DN.creep();});   /* the test bar only: makes it night and calls the creepy man now */
   ['pointerdown','touchstart','mousedown','click'].forEach(ev=>bar.addEventListener(ev,e=>e.stopPropagation()));
+  /* (23 Dec 2026, his note) only while you are walking about: not on the first screens, not over the loader, not over a window */
+  const seen=()=>{const l=document.getElementById('loader');return typeof scene!=='undefined'&&scene===scenes.town&&!!(l&&l.classList.contains('off'))&&!document.querySelector('.modal.on');};bar.style.visibility='hidden';
+  setInterval(()=>{const vis=seen()?'':'hidden';if(bar.style.visibility!==vis)bar.style.visibility=vis;},60);
   setInterval(()=>{const f=now(),m=Math.floor(f*1440);ck.textContent=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');if(DN.hold==null)rg.value=Math.round(f*1000);au.style.opacity=DN.hold==null?.45:1;},200);
 })();

@@ -9,7 +9,7 @@
 // All the names, goods, prices and limits are mine (unconfirmed by him), except the crystal's 2,500.
 (function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make(); else root.NPCSHOP = make(); })(typeof self !== 'undefined' ? self : this, function () {
   const STALLS = {
-    0: { id: 'pia', keeper: 'Pia', name: 'PIAS GARDEN', col: 2, show: 3, lim: 3, deal: [.6, .8],
+    0: { id: 'pia', keeper: 'Pia', name: "PIA'S GARDEN", col: 2, show: 3, lim: 3, deal: [.6, .8],
       pool: ['sprout', 'potplant', 'bush', 'flowers', 'widebush', 'pine', 'tallpine'].map(id => ({ t: 'dec', id, n: 1 })) },
     1: { id: 'odette', keeper: 'Odette', name: 'ODETTE HOME', col: 0, show: 3, lim: 2, deal: [.65, .85],
       pool: ['rug', 'sign', 'lamptable', 'mailbox', 'floorlamp', 'bench', 'snowman', 'streetlamp', 'wanted', 'campfire', 'firebarrel'].map(id => ({ t: 'dec', id, n: 1 })) },

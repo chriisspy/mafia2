@@ -56,7 +56,10 @@
   HALLS.push({k: 'crypt', name: 'The Crypt', step: 'stone', door: [-999, -999], spawn: [119, 150, 'back'], spots: [], hint: ' '});
   const CRH = HALLS[CRYPT - 100];
   const STH = HALLS[STOP - 100], SKH = HALLS[SHACK - 100], BIH = HALLS[BUSIN - 100], GVH = HALLS[GRAVE - 100];
-  window.NX = {STOP, SHACK, BUSIN, GRAVE, CRYPT, stage, snd: NS};
+  window.NX = {STOP, SHACK, BUSIN, GRAVE, CRYPT, stage, snd: NS, w3: () => ({BUS, RIDE, CR, EN, GV, DG, YT, KEEP, busCv, fogTile, gvPlate, kTold, digAt, gvHome})};
+  /* a spot of the map on the screen, for what is drawn over the whole picture: foot = where it stands, up = how high above that. In the 3D world: w3quest.js */
+  const is3 = () => !!(window.W3D && W3D.cur && W3D.cur.ok);   // (is this place a 3D one: any time. in3: only while a picture is being drawn)
+  const in3 = () => !!(window.W3D && W3D.on), P3 = (x, foot, up) => in3() ? W3Q.scr(x, foot, up || 0) : [X(x), Y(foot - (up || 0))];
 
   /* ---------- THE SHACK, in the South's woods ---------- */
   const S_SHACK = {x: 612, y: 168};                                   // its picture's top left (91 x 94); the door is the middle of its foot
@@ -71,14 +74,15 @@
     const x0 = Math.min(...pr.map(q => q[0])) - 3, y0 = Math.min(...pr.map(q => q[1])) - 3, c = mk(Math.max(...pr.map(q => q[0])) - x0 + 4, Math.max(...pr.map(q => q[1])) - y0 + 4), g = c.getContext('2d');
     pr.forEach(([x, y, flat], i) => { x -= x0; y -= y0; g.fillStyle = i % 5 === 3 ? '#a3182a' : '#c8202e'; if (flat) { g.fillRect(x - 1, y, 3, 2); g.fillStyle = '#e8404c'; g.fillRect(x + 1, y, 1, 1); } else { g.fillRect(x, y - 1, 2, 3); g.fillStyle = '#e8404c'; g.fillRect(x, y - 1, 1, 1); }
       if (i % 7 === 2) { g.fillStyle = '#c8202e'; g.fillRect(x + (flat ? 0 : 3), y + (flat ? 3 : 1), 1, 1); } });   // a drip now and then
-    FP.cv = c; FP.x = x0; FP.y = y0; return c;
+    FP.cv = c; FP.x = x0; FP.y = y0; FP.pr = pr; return c;
   }
+  window.nxPrints = () => stage() === 1 && night() && footprints() ? FP.pr : null;   // (w3quest.js lays them on the 3D ground, one by one)
   function shackBlock() { const w = IMG['hallw/south']; if (!w || w.__nx) return; const x = w.getContext('2d'); x.fillStyle = '#000'; x.fillRect(S_SHACK.x + 3, S_SHACK.y + 44, 85, 50); w.__nx = 1; HALLS[SOUTH - 100].g = null; FP.cv = null; FP.tried = false; }
   { const sm = southMasks; southMasks = function () { const r = sm.apply(this, arguments); shackBlock(); return r; }; }
   { const so = southObjs; southObjs = function (m, dt) { const out = so.apply(this, arguments), im = IMG['nx/shack'];
       if (im) { const o = {img: im, x: S_SHACK.x, y: S_SHACK.y, base: S_SHACK.y + 90}, hid = m.y < S_SHACK.y + 44 && m.y > S_SHACK.y + 6 && m.x > S_SHACK.x + 3 && m.x < S_SHACK.x + im.width - 3;
         S_SHACK.a = clamp((S_SHACK.a ?? 1) + (hid ? -1 : 1) * (dt || 0) * 4, .45, 1); if (S_SHACK.a < 1) o.alpha = S_SHACK.a; out.push(o); }
-      if (stage() === 1 && night() && m.x > -999) { const c = footprints(); if (c) out.push({img: c, x: FP.x, y: FP.y, base: -1e9, alphaArt: true}); }   // (not on the map's picture of the South)
+      if (stage() === 1 && night() && m.x > -999) { const c = footprints(); if (c && !in3()) out.push({img: c, x: FP.x, y: FP.y, base: -1e9, alphaArt: true}); }   // (not on the map's picture of the South)
       return out; }; }
   { const f = SH.from; SH.from = was => was === SHACK ? [shDoor()[0], shDoor()[1] + 3, 'front'] : (f ? f(was) : null); }
   const atShack = m => Math.abs(m.x - shDoor()[0]) < 11 && Math.abs(m.y - shDoor()[1]) < 9;
@@ -196,7 +200,7 @@
       const f = k * LV, lv = Math.min(LV, Math.floor(f) + ((f - Math.floor(f)) * 16 > BAYER[(y & 3) * 4 + (x & 3)] + .5 ? 1 : 0)), i = (y * W + x) * 4;
       d.data[i] = 222; d.data[i + 1] = 234; d.data[i + 2] = 246; d.data[i + 3] = Math.round(lv / LV * 180); }
     g.putImageData(d, 0, 0); return FOG.cv = c; }
-  function fogDraw(t, k) { const f = fogTile(), W = lx.canvas.width, Hh = lx.canvas.height, x0 = Math.round(X(0)), y0 = Math.round(Y(0)), wrap = (v, n) => ((v % n) + n) % n - n;
+  function fogDraw(t, k) { if (in3()) { W3Q.fog(fogTile(), t, k); return; } const f = fogTile(), W = lx.canvas.width, Hh = lx.canvas.height, x0 = Math.round(X(0)), y0 = Math.round(Y(0)), wrap = (v, n) => ((v % n) + n) % n - n;
     for (const [sp, dy, al, par] of [[.0045, 0, .6, 1], [-.0028, 97, .48, 1], [.009, 171, .36, 1.15]]) {   /* the third is nearer the camera: faster, and it slides a little more as you walk */
       const ox = wrap(Math.round(x0 * par + t * sp), FOG.W), oy = wrap(Math.round(y0 * par + dy + Math.sin(t * .00023 + dy) * 6), FOG.H); lx.globalAlpha = al * k * (.88 + .12 * Math.sin(t * .0004 + dy));
       for (let y = oy; y < Hh; y += FOG.H) for (let x = ox; x < W; x += FOG.W) lx.drawImage(f, x, y); }
@@ -208,16 +212,28 @@
     if (p > 6.4 && p < 6.75) return .04;
     if (p > 6.75 && p < 7.1) return r(n) > .6 ? .9 : .15;
     return .9 + r(Math.floor(t / 110)) * .1; }
+  /* the 3D world: while it drives it is his bus in blocks, made from the same 52 slices as the parked one (the parked one is a part of that place) */
+  function bus3(Q) { const im = IMG['stack/nx_bus']; if (!im) return false; if (!BUS.px3) { const c = mk(im.width, im.height), g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(im, 0, 0); BUS.px3 = g.getImageData(0, 0, im.width, im.height).data; }
+    Q.model('nxbus', 124, 52, 44, (put, C) => { const D = BUS.px3, H_ = [0xa2cdaf, 0x8db9a0, 0x77a790, 0x6c9382, 0x628c7d, 0x567569, 0x435a56, 0x2c3a3b, 0x1a212a], K = H_.map(h => C(h)), L = [0xa9ead0, 0x86cfb6, 0x5fa893].map(h => C(h, 7)), F = C(0xfff4cc, 7);
+      for (let z = 0; z < 124; z++) for (let y = 0; y < 52; y++) for (let x = 41; x < 83; x++) { const i = ((z * 52 + y) * 124 + x) * 4; if (D[i + 3] <= 128) continue; const r = D[i], g = D[i + 1], b = D[i + 2]; if (z < 14 && y < 14 && (r + g + b > 420 || y < 8)) continue;   // (the puff behind it: that is real smoke)
+        let c; if (z > 112 && y > 12 && y < 22 && r + g + b > 690 && (x < 52 || x > 71)) c = F; else if (y > 26 && y < 43 && g - r >= 34 && g >= 205) c = g > 244 ? L[0] : g > 230 ? L[1] : L[2];
+        else { const R = r * .8, G = g * .93, B = b * .8; let bd = 1e9; H_.forEach((h, k) => { const d = Math.abs((h >> 16) - R) + Math.abs((h >> 8 & 255) - G) + Math.abs((h & 255) - B); if (d < bd) { bd = d; c = K[k]; } }); }
+        put(z, y, 83 - x, c); } });
+    return true; }
+  function driveIn3(Q, t, dt) { if (!bus3(Q)) return; const x = BUS.x + 63, y = W3D.now().P.from(0, 666)[1]; Q.prop('nxbus', x, y, Math.sin(t * .03) * .5, {pit: Math.sin(t * .011) * .006, key: 'nxbus'});
+    const y2 = W3D.now().P.from(0, 700)[1]; for (const dx of [-48, -4, 40]) Q.light(x + dx, y2, 20, 44, 0, .32); for (const [dx, r, k] of [[76, 24, .8], [104, 34, .6], [140, 42, .35]]) Q.light(x + dx, y, 12, r, 0, k);
+    if (Math.random() < dt * 9) Q.part(x - 63, y, 6 + Math.random() * 3, {vx: -14 - Math.random() * 22, vz: (Math.random() - .5) * 6, vy: 5 + Math.random() * 6, l: 1.9, f: 1, c: [150, 160, 172], s: 2, grow: 3, soft: 1, mix: .55, drag: .5}); }
   function stopObjs(m, dt, t) { const out = [], sh = IMG['nx/shelter'], lp = IMG['nx/lamp'];
     if (lp) out.push({img: lp, x: LAMP.x, y: LAMP.foot - lp.height, base: LAMP.foot});
     for (const [x, y] of PINES) { const q = {lib: 'tallpine', x, y}, im = propImg(q); if (im) out.push({img: im, x, y, base: y + im.base}); }
     if (sh) out.push({img: sh, x: SHEL.x, y: SHEL.y, base: SHEL.y + sh.height - 1, prof: true});   /* (9 Dec, his note: "fix the shadow to be on the base of this bus stop seat") sorted and shadowed from the very foot of its posts: it was 3 px up, so its shadow began above the ground */
-    const b = busTick(); if (b && BUS.on) out.push({img: b, x: Math.round(BUS.x), y: ROAD.y1 - 14 - b.height + Math.round(BUS.door ? 0 : Math.sin(t * .03) * .6), base: ROAD.y1 - 14, alpha: .9});   /* a ghost: the road shows through it a little */
+    const b = busTick(), Q = T3();
+    if (b && BUS.on && Q) { if (!BUS.door) driveIn3(Q, t, dt); } else if (b && BUS.on) out.push({img: b, x: Math.round(BUS.x), y: ROAD.y1 - 14 - b.height + Math.round(BUS.door ? 0 : Math.sin(t * .03) * .6), base: ROAD.y1 - 14, alpha: .9});   /* a ghost: the road shows through it a little */
     /* solid while it stands at the stop (it is not while it drives in or out: a wall sliding over you would trap you). Whoever is standing where it parks is put on the kerb. */
     { const bw = b ? b.width : 126, want = b && BUS.on && BUS.door ? [Math.round(BUS.x) + 3, ROAD.y1 - 14 - 24, Math.round(BUS.x) + bw - 3, ROAD.y1 - 13] : null;
       if (!!want !== !!BUS.solid) { BUS.solid = want; stopMask();
         if (want && m && m.loc === STOP && m.x > want[0] - 3 && m.x < want[2] + 3 && m.y > want[1] - 2 && m.y < want[3] + 3) { m.y = want[3] + 5; m.path = []; m.todo = null; } } }
-    if (b && BUS.on) { const v = BUS.x - (BUS.px == null ? BUS.x : BUS.px); BUS.px = BUS.x; BUS.lean = (BUS.lean || 0) + (Math.max(0, Math.min(1.2, v * .5)) - (BUS.lean || 0)) * .1;
+    if (b && BUS.on && !Q) { const v = BUS.x - (BUS.px == null ? BUS.x : BUS.px); BUS.px = BUS.x; BUS.lean = (BUS.lean || 0) + (Math.max(0, Math.min(1.2, v * .5)) - (BUS.lean || 0)) * .1;
       out.push({img: smoke(t, BUS.lean), x: Math.round(BUS.x) + 3 - SM.ox, y: ROAD.y1 - 14 - 9 - SM.oy, base: ROAD.y1 - 13, flat: true});
       if (window.gameClock && gameClock().night) out.push({flat: true, img: beam(), x: Math.round(BUS.x) + b.width - 4, y: ROAD.y1 - 14 - 13 - BEAM.H / 2, base: ROAD.y1 - 15}); } else BUS.px = null;
     /* night lights (daynight.js lights whatever is in GLOWS for this place): the shelter's lamp; the bus's cold windows and headlight, so it glows in the dark */
@@ -233,7 +249,7 @@
     IMG['hallw/stop'] = maskCanvas(g.width, g.height, null, blocks, g); STH.g = null; }
   STH.frame = (m, people, dt, t, H, img) => {
     view(img, m.x, m.y + (LAND ? 2 : 24), 190, {hi: true});
-    if (WL.sel && WL.sel.loc === m.loc) { const q = Math.floor(t / 200) % 2; lx.strokeStyle = q ? '#ffd25e' : '#fff2a8'; lx.lineWidth = 1; lx.beginPath(); lx.ellipse(X(WL.sel.x) + .5, Y(WL.sel.y) + .5, 9 + q, 3 + q * .5, 0, 0, 7); lx.stroke(); }
+    if (WL.sel && WL.sel.loc === m.loc) { W3at(WL.sel.x, WL.sel.y); const q = Math.floor(t / 200) % 2; lx.strokeStyle = q ? '#ffd25e' : '#fff2a8'; lx.lineWidth = 1; lx.beginPath(); lx.ellipse(X(WL.sel.x) + .5, Y(WL.sel.y) + .5, 9 + q, 3 + q * .5, 0, 0, 7); lx.stroke(); }
     const hits = drawScene(people, null, img, stopObjs(m, dt, t)); fogDraw(t, 1); wlFx(dt, m.loc); drawPuffs(dt); wlCases(dt, m.loc);
     if (typeof plMarks === 'function') plMarks(t);
     return hits; };
@@ -288,17 +304,25 @@
     return RIDE.lan[f] = c; }
   const seatXY = (r, c) => [COLX[c], ROWY[r]];
   function busPeople() { return GHOSTS.slice(2).map((n, i) => ({n, r: SEATS[i][0], c: SEATS[i][1]})); }
-  BIH.objs = (t, dt) => { const out = [], m = WL.me, rt = RIDE.t, turn = rt > 1.6, [mx, my] = seatXY(MY.r, MY.c);
+  /* the 3D world (window.P3: here P3 is a spot on the screen). at3b = a spot of the 3D bus as one of this map */
+  const T3 = () => in3() && window.P3 && window.P3.on() ? window.P3 : null, at3b = (x, z) => W3D.now().P.from(x, z);
+  function lampOn(i, t, rt) { const v = Math.sin((Math.floor(t / 70) + i * 9) * 91.7) * 43758.5, die = 7 + i * 2.2; return rt < 0 || rt < die ? (v - Math.floor(v) > (rt > die - 2 ? .45 : .06) ? 1 : .25) : 0; }
+  function busThings(Q, t) { const rt = RIDE.t, lf = .85 + .15 * Math.sin(t * .006), lily = rt < 0 ? 1 : Math.max(0, Math.min(1, (14.5 - rt) / 1.5)), L = at3b(354, 612);
+    LAMPS.forEach(([x], i) => { const k = lampOn(i, t, rt), z = [111, 193][i]; if (k > 0) Q.light(x, z, 42, 30, 4, .5 * k); });
+    if (lily > 0) Q.light(L[0], L[1], 28, 32, 0, .42 * lf * lily);
+    Q.prop('nxlan' + (lily > .5 ? Math.floor(t / 220) % 2 : 0), L[0], L[1], 21, {rol: Math.sin(t * .0017) * .08, tint: lily < 1 ? [30, 24, 40, (1 - lily) * .7] : undefined, key: 'nxlan'});
+    const n = RIDE.me && ICON3(RIDE.me, 'nxme' + RIDE.nm, {thick: 1, plain: 1}); if (n) { const p = at3b(442, 565); Q.prop(n, p[0], p[1], 27, {key: 'nxme'}); } }
+  BIH.objs = (t, dt) => { const out = [], m = WL.me, Q = T3(), rt = RIDE.t, turn = rt > 1.6, [mx, my] = seatXY(MY.r, MY.c);
     const put = (cv, x, y, al) => { if (cv) out.push({img: cv, x: Math.round(x - cv.width / 2), y: y - cv.height + 1, base: y, alpha: al, flat: true}); };
     for (const k in PARTS.meta || {}) { const q = part(k); if (q) out.push({img: q.cv, x: q.x, y: q.y, base: q.base, flat: true}); }   // the benches and the lamps
     for (const P of busPeople()) { const [x, y] = seatXY(P.r, P.c), dir = !turn ? 'front' : (P.r === MY.r ? (x < mx ? 'right' : 'left') : P.r < MY.r ? 'front' : 'back'), fl = .82 + .06 * Math.sin(t * .002 + P.r * 2 + P.c);
       put(ghost(P.n, dir, 1), x, y, fl); }
-    { const [x, y] = seatXY(LILY.r, LILY.c), _ = 0; put(ghost('lily', turn ? 'right' : 'front', 1), x, y, .9); out.push({img: lantern(t), x: x + 7, y: y - 13, base: y + 1, flat: true}); }
+    { const [x, y] = seatXY(LILY.r, LILY.c), _ = 0; put(ghost('lily', turn ? 'right' : 'front', 1), x, y, .9); if (!Q) out.push({img: lantern(t), x: x + 7, y: y - 13, base: y + 1, flat: true}); }
     put(ghost('driver', turn && rt > 2.4 && rt < 4.2 ? 'back' : 'front', 1), DRIVER[0], DRIVER[1], 1);
     /* your seat: a small brass plate on its backrest, your name on it */
     { if (!RIDE.me) { const nm = String(typeof myName === 'string' && myName ? myName : 'YOU').toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 9) || 'YOU', w = nm.length * 4 + 3, c = mk(w, 9), g = c.getContext('2d');
-        g.fillStyle = '#1a1430'; g.fillRect(0, 0, w, 9); g.fillStyle = '#b8923c'; g.fillRect(1, 1, w - 2, 7); g.fillStyle = '#e8c15a'; g.fillRect(1, 1, w - 2, 1); g.fillStyle = '#2a1a10'; pxText(g, nm, 2, 2); RIDE.me = c; }
-      out.push({img: RIDE.me, x: Math.round(mx - RIDE.me.width / 2), y: my - 26, base: my - 1, flat: true}); }
+        g.fillStyle = '#1a1430'; g.fillRect(0, 0, w, 9); g.fillStyle = '#b8923c'; g.fillRect(1, 1, w - 2, 7); g.fillStyle = '#e8c15a'; g.fillRect(1, 1, w - 2, 1); g.fillStyle = '#2a1a10'; pxText(g, nm, 2, 2); RIDE.me = c; RIDE.nm = nm; }
+      if (Q) busThings(Q, t); else out.push({img: RIDE.me, x: Math.round(mx - RIDE.me.width / 2), y: my - 26, base: my - 1, flat: true}); }
     /* the rear window, the dark and the lamps: one layer over everything */
     out.push({img: lantern(), x: -99, y: -99, base: 1e9, flat: true, after() { busLight(t, dt); }});
     return out; };
@@ -307,7 +331,7 @@
   function busLight(t, dt) { const rt = RIDE.t, W = lx.canvas.width, Hh = lx.canvas.height, going = rt > 3.2;
     if (rt >= 0) { RIDE.t += dt; if (going) WL.shake = Math.max(WL.shake || 0, .5); rideSnd(rt); }
     /* out of the back window: the road running away behind, pines going by */
-    { const x0 = 46, y0 = 23, w = 82, h = 17; lx.save(); lx.beginPath(); lx.rect(X(x0), Y(y0), w, h); lx.clip(); lx.fillStyle = '#0b1230'; lx.fillRect(X(x0), Y(y0), w, h);
+    if (!in3()) { const x0 = 46, y0 = 23, w = 82, h = 17; lx.save(); lx.beginPath(); lx.rect(X(x0), Y(y0), w, h); lx.clip(); lx.fillStyle = '#0b1230'; lx.fillRect(X(x0), Y(y0), w, h);
       const sp = going ? Math.min(1, (rt - 3.2) / 3) : 0, T = (RIDE.roll = (RIDE.roll || 0) + dt * sp);
       lx.fillStyle = '#141b3c'; lx.fillRect(X(x0), Y(y0 + 11), w, 6);                                                   // the road
       for (let i = 0; i < 5; i++) { const q = (T * .9 + i / 5) % 1, yy = y0 + 16 - Math.round(q * 5); lx.fillStyle = `rgba(200,205,225,${.5 * (1 - q)})`; lx.fillRect(X(x0 + 40), Y(yy), q < .5 ? 2 : 1, 1); }
@@ -316,15 +340,15 @@
       lx.restore(); }
     /* the dark, with a hole of light at each lamp. They stutter, then go out one by one. Her lantern is the last. */
     const D = RIDE.dark || (RIDE.dark = mk(1, 1)); if (D.width !== W || D.height !== Hh) { D.width = W; D.height = Hh; } const g = D.getContext('2d');
-    const base = rt < 0 ? .5 : Math.min(.97, .5 + Math.max(0, rt - 5) * .09), rnd = n => { const v = Math.sin(n * 91.7) * 43758.5; return v - Math.floor(v); };
+    const base = rt < 0 ? in3() ? .3 : .5 : Math.min(.97, (in3() ? .3 : .5) + Math.max(0, rt - 5) * .09), rnd = n => { const v = Math.sin(n * 91.7) * 43758.5; return v - Math.floor(v); };
     g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, Hh); g.fillStyle = `rgba(5,7,20,${base})`; g.fillRect(0, 0, W, Hh); g.globalCompositeOperation = 'destination-out';
-    const hole = (wx, wy, r, a) => { if (a <= 0) return; const x = X(wx), y = Y(wy), gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(.5, `rgba(0,0,0,${a * .55})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); };
-    LAMPS.forEach(([x, y], i) => { const die = 7 + i * 2.2, on = rt < 0 || rt < die ? (rnd(Math.floor(t / 70) + i * 9) > (rt > die - 2 ? .45 : .06) ? 1 : .25) : 0; hole(x, y + 6, 58, .8 * on); if (on < 1 && on > 0 && RIDE['p' + i] === 1) nsBuzz(1, rt < 0 ? .09 : .2); RIDE['p' + i] = on;   /* (10 Dec) every blink of a lamp can be heard */
-      if (on > 0) { const gx = X(x), gy = Y(y + 4), gr = lx.createRadialGradient(gx, gy, 0, gx, gy, 26); gr.addColorStop(0, `rgba(190,255,200,${.26 * on})`); gr.addColorStop(1, 'rgba(190,255,200,0)'); GLOWQ.push([gr, gx, gy]); } });
-    const [lxx, lyy] = seatXY(LILY.r, LILY.c), lf = .85 + .15 * Math.sin(t * .006), lilyOn = rt < 0 ? 1 : Math.max(0, Math.min(1, (14.5 - rt) / 1.5)); hole(lxx + 10, lyy - 8, 30, .9 * lf * lilyOn);
+    const hole = (wx, wy, r, a, up) => { if (a <= 0) return; const [x, y] = P3(wx, wy, up), gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(.5, `rgba(0,0,0,${a * .55})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); };
+    LAMPS.forEach(([x, y], i) => { const die = 7 + i * 2.2, on = rt < 0 || rt < die ? (rnd(Math.floor(t / 70) + i * 9) > (rt > die - 2 ? .45 : .06) ? 1 : .25) : 0; const f3 = in3() ? [111, 193][i] : 0; hole(x, f3 || y + 6, 58, .8 * on, f3 ? 30 : 0); if (on < 1 && on > 0 && RIDE['p' + i] === 1) nsBuzz(1, rt < 0 ? .09 : .2); RIDE['p' + i] = on;   /* (10 Dec) every blink of a lamp can be heard */
+      if (on > 0 && !f3) { const [gx, gy] = P3(x, f3 || y + 4, f3 ? 42 : 0), gr = lx.createRadialGradient(gx, gy, 0, gx, gy, 26); gr.addColorStop(0, `rgba(190,255,200,${.26 * on})`); gr.addColorStop(1, 'rgba(190,255,200,0)'); GLOWQ.push([gr, gx, gy]); } });
+    const [lxx, lyy] = seatXY(LILY.r, LILY.c), lf = .85 + .15 * Math.sin(t * .006), lilyOn = rt < 0 ? 1 : Math.max(0, Math.min(1, (14.5 - rt) / 1.5)); hole(lxx + 10, lyy, 30, .9 * lf * lilyOn, in3() ? 18 : 8);
     lx.drawImage(D, 0, 0);
     lx.globalCompositeOperation = 'lighter'; for (const [gr, gx, gy] of GLOWQ) { lx.fillStyle = gr; lx.fillRect(gx - 26, gy - 26, 52, 52); } lx.globalCompositeOperation = 'source-over'; GLOWQ.length = 0;
-    { const x = X(lxx + 10), y = Y(lyy - 8), gr = lx.createRadialGradient(x, y, 0, x, y, 22); gr.addColorStop(0, `rgba(255,200,110,${.3 * lf * lilyOn})`); gr.addColorStop(1, 'rgba(255,200,110,0)'); lx.globalCompositeOperation = 'lighter'; lx.fillStyle = gr; lx.fillRect(x - 22, y - 22, 44, 44); lx.globalCompositeOperation = 'source-over'; }
+    if (!in3()) { const [x, y] = P3(lxx + 10, lyy, in3() ? 18 : 8), gr = lx.createRadialGradient(x, y, 0, x, y, 22); gr.addColorStop(0, `rgba(255,200,110,${.3 * lf * lilyOn})`); gr.addColorStop(1, 'rgba(255,200,110,0)'); lx.globalCompositeOperation = 'lighter'; lx.fillStyle = gr; lx.fillRect(x - 22, y - 22, 44, 44); lx.globalCompositeOperation = 'source-over'; }
     if (rt > 15.5 && !RIDE.done) { RIDE.done = true; rideEnd(); } }
   /* the Graveyard is not built yet: for now the ride ends in the dark and you are back at the stop */
   /* the ride's sounds, each once: every ghost turns to you (the spook), each lamp stutters and then dies, her lantern last */
@@ -377,7 +401,7 @@
     return out; }
   GVH.frame = (m, people, dt, t, H, img) => {
     view(img, m.x, m.y + (LAND ? 2 : 24), 190, {hi: true});
-    if (WL.sel && WL.sel.loc === m.loc) { const q = Math.floor(t / 200) % 2; lx.strokeStyle = q ? '#ffd25e' : '#fff2a8'; lx.lineWidth = 1; lx.beginPath(); lx.ellipse(X(WL.sel.x) + .5, Y(WL.sel.y) + .5, 9 + q, 3 + q * .5, 0, 0, 7); lx.stroke(); }
+    if (WL.sel && WL.sel.loc === m.loc) { W3at(WL.sel.x, WL.sel.y); const q = Math.floor(t / 200) % 2; lx.strokeStyle = q ? '#ffd25e' : '#fff2a8'; lx.lineWidth = 1; lx.beginPath(); lx.ellipse(X(WL.sel.x) + .5, Y(WL.sel.y) + .5, 9 + q, 3 + q * .5, 0, 0, 7); lx.stroke(); }
     const hits = drawScene(people, null, img, graveObjs(m, dt, t)); fogDraw(t, .5); wlFx(dt, m.loc); drawPuffs(dt); wlCases(dt, m.loc);
     if (typeof plMarks === 'function') plMarks(t);
     return hits; };
@@ -431,7 +455,7 @@
       if (cv) out.push({img: cv, x: x - 20, y: y - 39, base: y, alpha: al}); }
     if (DG.met) for (const K of KEEP) { if (kTold(K) && YT.who !== K.who && GV.tell !== K.who) continue;   /* (it stays while it speaks) */ const [px, py, pw, ph] = K.plot, cv = ghost(K.who, 'front'), gx = px + pw - 6, gy = py + ph - 2;
       if (cv) out.push({img: cv, x: gx - 20, y: gy - 39, base: gy, alpha: .5 + .08 * Math.sin(t * .003 + px), flat: true});
-      G.push({x: px + pw / 2, y: py + 4, r: 30, col: '170,255,230', a: .3}); } }
+      const Q = T3(); if (Q) Q.light(px + pw / 2, py + 4, 12, 36, 4, .55 + .1 * Math.sin(t * .003 + px)); else G.push({x: px + pw / 2, y: py + 4, r: 30, col: '170,255,230', a: .3}); } }
   /* ---------- THE CRYPT (9 Dec, his pick: "Build the crypt") under the graveyard: the twist, the Postman's side of it, and the choice ----------
      His calls: the Postman "really was doing bad stuff but it was not his fault", then a TIMED choice of two (help him take the Gravedigger down, or kill him),
      final, one ending per account. The pick is kept in localStorage for now (m2_yn_pick): it goes on the account with the fight and the rewards.
@@ -471,17 +495,17 @@
     if (k > 0) { const pr = CR.s === 2 ? crProg() : 1, per = 1.05 - .55 * pr, ph = (t / 1000 / per) % 1, beat = ph < .12 ? 1 - ph / .12 * .4 : ph < .3 && ph > .18 ? .7 : Math.max(0, .5 - ph), m = WL.me;
       const D = CR.dk || (CR.dk = mk(1, 1)); if (D.width !== W || D.height !== Hh) { D.width = W; D.height = Hh; } const g = D.getContext('2d');
       g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, Hh); g.fillStyle = `rgba(4,3,14,${.88 * k})`; g.fillRect(0, 0, W, Hh); g.globalCompositeOperation = 'destination-out';
-      const hole = (wx, wy, r, a) => { const x = X(wx), y = Y(wy), gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(.55, `rgba(0,0,0,${a * .6})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); };
-      hole(P_AT[0], P_AT[1] - 14, 46, .96); hole(m.x, m.y - 12, 26, .75); hole(EMB.help[0], EMB.help[1], 30, .7); hole(EMB.kill[0], EMB.kill[1], 30, .7); hole(119, 236, 26, .3 + .45 * pr);
+      const hole = (wx, wy, r, a, up) => { const [x, y] = P3(wx, wy, up), gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(.55, `rgba(0,0,0,${a * .6})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); };
+      hole(P_AT[0], P_AT[1], 46, .96, 14); hole(m.x, m.y, 26, .75, 12); hole(EMB.help[0], EMB.help[1], 30, .7); hole(EMB.kill[0], EMB.kill[1], 30, .7); hole(119, 236, 26, .3 + .45 * pr);
       lx.drawImage(D, 0, 0);
-      const glow = (wx, wy, r, col, a) => { if (a <= 0) return; const x = X(wx), y = Y(wy), gr = lx.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(1, `rgba(${col},0)`); lx.fillStyle = gr; lx.fillRect(x - r, y - r, r * 2, r * 2); };
+      const glow = (wx, wy, r, col, a, up) => { if (a <= 0) return; const [x, y] = P3(wx, wy, up), gr = lx.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(1, `rgba(${col},0)`); lx.fillStyle = gr; lx.fillRect(x - r, y - r, r * 2, r * 2); };
       lx.globalCompositeOperation = 'lighter';
-      glow(P_AT[0], P_AT[1] - 16, 40, '170,255,225', .16 * k); glow(EMB.help[0], EMB.help[1], 36, EMB_COL.help, (.2 + .22 * beat) * k); glow(EMB.kill[0], EMB.kill[1], 36, EMB_COL.kill, (.2 + .22 * beat) * k); glow(119, 232, 34, '255,40,50', (.08 + .4 * pr) * (.55 + .45 * beat) * k);
+      glow(P_AT[0], P_AT[1], 40, '170,255,225', .16 * k, 16); glow(EMB.help[0], EMB.help[1], 36, EMB_COL.help, (.2 + .22 * beat) * k); glow(EMB.kill[0], EMB.kill[1], 36, EMB_COL.kill, (.2 + .22 * beat) * k); glow(119, 232, 34, '255,40,50', (.08 + .4 * pr) * (.55 + .45 * beat) * k);
       lx.globalCompositeOperation = 'source-over';
       /* the red closing in from both sides, harder with every beat as he gets near */
       { const a = (.12 + .5 * pr) * (.5 + .5 * beat) * k, wE = 30; for (const sd of [0, 1]) { const gr = lx.createLinearGradient(sd ? Wv : 0, 0, sd ? Wv - wE : wE, 0); gr.addColorStop(0, `rgba(170,10,24,${a})`); gr.addColorStop(1, 'rgba(170,10,24,0)'); lx.fillStyle = gr; lx.fillRect(sd ? Wv - wE : 0, 0, wE, Hh); } }
       lx.globalAlpha = k;
-      for (const id of ['help', 'kill']) { const [ex, ey] = EMB[id], e = embCv(id), up = beat > .8 ? 1 : 0, x = X(ex), y = Y(ey), T = EMB_TXT[id];
+      for (const id of ['help', 'kill']) { const [ex, ey] = EMB[id], e = embCv(id), up = beat > .8 ? 1 : 0, T = EMB_TXT[id], q = P3(ex, ey), y = q[1], hw = Math.max(T[0].length, T[1].length) * 2 + 4, x = in3() ? clamp(q[0], hw, Wv - hw) : q[0];   // (3D: the words never run off the side)
         lx.drawImage(e, x - 12, y - 12 - up);
         lx.fillStyle = '#1a1430'; pxText(lx, T[0], x - T[0].length * 2 + 1, y + 18); lx.fillStyle = '#ffffff'; pxText(lx, T[0], x - T[0].length * 2, y + 17);
         lx.fillStyle = `rgb(${EMB_COL[id]})`; pxText(lx, T[1], x - T[1].length * 2, y + 26); }
@@ -510,10 +534,10 @@
       if (cv) out.push({img: cv, x: Math.round(x) - 20, y: Math.round(y) - 39 - bob('d'), base: y, alpha: 1}); }
     if (CR.ck > 0 || CR.fl > 0) out.push({img: CR.px || (CR.px = mk(1, 1)), x: -99, y: -99, base: 1e9, flat: true, after() { crCine(t); }});
     return out; };
-  CRH.joy = (m, J) => { if (CR.s < 9 || YT.talk) return true; if (crFighting()) return false; if (J.y > .5 && m.y > 242) { wlDoor(GRAVE); return true; } return false; };
+  CRH.joy = (m, J) => { if (CR.s < 9 || YT.talk) return true; if (crFighting()) return false; if (J.y > .5 && m.y > (is3() ? 213 : 242)) { wlDoor(GRAVE); return true; } return false; };
   CRH.tap = (e, m, x, y) => { if (YT.talk) { ynNext(); return true; }
     if (CR.s === 2) { for (const k of ['help', 'kill']) { const [ex, ey] = EMB[k]; if (Math.abs(x - ex) < 32 && y > ey - 22 && y < ey + 36) { crPick(k); break; } } return true; }
-    if (CR.s < 9) return true; if (y > 236 && x > 96 && x < 142) { wlGo(m, 119, 246, () => wlDoor(GRAVE)); return true; } return false; };
+    if (CR.s < 9) return true; if (y > (is3() ? 206 : 236) && x > 96 && x < 142) { wlGo(m, 119, is3() ? 215 : 246, () => wlDoor(GRAVE)); return true; } return false; };
   { const f = GVH.from; GVH.from = was => was === CRYPT ? [hutDoor()[0] + 20, hutDoor()[1] + 10, 'front'] : f ? f(was) : null; }
   const gvHome = () => { WL.me.seat = null; wlDoor(STOP); };
   const hutDoor = () => [GV.hut[0] + 26, GV.hut[1] + 4];
@@ -565,21 +589,24 @@
       if (al > 0) { if (pim) out.push({img: pim, x: A.p[0] - 15, y: Math.round(A.p[1] - 31 - up) - bob('p'), base: A.p[1], alpha: .8 * al});
         const lc = ghost('lily', 'front'); if (lc) out.push({img: lc, x: A.lily[0] - 20, y: Math.round(A.lily[1] - 39 - up * 1.15) - bob('lily'), base: A.lily[1], alpha: .7 * al, flat: true});
         if (EN.s >= 4) for (const K of KEEP) { if (K.who === 'lily') continue; const [px, py, pw, ph] = K.plot, cv = ghost(K.who, 'front'); if (cv) out.push({img: cv, x: px + pw - 26, y: Math.round(py + ph - 41 - up), base: py + ph - 2, alpha: .6 * al, flat: true}); }
-        if (typeof GLOWS !== 'undefined' && GLOWS.grave) GLOWS.grave.push({x: (A.p[0] + A.lily[0]) / 2, y: A.p[1] - 16 - up, r: 46, col: '255,235,190', a: .34 * al}); } }
+        const Q = T3(); if (Q) { Q.light((A.p[0] + A.lily[0]) / 2, A.p[1], 16 + up, 56, 0, .5 * al);   // (3D: a real light, and the sparks that go up with them)
+          if (EN.s === 4 && Math.random() < dt * 11) { const o = Math.random() < .3; Q.part((o ? KEEP[1 + (Math.random() * 2 | 0)].plot[0] + 30 : (A.p[0] + A.lily[0]) / 2) + (Math.random() - .5) * 44, A.p[1] + (Math.random() - .5) * 26, 6, {vy: 30 + Math.random() * 26, vx: (Math.random() - .5) * 8, vz: (Math.random() - .5) * 8, l: 3.4, f: 1.4, em: 1, s: Math.random() < .25 ? 2 : 1, c: [255, 245, 210]}); } }
+        else if (typeof GLOWS !== 'undefined' && GLOWS.grave) GLOWS.grave.push({x: (A.p[0] + A.lily[0]) / 2, y: A.p[1] - 16 - up, r: 46, col: '255,235,190', a: .34 * al}); } }
     else {
       if (EN.s === 3 && T > 1.7) { EN.s = 4; EN.t = 0; WL.shake = 1.4; try { sfx('punch'); sfx('omen'); } catch (e) {} nsPlay('spook', .9); EN.named = true; GV.plate = null; }
       if (EN.s === 4) { EN.w = clamp((EN.t - 2.4) / 1.2, 0, 1); if (EN.t > 4) endDone(); }
       if (EN.s === 5) EN.w = clamp(1 - EN.t / 1.4, 0, 1);
       const al = EN.s >= 4 ? 0 : EN.s === 3 ? clamp(1 - T / 1.5, 0, 1) : clamp(T / 1.2 + (EN.s > 1 ? 1 : 0), 0, 1), lc = ghost('lily', 'front');
       if (lc && al > 0) out.push({img: lc, x: A.lily[0] - 20, y: A.lily[1] - 39 - (YT.who === 'lily' && Math.floor(t / 260) % 2 ? 1 : 0), base: A.lily[1], alpha: .7 * al, flat: true});
-      if (typeof GLOWS !== 'undefined' && GLOWS.grave && EN.s === 4) GLOWS.grave.push({x: GV.pit[0] + 16, y: GV.pit[1] + 16, r: 54, col: '255,50,60', a: .4 * clamp(EN.t / .6, 0, 1)}); }
+      const Q = T3(); if (Q) { if (EN.s === 4) Q.light(GV.pit[0] + 16, GV.pit[1] + 16, 10, 62, 2, 1.1 * clamp(EN.t / .6, 0, 1)); }
+      else if (typeof GLOWS !== 'undefined' && GLOWS.grave && EN.s === 4) GLOWS.grave.push({x: GV.pit[0] + 16, y: GV.pit[1] + 16, r: 54, col: '255,50,60', a: .4 * clamp(EN.t / .6, 0, 1)}); }
     out.push({img: EN.px || (EN.px = mk(1, 1)), x: -99, y: -99, base: 1e9, flat: true, after() { endCine(t); }}); }
   /* over the whole screen: the bars, the light of each ending, the last fade */
   function endCine(t) { const W = cam.lw, Hh = cam.lh, a = EN.a, help = EN.k === 'help', T = EN.t, A = EN_AT[EN.k];
     if (help) { const k = EN.s === 4 ? clamp(T / 3.5, 0, 1) : EN.s === 5 ? 1 : 0; lx.globalCompositeOperation = 'lighter';
       const gr = lx.createLinearGradient(0, 0, 0, Hh); gr.addColorStop(0, `rgba(255,190,120,${(.05 + .3 * k) * a})`); gr.addColorStop(1, `rgba(255,150,110,${(.02 + .12 * k) * a})`); lx.fillStyle = gr; lx.fillRect(0, 0, W, Hh);
       lx.globalCompositeOperation = 'source-over';
-      if (EN.s === 4) for (let i = 0; i < 30; i++) { const ph = (t * .00018 * (1 + (i % 5) * .22) + i * .137) % 1, x = Math.round(X((i % 3 === 0 ? KEEP[1 + (i % 2)].plot[0] + 30 : (A.p[0] + A.lily[0]) / 2) + Math.sin(i * 7.1 + t * .0011) * (14 + (i % 7) * 3))), y = Math.round(Y(A.p[1] - 8) - ph * 130);
+      if (EN.s === 4 && !in3()) for (let i = 0; i < 30; i++) { const ph = (t * .00018 * (1 + (i % 5) * .22) + i * .137) % 1, [ax, ay] = P3((i % 3 === 0 ? KEEP[1 + (i % 2)].plot[0] + 30 : (A.p[0] + A.lily[0]) / 2) + Math.sin(i * 7.1 + t * .0011) * (14 + (i % 7) * 3), A.p[1], 8), x = Math.round(ax), y = Math.round(ay - ph * 130);
           lx.fillStyle = `rgba(255,245,210,${(1 - ph) * .9 * clamp(T / .8, 0, 1)})`; lx.fillRect(x, y, 1, i % 4 === 0 ? 2 : 1); } }
     else { lx.fillStyle = `rgba(10,0,8,${.3 * a})`; lx.fillRect(0, 0, W, Hh);
       if (EN.s === 4) { const k = clamp(T / 2.6, 0, 1), beat = .6 + .4 * Math.abs(Math.sin(t * .006)), wE = Math.round(20 + 50 * k); for (const sd of [0, 1]) { const gr = lx.createLinearGradient(sd ? W : 0, 0, sd ? W - wE : wE, 0); gr.addColorStop(0, `rgba(170,10,24,${(.25 + .6 * k) * beat})`); gr.addColorStop(1, 'rgba(170,10,24,0)'); lx.fillStyle = gr; lx.fillRect(sd ? W - wE : 0, 0, wE, Hh); } } }
@@ -601,15 +628,18 @@
      picked: the pirate quest out at sea, but ("ring hunt wins") this one at sea too while the bride's ring is still out there; Pip's in Pip's own places; then this one; then Pip's.
      (18 Dec, his catch: "when doing the pip quest the quest button doesn't update") Pip's hunt was never on the button at all (his first rule for it was no tracker); now it is. */
   const pipS = () => (typeof QUEST !== 'undefined' ? QUEST.s | 0 : 0);
-  const qLive = () => ({yn: stage() >= 1 && !EN.done, pq: typeof PQ !== 'undefined' && pqReal() >= 1, pip: pipS() >= 1 && pipS() < 7});
+  const hqS = () => (window.HOARD ? HOARD.stage() : 0);
+  const qLive = () => ({yn: stage() >= 1 && !EN.done, pq: typeof PQ !== 'undefined' && pqReal() >= 1, pip: pipS() >= 1 && pipS() < 7, hq: hqS() >= 1 && hqS() < 4});   // (24 Dec) hq: the Gold Hoarder's crown (hoarder.js)
   let pipSoft = false;
   function which() { const m = WL.me; if (!m) return ''; const A = qLive(), pk = qPick(), H0 = m.loc >= 100 ? hallOf(m.loc) : null; if (pipSoft && A.pip && !(A.pq && H0 && SEA_K.includes(H0.k))) return 'pip'; if (pk && A[pk]) return pk;
     const L = m.loc, H = L >= 100 ? hallOf(L) : null;
     if (A.pq && H && SEA_K.includes(H.k)) { if (A.yn) try { const K = KEEP.find(k => k.id === 'ynring'); if (DG.met && K && kOn(K) && !has('ynring')) return 'yn'; } catch (e) {} return 'pq'; }
+    if (A.hq && (L === MINE && MN.lv >= 13 || typeof CAMP !== 'undefined' && L === CAMP)) return 'hq';
     if (A.pip && (L === MINE || L === FOREST || L === HOLLOW || L === THRONE)) return 'pip';
-    return A.yn ? 'yn' : A.pip ? 'pip' : A.pq ? 'pq' : ''; }
-  const mine = () => { const w = which(); return w === 'yn' || w === 'pip' ? w : ''; };
-  const qPick = () => { try { const v = localStorage.getItem('m2_q_pick'); return v === 'yn' || v === 'pq' || v === 'pip' ? v : ''; } catch (e) { return ''; } };
+    return A.yn ? 'yn' : A.hq ? 'hq' : A.pip ? 'pip' : A.pq ? 'pq' : ''; }
+  if (typeof LABLOCAL !== 'undefined' && LABLOCAL) window.qPickLab = k => { pipSoft = false; try { localStorage.setItem('m2_q_pick', k); } catch (e) {} };   // (labgo.js: a jump into a quest puts that quest on the button)
+  const mine = () => { const w = which(); return w === 'yn' || w === 'pip' || w === 'hq' ? w : ''; };
+  const qPick = () => { try { const v = localStorage.getItem('m2_q_pick'); return v === 'yn' || v === 'pq' || v === 'pip' || v === 'hq' ? v : ''; } catch (e) { return ''; } };
   let PQ_REAL = null; const pqReal = () => (PQ_REAL != null ? PQ_REAL : PQ.s | 0);
   if (typeof PQ_STEPS !== 'undefined') {
     const pile = new Image(); pile.src = av2('assets/creep/pile.png');
@@ -625,7 +655,7 @@
     PQ_ITEMS.pipsnips = () => ({name: 'Moon Snips', cv: SNIPS_ICON}); PQ_ITEMS.pipmoss = () => ({name: 'Moonmoss', cv: MOSS_ICON}); PQ_ITEMS.pipmap = () => ({name: 'Torn map', cv: MAP_ICON, view: () => mapOpen()});
     PQ_ITEMS.pipbait = () => ({name: 'Glow Bait', cv: BAIT_ICON}); PQ_ITEMS.pipcrack = () => ({name: 'Cracked stone', cv: ksImg('hearth-cracked')});
     const at = (o, d) => ({pip: () => { const L = WL.me.loc; for (const [k, v] of o) if (L === k) { const x = v(); return x || null; } return d || null; }});
-    PQ_STEPS.pip1 = {goal: 'Something is alive behind the broken rock', at: at([[MINE, () => (MN.lv === MR.levels && !MN.den ? 'Something moved behind the rock' : null)]])};
+    PQ_STEPS.pip1 = {goal: 'Something is alive behind the broken rock', at: at([[MINE, () => (MN.lv === MR.pipLv && !MN.den ? 'Something moved behind the rock' : null)]])};
     PQ_STEPS.pip2 = {goal: 'Moonmoss grows where the trees forget to grow', items: () => [['pipsnips']], at: at([[FOREST, () => 'Something in here is glowing']])};
     PQ_STEPS.pip3 = {goal: 'Pip is still waiting in the dark', items: () => [['pipmoss']]};
     PQ_STEPS.pip4 = {goal: () => (Q.hc && !Q.hearth ? 'A cracked Keystone needs a strong hand' : left() === 4 ? 'Four Keystones fell where the torn map shows' : left() === 1 ? 'One Keystone is still lost' : `${left()} Keystones are still lost`),
@@ -635,14 +665,21 @@
         [SMITHY, () => (Q.hc && !Q.hearth ? 'He has mended worse than this' : null)], [MINE, () => (!Q.ember && MN.ember ? 'Something waits across the lava' : null)]])};
     PQ_STEPS.pip5 = {goal: 'The Keystones hum louder in the South', at: at([[SOUTH, () => 'The old boulders are humming back'], [HOLLOW, () => 'Four stones, one order']])};
     PQ_STEPS.pip6 = {goal: 'An old King is waiting behind his doors'};
-    const DONE = {yn: ['Found a note in a pool of blood', 'Found the shack and the diary page'], pip: ['Broke through the rock', 'Met Pip', 'Cut the Moonmoss', 'Mended Pip', 'Found all four Keystones', 'Opened the temple']}, nOf = {yn: stage, pip: pipS};
+    /* THE CROWN (24 Dec 2026): the Gold Hoarder's three pieces */
+    const HB = () => (window.HOARD ? HOARD.bits() : 0), HP3 = [['hq1', 'crown1', 'Crown piece', 1], ['hq2', 'crown2', 'Crown piece', 2], ['hq3', 'crown3', 'Crown piece', 4]]; for (const [k, i, n] of HP3) PQ_ITEMS[k] = () => ({name: n, cv: IMG['mitem/' + i]}); PQ_ITEMS.hqcrown = () => ({name: 'The Crown', cv: IMG['mitem/crown']});
+    const hat = o => ({hq: () => { const m = WL.me; if (m.loc === MINE && !MN.den && o[MN.lv]) return o[MN.lv]() || null; if (m.loc === SMITHY && o.smith) return o.smith(); return null; }});
+    PQ_STEPS.hq1 = {goal: 'The Gold Hoarder\'s crown is in three pieces', ticks: () => [['The worm on level 17', 1], ['The cart on level 18', 2], ['The stone man on level 19', 4]].map(([l, b]) => [l, !!(HB() & b)]), items: () => HP3.filter(q => HB() & q[3]).map(q => [q[0]]),
+      at: hat({17: () => HB() & 1 ? null : 'The worm has gold in its belly', 18: () => HB() & 2 ? null : 'Swing at the cart as it goes by', 19: () => HB() & 4 ? null : 'One stone man wears a crown'})};
+    PQ_STEPS.hq2 = {goal: 'The Blacksmith can melt the crown whole', items: () => HP3.map(q => [q[0]]), at: hat({smith: () => 'Ask him to mend the crown'})};
+    PQ_STEPS.hq3 = {goal: 'Bring the crown back to level 20', items: () => [['hqcrown']], at: hat({20: () => 'He is waiting by his chest'})};
+    const DONE = {hq: ['Opened the chest on level 20', 'Found all three pieces', 'The crown is whole again'], yn: ['Found a note in a pool of blood', 'Found the shack and the diary page'], pip: ['Broke through the rock', 'Met Pip', 'Cut the Moonmoss', 'Mended Pip', 'Found all four Keystones', 'Opened the temple']}, nOf = {yn: stage, pip: pipS, hq: hqS};
     /* a step of Pip's hunt done now, in front of you: it takes the button, so the update is seen, until another quest is tapped in the panel (never out at sea while the pirate quest is on; not on loading: only a change from a step already known) */
     let pipWas = null; const pipTick = () => { if (!(WALLET.ok || (typeof LABLOCAL !== 'undefined' && LABLOCAL))) return; const s = pipS(), g = [s, Q.moon, Q.fang, Q.hc, Q.hearth, Q.ember].map(v => v | 0).join(); if (g === pipWas) return; const first = pipWas === null; pipWas = g;
       if (!first && s >= 1 && s < 7) pipSoft = true; };
     const st = pqStage; pqStage = function () { const w = mine(); return w ? w + nOf[w]() : st.apply(this, arguments); };
     const wh = pqWhere; pqWhere = function (m) { return mine() || wh.apply(this, arguments); };
     /* its own "seen" marks, so the two quests' "!" do not fight over one */
-    const rd = k => { let r = '', b = ''; try { r = localStorage.getItem(`m2_${k}_read`) || ''; b = localStorage.getItem(`m2_${k}_ban`) || ''; } catch (e) {} return {read: r, ban: b}; }, RDS = {yn: rd('yn'), pip: rd('pip')};
+    const rd = k => { let r = '', b = ''; try { r = localStorage.getItem(`m2_${k}_read`) || ''; b = localStorage.getItem(`m2_${k}_ban`) || ''; } catch (e) {} return {read: r, ban: b}; }, RDS = {yn: rd('yn'), pip: rd('pip'), hq: rd('hq')};
     const as = fn => function () { const w = mine(); if (!w) return fn.apply(this, arguments); const RD = RDS[w], s0 = PQ.s, r0 = PQG.read, b0 = PQG.ban, real0 = PQ_REAL; if (PQ_REAL == null) PQ_REAL = s0 | 0; PQ.s = Math.max(1, s0 | 0); PQG.read = RD.read; PQG.ban = RD.ban;
       try { return fn.apply(this, arguments); } finally { RD.read = PQG.read; RD.ban = PQG.ban; try { localStorage.setItem(`m2_${w}_read`, RD.read); localStorage.setItem(`m2_${w}_ban`, RD.ban); } catch (e) {}
         PQ.s = s0; PQ_REAL = real0; PQG.read = r0; PQG.ban = b0; pqGSave(); } };
@@ -651,9 +688,9 @@
       q.querySelector('.pqqt').style.display = on ? 'none' : '';
       if (on) q.querySelector('.pqqd').innerHTML = DONE[on].slice(0, nOf[on]()).map(l => `<div class="pqqk">${tick}<span>${l}</span></div>`).join('');
       /* two or three quests on the go: a button each, the active one lit; a tap makes that one the active quest */
-      let row = q.querySelector('.pqqp'); if (!row) { row = document.createElement('div'); row.className = 'pqqp'; row.style.cssText = 'display:none;gap:8px;margin:0 0 10px'; q.querySelector('.pqqh').after(row);
+      let row = q.querySelector('.pqqp'); if (!row) { row = document.createElement('div'); row.className = 'pqqp'; row.style.cssText = 'display:none;flex-wrap:wrap;gap:8px;margin:0 0 10px'; q.querySelector('.pqqh').after(row);
         row.addEventListener('click', e => { const b = e.target.closest('button[data-q]'); if (!b) return; pipSoft = false; try { localStorage.setItem('m2_q_pick', b.dataset.q); } catch (e2) {} try { sfx('tap'); } catch (e2) {} pqQuest(); }); }
-      const A = qLive(), L = [['yn', "You're Next"], ['pip', 'Pip'], ['pq', 'The Bottle']].filter(([k]) => A[k]); row.style.display = L.length > 1 ? 'flex' : 'none';
+      const A = qLive(), L = [['yn', "You're Next"], ['pip', 'Pip'], ['hq', 'The Crown'], ['pq', 'The Bottle']].filter(([k]) => A[k]); row.style.display = L.length > 1 ? 'flex' : 'none';
       row.innerHTML = L.length > 1 ? L.map(([k, l]) => `<button class="btn ${(on || 'pq') === k ? 'go' : 'dark'}" data-q="${k}" style="flex:1;font-size:13px;padding:6px 4px">${l}</button>`).join('') : '';
       return r; };
   }
@@ -664,7 +701,8 @@
   window.nextLoad = () => Promise.all([L('hall/stop', 'assets/next/stop.png'), L('nx/stopwalk', 'assets/next/stop-walk.png'), L('nx/shelter', 'assets/next/shelter.png'), L('nx/lamp', 'assets/decor/streetlamp.png'), L('stack/nx_bus', 'assets/next/bus3d.png'), fetch('assets/next/bus3d.json?v=' + av('assets/next/bus3d.json')).then(r => r.json()).then(J => { STACK.nx_bus = {s: J.s, n: J.n, squash: J.squash, hover: 0, ground: 1, px: 1, rows: 1}; }),
     L('nx/shack', 'assets/next/shack.png'), L('hall/shack', 'assets/interiors/shack.png'), L('hall/busin', 'assets/interiors/busin.png'), L('nx/busparts', 'assets/next/busparts.png'), L('nx/ghosts', 'assets/next/ghosts.png'), L('hall/grave', 'assets/next/grave.png'), L('nx/digger', 'assets/next/digger.png'), L('hall/crypt', 'assets/interiors/crypt.png'), L('nx/postman', 'assets/creep/front.png'), L('nx/graveparts', 'assets/next/graveparts.png'), fetch(av2('assets/next/graveparts.json')).then(r => r.json()).then(j => { GV.meta = j; }).catch(() => {}),
     fetch(av2('assets/next/busparts.json')).then(r => r.json()).then(j => { PARTS.meta = j; }).catch(() => {}), L('nx/page', 'assets/next/page.png'), L('nx/diary', 'assets/next/diary-icon.png'), L('sp/tallpine', 'assets/builder/props/tallpine.png')])
-    .then(() => { stopMask(); shackMask(); busMask(); graveMask(); cryptMask(); shackBlock(); defs(); });
+    .then(() => { nextMasks(); defs(); });
+  window.nextMasks = () => { stopMask(); shackMask(); busMask(); graveMask(); cryptMask(); shackBlock(); };
   /* the lab on this computer: nextLab('note') hands you the note, nextLab('stop') / ('shack') / ('south') walks you there */
   /* THE LAB'S "GRAVE" BUTTON (10 Dec 2026, his ask: "add these to a new button called Grave to the lab with everything i need to see each step of the quest").
      On the test bar, next to CREEP. It opens a list of every step of this quest in order; a tap sets what you hold, what you have done and the hour to
@@ -726,6 +764,7 @@
     ['Start over (wipe the quest)', {n: 0}, null]];
   function labRun(S) { labMenu(false); const run = () => { labState(S[1]); if (S[2]) S[2](); }, inT = () => typeof scene !== 'undefined' && scene === scenes.town && WL.me && WL.me.loc != null;
     if (inT()) run(); else { try { go('town'); } catch (e) {} labWait(inT, () => setTimeout(run, 1200), 15000); } }
+  window.YNLAB = {steps: LAB_STEPS, run: S => labRun(S instanceof RegExp ? LAB_STEPS.find(q => S.test(q[0])) : S)};   // for labgo.js, the lab's GO TO menu
   function labMenu(on) { if (!LABQ.el) { const el = LABQ.el = document.createElement('div'); el.id = 'ynLabMenu';
       el.style.cssText = 'position:fixed;left:50%;top:32px;transform:translateX(-50%);z-index:99999;display:none;flex-direction:column;gap:3px;width:250px;max-height:82vh;overflow:auto;background:#0b0f2af2;border:2px solid #2a3470;border-radius:6px;padding:6px;font:600 12px "Pixelify Sans",monospace;color:#fff';
       for (const S of LAB_STEPS) { if (S.length === 1) { const h = document.createElement('div'); h.textContent = S[0]; h.style.cssText = 'color:#8fa0e8;font-size:10px;letter-spacing:1px;margin:5px 2px 1px;min-height:4px'; el.appendChild(h); continue; }

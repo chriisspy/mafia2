@@ -68,6 +68,11 @@ const KRN = {trig: 1010, wall: 650, cove: 540, fog0: 1775, min: 50,   /* (2 Dec,
          {id: 'harpoon', name: 'Harpoon Gun', coins: 25000, cry: 12, need: 'hull'},
          {id: 'spyglass', name: 'Spyglass', coins: 5000, need: 'rig'}],
   launch: {creak: 1.6, slide: 3.4, settle: 2.2}};
+/* (23 Dec 2026, THE 3D SEA) Everything below was measured for the drawn sea, squashed to .55 from north to south, and for a deck 2.45 times bigger than the block ship's.
+   KR_SQ is that squash (1 in the 3D sea, where a yard north is a yard east), kr3() says she is in blocks just now, krK(a, b) takes the old number or the 3D one. What is
+   DRAWN there (arms, head, coil, drops, marks, the aim, his ship on the slip) is w3kraken.js, which puts its own functions in the place of the ones here. */
+const KR_SQ = SEA3D ? 1 : .55, kr3 = () => !!window.DECK3 && sea3(), krK = (a, b) => kr3() ? b : a;
+if (SEA3D) for (const k of ['trig', 'wall', 'cove', 'fog0']) KRN[k] = Math.round(KRN[k] * SEA_FAR);   // (23 Dec 2026: the 3D sea lies further apart, sea.js SEA_FAR)
 const KR_CORE = ['hull', 'deck', 'rig'], KR_SHIP = 'The Reckoning';
 const KR_LINE = 'Do not worry young one... you are safe';
 const PETE_FIRST = ['Easy now. The tide brought you in last night.', "Those planks on the shore... that's Blight's old ship. I'd know her anywhere.",
@@ -158,7 +163,7 @@ function krArt() { if (KRA.art) return KRA.art; const L = (k, f) => IMG[k] ? 0 :
    front. Fetched when first asked for and kept while one of the two scenes is on (BOSSES.keep: crab.js lets the art go every 5 s otherwise).
    Returns his picture, F {w, h, gy: his foot row, ax: his foot column}, his eyes and gem as offsets from his foot point, or null while it loads. */
 function krKoral(pose) { if (typeof bossArt !== 'function' || typeof BOSSES === 'undefined') return null; const P = BOSSES.P.koral;
-  if (!P) { if (!BOSSES.ld.koral) bossArt('koral').catch(() => {}); return null; }
+  if (!P) { if (!BOSSES.ld.koral && performance.now() > (KH.kw || 0)) { KH.kw = performance.now() + 1500; bossArt('koral').catch(() => {}); } return null; }
   const f = (P[pose] || P.idle)[0], b = P.idle[0], A = (BOSSES.J && BOSSES.J.at && BOSSES.J.at.koral && BOSSES.J.at.koral[0]) || {}, o = e => [e[0] - b.ax, e[1] - b.ay];
   return {im: f.c, F: {w: f.c.width, h: f.c.height, gy: f.ay, ax: f.ax}, eyes: (A.eyes || []).map(o), gem: A.gem ? o(A.gem) : null, key: 'koral8' + (P[pose] ? pose : 'idle')}; }
 if (typeof BOSSES !== 'undefined') (BOSSES.keep || (BOSSES.keep = {})).koral = () => !!(KRA.A && /^(dark|koral|close)$/.test(KRA.A.ph)) || (typeof DP !== 'undefined' && !!DP.A);
@@ -169,8 +174,9 @@ function petArt() { if (KRA.pArt) return; const P = KRA.P; KRA.pArt = load('pete
    one turn either way, for its sway; koral-front.png), so their whole slice strips (head.png alone 11.5 MB once decoded) are never loaded or turned here. ---------- */
 
 /* ---------- start: the two small jsons; Castaway Key into the sea's own island list; Pete's dinghy ---------- */
+const krJson = async f => { for (let k = 0; ; k++) try { const r = await fetch(krV(f) + (k ? '&r=' + k : '')); if (!r.ok) throw new Error(f + ' ' + r.status); return await r.json(); } catch (e) { if (k > 2) throw e; await new Promise(q => setTimeout(q, 600 * (k + 1))); } };   // (23 Dec: one lost answer took Castaway Key and the whole Kraken away until the next start)
 function krakenLoad() { if (typeof OC === 'undefined' || !OC.J) return Promise.resolve();
-  return Promise.all([fetch(krV('assets/kraken/kraken.json')).then(r => r.json()), fetch(krV('assets/pete/pete.json')).then(r => r.json())]).then(([J, P]) => { KRA.J = J; KRA.P = P;
+  return Promise.all([krJson('assets/kraken/kraken.json'), krJson('assets/pete/pete.json')]).then(([J, P]) => { KRA.J = J; KRA.P = P;
     const I = P.isle; I.dir = 'assets/pete/'; I.sheet = 'pete/props'; I.rects = P.props;
     KRA.low = I.props.filter(q => !KR_TALL[q.k]); I.props = I.props.filter(q => KR_TALL[q.k]);   // (QA 2 Dec: only the tall ones fade when you are behind them: sea.js; the short ones are drawn here)
     seaAddIsle('key', I);
@@ -192,7 +198,7 @@ function krMoorShip() { const B = PQ.ship; if (!B || KRA.big == null || KRA.big 
 function krSpr(P, k, dt) { for (const n in P.T) { const K = (P.K && P.K[n]) || k, c = 2 * Math.sqrt(K) * (P.damp || .62); P.v[n] = (P.v[n] || 0) + (K * (P.T[n] - P.p[n]) - c * (P.v[n] || 0)) * dt; P.p[n] += P.v[n] * dt; } }
 const KR_PN = ['yaw', 'pitch', 'curl', 'zb', 'sway', 'wave'];
 // a new arm: rising out of the sea at (bx, by), on her side sd (naval.js's: +1 = her model's +x side), leaning toward a heading (radians, on the ground: 0 = east)
-function krArm(bx, by, o = {}) { const L = o.L || krRnd(165, 205); const A = {bx, by, L, L0: L, Lt: L, r0: o.r0 || krRnd(12.5, 15), r1: 1.6, ph: Math.random() * 9, hp: KRN.armHp, hp0: KRN.armHp, t: 0, mode: 'rise', mt: 0,
+function krArm(bx, by, o = {}) { const L = o.L || krRnd(165, 205) * krK(1, .5); const A = {bx, by, L, L0: L, Lt: L, r0: o.r0 || krRnd(12.5, 15) * krK(1, .5), r1: krK(1.6, 1.1), ph: Math.random() * 9, hp: KRN.armHp, hp0: KRN.armHp, t: 0, mode: 'rise', mt: 0,
     hurt: 0, gone: false, sd: o.sd || 1, atk: null, p: {yaw: o.yaw ?? 0, pitch: 1.45, curl: .3, zb: -L, sway: .25, wave: .12}, v: {}, T: {}, K: {}, hist: []};
   Object.assign(A.T, A.p, {zb: -.08 * L, curl: .9, pitch: 1.35}); A.K = {zb: 18, pitch: 30, curl: 22, yaw: 14}; sfx('kr_burst'); krSplash(bx, by, 30, 1); KRA.shk = Math.max(KRA.shk, 1.4); return A; }
 const krRaging = () => !!(KRA.A && (KRA.A.ph === 'rage'));
@@ -201,9 +207,9 @@ function krLetGo(A) { KRA.held.forEach((h, i) => { if (h === A) KRA.held[i] = nu
 // THE REACH: for a pitch (with curl .7), how far out its tip lands and how high, per unit of its length (its root .08 of it under the water): to land a blow where we want
 let KR_RT = null;
 function krReachT() { if (KR_RT) return KR_RT; KR_RT = []; for (let k = 0; k <= 44; k++) { const p = -.8 + k * .05; let h = 0, z = -.08; for (let i = 1; i <= KR_NC; i++) { const pa = p - .7 * Math.pow(i / KR_NC, 1.5); h += Math.cos(pa) / KR_NC; z += Math.sin(pa) / KR_NC; } KR_RT.push([p, h, z]); } return KR_RT; }
-function krAimAt(A, gx, gy, z) { const dx = gx - A.bx, dy = (gy - A.by) / .55, d = Math.hypot(dx, dy) || 1, want = z / d; let best = null, be = 1e9;
+function krAimAt(A, gx, gy, z) { const dx = gx - A.bx, dy = (gy - A.by) / KR_SQ, d = Math.hypot(dx, dy) || 1, want = z / d; let best = null, be = 1e9;
   for (const r of krReachT()) { if (r[1] < .25) continue; const e = Math.abs(r[2] / r[1] - want); if (e < be) { be = e; best = r; } }
-  A.Lt = clamp(d / best[1], 110, 360); A.T.pitch = best[0]; A.T.curl = .7; A.T.yaw = Math.atan2(dy, dx); A.T.zb = -.08 * A.Lt; A.T.sway = .04; A.T.wave = .03; }
+  A.Lt = clamp(d / best[1], krK(110, 55), krK(360, 180)); A.T.pitch = best[0]; A.T.curl = .7; A.T.yaw = Math.atan2(dy, dx); A.T.zb = -.08 * A.Lt; A.T.sway = .04; A.T.wave = .03; }
 // what each arm does: rise, wait (leaning in, swaying), and the blows krAttackTick hands it
 function krArmAI(A, B, dt) { A.mt += dt; const rage = krRaging();
   if (A.mode === 'sink') { A.T.zb = -A.L * 1.1; A.T.pitch = 1.5; A.T.sway = .1; if (A.mt > 2.2) A.gone = true; return; }
@@ -214,7 +220,7 @@ function krArmAI(A, B, dt) { A.mt += dt; const rage = krRaging();
   if (A.mode === 'hurt') { if (A.mt > .55) krIdle(A); return; }
   if (A.mode === 'pin') { A.T.pitch = 1.18 + Math.sin(A.mt * 7.3 + A.ph) * .13; A.T.curl = .7 + Math.sin(A.mt * 5.1) * .55; A.T.sway = .06; A.T.wave = .05; A.Lt = A.L0 * .92;   // (batch 6) HARPOONED: it strains against the line, can't strike, can't dive
     if (A.mt > (A.pinT || 8)) krIdle(A); return; }
-  const toB = Math.atan2((B.y - A.by) / .55, B.x - A.bx);
+  const toB = Math.atan2((B.y - A.by) / KR_SQ, B.x - A.bx);
   if (A.mode === 'rise') { A.T.yaw = toB; if (A.mt > (rage ? .7 : 1.3)) krIdle(A); return; }
   if (A.mode === 'idle') { A.T.yaw = toB + Math.sin(A.t * .7 + A.ph) * .4; A.T.pitch = 1.25 + Math.sin(A.t * 1.1 + A.ph) * .12; A.T.curl = 1.1 + Math.sin(A.t * .9 + A.ph) * .5; A.T.zb = -.08 * A.L; A.T.sway = .25; A.T.wave = .12; return; }
   if (A.mode === 'slam') { const D = A.atk, wind = rage ? .5 : .95;   // it rears up and back (its shadow on her deck), then down where you stood: the tip comes down last, a whip
@@ -223,13 +229,13 @@ function krArmAI(A, B, dt) { A.mt += dt; const rage = krRaging();
       if (!D.hit && A.mt > wind + .4) { D.hit = true; krSlamHit(A, D, B); } }
     if (A.mt > wind + 1.25) krIdle(A); return; }
   if (A.mode === 'sweep') { const D = A.atk, wind = .9;   // low and flat over her deck, drawn back to one side, then across
-    if (!D.set) { D.set = true; krAimAt(A, D.x, D.y, KRA.deck + 16); D.ya = A.T.yaw; }
+    if (!D.set) { D.set = true; krAimAt(A, D.x, D.y, KRA.deck + krK(16, 11)); D.ya = A.T.yaw; }
     if (A.mt < wind) { A.T.yaw = D.ya - D.dir * .8; A.K.yaw = 14; }
     else { if (!D.go) { D.go = true; sfx('kr_sweep'); setTimeout(() => sfx('kr_sweep'), 120); A.K.yaw = 7; } A.T.yaw = D.ya + D.dir * .9; if (A.mt < wind + 1.15) krSweepHit(A, D, B); }
     if (A.mt > wind + 1.6) krIdle(A); return; }
-  if (A.mode === 'seize') { const D = A.atk, i = D.i, G = NV.J.guns.at[i >> 1], sd = i % 2 ? 1 : -1, g = nvOn(B, sd * (G.x - 6), G.y, G.z);   // it coils round one of her guns
-    if (A.mt < .7) { A.T.pitch = 1.5; A.T.curl = -.3; A.T.yaw = Math.atan2((g[1] - A.by) / .55, g[0] - A.bx); }
-    else { krAimAt(A, g[0], g[1], G.z + 5); A.T.curl = .7 + Math.sin(A.mt * 3.4) * .06; A.T.sway = .02;
+  if (A.mode === 'seize') { const D = A.atk, i = D.i, G = NV.J.guns.at[i >> 1], sd = i % 2 ? 1 : -1, g = nvOn(B, sd * (G.x - krK(6, 3)), G.y, G.z);   // it coils round one of her guns
+    if (A.mt < .7) { A.T.pitch = 1.5; A.T.curl = -.3; A.T.yaw = Math.atan2((g[1] - A.by) / KR_SQ, g[0] - A.bx); }
+    else { krAimAt(A, g[0], g[1], G.z + krK(5, 3)); A.T.curl = .7 + Math.sin(A.mt * 3.4) * .06; A.T.sway = .02;
       if (!D.on && A.mt > 1.15) { D.on = true; KRA.held[i] = A; sfx('kr_creak'); sfx('kr_crack'); krSplinters(g[0], g[1], G.z, 10); KRA.shk = Math.max(KRA.shk, 1.8); KRA.rock += sd * 1.2; }
       if (D.on && (D.ct = (D.ct || 0) - dt) <= 0) { D.ct = krRnd(.8, 1.4); sfx('kr_creak'); krSplinters(g[0], g[1], G.z, 3); } }
     if (A.mt > 18) krIdle(A); return; } }
@@ -239,31 +245,32 @@ function krAttackTick(B, dt, rage) { KRA.atkT -= dt; if (KRA.atkT > 0) return; c
   if (rage) { krSlamStart(A, B, me && Math.random() < .45 ? me : krDeckSpot()); KRA.atkT = krRnd(.3, .65); return; }
   const gun = krFreeGun(A); if (gun >= 0 && r < .22 && !KRA.held.some(Boolean)) { A.mode = 'seize'; A.mt = 0; A.atk = {i: gun}; } else if (r < .52) krSweepStart(A, B); else krSlamStart(A, B, me || krDeckSpot());
   KRA.atkT = krRnd(KRN.atk[0], KRN.atk[1]) * (1 - .35 * Math.min(1, KRA.kills / KRN.kills)) * (KRA.arms.length > 2 ? .85 : 1); }
-function krDeckSpot() { for (let n = 0; n < 24; n++) { const ax = krRnd(-40, 40), al = krRnd(-110, 100); if (nrWalk(ax, al)) return [ax, al]; } return [0, 0]; }
+function krDeckSpot() { for (let n = 0; n < 24; n++) { const k = krK(1, .41), ax = krRnd(-40, 40) * k, al = krRnd(-110, 100) * k; if (nrWalk(ax, al)) return [ax, al]; } return [0, 0]; }
 function krFreeGun(A) { const out = []; for (let i = 0; i < (NV.st.g | 0); i++) if ((i % 2 ? 1 : -1) === A.sd && !KRA.held[i]) out.push(i); return out.length ? out[Math.floor(Math.random() * out.length)] : -1; }
-function krSlamStart(A, B, sp) { const z = nrZ(sp[0], sp[1]), g = nvOn(B, sp[0], sp[1], z); A.mode = 'slam'; A.mt = 0; A.atk = {ax: sp[0], al: sp[1], z, x: g[0], y: g[1], yaw: Math.atan2((g[1] - A.by) / .55, g[0] - A.bx)}; }
-function krSweepStart(A, B) { const t = nvOn(B, -A.sd * 30, krRnd(-60, 60), KRA.deck); A.mode = 'sweep'; A.mt = 0; A.atk = {x: t[0], y: t[1], dir: Math.random() < .5 ? 1 : -1}; }
+function krSlamStart(A, B, sp) { const z = nrZ(sp[0], sp[1]), g = nvOn(B, sp[0], sp[1], z); A.mode = 'slam'; A.mt = 0; A.atk = {ax: sp[0], al: sp[1], z, x: g[0], y: g[1], yaw: Math.atan2((g[1] - A.by) / KR_SQ, g[0] - A.bx)}; }
+function krSweepStart(A, B) { const t = nvOn(B, -A.sd * krK(30, 12), krRnd(-60, 60) * krK(1, .41), KRA.deck); A.mode = 'sweep'; A.mt = 0; A.atk = {x: t[0], y: t[1], dir: Math.random() < .5 ? 1 : -1}; }
+const krSlamR = () => krK(17, 9);   // how near the blow you must stand to be hit (in 3D the mark on the planks is drawn just this big: w3kraken.js)
 // a slam lands: on her (a hole, planks up, a crack, she rocks), and on you if you are under it
 function krSlamHit(A, D, B) { sfx('kr_slam'); sfx('nv_crack'); KRA.shk = Math.max(KRA.shk, 3.2); KRA.rock = (KRA.rock || 0) + (D.ax >= 0 ? 1 : -1) * 2.4; OC.kick = 1;
   krSplinters(D.x, D.y, D.z + 2, 18); krPlanks(D.x, D.y, D.z, 3); krShipHit(D.ax, D.al, 'h');
-  const P = NV.deck; if (P && Math.hypot(P.ax - D.ax, P.al - D.al) < 17) krHurt(krRaging() ? KRN.rageHit : KRN.slam, D.ax, D.al); }
+  const P = NV.deck; if (P && Math.hypot(P.ax - D.ax, P.al - D.al) < krSlamR()) krHurt(krRaging() ? KRN.rageHit : KRN.slam, D.ax, D.al); }
 // a sweep: where it first crosses her rail, a broken rail; where it meets you, you are hit and thrown
 function krSweepHit(A, D, B) { const P = A.pts, Dk = NV.deck; if (!P) return;
   if (!D.rail) for (let k = 4; k < P.length; k += 3) { const q = P[k]; if (q.z > KRA.deck - 4 && q.z < KRA.deck + 30 && nvOnHull(B, VES.blight, q.x, q.y, 0)) { const L = nvLocal(B, q.x, q.y); D.rail = true; krShipHit(L[0], L[1], 'r');
       krSplinters(q.x, q.y, KRA.deck + 4, 12); krPlanks(q.x, q.y, KRA.deck + 4, 2); sfx('kr_crack'); KRA.rock = (KRA.rock || 0) + A.sd * 1.6; KRA.shk = Math.max(KRA.shk, 2.2); break; } }
   if (D.hit || !Dk) return; const g = nvOn(B, Dk.ax, Dk.al), z = nrZ(Dk.ax, Dk.al);
-  for (let k = 3; k < P.length; k += 2) { const q = P[k]; if (q.z < z - 6 || q.z > z + 26) continue; if (Math.hypot(q.x - g[0], (q.y - g[1]) / .55) < q.r + 6) { D.hit = true; const L = nvLocal(B, q.x, q.y); krHurt(KRN.sweep, L[0], L[1]); KRA.rock = (KRA.rock || 0) + A.sd * 2; break; } } }
+  for (let k = 3; k < P.length; k += 2) { const q = P[k]; if (q.z < z - krK(6, 4) || q.z > z + krK(26, 20)) continue; if (Math.hypot(q.x - g[0], (q.y - g[1]) / KR_SQ) < q.r + krK(6, 4)) { D.hit = true; const L = nvLocal(B, q.x, q.y); krHurt(KRN.sweep, L[0], L[1]); KRA.rock = (KRA.rock || 0) + A.sd * 2; break; } } }
 // you are hit: health down, red round the screen, thrown back (krKnock)
 // (3 Dec, BOSSFX: bossfx.js) the storm kit while the head is up: driving rain, lightning and thunder, spray, burning wreckage round her, the red edges
 // as her health goes (instead of krHud's own), the drone. naval.js's frame draws it; the rematch (fog.js) gives the boss's health
 function krBfx() { const B = window.bossFx; if (!B) return; const A = KRA.A, on = !!(A && (A.ph === 'rise' || A.ph === 'fight' || A.ph === 'rage' || A.ph === 'grab'));
-  if (on && !B.on) { const S = krShip(), f = S ? [[-150, 40, 2], [170, -20, 1], [-90, -110, 1], [120, 90, 1], [-210, -50, 0], [230, 60, 1]].map(([dx, dy, s]) => [S.x + dx, S.y + dy, s]) : [];
+  if (on && !B.on) { const S = krShip(), f = S ? [[-150, 40, 2], [170, -20, 1], kr3() ? [66, -151, 1] : [-90, -110, 1], [120, 90, 1], [-210, -50, 0], [230, 60, 1]].map(([dx, dy, s]) => [S.x + dx * krK(1, .62), S.y + dy, s]) : [];
     B.start({theme: 'storm', owner: 'kraken', fires: f, intensity: A.re ? .45 : .3}); if (B.music) B.music('kraken', A.re ? .3 : 0); }
   else if (!on && B.on && B.owner === 'kraken') { B.stop(!A); if (B.music) { B.music(null); if (A && A.ph === 'brk') B.sting('lose'); } }   // (4 Dec: the boss music, bossfx.js)
   if (B.on && B.owner === 'kraken') { B.hp(KRA.hp / (KRA.hp0 || KRN.hp)); if (!A.re) B.boss(A.ph === 'fight' ? 1 - KRA.kills / KRN.kills : .1); } }
 function krHurt(dmg, fax, fal) { if (window.bossFx) bossFx.hit(dmg >= 10 ? 'big' : 'small'); const D = NV.deck; KRA.hp = Math.max(0, KRA.hp - dmg * (KRA.dmgK || 1)); KRA.hurtT = .45; sfx('kr_ouch'); KRA.shk = Math.max(KRA.shk, 3);
   if (!D) return; D.path = null; let dx = D.ax - fax, dl = D.al - fal; const l = Math.hypot(dx, dl); if (l < .5) { dx = krRnd(-1, 1); dl = 1; } const n = Math.hypot(dx, dl) || 1; D.kb = {x: dx / n, y: dl / n, t: .22}; }
-function krKnock(dt) { const D = NV.deck, K = D && D.kb; if (!K) return; K.t -= dt; const st = KRN.knock / .22 * dt, z0 = nrZ(D.ax, D.al);
+function krKnock(dt) { const D = NV.deck, K = D && D.kb; if (!K) return; K.t -= dt; const st = krK(KRN.knock, 9) / .22 * dt, z0 = nrZ(D.ax, D.al); if (kr3()) { DECK3.step(D, K.x * st, K.y * st, krShip()); if (K.t <= 0) D.kb = null; return; }
   const go = (a, l) => { if (!nrWalk(a, l) || Math.abs(nrZ(a, l) - z0) > 8) return false; D.ax = a; D.al = l; return true; };
   go(D.ax + K.x * st, D.al + K.y * st) || go(D.ax + K.x * st, D.al) || go(D.ax, D.al + K.y * st); if (K.t <= 0) D.kb = null; }
 // her, hit (never saved: NV.dm is put back when it is over): a hole or a broken rail near the blow (now and then a fire in the rage), planks up, a crack
@@ -274,7 +281,7 @@ function krShipHit(ax, al, kind) { const sd = ax >= 0 ? 1 : 0, k = kind === 'r' 
   if (KRA.dcr.length < 24) krCrack(ax, al); }
 // a crack across her deck, from a blow: a jagged run of points in her own numbers; it opens out (g) and, in the rage, keeps spreading
 function krCrack(ax, al) { const pts = [[ax, al]]; let a = Math.random() * TAU2; for (let i = 0; i < 6; i++) krCrackGrow(pts, a += krRnd(-.7, .7)); KRA.dcr.push({pts, g: 0, a}); }
-function krCrackGrow(pts, a) { const p = pts[pts.length - 1], l = p[1] + Math.sin(a) * 5, hw = nrHw(l); if (hw < 0) return; pts.push([clamp(p[0] + Math.cos(a) * 5, -hw + 3, hw - 3), l]); }
+function krCrackGrow(pts, a) { const p = pts[pts.length - 1], n = krK(5, 2.6), l = p[1] + Math.sin(a) * n, hw = nrHw(l); if (hw < 0) return; pts.push([clamp(p[0] + Math.cos(a) * n, -hw + 3, hw - 3), l]); }
 // keep the last ~0.7 s of an arm's numbers: the segments further out read them further back in time (follow through)
 function krHist(A, now) { const H = A.hist; H.push([now, A.p.yaw, A.p.pitch, A.p.curl, A.p.zb]); while (H.length > 2 && now - H[1][0] > .75) H.shift(); }
 function krAt(A, now, lag) { const H = A.hist, t = now - lag; if (!H.length) return [A.p.yaw, A.p.pitch, A.p.curl, A.p.zb]; let i = H.length - 1; while (i > 0 && H[i][0] > t) i--;
@@ -282,24 +289,24 @@ function krAt(A, now, lag) { const H = A.hist, t = now - lag; if (!H.length) ret
 // THE CURVE: from its root in the water, 28 control points; every point carries its radius and the way its underside faces (n)
 const KR_NC = 28;
 function krCurve(A, now) { const P = A.pts || (A.pts = Array.from({length: KR_NC + 1}, () => ({x: 0, y: 0, z: 0, r: 0, n: [0, 0, 0], s: 0}))), ds = A.L / KR_NC;
-  let gx = A.bx, gy = A.by / .55, z = 0; const zb = krAt(A, now, 0)[3]; z = zb;
+  let gx = A.bx, gy = A.by / KR_SQ, z = 0; const zb = krAt(A, now, 0)[3]; z = zb;
   for (let i = 0; i <= KR_NC; i++) { const u = i / KR_NC, [yaw, pitch, curl] = krAt(A, now, u * .5), w = Math.sin(now * 2.1 - u * 5 + A.ph) * A.p.wave * u, sw = Math.sin(now * 1.3 - u * 3.4 + A.ph * 2) * A.p.sway * u;
     const pa = pitch - curl * Math.pow(u, 1.5) + w, ya = yaw + sw, cp = Math.cos(pa), q = P[i];
     if (i) { gx += Math.cos(ya) * cp * ds; gy += Math.sin(ya) * cp * ds; z += Math.sin(pa) * ds; }
-    q.x = gx; q.y = gy * .55; q.z = z; q.s = i * ds; q.r = A.r0 + (A.r1 - A.r0) * Math.pow(u, .85); q.n[0] = Math.sin(pa) * Math.cos(ya); q.n[1] = Math.sin(pa) * Math.sin(ya); q.n[2] = -cp; }
-  A.tip = [P[KR_NC].x, P[KR_NC].y]; A.tipZ = P[KR_NC].z; let tp = P[0]; for (const q of P) if (q.y - q.z < tp.y - tp.z) tp = q; A.top = [tp.x, tp.y - tp.z - tp.r]; return P; }
+    q.x = gx; q.y = gy * KR_SQ; q.z = z; q.s = i * ds; q.r = A.r0 + (A.r1 - A.r0) * Math.pow(u, .85); q.n[0] = Math.sin(pa) * Math.cos(ya); q.n[1] = Math.sin(pa) * Math.sin(ya); q.n[2] = -cp; }
+  A.tip = [P[KR_NC].x, P[KR_NC].y]; A.tipZ = P[KR_NC].z; let tp = P[0]; for (const q of P) if (q.y - q.z < tp.y - tp.z) tp = q; A.top = [tp.x, tp.y - tp.z - tp.r]; A.top3 = [tp.x, tp.y, tp.z + tp.r]; return P; }
 // A COIL round her hull (the wrap): a path from the root in the water up her side, over her deck, down the far side, under and round again
-function krCoil(W, B, V, now) { const P = W.pts || (W.pts = Array.from({length: 61}, () => ({x: 0, y: 0, z: 0, r: 0, n: [0, 0, 0], s: 0}))), c = Math.cos(B.a), s = Math.sin(B.a), hw = V.hw, deck = KRA.deck + 6;
+function krCoil(W, B, V, now) { const P = W.pts || (W.pts = Array.from({length: 61}, () => ({x: 0, y: 0, z: 0, r: 0, n: [0, 0, 0], s: 0}))), c = Math.cos(B.a), s = Math.sin(B.a), hw = V.hw, deck = KRA.deck + 6, k3 = krK(1, .42);
   const sq = 1 - .09 * (W.sq || 0), Rac = (hw + W.r0 * .7) * sq, zc = deck * .5 - 3, Hz = (deck * .5 + W.r0 * .8 + 3) * sq, al0 = W.al, rch = W.reach;
-  const pt = (al, ac, zz) => { const gx = B.x + c * al - s * ac, gy = B.y / .55 + s * al + c * ac; return [gx, gy, zz]; };
-  const path = []; const sg = W.sg, root = pt(al0 - 30, sg * (hw + 70), -40), start = pt(al0 - 6, sg * Rac, zc - 12);
-  for (let k = 0; k <= 12; k++) { const u = k / 12, e = u * u * (3 - 2 * u); path.push([lerp(root[0], start[0], e), lerp(root[1], start[1], e), lerp(root[2], start[2], u) + Math.sin(u * Math.PI) * 26]); }
-  for (let k = 1; k <= 48; k++) { const f = k / 48 * TAU2 * 1.15, al = al0 - 6 + 34 * k / 48 + Math.sin(now * 3 + W.ph) * 1.2; path.push(pt(al, sg * Rac * Math.cos(f), zc + Hz * Math.sin(f))); }
+  const pt = (al, ac, zz) => { const gx = B.x + c * al - s * ac, gy = B.y / KR_SQ + s * al + c * ac; return [gx, gy, zz]; };
+  const path = []; const sg = W.sg, root = pt(al0 - 30 * k3, sg * (hw + krK(70, 32)), -40 * k3), start = pt(al0 - 6 * k3, sg * Rac, zc - 12 * k3);
+  for (let k = 0; k <= 12; k++) { const u = k / 12, e = u * u * (3 - 2 * u); path.push([lerp(root[0], start[0], e), lerp(root[1], start[1], e), lerp(root[2], start[2], u) + Math.sin(u * Math.PI) * 26 * k3]); }
+  for (let k = 1; k <= 48; k++) { const f = k / 48 * TAU2 * 1.15, al = al0 - 6 * k3 + 34 * k3 * k / 48 + Math.sin(now * 3 + W.ph) * 1.2 * k3; path.push(pt(al, sg * Rac * Math.cos(f), zc + Hz * Math.sin(f))); }
   let acc = 0; const L = []; for (let i = 0; i < path.length; i++) { if (i) acc += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1], path[i][2] - path[i - 1][2]); L.push(acc); }
   const total = acc * rch; let j = 0;
   for (let i = 0; i <= 60; i++) { const sd = total * i / 60; while (j < L.length - 2 && L[j + 1] < sd) j++; const k = L[j + 1] > L[j] ? clamp((sd - L[j]) / (L[j + 1] - L[j]), 0, 1) : 0, a = path[j], b = path[j + 1], q = P[i];
-    q.x = lerp(a[0], b[0], k); q.y = lerp(a[1], b[1], k) * .55; q.z = lerp(a[2], b[2], k); q.s = sd; const d = total - sd; q.r = W.r1 + (W.r0 - W.r1) * Math.min(1, d / 120);
-    const al = (q.x - B.x) * c + (q.y / .55 - B.y / .55) * s, ac = -(q.x - B.x) * s + (q.y / .55 - B.y / .55) * c; const nl = Math.hypot(ac, q.z - zc) || 1; q.n[0] = -(-s * ac / nl); q.n[1] = -(c * ac / nl); q.n[2] = -((q.z - zc) / nl); }   // the underside faces her (the inside of the coil)
+    q.x = lerp(a[0], b[0], k); q.y = lerp(a[1], b[1], k) * KR_SQ; q.z = lerp(a[2], b[2], k); q.s = sd; const d = total - sd; q.r = W.r1 + (W.r0 - W.r1) * Math.min(1, d / krK(120, 55));
+    const al = (q.x - B.x) * c + (q.y / KR_SQ - B.y / KR_SQ) * s, ac = -(q.x - B.x) * s + (q.y / KR_SQ - B.y / KR_SQ) * c; const nl = Math.hypot(ac, q.z - zc) || 1; q.n[0] = -(-s * ac / nl); q.n[1] = -(c * ac / nl); q.n[2] = -((q.z - zc) / nl); }   // the underside faces her (the inside of the coil)
   W.tip = [P[60].x, P[60].y]; W.tipZ = P[60].z; return P; }
 
 /* ---------- drawing an arm: segments along its curve, cut into runs in front of her and behind her ---------- */
@@ -308,7 +315,7 @@ function krFront(q, B, V) { if (!B) return true; const c = Math.cos(B.a), s = Ma
   const inA = Math.abs(ac) < V.hw && al < V.bow && -al < V.stern; if (inA) return q.z > KRA.deck - 1;
   const cal = clamp(al, -V.stern, V.bow), cac = clamp(ac, -V.hw, V.hw), ny = (s * cal + c * cac) * .55 + B.y; return q.y >= ny - (q.z > KRA.deck + 2 ? 3 : 0); }
 // the segments to draw: walked along the curve every half radius (never gaps at the thin tip); under the water they are not drawn
-function krSegs(P, out) { out.length = 0; for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], d = Math.hypot(b.x - a.x, (b.y - a.y) / .55, b.z - a.z) || 1, st = Math.max(1.1, Math.min(a.r, b.r) * .5), n = Math.max(1, Math.ceil(d / st));
+function krSegs(P, out) { out.length = 0; for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], d = Math.hypot(b.x - a.x, (b.y - a.y) / KR_SQ, b.z - a.z) || 1, st = Math.max(1.1, Math.min(a.r, b.r) * .5), n = Math.max(1, Math.ceil(d / st));
     for (let k = 0; k < n; k++) { const u = k / n, z = lerp(a.z, b.z, u), r = lerp(a.r, b.r, u); if (z < -30) continue; out.push({x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), z, r, s: lerp(a.s, b.s, u), n: a.n}); } }
   return out; }
 // one run of an arm, as ONE tube: every segment's navy disc, then every dark disc, then the mid ones (smaller, up and left), then the light band
@@ -317,22 +324,37 @@ function krSegs(P, out) { out.length = 0; for (let i = 0; i < P.length - 1; i++)
 const KR_K8 = {line: 0, dark: 1, mid: 2, light: 3, spot: 4, spotL: 5, belly: 6, bellyL: 7, suck: 8};
 function krDisc(im, C, k, r, cx, cy, g) { r = Math.max(1, Math.min(16, Math.round(r))); const D = 2 * r + 3; (g || lx).drawImage(im, k * C, (r - 1) * C, D, D, Math.round(cx) - r - 1, Math.round(cy) - r - 1, D, D); }
 const krHash = n => (((n * 2654435761) >>> 0) % 1000) / 1000;
-function krDrawRun(run, alpha) { const im = IMG['kr/segs']; if (!im || !run.length) return; const C = KRA.J.segs.cell, tt = performance.now() / 1000; if (alpha != null) lx.globalAlpha = alpha;
-  for (const q of run) krDisc(im, C, 0, q.r, X(q.x), Y(q.y - q.z));
-  for (const q of run) krDisc(im, C, 1, q.r, X(q.x), Y(q.y - q.z));
-  for (const q of run) if (q.r >= 1.6) krDisc(im, C, 2, q.r * .8, X(q.x) - q.r * .08, Y(q.y - q.z) - q.r * .2);
-  for (const q of run) if (q.r >= 2.5) krDisc(im, C, 3, q.r * .4, X(q.x) - q.r * .24, Y(q.y - q.z) - q.r * .5);
-  for (const q of run) { if (q.r < 3) continue; const n = Math.floor(q.s / 9), h = krHash(n); if (h > .42 || (q.s % 9) > 4) continue;   // the green blotches
-    const ox = (krHash(n + 77) - .5) * q.r * .9, oy = (krHash(n + 31) - .6) * q.r * .5, rr = q.r * (.22 + .18 * krHash(n + 5)); krDisc(im, C, oy < -q.r * .25 ? 5 : 4, rr, X(q.x) + ox, Y(q.y - q.z) + oy); }
-  for (const q of run) { const dot = q.n[0] * KR_V[0] + q.n[1] * KR_V[1] + q.n[2] * KR_V[2]; if (dot < .18 || q.r < 2) continue;
-    const ox = q.n[0] * q.r * .34, oy = (q.n[1] * .55 - q.n[2]) * q.r * .34; krDisc(im, C, 6, q.r * .62, X(q.x) + ox, Y(q.y - q.z) + oy); }
-  for (const q of run) { const dot = q.n[0] * KR_V[0] + q.n[1] * KR_V[1] + q.n[2] * KR_V[2]; if (dot < .3 || q.r < 3) continue;
-    const ox = q.n[0] * q.r * .3, oy = (q.n[1] * .55 - q.n[2]) * q.r * .3 - q.r * .12; krDisc(im, C, 7, q.r * .3, X(q.x) + ox, Y(q.y - q.z) + oy); }
-  for (const q of run) { const dot = q.n[0] * KR_V[0] + q.n[1] * KR_V[1] + q.n[2] * KR_V[2]; if (dot < .3 || q.r < 3) continue; const per = Math.max(3.5, q.r * 1.2); if ((q.s % per) > 1.3) continue;   // a row of suckers
-    const ox = q.n[0] * q.r * .5, oy = (q.n[1] * .55 - q.n[2]) * q.r * .5; krDisc(im, C, 8, Math.max(1, q.r * .3), X(q.x) + ox, Y(q.y - q.z) + oy); }
-  lx.fillStyle = '#ffffff'; for (const q of run) { if (q.r < 4) continue; const per = Math.max(6, q.r * 2.2); if ((q.s % per) > 1.5) continue; if (Math.sin(tt * 3 + q.s * .3) < -.6) continue;   // the wet glints, catching the light
-    const gx = Math.round(X(q.x) - q.r * .32), gy = Math.round(Y(q.y - q.z) - q.r * .62); lx.fillRect(gx, gy, q.r >= 8 ? 2 : 1, 1); }
-  lx.globalAlpha = 1; }
+/* (23 Dec 2026, the lag at the Deep Seas) AN ARM IS FILLED IN, NOT STAMPED. It was about 1,500 little pictures laid on the big canvas one at a time, every picture of the fight,
+   and the part under the water went five times through ONE scratch picture (the chip copies it each time: 4 ms). Every disc is flat colour, so its rows are written
+   straight into one small picture for the run, in the same order, and that is laid down once: dot for dot the same arm.
+   KR_ROWS: each kind and size of disc as rows (down, from, how many, colour), read off segs.png once. krTile: a small canvas a run, taken in turn. */
+const KR_ROWS = {}, KR_TILE = {L: [], i: 0};
+function krRowsMake(im, C) { const c = mk(im.width, im.height), g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(im, 0, 0); const u = new Uint32Array(g.getImageData(0, 0, c.width, c.height).data.buffer), W = c.width, T = [];
+  for (let k = 0; k <= 8; k++) for (let r = 1; r <= 16; r++) { const D = 2 * r + 3, L = []; for (let y = 0; y < D; y++) for (let x = 0; x < D;) { const o = ((r - 1) * C + y) * W + k * C, v = u[o + x]; if (!(v >>> 24)) { x++; continue; } let e = x + 1; while (e < D && u[o + e] === v) e++; L.push(y, x, e - x, v); x = e; } T[k * 17 + r] = L; }
+  KR_ROWS.T = T; KR_ROWS.of = im; }
+function krTile(w, h) { const T = KR_TILE, i = T.i = (T.i + 1) % 28; let q = T.L[i]; if (!q || q.w < w || q.h < h) { const W = Math.max(q ? q.w : 0, Math.ceil(w / 64) * 64), H = Math.max(q ? q.h : 0, Math.ceil(h / 64) * 64), c = mk(W, H), id = new ImageData(W, H); q = T.L[i] = {c, g: c.getContext('2d'), id, u: new Uint32Array(id.data.buffer), w: W, h: H}; }
+  for (let y = 0; y < h; y++) q.u.fill(0, y * q.w, y * q.w + w); return q; }
+// one disc into a tile (w x h of it, its top left at x0, y0 on the screen): the same rounding as krDisc
+function krFill(Q, w, h, x0, y0, k, r, cx, cy) { r = Math.max(1, Math.min(16, Math.round(r))); const L = KR_ROWS.T[k * 17 + r], ox = Math.round(cx) - r - 1 - x0, oy = Math.round(cy) - r - 1 - y0, U = Q.u;
+  for (let i = 0; i < L.length; i += 4) { const y = oy + L[i]; if (y < 0 || y >= h) continue; let a = ox + L[i + 1], b = a + L[i + 2]; if (a < 0) a = 0; if (b > w) b = w; const v = L[i + 3], o = y * Q.w; for (let x = a; x < b; x++) U[o + x] = v; } }
+function krDrawRun(run) { const im = IMG['kr/segs']; if (!im || !run.length) return; if (KR_ROWS.of !== im) krRowsMake(im, KRA.J.segs.cell);
+  const tt = performance.now() / 1000; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const q of run) { const x = q._x = X(q.x), y = q._y = Y(q.y - q.z), e = Math.min(16, q.r) + 4; q._d = q.n[0] * KR_V[0] + q.n[1] * KR_V[1] + q.n[2] * KR_V[2]; if (x - e < x0) x0 = x - e; if (x + e > x1) x1 = x + e; if (y - e < y0) y0 = y - e; if (y + e > y1) y1 = y + e; }
+  x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(cam.lw, Math.ceil(x1)); y1 = Math.min(cam.lh, Math.ceil(y1)); const w = x1 - x0, h = y1 - y0; if (w <= 0 || h <= 0) return;
+  const Q = krTile(w, h), disc = (k, r, cx, cy) => krFill(Q, w, h, x0, y0, k, r, cx, cy);
+  for (const q of run) disc(0, q.r, q._x, q._y);
+  for (const q of run) disc(1, q.r, q._x, q._y);
+  for (const q of run) if (q.r >= 1.6) disc(2, q.r * .8, q._x - q.r * .08, q._y - q.r * .2);
+  for (const q of run) if (q.r >= 2.5) disc(3, q.r * .4, q._x - q.r * .24, q._y - q.r * .5);
+  for (const q of run) { if (q.r < 3) continue; const n = Math.floor(q.s / 9), hh = krHash(n); if (hh > .42 || (q.s % 9) > 4) continue;   // the green blotches
+    const ox = (krHash(n + 77) - .5) * q.r * .9, oy = (krHash(n + 31) - .6) * q.r * .5, rr = q.r * (.22 + .18 * krHash(n + 5)); disc(oy < -q.r * .25 ? 5 : 4, rr, q._x + ox, q._y + oy); }
+  for (const q of run) { if (q._d < .18 || q.r < 2) continue; disc(6, q.r * .62, q._x + q.n[0] * q.r * .34, q._y + (q.n[1] * .55 - q.n[2]) * q.r * .34); }
+  for (const q of run) { if (q._d < .3 || q.r < 3) continue; disc(7, q.r * .3, q._x + q.n[0] * q.r * .3, q._y + ((q.n[1] * .55 - q.n[2]) * q.r * .3 - q.r * .12)); }
+  for (const q of run) { if (q._d < .3 || q.r < 3) continue; const per = Math.max(3.5, q.r * 1.2); if ((q.s % per) > 1.3) continue;   // a row of suckers
+    disc(8, Math.max(1, q.r * .3), q._x + q.n[0] * q.r * .5, q._y + (q.n[1] * .55 - q.n[2]) * q.r * .5); }
+  for (const q of run) { if (q.r < 4) continue; const per = Math.max(6, q.r * 2.2); if ((q.s % per) > 1.5) continue; if (Math.sin(tt * 3 + q.s * .3) < -.6) continue;   // the wet glints, catching the light
+    const gx = Math.round(q._x - q.r * .32) - x0, gy = Math.round(q._y - q.r * .62) - y0; if (gy < 0 || gy >= h) continue; for (let k = 0; k < (q.r >= 8 ? 2 : 1); k++) if (gx + k >= 0 && gx + k < w) Q.u[gy * Q.w + gx + k] = 0xffffffff; }
+  Q.g.putImageData(Q.id, 0, 0, 0, 0, w, h); lx.drawImage(Q.c, 0, 0, w, h, x0, y0, w, h); }
 const KR_SEG = [];
 function krArmObjs(out, A, B, V, P) { const S = krSegs(P, KR_SEG.length ? (KR_SEG.length = 0, KR_SEG) : KR_SEG), runs = []; let cur = null;
   for (const q of S) { const f = krFront(q, B, V); if (!cur || cur.f !== f) { cur = {f, q: []}; runs.push(cur); } cur.q.push(q); }
@@ -343,7 +365,7 @@ function krArmObjs(out, A, B, V, P) { const S = krSegs(P, KR_SEG.length ? (KR_SE
     out.push({img: SEA_BLANK, x: 0, y: 0, base: B ? (R.f ? base + .6 : base - .6) : A.by, after() {
       if (wr) krWaterIn(wr, true, ph); if (sub) krArmSub(run, sub, P);   // the far half of its foam collar; the arm carried on down under the water
       if (wr) { const wx = X(wr.x), wy = Y(wr.y), rr = Math.ceil(wr.r) + 3; lx.save(); lx.beginPath(); lx.rect(0, 0, cam.lw, cam.lh); lx.rect(Math.round(wx - rr * 2.4), Math.round(wy) + 1, Math.round(rr * 4.8), rr + 2); lx.clip('evenodd'); }
-      const up = KR_UP; up.length = 0; for (const q of run) if (q.z >= 0) up.push(q); krDrawRun(up, null); if (A.hurt > 0) krFlashRun(up, A.hurt); if (wr) { lx.restore(); krWaterIn(wr, false, ph); } }}); }); }
+      const up = KR_UP; up.length = 0; for (const q of run) if (q.z >= 0) up.push(q); krDrawRun(up); if (A.hurt > 0) krFlashRun(up, A.hurt); if (wr) { lx.restore(); krWaterIn(wr, false, ph); } }}); }); }
 const KR_UP = [];
 // the water where an arm goes in: the far half of a foam collar behind it, the near half in front of it (what is under the surface: krArmSub)
 function krWaterIn(w, back, ph) { const cx = X(w.x), cy = Y(w.y), r = w.r + 3, tt = performance.now() + ph * 1000; krFoamRing(cx, cy, r, tt, back); }
@@ -377,15 +399,18 @@ function krSub(im, sx, sy, sw, sh, dx, dy, wl, R, a, col, wave) { if (a <= 0) re
   g.globalCompositeOperation = 'source-over';
   lx.globalAlpha = a; lx.drawImage(S.c, 0, 0, sw, sh, Math.round(dx), Math.round(dy), sw, sh); lx.globalAlpha = 1; }
 // an arm's segments under the water: its own discs (no navy line, no blotches, no suckers: less of it the deeper), carried on from the root, faded the same way
-function krArmSub(run, w, P) { const S = krScr(192, 112), g = S.g, im = IMG['kr/segs'], C = KRA.J.segs.cell, ox = Math.round(X(w.x)) - 96, wl = Math.round(Y(w.y)), oy = wl - 30, R = 12; let n = 0;
-  g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, 192, 112); const E = KR_EXT; E.length = 0;
+/* (23 Dec) worked out in a strip of its own, only the R + 2 rows that show: the discs filled in, the deep's tint a row at a time, the dither (krMask's own sum) */
+function krArmSub(run, w, P) { const im = IMG['kr/segs']; if (!im) return; if (KR_ROWS.of !== im) krRowsMake(im, KRA.J.segs.cell);
+  const W = 192, R = 12, H = R + 2, ox = Math.round(X(w.x)) - 96, oy = Math.round(Y(w.y)) + 1; if (ox >= cam.lw || ox + W <= 0 || oy >= cam.lh || oy + H <= 0) return; const E = KR_EXT; E.length = 0; let n = 0;
   if (P && P.length > 1) { const a = P[0], b = P[1], dl = Math.hypot(a.x - b.x, (a.y - b.y) / .55, a.z - b.z) || 1, st = Math.max(1.5, a.r * .5) / dl;   // carried on past its root, the same way, down into the deep
     for (let k = 1; k <= 14; k++) E.push({x: a.x + (a.x - b.x) * st * k, y: a.y + (a.y - b.y) * st * k, z: a.z + (a.z - b.z) * st * k, r: a.r}); }
-  for (const L of [run, E]) for (const q of L) if (q.z < 1) { krDisc(im, C, 1, q.r, X(q.x) - ox, Y(q.y - q.z) - oy, g); n++; } if (!n) return;
-  for (const L of [run, E]) for (const q of L) if (q.z < 1 && q.r >= 2) krDisc(im, C, 2, q.r * .78, X(q.x) - ox - q.r * .08, Y(q.y - q.z) - oy - q.r * .2, g);
-  g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(46,92,150,.32)'; g.fillRect(0, 0, 192, 112); g.setTransform(1, 0, 0, 1, 0, 31); g.fillStyle = krDeepGrad(g, R); g.fillRect(0, 0, 192, R + 2); g.setTransform(1, 0, 0, 1, 0, 0);
-  g.globalCompositeOperation = 'destination-in'; g.drawImage(krMask(R, 192), 0, 31); g.globalCompositeOperation = 'source-over';
-  lx.globalAlpha = .85; lx.drawImage(S.c, ox, oy); lx.globalAlpha = 1; }
+  const Q = krTile(W, H); for (const L of [run, E]) for (const q of L) if (q.z < 1) { krFill(Q, W, H, ox, oy, 1, q.r, X(q.x), Y(q.y - q.z)); n++; } if (!n) return;
+  for (const L of [run, E]) for (const q of L) if (q.z < 1 && q.r >= 2) krFill(Q, W, H, ox, oy, 2, q.r * .78, X(q.x) - q.r * .08, Y(q.y - q.z) - q.r * .2);
+  let M = KR_ROWS.sub; if (!M || M.of !== im) { const B4 = typeof SEA_BAY !== 'undefined' ? SEA_BAY : [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], cs = [KR_ROWS.T[17 + 8][3], KR_ROWS.T[34 + 8][3]]; M = KR_ROWS.sub = {of: im, a: cs[0], c: [], on: []};   // (each row's two tones, and which of every four dots show)
+    for (let y = 0; y < H; y++) { const g = .7 * Math.min(1, (y + .5) / R), mix = c => { let o = 255; const D = [8, 22, 56], T = [46, 92, 150], ch = []; for (let k = 0; k < 3; k++) { const v = c >>> (8 * k) & 255; ch.push(Math.round((v * .68 + T[k] * .32) * (1 - g) + D[k] * g)); } return ((o << 24) | (ch[2] << 16) | (ch[1] << 8) | ch[0]) >>> 0; };
+      M.c.push(cs.map(mix)); M.on.push([0, 1, 2, 3].map(x => y < 2 || B4[(y % 4) * 4 + x] < 16 * Math.pow(Math.max(0, 1 - y / R), .9))); } }
+  for (let y = 0; y < H; y++) { const [c1, c2] = M.c[y], on = M.on[y], o = y * Q.w; for (let x = 0; x < W; x++) { const v = Q.u[o + x]; if (v) Q.u[o + x] = !on[x & 3] ? 0 : v === M.a ? c1 : c2; } }
+  Q.g.putImageData(Q.id, 0, 0, 0, 0, W, H); lx.globalAlpha = .85; lx.drawImage(Q.c, 0, 0, W, H, ox, oy, W, H); lx.globalAlpha = 1; }
 
 /* ---------- particles: spray, ink, splinters, rain is drawn without them (capped) ---------- */
 function krPart(k, x, y, z, vx, vy, vz, l, c) { if (KRA.parts.length >= KRN.partsCap) return; KRA.parts.push({k, x, y, z, vx, vy, vz, t: 0, l, c}); }
@@ -413,7 +438,7 @@ function krCracksDraw(B) { if (!KRA.cracks.length) return; const c = Math.cos(B.
 const krShip = () => typeof PQ !== 'undefined' && PQ.ship;
 const krInShip = () => OC.sail && OC.boat === krShip();
 // (2 Dec, batch 6) o = {re: 1, hp, rl, dmg}: THE REMATCH in the fog (fog.js runs its fight: krTick hands 'fight' and 'fx' to window.fogFight / fogFx)
-function krStart(o) { const B = krShip(), V = ves(B); if (KRA.A || !B) return; KRA.deck = (PQ.J && PQ.J.ship && PQ.J.ship.deck) || Math.round((V.lift || 30) * .6); const re = !!(o && o.re);
+function krStart(o) { const B = krShip(), V = ves(B); if (KRA.A || !B) return; KRA.deck = (kr3() && nrW() && nrW().S.deck) || (PQ.J && PQ.J.ship && PQ.J.ship.deck) || Math.round((V.lift || 30) * .6); const re = !!(o && o.re);
   KRA.A = {ph: 'calm', t: 0, T: 0, sp: 0, n: 0, head: null, wraps: [], view0: krView(), x0: B.x, y0: B.y, skip: !re && (KRA.seen || krS() >= 9), re};
   KRA.arms.length = 0; KRA.parts.length = 0; KRA.inks.length = 0; KRA.cracks.length = 0; KRA.shk = 0; KRA.rock = 0; KRA.mast = null; KRA.tilt = 0; KRA.sink = 0; KRA.hush = true;
   KRA.hp = KRN.hp; KRA.kills = 0; KRA.rl = [0, 0, 0, 0]; KRA.th = [0, 0, 0, 0]; KRA.held = []; KRA.balls.length = 0; KRA.aim = null; KRA.path = null; KRA.dcr.length = 0; KRA.mk.length = 0;
@@ -429,14 +454,14 @@ function krEnd() { const A = KRA.A; if (!A) return; if (A.view0) krView(A.view0)
   if (typeof NV !== 'undefined' && NV.deck) NV.deck = null; krTidy();
   hallBars(false); sayOff(); seaRough(null); krHeadFree(); OC.shx = OC.shy = 0; $('#phone') && $('#phone').classList.remove('krCut'); if (typeof NV !== 'undefined') NV.next = performance.now() + 120000; }
 // where the head comes up: ahead of her, north, in the fog
-const krHeadAt = B => [B.x + (B.x > SEA_W / 2 ? -120 : 120), Math.max(KRN.wall - 170, B.y - 175)];
+const krHeadAt = B => [B.x + (B.x > SEA_W / 2 ? -1 : 1) * krK(120, 20), Math.max(KRN.wall - 170, B.y - krK(175, 165))];
 
 function krTick(m, dt, t) { const A = KRA.A, B = krShip(); if (!A) return; const now = t / 1000; A.t += dt; A.T += dt; const V = ves(B);
   KRA.shk = Math.max(0, KRA.shk - dt * 2.4); KRA.rock = (KRA.rock || 0) * Math.exp(-dt * 2.2); KRA.hurtT = Math.max(0, (KRA.hurtT || 0) - dt);
   if (A.head) { A.head.pour = Math.max(0, (A.head.pour || 0) - dt * .3); }
-  if (A.ph === 'calm') { if (Math.random() < dt * 1.4) { sfx('kr_bubble'); for (let i = 0; i < 6; i++) krPart('drop', B.x + krRnd(-120, 120), B.y + krRnd(-60, 60), 0, 0, 0, krRnd(20, 50), .5); }
+  if (A.ph === 'calm') { if (Math.random() < dt * 1.4) { sfx('kr_bubble'); for (let i = 0; i < 6; i++) krPart('drop', B.x + krRnd(-120, 120) * krK(1, .7), B.y + krRnd(-60, 60) * krK(1, 1.4), 0, 0, 0, krRnd(20, 50), .5); }
     if (!A.beat || A.t - A.beat > 1.1) { A.beat = A.t; sfx('kr_beat'); }
-    if (A.t > KRN.T.calm) krRiseStart(B); }
+    if (A.t > KRN.T.calm) { if (A.re || KRA.ok && krHeadArt()) krRiseStart(B); else if (A.t > 30) { KRA.noT = t + 20000; krEnd(); return; } else if (!KRA.ok) krArt(); } }   // (23 Dec: the calm lasts until its pictures are in: on a slow line you fought arms you could not see. No line at all: she is let go, and it comes later)
   else if (A.ph === 'rise') { const H = A.head; H.rise = ease(ramp(A.t, 0, 3.4)); H.eye = ramp(A.t, 3.8, 5.0); if (A.t < 3.4) H.pour = 1; if (A.t > 3.8 && !A.eyed) { A.eyed = true; sfx('kr_eye'); } if (A.t > 4.7 && !A.roared) { A.roared = true; H.roarT = 1.3; sfx('kr_roar'); }   /* (3 Dec: its eyes open, it roars at her: the 8-direction art's roar) */
     if (A.t > .8 && A.t < 3.2) KRA.shk = Math.max(KRA.shk, 2.5);
     if (A.t > KRN.T.rise) krFightStart(B); }
@@ -474,31 +499,36 @@ function krFightStart(B) { const A = KRA.A; A.ph = 'fight'; A.t = 0; A.sp = 0; h
 function krRage(B) { const A = KRA.A; A.ph = 'rage'; A.t = 0; A.sp = .2; KRA.aim = null; hallBars(true); $('#phone').classList.add('krCut'); sfx('kr_roar'); setTimeout(() => sfx('kr_roar'), 1100); seaBigWave();
   KRA.shk = 4.5; KRA.flash = .6; A.head.red = true; A.head.pour = 1; KRA.atkT = .7; for (const a of KRA.arms) if (a.mode === 'seize') krIdle(a); }
 // a new arm on her side sd, along her somewhere, out in the water and clear of the others
-function krSpawn(B, V, sd) { for (let tries = 0; tries < 10; tries++) { const al = krRnd(-78, 62), p = nvOn(B, sd * (V.hw + krRnd(40, 64)), al), x = p[0], y = p[1];
-    if (seaSolid(x, y) || KRA.arms.some(a => a.mode !== 'sink' && Math.hypot(a.bx - x, (a.by - y) / .55) < 55)) continue;
-    const A = krArm(x, y, {yaw: Math.atan2((B.y - y) / .55, B.x - x), sd}); if (krRaging()) { A.K.zb = 30; } KRA.arms.push(A); KRA.lastSd = sd; return A; } return null; }
-function krLightning() { KRA.flash = 1; KRA.bolt = {x: krRnd(.1, .9), t: 0, seed: Math.random() * 99}; setTimeout(() => sfx('kr_thunder'), krRnd(150, 700)); }
+function krSpawn(B, V, sd) { for (let tries = 0; tries < 10; tries++) { const k = krK(1, .42), al = krRnd(-78, 62) * k, p = nvOn(B, sd * (V.hw + krRnd(40, 64) * krK(1, .56)), al), x = p[0], y = p[1];
+    if (seaSolid(x, y) || KRA.arms.some(a => a.mode !== 'sink' && Math.hypot(a.bx - x, (a.by - y) / KR_SQ) < krK(55, 28))) continue;
+    const A = krArm(x, y, {yaw: Math.atan2((B.y - y) / KR_SQ, B.x - x), sd}); if (krRaging()) { A.K.zb = 30; } KRA.arms.push(A); KRA.lastSd = sd; return A; } return null; }
+function krLightning() { KRA.flash = 1; KRA.bolt = krBolt(); setTimeout(() => sfx('kr_thunder'), krRnd(150, 700)); }
+// one strike, made once, in whole pixels (23 Dec; as bossfx.js draws its own): uneven steps, one or two short branches. A run [x, y, w] for each row; krOver draws it
+function krBolt() { const R = [], ln = P => { for (let i = 1; i < P.length; i++) { const [x0, y0] = P[i - 1], [x1, y1] = P[i], q = (x1 - x0) / (y1 - y0); for (let y = y0; y < y1; y++) { const a = Math.round(x0 + q * (y - y0)), b = Math.round(x0 + q * (y + 1 - y0)); R.push([Math.min(a, b), y, Math.abs(b - a) + 1]); } } };
+  let x = Math.round(cam.lw * krRnd(.1, .9)), y = 0, d = Math.random() < .5 ? -1 : 1; const P = [[x, y]], end = cam.lh * .54; while (y < end) { y += Math.round(krRnd(2, 7)); x += Math.round(krRnd(-5, 5)); P.push([x, y]); } ln(P);
+  for (let k = Math.random() < .5 ? 1 : 2; k > 0; k--, d = -d) { let [bx, by] = P[Math.floor(P.length * (k > 1 ? krRnd(.5, .7) : krRnd(.2, .45)))]; const Q = [[bx, by]]; for (let j = 3 + Math.floor(Math.random() * 3); j > 0; j--) { by += Math.round(krRnd(2, 5)); bx += d * Math.round(krRnd(1, 5)); Q.push([bx, by]); } ln(Q); }
+  return R; }
 // the sea coming in: spray out of the holes in her side and up through her deck
 function krSpray(B) { const ks = Object.keys(NV.dm).filter(k => k[0] === 'h'); const k = ks.length ? ks[Math.floor(Math.random() * ks.length)] : null; const S = k && nrSlot(k);
   if (S) { const p = nvOn(B, S.mx, S.al, 6), o = nvOn(B, S.mx * 1.4, S.al); for (let i = 0; i < 3; i++) krPart('drop', p[0], p[1], p[2], (o[0] - p[0]) * krRnd(.5, 1.5), (o[1] - p[1]) * krRnd(.5, 1.5), krRnd(30, 80), .7);
     const d = nvOn(B, S.ax, S.al, S.z); for (let i = 0; i < 2; i++) krPart('drop', d[0] + krRnd(-3, 3), d[1], d[2], krRnd(-10, 10), krRnd(-4, 4), krRnd(60, 110), .8); }
-  else { const q = nvOn(B, krRnd(-40, 40), krRnd(-90, 90), KRA.deck); krPart('drop', q[0], q[1], q[2], krRnd(-10, 10), krRnd(-4, 4), krRnd(50, 90), .7); } }
+  else { const q = nvOn(B, krRnd(-40, 40) * krK(1, .4), krRnd(-90, 90) * krK(1, .4), KRA.deck); krPart('drop', q[0], q[1], q[2], krRnd(-10, 10), krRnd(-4, 4), krRnd(50, 90), .7); } }
 function krMarksTick(dt) { for (const M of KRA.mk) M.t += dt; const rage = KRA.A && (KRA.A.ph === 'rage' || KRA.A.ph === 'grab');
   for (const C of KRA.dcr) { C.g = Math.min(1, C.g + dt * 4); if (rage && C.pts.length < 18 && (C.ex = (C.ex || 0) - dt) <= 0) { C.ex = krRnd(.25, .5); krCrackGrow(C.pts, C.a += krRnd(-.8, .8)); } } }
 
 /* ---------- HER GUNS, ON FOOT: walk up to one, hold (the button or the screen) and slide to swing it, let go to fire ---------- */
 const krFightOn = () => !!(KRA.A && KRA.A.ph === 'fight');
 function krGunNear() { const D = typeof NV !== 'undefined' && NV.deck; if (!D || D.t < NR.turnT || !NV.J) return -1; let best = -1, bd = 13;
-  for (let i = 0; i < (NV.st.g | 0); i++) { const S = nrSlot('g' + i); if (!S) continue; const d = Math.hypot((D.ax - S.ax) * .55, D.al - S.al); if (d < bd) { bd = d; best = i; } } return best; }
+  for (let i = 0; i < (NV.st.g | 0); i++) { const S = nrSlot('g' + i); if (!S) continue; const d = nrD(D.ax - S.ax, D.al - S.al); if (d < bd) { bd = d; best = i; } } return best; }
 const krMuzzle = (B, i) => { const G = NV.J.guns.at[i >> 1]; return nvOn(B, (i % 2 ? 1 : -1) * G.x, G.y, G.z); };
 // the way gun i points (on the ground, unsquashed), swung th inside its arc: sliding right swings it to the right on the screen
-function krGunDir(B, i, th) { const sd = i % 2 ? 1 : -1, o = nvOn(B, sd, 0), c = nvOn(B, 0, 0); let ox = o[0] - c[0], oy = (o[1] - c[1]) / .55; const l = Math.hypot(ox, oy) || 1; ox /= l; oy /= l;
+function krGunDir(B, i, th) { const sd = i % 2 ? 1 : -1, o = nvOn(B, sd, 0), c = nvOn(B, 0, 0); let ox = o[0] - c[0], oy = (o[1] - c[1]) / KR_SQ; const l = Math.hypot(ox, oy) || 1; ox /= l; oy /= l;
   const k = (oy <= 0 ? 1 : -1) * th, cs = Math.cos(k), sn = Math.sin(k); return [ox * cs - oy * sn, ox * sn + oy * cs]; }
 // is an arm at (x, y) on the water? (any of it out of the sea within its radius and a little)
-function krArmAt(x, y, pad) { for (const a of KRA.arms) { if (a.mode === 'sink' || !a.pts) continue; for (let k = 1; k < a.pts.length; k += 2) { const q = a.pts[k]; if (q.z > -3 && Math.hypot(q.x - x, (q.y - y) / .55) < q.r + pad) return a; } } return null; }
+function krArmAt(x, y, pad) { for (const a of KRA.arms) { if (a.mode === 'sink' || !a.pts) continue; for (let k = 1; k < a.pts.length; k += 2) { const q = a.pts[k]; if (q.z > -3 && Math.hypot(q.x - x, (q.y - y) / KR_SQ) < q.r + pad) return a; } } return null; }
 // the path a ball from gun i will fly: where it first meets an arm, or comes down in the sea
 function krPath(B, i, th) { const p = krMuzzle(B, i), u = krGunDir(B, i, th), N = 26, pts = []; let hit = -1;
-  for (let k = 1; k <= N; k++) { const s = k / N, d = s * KRN.range, x = p[0] + u[0] * d, y = p[1] + u[1] * d * .55, z = p[2] * (1 - s) + KRN.arcH * 4 * s * (1 - s); pts.push([x, y, z]); if (hit < 0 && s > .08 && (krArmAt(x, y, 4) || (KRA.A && KRA.A.re && window.fogHeadAt && fogHeadAt(x, y)))) hit = k - 1; }
+  for (let k = 1; k <= N; k++) { const s = k / N, d = s * KRN.range, x = p[0] + u[0] * d, y = p[1] + u[1] * d * KR_SQ, z = p[2] * (1 - s) + KRN.arcH * 4 * s * (1 - s); pts.push([x, y, z]); if (hit < 0 && s > .08 && (krArmAt(x, y, 4) || (KRA.A && KRA.A.re && window.fogHeadAt && fogHeadAt(x, y)))) hit = k - 1; }
   return {i, p, u, pts, hit}; }
 /* (3 Dec, his note: "make the cannon mechanics a lot easier to use and understand") the same aim as every sea fight (naval.js AIM): the gun you stand at
    AIMS ITSELF at an arm (krAutoTh: the smallest turn that hits one, else toward the nearest; in the rematch the head counts), turning to it, so a tap on
@@ -506,7 +536,7 @@ function krPath(B, i, th) { const p = krMuzzle(B, i), u = krGunDir(B, i, th), N 
 function krAutoTh(B, i) { const cur = KRA.th[i] || 0; let best = null, near = null;
   for (let n = 0; n <= 20; n++) { const th = -KRN.arc + 2 * KRN.arc * n / 20, P = krPath(B, i, th); if (P.hit >= 0) { const sc = Math.abs(th - cur) + P.hit * .02; if (!best || sc < best[0]) best = [sc, th]; } }
   if (best) return best[1];
-  for (const a of KRA.arms) { if (!a.pts || a.mode === 'sink' || a.mode === 'die') continue; for (let n = 0; n <= 20; n++) { const th = -KRN.arc + 2 * KRN.arc * n / 20, u = krGunDir(B, i, th), p = krMuzzle(B, i), d = Math.hypot(p[0] + u[0] * 120 - a.bx, (p[1] + u[1] * 66 - a.by) / .55); if (!near || d < near[0]) near = [d, th]; } }
+  for (const a of KRA.arms) { if (!a.pts || a.mode === 'sink' || a.mode === 'die') continue; for (let n = 0; n <= 20; n++) { const th = -KRN.arc + 2 * KRN.arc * n / 20, u = krGunDir(B, i, th), p = krMuzzle(B, i), d = Math.hypot(p[0] + u[0] * 120 - a.bx, (p[1] + u[1] * (SEA3D ? 120 : 66) - a.by) / KR_SQ); if (!near || d < near[0]) near = [d, th]; } }
   return near ? near[1] : cur; }
 function krGuns(B, m, dt) { for (let i = 0; i < 4; i++) KRA.rl[i] = Math.max(0, KRA.rl[i] - dt); const i = krFightOn() ? krGunNear() : -1; KRA.at = i;
   if (KRA.aim && (KRA.aim.i !== i)) KRA.aim = null;
@@ -515,12 +545,12 @@ function krGuns(B, m, dt) { for (let i = 0; i < 4; i++) KRA.rl[i] = Math.max(0, 
   KRA.path = i >= 0 ? krPath(B, i, KRA.aim ? KRA.aim.th : KRA.th[i]) : null;
   if (KRA.aim && KRA.path) m.dir = dirFrom(KRA.path.u[0], KRA.path.u[1]); krButtons(i); }
 function krFire(i, th) { const B = krShip(); if (!B || !NV.J || i < 0) return; if (KRA.held[i]) { sfx('nope'); return; } if (KRA.rl[i] > 0) return;
-  const p = krMuzzle(B, i), u = krGunDir(B, i, th), sd = i % 2 ? 1 : -1, ux = u[0], uy = u[1] * .55; KRA.balls.push({p0: p, u, x: p[0], y: p[1], z: p[2], t: 0, T: KRN.range / KRN.ballV});
+  const p = krMuzzle(B, i), u = krGunDir(B, i, th), sd = i % 2 ? 1 : -1, ux = u[0], uy = u[1] * KR_SQ; KRA.balls.push({p0: p, u, x: p[0], y: p[1], z: p[2], t: 0, T: KRN.range / KRN.ballV});
   KRA.rl[i] = KRA.rlT || KRN.reload; NV.rec[sd] = 1; NV.kick = Math.max(NV.kick, .55); sfx('nv_boom'); nvSmoke(p[0] + ux * 6, p[1] + uy * 6, p[2], ux, uy, 7); nvPart('flash', p[0] + ux * 6, p[1] + uy * 6, p[2], 0, 0, .1);
   for (let k = 0; k < 3; k++) nvPart('spark', p[0] + ux * 7, p[1] + uy * 7, p[2], ux * nvRnd(60, 120) + nvRnd(-15, 15), uy * nvRnd(60, 120) + nvRnd(-8, 8), .18, nvRnd(0, 30));
   setTimeout(() => { if (KRA.A && KRA.rl[i] <= .05) sfx('nv_load'); }, (KRA.rlT || KRN.reload) * 1000 + 30); }
 function krBallsTick(dt) { const L = KRA.balls; for (let n = L.length - 1; n >= 0; n--) { const b = L[n]; b.t += dt; const s = Math.min(1, b.t / b.T), d = s * KRN.range;
-    b.x = b.p0[0] + b.u[0] * d; b.y = b.p0[1] + b.u[1] * d * .55; b.z = b.p0[2] * (1 - s) + KRN.arcH * 4 * s * (1 - s);
+    b.x = b.p0[0] + b.u[0] * d; b.y = b.p0[1] + b.u[1] * d * KR_SQ; b.z = b.p0[2] * (1 - s) + KRN.arcH * 4 * s * (1 - s);
     if (s > .06) { const a = krArmAt(b.x, b.y, 5); if (a) { L.splice(n, 1); krArmHit(a, b); continue; } if (KRA.A && KRA.A.re && window.fogBallHead && fogBallHead(b)) { L.splice(n, 1); continue; } }
     if (s >= 1) { L.splice(n, 1); nvSplash(b.x, b.y, false); } } }
 // a ball meets an arm: it flinches, sprays ink and shrieks (and lets go of a gun); at nothing it thrashes and sinks
@@ -535,7 +565,7 @@ function krAimBegin(e, scr) { const i = KRA.at; if (i == null || i < 0 || !krFig
   KRA.aim = {i, th, th0: th, id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), scr, mv: 0}; const b = $('#krFire'); if (b && !scr) b.classList.add('aim'); return true; }
 function krAimMove(e) { const G = KRA.aim; if (!G || G.id !== e.pointerId) return; const dx = e.clientX - G.x0; G.mv = Math.max(G.mv, Math.hypot(dx, e.clientY - G.y0)); G.th = clamp(G.th0 + dx / 130 * KRN.arc, -KRN.arc, KRN.arc); KRA.th[G.i] = G.th; }
 function krAimEnd(e, cancel) { const G = KRA.aim; if (!G || G.id !== e.pointerId) return; KRA.aim = null; const b = $('#krFire'); if (b) b.classList.remove('aim'); if (cancel || !krFightOn() || G.i !== KRA.at) return;
-  if (G.scr && G.mv < 8 && performance.now() - G.t0 < 220) { KRA.th[G.i] = G.th0; const q = wxy(e); nrTap(q[0], q[1]); return; }
+  if (G.scr && G.mv < 8 && performance.now() - G.t0 < 220) { KRA.th[G.i] = G.th0; const q = wxy(e); nrTap(q[0], q[1], e); return; }
   krFire(G.i, G.th); }
 function krButtons(i) { const b = $('#krFire'); if (!b) return; const on = i >= 0 && !document.querySelector('.modal.on'); rndShow(b, on); if (!on) return;
   const held = !!KRA.held[i], rl = KRA.rl[i] > 0, v = held || !rl ? '1' : (1 - KRA.rl[i] / (KRA.rlT || KRN.reload)).toFixed(2);
@@ -562,20 +592,20 @@ function krAimDraw(t) { const P = KRA.path; if (!P) return; const held = !!KRA.a
 function krCrushStart(B, V) { const A = KRA.A, c = Math.cos(B.a), sd = c >= 0 ? 1 : -1; A.ph = 'grab'; A.t = 0; A.x0 = B.x; A.y0 = B.y; KRA.aim = null;
   for (const a of KRA.arms) { krLetGo(a); a.mode = 'sink'; a.mt = 0; a.K.zb = 5; }
   const span = V.bow + V.stern, at = [-V.stern + span * .2, -V.stern + span * .48, -V.stern + span * .74, -V.stern + span * .36];
-  at.forEach((al, i) => A.wraps.push({al, sg: i % 2 ? -sd : sd, r0: krRnd(12, 14.5), r1: 2, reach: 0, vr: 1.25 + i * .1, delay: i * .28, ph: i * 1.7, sq: 0}));
+  at.forEach((al, i) => A.wraps.push({al, sg: i % 2 ? -sd : sd, r0: krRnd(12, 14.5) * krK(1, .48), r1: krK(2, 1.4), reach: 0, vr: 1.25 + i * .1, delay: i * .28, ph: i * 1.7, sq: 0}));
   for (const w of A.wraps) w.reach = -w.delay * w.vr; sfx('kr_burst'); sfx('kr_roar'); KRA.shk = 4; }
 function krWrapTick(A, B, V, dt) { const T = A.t, G = KRN.T.grab;
   for (const w of A.wraps) { if (w.reach > 0 && !w.out) { w.out = true; sfx('kr_burst'); const p = krCoilRoot(w, B, V); krSplash(p[0], p[1], 30, 1); KRA.shk = Math.max(KRA.shk, 2.5); } w.sq = w.reach >= 1 ? .6 + .4 * Math.sin(T * 7 + w.ph) : 0; }
   // the squeeze: creaks and cracks fast, splinters, you crushed with her; the masts go at 1.6 s; she is dragged a little toward the head, settles and leans
-  if (T > .5 && (!A.cr || T - A.cr > krRnd(.18, .35))) { A.cr = T; sfx(Math.random() < .5 ? 'kr_creak' : 'kr_crack'); krCrackAdd(B, B.x + krRnd(-60, 60), B.y + krRnd(-10, 10)); if (KRA.dcr.length < 30) krCrack(krRnd(-35, 35), krRnd(-100, 90));
-    krSplinters(B.x + krRnd(-70, 70), B.y + krRnd(-10, 20), KRA.deck, 10); KRA.shk = Math.max(KRA.shk, 2.5 + T); KRA.hp = Math.max(0, KRA.hp - 8); KRA.hurtT = .3; }
+  if (T > .5 && (!A.cr || T - A.cr > krRnd(.18, .35))) { A.cr = T; sfx(Math.random() < .5 ? 'kr_creak' : 'kr_crack'); krCrackAdd(B, B.x + krRnd(-60, 60) * krK(1, .5), B.y + krRnd(-10, 10)); if (KRA.dcr.length < 30) krCrack(krRnd(-35, 35) * krK(1, .4), krRnd(-100, 90) * krK(1, .4));
+    krSplinters(B.x + krRnd(-70, 70) * krK(1, .5), B.y + krRnd(-10, 20) * krK(1, .6), KRA.deck, 10); KRA.shk = Math.max(KRA.shk, 2.5 + T); KRA.hp = Math.max(0, KRA.hp - 8); KRA.hurtT = .3; }
   if (T > 1.6 && !KRA.mast) { const P = seaHull(B, performance.now()), img = P ? stackFrame('pq_ship', ves(B).rig || 2, P.ai) : null; KRA.mast = {t: 0, ai: P, img, side: Math.cos(B.a) >= 0 ? 1 : -1}; sfx('kr_snap'); }
-  if (KRA.mast) { KRA.mast.t += dt; if (KRA.mast.t > .95 && !KRA.mast.sp) { KRA.mast.sp = true; krSplash(B.x + KRA.mast.side * 90, B.y + 30, 40, 1); KRA.shk = Math.max(KRA.shk, 3.5); } }
+  if (KRA.mast) { KRA.mast.t += dt; if (KRA.mast.t > .95 && !KRA.mast.sp) { KRA.mast.sp = true; krSplash(B.x + KRA.mast.side * krK(90, 44), B.y + krK(30, 18), 40, 1); KRA.shk = Math.max(KRA.shk, 3.5); } }
   const H = A.head, pull = ramp(T, .3, G);
   B.x = lerp(A.x0, lerp(A.x0, H.x, .12), ease(pull)); B.y = lerp(A.y0, lerp(A.y0, H.y + 60, .22), ease(pull)); B.v = 0;
   KRA.split = Math.min(1, (KRA.split || 0) + dt * .5); KRA.flood = Math.min(1, (KRA.flood || 0) + dt * .3);
   KRA.tilt = Math.round(3 + 4 * pull + Math.sin(T * 5) * 1.5); KRA.sink = -Math.round(7 + 12 * pull * pull); NR.view = KRN.view; }
-const krCoilRoot = (w, B, V) => { const c = Math.cos(B.a), s = Math.sin(B.a), al = w.al - 30, ac = w.sg * (V.hw + 70); return [B.x + c * al - s * ac, (B.y / .55 + s * al + c * ac) * .55]; };
+const krCoilRoot = (w, B, V) => { const c = Math.cos(B.a), s = Math.sin(B.a), al = w.al - krK(30, 12.6), ac = w.sg * (V.hw + krK(70, 32)); return [B.x + c * al - s * ac, (B.y / KR_SQ + s * al + c * ac) * KR_SQ]; };
 
 /* ---------- (3 Dec, his note: "let's do the same thing for the kraken head") THE HEAD IN 8 DIRECTIONS: Nano Banana Pro art in PixelLab's order (S, SE, E, NE,
    N, NW, W, SW), read on its grid by tools/make_kraken8.py -> assets/bosses/kraken.png + bosses.json 'kraken', loaded by crab.js bossArt('kraken') when a
@@ -588,15 +618,15 @@ const krCoilRoot = (w, B, V) => { const c = Math.cos(B.a), s = Math.sin(B.a), al
    (krHeadObjOld) is drawn until the art is in. ---------- */
 const KH = {ld: null, ok: false, sc: null, keys: new Set(), tc: new Map(), t0: 0};
 function krHeadArt() { if (typeof bossArt !== 'function' || typeof BOSSES === 'undefined') return null;
-  if (!KH.ld) KH.ld = bossArt('kraken').then(() => { KH.ok = true; }, e => { KH.ld = null; console.warn('kraken head', e); });
+  if (!KH.ld && performance.now() > (KH.wait || 0)) KH.ld = bossArt('kraken').then(() => { KH.ok = true; }, e => { KH.ld = null; KH.wait = performance.now() + 1500; console.warn('kraken head', e); });   // (23 Dec: a lost file is asked for again after a moment, not every frame)
   return KH.ok && BOSSES.P.kraken && BOSSES.J.kraken ? BOSSES.P.kraken : null; }
 function krHeadFree() { if (typeof bossFree === 'function' && typeof BOSSES !== 'undefined' && BOSSES.P.kraken) bossFree('kraken'); KH.ld = null; KH.ok = false; KH.co = null;
   for (const k of KH.keys) { delete KRA['al_' + k]; delete KRA['lp_' + k + '0']; } KH.keys.clear(); KH.tc.forEach(c => { c.width = c.height = 0; }); KH.tc.clear(); if (KH.sc) { KH.sc.width = KH.sc.height = 0; KH.sc = null; } }
 // px of sea over its middle line for a rise (piecewise: under at 0, its eyes just out at .62, face and arm roots at 1, reared at 1.3)
-function krHeadWa(r, D) { const T = D.top[0], K = [[-.25, T + 16], [0, T + 6], [.62, 26], [1, 10], [1.35, -24]];
+function krHeadWa(r, D) { const T = D.top[0], q = D.k || 1, K = [[-.25, T + 16 * q], [0, T + 6 * q], [.62, 26 * q], [1, 10 * q], [1.35, -24 * q]];   // (D.k: his art taken down for the 3D sea, w3kraken.js)
   if (r <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (r <= K[i][0]) return lerp(K[i - 1][1], K[i][1], (r - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return K[K.length - 1][1]; }
 // it turns to face her: a 45 degree step at a time, held a moment between steps (and a little past each boundary, so it never flickers)
-function krHeadFace(H, B, dt) { const f = (90 - Math.atan2((B.y - H.y) / .55, B.x - H.x) * 180 / Math.PI) / 45; if (H.d == null) { H.d = ((Math.round(f) % 8) + 8) % 8; H.dT = 0; return; }
+function krHeadFace(H, B, dt) { const v = kr3() && window.KR3 ? KR3.turn(B.x - H.x, B.y - H.y) : [B.x - H.x, (B.y - H.y) / KR_SQ], f = (90 - Math.atan2(v[1], v[0]) * 180 / Math.PI) / 45; if (H.d == null) { H.d = ((Math.round(f) % 8) + 8) % 8; H.dT = 0; return; }
   H.dT = (H.dT || 0) + dt; const df = ((f - H.d) % 8 + 12) % 8 - 4; if (Math.abs(df) > .62 && H.dT > .2) { H.d = (H.d + (df > 0 ? 1 : 7)) % 8; H.dT = 0; } }
 function krHeadPose(A, H) { if (H.st === 'death') return A.t < 1.4 ? 'rageRoar' : 'dead';   // (dead: krHeadDraw fades the straining picture off it as its eyes go out)
   if ((A.ph === 'rage' && A.t < 1.8) || (A.ph === 'grab' && A.t < 1.2)) return 'rageRoar';
@@ -608,7 +638,7 @@ function krHeadPose(A, H) { if (H.st === 'death') return A.t < 1.4 ? 'rageRoar' 
 function krHeadLid(H, pose, dt) { if (pose !== 'idle' && pose !== 'rage') return null;
   if (pose === 'idle') { if (H.eye < .35) return 'cl'; if (H.eye < .95 || H.st === 'down') return 'hf';
     H.bk = (H.bk == null ? 3 : H.bk) - dt; if (H.bk < 0) { const b = -H.bk; if (b > .3) H.bk = 2.5 + Math.random() * 3.5; return b < .08 || b > .22 ? 'hf' : 'cl'; } }
-  const m = WL.me; if (m) { H.lkT = (H.lkT || 0) - dt; if (H.lkT <= 0) { const dx = m.x - H.x; H.lk = Math.abs(dx) < 26 ? 0 : dx > 0 ? 1 : -1; H.lkT = .35; } }
+  const m = WL.me; if (m) { H.lkT = (H.lkT || 0) - dt; if (H.lkT <= 0) { const k3 = kr3() && window.KR3, dx = k3 ? KR3.turn(m.x - H.x, m.y - H.y)[0] : m.x - H.x; H.lk = Math.abs(dx) < (k3 ? 14 : 26) ? 0 : dx > 0 ? 1 : -1; H.lkT = .35; } }
   return H.lk > 0 ? 'R' : H.lk < 0 ? 'L' : null; }
 // its tinted copies for under the water, kept per picture (krTinted reads im['_t' + col] first)
 function krHeadTint(sc, key, col) { const k = key + col; let c = KH.tc.get(k); if (!c) { c = mk(sc.width, sc.height); const g = c.getContext('2d'); g.drawImage(sc, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); KH.tc.set(k, c); } sc['_t' + col] = c; }
@@ -628,18 +658,18 @@ function krHeadDraw(A, H, B, P, D) { const tn = performance.now(), tt = tn / 100
   if (lev) { g.drawImage(f.c, 0, br, W, Hf - br, xa, ya + br + lev, W, Hf - br); g.drawImage(f.c, 0, br, W, 1, xa, ya + br, W, lev + 1); g.drawImage(f.c, 0, 0, W, br, xa, ya, W, br); } else g.drawImage(f.c, xa, ya);
   for (const i of pts) { const q = P.pt[i]; g.drawImage(q.c, xa + q.ax, ya + q.ay + (q.ay >= br ? lev : 0)); }
   if (o) { g.globalAlpha = oa; g.drawImage(o.c, ax - o.ax, ay - o.ay); g.globalAlpha = 1; }
-  const key = 'kh' + pose + d + '_' + lev + (o ? 'x' + Math.round(oa * 6) : ''); KH.keys.add(key);
+  const key = (D.k ? 'k3' : 'kh') + pose + d + '_' + lev + (o ? 'x' + Math.round(oa * 6) : ''); KH.keys.add(key);
   // where: its middle line wa px under the sea's line (a slow bob), shaken when hit
   const wa = Math.round(krHeadWa(H.rise, D) + Math.sin(tt * 1.4) * 1.5), cx = X(H.x + Math.round(H.jx || 0)), wl = Y(H.y), x0 = Math.round(cx - ax), top = wl + wa - (ay + lev), AX = x0 + ax, AY = top + ay + lev;
   if (H.rise <= 0 && H.ks) H.ks.br = 0;   // (under again: the next time it breaks the surface it bursts)
   const up = clamp(H.rise * 1.6, 0, 1), sub = 'rgba(18,40,86,.62)'; krHeadTint(sc, key, sub);
-  krKoralSea({im: sc, sx: 0, F: {w: Wt, h: Ht + 2}, x0, top, wl, cx, sw: 0, up, RD: 40, subs: [[.7 * Math.min(1, H.rise * 2 + .3), sub]], pour: H.pour || 0, t: tn, dt, key, mute: !!A.re}, H.ks || (H.ks = {}));
+  krKoralSea({im: sc, sx: 0, F: {w: Wt, h: Ht + 2}, x0, top, wl, cx, sw: 0, up, RD: Math.round(40 * (D.k || 1)), subs: [[.7 * Math.min(1, H.rise * 2 + .3), sub]], pour: H.pour || 0, t: tn, dt, key, mute: !!A.re}, H.ks || (H.ks = {}));
   if (H.hurt > 0 && Math.floor(H.hurt * 18) % 2 === 0) { krHeadTint(sc, key, '#ffffff'); lx.save(); krDryPath(x0 - 1, x0 + Wt + 1, top - 2); lx.clip(); lx.globalAlpha = .55; lx.drawImage(sc['_t#ffffff'], x0, top); lx.globalAlpha = 1; lx.restore(); }   // (a ball in the head: it flashes)
   // its eyes for the glow (only open ones out of the water), and the harpoon's mark on its brow
   H.ew = []; const bp = /^rage|^strain/.test(pose) || o ? 'rage' : 'idle', fb = P[bp][d], EB = D.e[bp][d] || [];   // (the eyes of the pose it is drawn from, carried onto this one)
   if ((pose !== 'dead' || o) && pose !== 'hurt' && lid !== 'cl') for (const e of EB) { const px = AX - fb.ax + e.c[0], py = AY - fb.ay + e.c[1]; if (py < krWy(Math.round(px)) - 3) H.ew.push([cam.x + px, cam.y + py]); }
   const ei = D.e.idle[d] || [], bx = ei.length ? AX - fi.ax + ei.reduce((s, e) => s + e.c[0], 0) / ei.length : AX,
-    by = ei.length ? AY - fi.ay + ei.reduce((s, e) => s + e.c[1], 0) / ei.length - 14 : AY - D.top[d] * .55;
+    by = ei.length ? AY - fi.ay + ei.reduce((s, e) => s + e.c[1], 0) / ei.length - 14 * (D.k || 1) : AY - D.top[d] * .55;
   H.hp = [cam.x + bx, H.y, Math.max(4, wl - by)];   // (fog.js's harpoon line ends here: on its brow)
   H.bb = [cam.x + x0 - Math.round(H.jx || 0), cam.y + Math.min(top, wl), cam.x + x0 + Wt - Math.round(H.jx || 0), H.y + 6]; H.bbT = tn; }   // (what of it is out of the water, in the sea's px; not used by the camera now: his call, the head may be off the screen)
 /* (3 Dec, his call: "make sure the kraken fights are zoomed in mainly on the ship in the middle of frame and to see the tentacles. the kraken can be out of
@@ -708,20 +738,25 @@ function krMastObj(out, B) { const M = KRA.mast; if (!M || !M.img || !M.ai) retu
 /* ---------- THE OVERLAY over the sea: the fog wall, the dark, rain, lightning ---------- */
 function krFogK(m) { const B = OC.sail ? OC.boat : m; if (!B) return 0; return clamp((KRN.fog0 - B.y) / (KRN.fog0 - KRN.trig), 0, 1); }
 // THE WALL: two bands of billowing fog made once (pixel puffs in three tones, a dithered top), tiled sideways and drifting at two speeds
-function krFogTex(L) { const k = 'ft' + L; if (KRA[k]) return KRA[k]; const W = 512, H = 190, c = mk(W, H), x = c.getContext('2d'), B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  const T = L ? ['#1c1830', '#2b2642', '#3d3858', '#5a5478'] : ['#24203a', '#36304e', '#4a4466', '#6a6488'], d = new Uint8Array(W * H); let sd = L ? 7 : 3; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+// (23 Dec: the pixels are worked out in one block and laid down in one go; a fillRect for each of them held the picture up as the fog came)
+const krPx = h => (0xff000000 | parseInt(h.slice(5, 7), 16) << 16 | parseInt(h.slice(3, 5), 16) << 8 | parseInt(h.slice(1, 3), 16)) >>> 0;
+function krFogTex(L) { const k = 'ft' + L; if (!KRA[k]) for (const _ of krFogSteps(L)); return KRA[k]; }
+// (24 Dec 2026, "there's like a frame jump when going in the seas": in small steps, so the 3D sea can make it a bit per picture)
+function* krFogSteps(L) { const k = 'ft' + L; if (KRA[k]) return; const W = 512, H = 190, c = mk(W, H), x = c.getContext('2d'), B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const T = L ? ['#1c1830', '#2b2642', '#3d3858', '#5a5478'] : ['#24203a', '#36304e', '#4a4466', '#6a6488'], C4 = T.map(krPx), id = x.createImageData(W, H), px = new Uint32Array(id.data.buffer), d = new Uint8Array(W * H); let sd = L ? 7 : 3; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 70; i++) { const cx = rnd() * W, r = 14 + rnd() * 34, cy = H - 12 - rnd() * (H - 40) * (r / 48);   // puffs, bigger lower down
-    for (let y = Math.max(0, Math.floor(cy - r)); y < Math.min(H, cy + r); y++) for (let X0 = Math.floor(cx - r); X0 < cx + r; X0++) { const xx = ((X0 % W) + W) % W, dd = Math.hypot(X0 - cx, (y - cy) * 1.3) / r; if (dd > 1) continue;
-      const tone = dd < .45 && y < cy ? 3 : dd < .7 ? 2 : 1; if (tone > d[y * W + xx]) d[y * W + xx] = tone; } }
-  for (let y = 0; y < H; y++) for (let X0 = 0; X0 < W; X0++) { let v = d[y * W + X0]; if (y > H - 40 && v < 2 && (H - y) / 40 * 16 > B4[(y % 4) * 4 + (X0 % 4)]) v = Math.max(v, 1); else if (y > H - 40 && v === 1) v = 0; if (!v) continue; if (v === 1 && (1 - y / H) * 20 > B4[(y % 4) * 4 + (X0 % 4)] + 6) continue; x.fillStyle = T[v]; x.fillRect(X0, y, 1, 1); }
-  return KRA[k] = c; }
-function krOver(m, dt, t) { krFireGlow(t); const A = KRA.A, k = A && A.ph !== 'W' ? 1 : krS() >= 8 ? krFogK(m) * (krS() === 8 ? 1 : .55) : 0; if (k <= 0 && !KRA.flash) return;
+    for (let y = Math.max(0, Math.floor(cy - r)); y < Math.min(H, cy + r); y++) for (let X0 = Math.floor(cx - r); X0 < cx + r; X0++) { const xx = ((X0 % W) + W) % W, u = X0 - cx, v = (y - cy) * 1.3, dd = Math.sqrt(u * u + v * v) / r; if (dd > 1) continue;
+      const tone = dd < .45 && y < cy ? 3 : dd < .7 ? 2 : 1; if (tone > d[y * W + xx]) d[y * W + xx] = tone; } if (i % 5 === 4) yield; }
+  for (let y = 0; y < H; y++) for (let X0 = 0; X0 < W; X0++) { let v = d[y * W + X0]; if (y > H - 40 && v < 2 && (H - y) / 40 * 16 > B4[(y % 4) * 4 + (X0 % 4)]) v = Math.max(v, 1); else if (y > H - 40 && v === 1) v = 0; if (!v) continue; if (v === 1 && (1 - y / H) * 20 > B4[(y % 4) * 4 + (X0 % 4)] + 6) continue; px[y * W + X0] = C4[v]; if (X0 === W - 1 && y % 16 === 15) yield; }
+  x.putImageData(id, 0, 0); KRA['fd' + L] = px; KRA[k] = c; }   // (fd: its pixels, for the 3D sea's wall, w3kraken.js)
+function krOver(m, dt, t) { krFireGlow(t); if (t - (KRA.ovT || 0) > 600) KRA.flash = 0; KRA.ovT = t;   /* (you left the sea in the middle of a flash: it does not wait for you to come back) */
+  const A = KRA.A, k = A && A.ph !== 'W' ? 1 : krS() >= 8 ? krFogK(m) * (krS() === 8 ? 1 : .55) : 0; if (k <= 0 && !KRA.flash) return;
   // the dark
   lx.fillStyle = `rgba(8,6,24,${(.14 * k).toFixed(3)})`; lx.fillRect(0, 0, cam.lw, cam.lh);   // (most of the dark is UNDER everything: krDarkObj)
   // rain, slanting (no particles: a pattern that moves)
   if (k > .3 && !(window.bossFx && bossFx.live)) { lx.fillStyle = 'rgba(200,215,255,.35)'; const n = Math.round(70 * k), tt = t / 1000; for (let i = 0; i < n; i++) { const h = (i * 7919) % 997, x = ((h * 13 + tt * 90) % (cam.lw + 40)) - 20, y = ((h * 31 + tt * 420) % (cam.lh + 40)) - 20; lx.fillRect(Math.round(x), Math.round(y), 1, 4); lx.fillRect(Math.round(x) - 1, Math.round(y) + 4, 1, 2); } }
-  if (k > .45 && !A && Math.random() < dt * .07) krLightning();
-  if (KRA.flash > 0) { const F = KRA.flash; if (KRA.bolt && F > .5) { const b = KRA.bolt; lx.strokeStyle = '#f4f0ff'; lx.lineWidth = 1; lx.beginPath(); let x = b.x * cam.lw, y = 0; lx.moveTo(x, y); for (let i = 0; i < 9; i++) { x += Math.sin(b.seed + i * 3.1) * 9; y += cam.lh * .06; lx.lineTo(Math.round(x) + .5, Math.round(y)); } lx.stroke(); }
+  if (k > .45 && !A && Math.random() < dt * .07 && (krS() === 8 || OC.sail && (!window.fogWallK || fogWallK(m) > .5))) krLightning();   // (23 Dec: once the Kraken is behind you only out at sea under its fog; never over you on an island, nor where the fog has parted)
+  if (KRA.flash > 0) { const F = KRA.flash; if (KRA.bolt && F > .5) { lx.fillStyle = '#9c90ff'; for (const r of KRA.bolt) lx.fillRect(r[0] - 1, r[1], r[2] + 2, 1); lx.fillStyle = '#ffffff'; for (const r of KRA.bolt) lx.fillRect(r[0], r[1], r[2], 1); }
     lx.fillStyle = `rgba(230,225,255,${(.38 * F * F).toFixed(3)})`; lx.fillRect(0, 0, cam.lw, cam.lh); KRA.flash = Math.max(0, F - dt * 3.2); }
   krHeadGlow(t);
   if (A && (A.ph === 'rise' || A.ph === 'rage' || A.ph === 'grab' || A.ph === 'brk')) { vignette(.45 + (A.ph === 'grab' ? .2 * ramp(A.t, 0, KRN.T.grab) : A.ph === 'rage' ? .1 : 0)); }
@@ -748,7 +783,7 @@ function krCloseStart() { const A = KRA.A; krHeadFree();   /* (the head is gone 
   KRA.d0 = performance.now(); KRA.deb = spots.map((p, i) => ({k: n ? i % n : -1, x: p[0], y: p[1], ph: i * 1.9, vx: krRnd(-1.2, 1.2), sp: krRnd(.3, .6)})); }
 function krCloseTick(A, dt) { const T = A.t;
   if (A.ph === 'dark' || A.ph === 'koral' || A.ph === 'close') { const gap = A.ph === 'dark' ? lerp(1.25, 1.9, ramp(T, 0, KRN.T.dark)) : A.ph === 'koral' ? 1.9 : lerp(1.9, 3.2, ramp(T, 0, KRN.T.lids + KRN.T.close)); if (T - A.beat > gap && !(A.ph === 'close' && T > KRN.T.lids + KRN.T.close)) { A.beat = T; sfx('kr_beat'); } if (A.ph !== 'close' && (!A.br || T - A.br > 3.2)) { A.br = T; sfx('kr_breath'); } }
-  if (A.ph === 'dark' && T > KRN.T.dark) { A.ph = 'koral'; A.t = 0; sfx('kr_glow'); }
+  if (A.ph === 'dark' && T > KRN.T.dark && (krKoral('idle') || T > KRN.T.dark + 12)) { A.ph = 'koral'; A.t = 0; sfx('kr_glow'); }
   else if (A.ph === 'koral') { if (T > 1.4 && !A.s1) { A.s1 = 1; sfx('kr_surge'); } if (T > 3.8 && !A.s2) { A.s2 = 1; sfx('kr_rise'); sfx('kr_pour'); } if (T > 6.2 && !A.s3) { A.s3 = 1; sfx('kr_pour'); }
     if (T > KRN.T.koral && !A.said) { A.said = true; sayLine(KR_LINE); } }
   else if (A.ph === 'close') { if (T > KRN.T.reach[0] && !A.r1) { A.r1 = 1; sfx('kr_reach'); } if (T > KRN.T.lids && !A.r2) { A.r2 = 1; sfx('kr_breath'); }
@@ -901,11 +936,13 @@ function krKoralSea(o, st) { const tt = o.t / 1000, dt = Math.min(.05, Math.max(
 function krClose(A, dt, t) { const T = A.t, tt = t / 1000, W = cam.lw, H = cam.lh, m = WL.me, kp = A.ph === 'koral' ? T : A.ph === 'close' ? KRN.T.koral + 1.5 + T : -1;
   const gl = kp < 0 ? 0 : ramp(kp, 0, 2.2), up = kp < 0 ? 0 : ease(ramp(kp, 3.6, 8.0));   // his glow from below | how far out of the water he has risen
   const rk = A.ph === 'close' ? ease(ramp(T, KRN.T.reach[0], KRN.T.reach[0] + KRN.T.reach[1])) : -1;   // he lifts his claw and comes a little nearer (0 .. 1)
-  cam.x = 3200 - (W >> 1); cam.y = 1700 - (H >> 1); seaWater(t * .5, 0); lx.fillStyle = `rgba(4,3,14,${(.7 - .22 * gl).toFixed(3)})`; lx.fillRect(0, 0, W, H);
+  cam.x = 3200 - (W >> 1); cam.y = 1700 - (H >> 1); if (!KRA.sea3) seaWater(t * .5, 0); lx.fillStyle = `rgba(4,3,14,${((KRA.sea3 ? .62 : .7) - .22 * gl).toFixed(3)})`; lx.fillRect(0, 0, W, H);
   const cx = W >> 1, cy = Math.round(H * (LAND ? .7 : .6)), ky = Math.round(H * (LAND ? .5 : .36)); krWaveSet(ky, cx, 61, t, KRA.ks && KRA.ks.mo || 0);   // (the swell his rings ride; krKoralSea sets it again for him) (8 Dec: sideways the screen is short and the black bars eat its top: you and his waterline lower, so his crown clears the bar)
   // 1  THE WATER GLOWS PURPLE FROM BELOW, BULGES; rings spread from it
   const gy0 = ky + Math.round(44 * (1 - ease(ramp(kp, 2.5, 7))));   // (the light is down where he is, and comes up with him)
-  if (gl > 0) { lights([[cam.x + cx, cam.y + gy0 + 6, 84 * gl, '150,70,255', .55 * gl, 3], [cam.x + cx, cam.y + gy0 + 4, 30 * gl, '230,190,255', .5 * gl, 4]], t);
+  if (gl > 0 && KRA.sea3) { const q = glass3(cx, ky, 10), V = [[90, 42, 184], [164, 104, 244], [236, 214, 255]]; if (q) { P3.light(q[0], q[1], 14, 130 * gl, 5, gl); P3.mark('pool', q[0], q[1], 34 + 50 * gl, {k: 1, a: .55 * gl, s: .3, c: V, g: 1, reach: 20}); for (let i = 0; i < 4; i++) { const u = (kp - .5 - i * .7) / 2.8; if (u >= 0) P3.mark('ripple', q[0], q[1], 16 + (u % 1) * 100, {k: .9, a: (1 - u % 1) * gl, s: i * .21, c: V, g: 1, reach: 20}); }
+      if (Math.random() < .3 * gl) { const a = Math.random() * TAU2, r = 80 * Math.random(); P3.part(q[0] + Math.cos(a) * r, q[1] + Math.sin(a) * r, 11, {abs: 1, vy: 14 + Math.random() * 16, l: 1.2, s: 1, c: V[1 + (Math.random() * 2 | 0)], em: 1}); } } }
+  else if (gl > 0) { lights([[cam.x + cx, cam.y + gy0 + 6, 84 * gl, '150,70,255', .55 * gl, 3], [cam.x + cx, cam.y + gy0 + 4, 30 * gl, '230,190,255', .5 * gl, 4]], t);
     const bul = gl * (1 - up), br = 14 + 36 * gl; if (bul > .02) { lx.fillStyle = `rgba(150,110,230,${(.22 * bul).toFixed(3)})`; lx.beginPath(); lx.ellipse(cx, ky, br, br * .42, 0, 0, 7); lx.fill();
       lx.fillStyle = `rgba(215,195,255,${(.3 * bul).toFixed(3)})`; lx.beginPath(); lx.ellipse(cx, ky - Math.round(3 * bul), br * .5, br * .17, 0, 0, 7); lx.fill(); krRipple(cx, ky - Math.round(2 * bul), br * .7, '#e8dcff', .6 * bul, true); }
     for (let i = 0; i < 4; i++) { const u = (kp - .5 - i * .7) / 2.8; if (u < 0) continue; const v = u % 1; krRipple(cx, ky, 14 + v * 88, '#d8c8ff', (1 - v) * .65 * gl * (kp < 9 ? 1 : .5), true); } }
@@ -931,7 +968,7 @@ function krClose(A, dt, t) { const T = A.t, tt = t / 1000, W = cam.lw, H = cam.l
   if (reach && KO && me) { const sh = clamp((rk - .2) / .8, 0, 1); if (sh > 0) { lx.fillStyle = `rgba(4,2,16,${(.32 * sh).toFixed(3)})`; lx.beginPath(); lx.ellipse(me.x, Math.round(me.y - 6 + 4 * sh), 14 + 12 * sh, (14 + 12 * sh) * .42, 0, 0, 7); lx.fill(); }
     lights([[cam.x + me.x, cam.y + me.y - 4, 18 + 16 * rk, '160,80,255', .32 * rk, 14]], t); }
   // rain, the red at the edges with the heartbeat, the fade
-  lx.fillStyle = 'rgba(200,215,255,.3)'; for (let i = 0; i < 40; i++) { const h = (i * 7919) % 997, x = ((h * 13 + tt * 40) % (W + 20)) - 10, y = ((h * 31 + tt * 200) % (H + 20)) - 10; lx.fillRect(Math.round(x), Math.round(y), 1, 3); }
+  lx.fillStyle = 'rgba(200,215,255,.3)'; if (!KRA.sea3) for (let i = 0; i < 40; i++) { const h = (i * 7919) % 997, x = ((h * 13 + tt * 40) % (W + 20)) - 10, y = ((h * 31 + tt * 200) % (H + 20)) - 10; lx.fillRect(Math.round(x), Math.round(y), 1, 3); }
   const sb = A.beat != null ? T - A.beat : 9, pulse = sb < .14 ? 1 : sb < .3 ? .5 : sb > .21 && sb < .36 ? .8 : 0, red = (A.ph === 'dark' ? .35 + .45 * ramp(T, 0, KRN.T.dark) : A.ph === 'koral' ? .8 * (1 - ramp(T, 0, 3)) : 0);
   if (red > 0) { const vg = lx.createRadialGradient(W / 2, H / 2, H * .18, W / 2, H / 2, H * .72); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(${Math.round(120 + 90 * pulse)},0,10,${(red * (.55 + .4 * pulse)).toFixed(3)})`); lx.fillStyle = vg; lx.fillRect(0, 0, W, H); }
   vignette(.5 + (rk > 0 ? .25 * rk : 0));
@@ -964,14 +1001,17 @@ function krLie(dset, cx, cy, t) { const A = krLieArt(dset), tt = t / 1000, sw = 
   lx.fillStyle = 'rgba(224,244,255,.75)'; const ph = Math.floor(tt * 5); for (let k = 0; k < A.ring.length; k++) { if ((k + ph) % 3) continue; const r = A.ring[k]; lx.fillRect(x0 + r[0], y0 + r[1], 1, 1); }   // the water lapping round your edges
   krRipple(cx, y0 + (A.H >> 1) + 1, (A.W >> 1) + 5 + ((tt * 3) % 4), '#cfe8ff', .35);
   return {x: cx, y: y0 + (A.H >> 1)}; }
+const krDebWet = im => { let c = KRA.debW; if (c && c.of === im) return c; c = mk(im.width, im.height); const x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(14,40,80,.35)'; x.fillRect(0, 0, c.width, c.height); c.of = im; return KRA.debW = c; };   // the same pieces, wet (made once)
 // her wreckage on the swell: each piece rides the wave where it floats, drifts a little and turns a little, wet at its edges, foam round it
 function krDebrisDraw(t, cy) { const tt = t / 1000, im = IMG['kr/deb'], R = KRA.J.debris, W = cam.lw, cx = W >> 1, sc = W / 200;
+  if (KRA.sea3) { KRA.deb.forEach((d, i) => { const q = glass3(cx + d.x * sc + Math.sin(tt * .13 * d.sp + d.ph) * 6 + d.vx * (t - (KRA.d0 || t)) / 1000 * .5, cy + d.y + Math.sin(tt * .1 + d.ph * 2) * 2, 10); if (!q) return; const M_ = [['wplank', 3.5], ['wraft', 5], ['wmast', 4], ['wbarrel', 2.5], ['crate', -6], ['wrope', 0], ['wlamp', -5], ['whull', -7]][Math.max(0, d.k) % 8];
+      P3.prop(M_[0], q[0], q[1], SEA3F.wave(q[0], q[1]) + M_[1], {abs: 1, a: d.ph * 1.7 + tt * .04 * d.sp, rol: Math.sin(tt * d.sp * 2 + d.ph) * .08, pit: Math.sin(tt * d.sp * 1.6 + d.ph * 2) * .06, key: 'deb' + i}); }); return; }
   for (const d of KRA.deb) { const x = Math.round(cx + d.x * sc + Math.sin(tt * .13 * d.sp + d.ph) * 6 + d.vx * (t - (KRA.d0 || t)) / 1000 * .5), y = Math.round(cy + d.y + Math.sin(tt * .1 + d.ph * 2) * 2), b = Math.round(seaSwellH(cam.x + x, cam.y + y, t * .5, true) * 1.6), a = Math.sin(tt * d.sp + d.ph) * .06;
     const r = R && im && d.k >= 0 ? R[d.k] : null, w = r ? r[2] : 16, h = r ? r[3] : 4;
     lx.fillStyle = 'rgba(4,10,30,.35)'; lx.beginPath(); lx.ellipse(x, y + b + Math.round(h * .3), w * .55, Math.max(2, h * .3), 0, 0, 7); lx.fill();   // its shadow in the water
     lx.save(); lx.translate(x, y + b); lx.rotate(a);
     if (r) lx.drawImage(im, r[0], r[1], w, h, -(w >> 1), -(h >> 1), w, h); else { lx.fillStyle = '#1a1430'; lx.fillRect(-9, -3, 18, 5); lx.fillStyle = '#8a5a32'; lx.fillRect(-8, -2, 16, 3); lx.fillStyle = '#b07a48'; lx.fillRect(-8, -2, 16, 1); }
-    lx.fillStyle = 'rgba(14,40,80,.35)'; lx.fillRect(-(w >> 1), (h >> 1) - Math.max(1, Math.round(h * .22)), w, Math.max(1, Math.round(h * .22)));   // the sea washing over its near edge
+    if (r) { const sy = 2 * (h >> 1) - Math.max(1, Math.round(h * .22)); lx.drawImage(krDebWet(im), r[0], r[1] + sy, w, h - sy, -(w >> 1), sy - (h >> 1), w, h - sy); }   // the sea washing over its near edge (23 Dec: only over the wood itself, it was a box on the dark water)
     lx.restore();
     lx.fillStyle = 'rgba(232,246,255,.6)'; for (let k = 0; k < 10; k++) { if ((k + Math.floor(tt * 4 + d.ph)) % 3 === 0) continue; const an = k / 10 * TAU2 + tt * .3; lx.fillRect(Math.round(x + Math.cos(an) * (w * .5 + 2)), Math.round(y + b + Math.sin(an) * (h * .5 + 2) * .7 + 1), 1, 1); } } }
 // THE EYELIDS: black from the top and the bottom, their edges curved like a lid (k 0 = open, 1 = shut)
@@ -981,8 +1021,8 @@ function krLids(k, W, H) { k = clamp(k, 0, 1); if (k <= 0) return; lx.fillStyle 
   if (k >= .999) lx.fillRect(0, 0, W, H); }
 
 /* ================= WASHED UP (pq 9) ================= */
-function krWakeStart() { const A = KRA.A, m = WL.me, I = OC.J.isles.key; A.ph = 'W'; A.t = 0; sayOff(); hallBars(false); KRA.hush = false; seaRough(null); if (A.view0) krView(A.view0); krTidy();
-  KRA.mast = null; KRA.tilt = 0; KRA.sink = 0; KRA.arms.length = 0; KRA.cracks.length = 0; KRA.parts.length = 0; $('#phone').classList.remove('krCut');
+function krWakeStart() { const A = KRA.A, m = WL.me, I = OC.J.isles.key; A.ph = 'W'; A.t = 0; sayOff(); hallBars(true); KRA.hush = false; seaRough(null); if (A.view0) krView(A.view0); krTidy();
+  KRA.mast = null; KRA.tilt = 0; KRA.sink = 0; KRA.arms.length = 0; KRA.cracks.length = 0; KRA.parts.length = 0; $('#phone').classList.add('krCut');   // (the bars stay too: no buttons over the closed eyes; krEnd takes both away when you are up)
   try { localStorage.setItem('m2_kr_seen', '1'); } catch (e) {} KRA.seen = true;
   const go = s => { if (s != null) pqSet(s); OC.sail = false; OC.hop = OC.dock = null; OC.boat = OC.mine; seaMoorBoat(0, OC.mine); const sp = I.spots.wake; m.x = I.x + sp[0]; m.y = I.y + sp[1]; m.dir = 'front'; m.path = []; m.todo = null; m.walk = false; OC.camOk = false; krFleet(); isleArt(I); netMove(); };
   go(null); if (krS() === 8 && !KRA.pend) { KRA.pend = true; krOp('krSeen').then(r => { KRA.pend = false; go(r.s); }, e => { KRA.pend = false; wlSay(e.message, 'bad'); }); }
@@ -995,7 +1035,7 @@ function krLying(out, m, A) { if (!A || A.ph !== 'W') return; const sk = PEOPLE[
 /* ================= PETE ================= */
 const krKey = () => OC.J && OC.J.isles.key;
 const krOnKey = m => { const I = krKey(); return !!I && m.x > I.x - 20 && m.x < I.x + I.w + 20 && m.y > I.y - 40 && m.y < I.y + I.h + 30; };
-const krPeteAt = () => { const I = krKey(), p = KRA.L && I.spots.watch ? I.spots.watch : I.spots.pete; return [I.x + p[0], I.y + p[1]]; };
+const krPeteAt = () => { const I = krKey(), p = KRA.L && I.spots.watch ? (kr3() ? [322, 322] : I.spots.watch) : I.spots.pete; /* (3D: out on his jetty beside her, so he is in the picture when he speaks, sideways too) */ return [I.x + p[0], I.y + p[1]]; };
 function krPeople(m, t) { if (!KRA.P || krS() < 9 || !krOnKey(m)) return []; if (!KRA.pOk) { petArt(); return []; } const P = krPeteAt(), dx = m.x - P[0], dy = m.y - P[1], T = KRA.talk;
   return [{e: KRA.npc, name: 'pete', dir: KRA.L ? 'right' : Math.hypot(dx, dy) < 80 ? dirFrom(dx, dy) : 'front', x: P[0], y: P[1] - (T ? Math.round(Math.abs(Math.sin(t / 170)) * 1) : 0), sortY: P[1], t, phase: 900, walk: false}]; }
 function krTalk() { const m = WL.me, now = performance.now(); if (KRA.talk || now < KRA.coolT || krS() < 9 || (KRA.A)) return; const P = krPeteAt(); m.dir = dirFrom(P[0] - m.x, P[1] - m.y); m.path = []; m.todo = null; m.walk = false;
@@ -1070,18 +1110,18 @@ const KR_ICON = {harpoon: pxIcon(['..............KK', '.............KWK', '.....
   rig: pxIcon(['.......K........', '......KWK.......', '.....KWWWK......', '....KWWWWWK.....', '...KWWWWWWWK....', '..KWWWWWWWWWK...', '.......K........', 'KKKKKKKKKKKKKKKK', '.KBBBBBBBBBBBBK.', '..KKKKKKKKKKKK..'], {K: KR_K, B: '#8a5a32', W: '#e8e2cf'}),
   spyglass: pxIcon(['.............KK.', '..........KKKWWK', '.......KKKGGGWWK', '....KKKGGGGGKKK.', '.KKKBBBGGKKK....', 'KWBBBBKKK.......', 'KWBBKK..........', '.KKK............'], {K: KR_K, W: '#e8e2cf', G: '#ffd25e', B: '#8a5a32'})};
 (() => { const ref = $('#beerModal'), d = document.createElement('div'); d.className = 'modal big panel'; d.id = 'krShop';
-  d.innerHTML = `<div class="krh"><span>THE RECKONING</span><span id="krHave"></span><button class="btn dark" id="krShopX">${typeof ic === 'function' ? ic('cross', 2, 'solo') : 'X'}</button></div><div id="krItems"></div>`;
+  d.innerHTML = `<div class="mhead"><b>THE RECKONING</b><span class="wal" id="krHave"></span><button class="btn dark" id="krShopX">${typeof ic === 'function' ? ic('cross', 2, 'solo') : 'X'}</button></div><div id="krItems"></div>`;
   ref.parentNode.insertBefore(d, ref); d.querySelector('#krShopX').onclick = () => { d.classList.remove('on'); sfx('close'); };
-  const st = document.createElement('style'); st.textContent = '#krShop{z-index:12}#krShop .krh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}#krShop .krh span{font-size:12px;letter-spacing:2px;opacity:.75}'
+  const st = document.createElement('style'); st.textContent = '#krShop{z-index:12}'
     + '#krItems .jrod .jimg{display:flex;align-items:center;justify-content:center}#krItems .jimg img{image-rendering:pixelated}#krItems .btn{min-width:92px;line-height:1.15}'
-    + '#krItems .krLock{opacity:.45}#krItems .krGo{width:100%;margin-top:8px;font-size:14px;letter-spacing:2px}#krShop #krHave{font-size:11px;opacity:.85;margin-left:auto;margin-right:10px}'
+    + '#krItems .krLock{opacity:.45}#krItems .krGo{width:100%;margin-top:8px;font-size:14px;letter-spacing:2px}#krShop #krHave{font-size:14px}#phone.land#phone#phone #krShop{padding-top:0!important}'   // (sideways: the title plate at the very top, or the rows show over it as you scroll)
     + '#phone.krCut .rndBtn,#phone.krCut #pqBtn,#phone.krCut #fishRodBtn{display:none!important}';
   document.head.appendChild(st); })();
 const krIconImg = (k, sc) => { const im = KR_ICON[k]; if (!im) return ''; if (!im._u) im._u = im.toDataURL(); return `<img src="${im._u}" width="${im.width * sc}" height="${im.height * sc}" alt="">`; };
 function krShopOpen() { document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); krShopUI(); $('#krShop').classList.add('on'); sfx('pq_note'); }
 function krShopUI() { const ci = typeof cryImg === 'function' ? cryImg(2) : '', wood = krWood(), iron = krIron(), S = KRA.sh, ready = KR_CORE.every(k => S[k]), gone = window.krLaunched();
   const wI = window.matIcon ? matIcon('wood') : '', iI = typeof nvImg === 'function' && typeof NV_PLATE !== 'undefined' ? nvImg(NV_PLATE, 2) : '';
-  const cost = q => [`${ic('coin', 2)} ${q.coins.toLocaleString()}`, q.wood ? `${wI} ${q.wood}` : '', q.iron ? `${iI} ${q.iron}` : '', q.cry ? `${ci} ${q.cry}` : ''].filter(Boolean).join(' ');
+  const cost = q => [`${ic('coin', 2)} ${q.coins.toLocaleString()}`, q.wood ? `${wI} ${q.wood}` : '', q.iron ? `${iI} ${q.iron}` : '', q.cry ? `${ci} ${q.cry}` : ''].filter(Boolean).map(t => `<span style="white-space:nowrap">${t}</span>`).join(' ');
   $('#krHave').innerHTML = `${wI} ${wood} &nbsp;${iI} ${iron}`;
   $('#krItems').innerHTML = KRN.yard.map(q => { const own = !!S[q.id], open = !q.need || !!S[q.need], can = open && coins >= q.coins && (!q.cry || krCry() >= q.cry) && (!q.wood || wood >= q.wood) && (!q.iron || iron >= q.iron);
     return `<div class="jrod${own ? ' on' : ''}${open || own ? '' : ' krLock'}"><div class="jimg">${krIconImg(q.id, 3)}</div><div class="jt"><b>${q.name}</b><div class="small">${own ? '' : cost(q)}</div></div>`
@@ -1209,13 +1249,15 @@ function krWrap() { if (krWrap.done || typeof SEH === 'undefined') return; krWra
       return tp(e, m, x, y); }; }
   { const jy = SEH.joy; SEH.joy = (m, J) => { try { if (KRA.A || KRA.L) return true; if (krWalkUp(m, J)) return true; } catch (e) { console.error(e); } return jy ? jy(m, J) : false; }; }
   { const ws = wlStep; wlStep = function (e, dt) { if (e === WL.me && e.loc === SEA && (KRA.talk || KRA.L || (KRA.A && KRA.A.ph === 'W'))) { e.walk = false; e.path = []; return; } return ws(e, dt); }; }
-  { const jv = joyVec; joyVec = function () { const m = WL.me; return m && m.loc === SEA && scene === scenes.town && (KRA.A || KRA.L) ? null : jv(); }; }
+  { const jv = joyVec; joyVec = function () { const m = WL.me; return m && m.loc === SEA && scene === scenes.town && (KRA.A || KRA.L || KRA.talk) ? null : jv(); }; }   // (and while Pete talks: the stick walked you off mid-sentence, a tap already did not)
+  if (typeof seaFishCtx === 'function') { const fc = seaFishCtx; seaFishCtx = function (m) { return KRA.talk ? OC.fz = null : fc(m); }; }   // (no rod in the middle of his talk: the line went out over his words)
+  if (typeof seaMarks === 'function') { const sm = seaMarks; seaMarks = function () { if (!KRA.A && !KRA.L) sm.apply(this, arguments); }; }   // (no way-finding marks over the fight, the films or the launch)
   { const q = quiet; quiet = function (now) { const m = WL.me; if (m && m.loc === SEA && scene === scenes.town && (KRA.A || KRA.talk || KRA.parts.length)) return false; return q(now); }; }
   { const ps = pqSet; pqSet = function (s, h) { ps(s, h); try { krFleet(); } catch (e) {} }; } }
 // watching: the fog's pictures fetched as you sail toward it; the trigger; the roughness and the music near the wall
 function krWatch(m, dt, t) { if (!KRA.J) return; const s = krS(), B = krShip(), ship = B && krInShip(); try { krFireTick(m, dt); } catch (e) { console.error(e); }
-  if (!KRA.A && s === 8 && ship) { const k = krFogK(m); if (k > .1) krArt(); if (k > 0) { seaRough(Math.max(.2, k)); KRA.rSet = true; } else if (KRA.rSet) { seaRough(null); KRA.rSet = false; }
-    const q = OC.moors[PQ.moor.cove]; if (B.y < KRN.trig && Math.sin(B.a) < -.2 && !(q && Math.hypot(B.x - q.x, B.y - q.y) < KRN.cove) && !OC.cut && !seaBusy()) krStart(); }
+  if (!KRA.A && s === 8 && ship) { const k = krFogK(m); if (k > .1) krArt(); if (k > .7) krHeadArt(); else if (k < .4 && KH.ld && KH.ok) krHeadFree(); if (k > 0) { seaRough(Math.max(.2, k)); KRA.rSet = true; } else if (KRA.rSet) { seaRough(null); KRA.rSet = false; }
+    const q = OC.moors[PQ.moor.cove]; if (B.y < KRN.trig && Math.sin(B.a) < -.2 && !(q && Math.hypot(B.x - q.x, B.y - q.y) < KRN.cove) && !OC.cut && !seaBusy() && t > (KRA.noT || 0)) krStart(); }
   else if (KRA.rSet && !KRA.A) { seaRough(null); KRA.rSet = false; }
   if (s >= 9 && krOnKey(m) && !KRA.pOk) petArt(); }
 // THE WALL as a thing in the scene (sorted by its foot: her masts, the arms and the head stand in front of it); it rolls back north as the head rises
@@ -1258,8 +1300,8 @@ window.krakenLab = k => { if (!krLab()) { toast('Only in the lab on this compute
   const sea = fn => { const f = () => { seaLab(); const t0 = performance.now(), iv = setInterval(() => { const m = WL.me; if (m && m.loc === SEA && scene === scenes.town && !WL.fading && OC.layers) { clearInterval(iv); if (OC.cut) cutEnd(true); setTimeout(() => fn(WL.me), 80); } else if (performance.now() - t0 > 9000) clearInterval(iv); }, 60); };
     if (scene === scenes.town && WL.me) f(); else go('town', () => setTimeout(f, 450)); };
   const helm = (m, x, y) => { const B = PQ.ship; if (!OC.fleet.includes(B)) OC.fleet.push(B); seaMoorBoat(0, OC.mine); B.at = -1; B.x = x; B.y = y; B.a = -Math.PI / 2; B.v = 0; B.av = 0; B.lock = false; OC.boat = B; OC.sail = true; m.x = B.x; m.y = B.y; OC.camOk = false; if (window.pqArt) pqArt(); if (window.navArt) navArt(); if (typeof NV !== 'undefined') NV.next = performance.now() + 9e8; netMove(); };
-  if (k === 'fog') { set(8); krArt(); sea(m => helm(m, 2975, 1550)); return; }
-  if (k === 'attack' || k === 'rage' || k === 'koral' || k === 'washed') { set(8); KRL.t = Date.now() - 1e6; krSave(); krArt().then(() => sea(m => { helm(m, 2975, KRN.trig - 10); krStart();
+  if (k === 'fog') { set(8); krArt(); sea(m => helm(m, ...(SEA3D ? seaFar(2975, 1550) : [2975, 1550]))); return; }
+  if (k === 'attack' || k === 'rage' || k === 'koral' || k === 'washed') { set(8); KRL.t = Date.now() - 1e6; krSave(); krArt().then(() => sea(m => { helm(m, SEA3D ? seaFar(2975, 0)[0] : 2975, KRN.trig - 10); krStart();
       if (k === 'rage') { const B = PQ.ship; krRiseStart(B); krFightStart(B); setTimeout(() => { if (!KRA.A || KRA.A.ph !== 'fight') return; for (let i = 0; i < 3; i++) krSpawn(B, ves(B), i % 2 ? 1 : -1); setTimeout(() => { if (KRA.A && KRA.A.ph === 'fight') krRage(B); }, 1600); }, 1300); }
       setTimeout(() => { KRL.t = Date.now() - 1e6; krSave(); }, 30);   // (krStart has just set the clock: the lab skips the wait the server keeps)
       if (k === 'koral') { KRA.A.skip = true; KRA.A.ph = 'brk'; KRA.A.t = KRN.T.brk; } if (k === 'washed') { KRA.A.skip = true; setTimeout(() => { krCloseStart(); krWakeStart(); }, 60); } })); return; }
@@ -1268,7 +1310,7 @@ window.krakenLab = k => { if (!krLab()) { toast('Only in the lab on this compute
     if (coins < 250000) { coins = 250000; paintCoins(); } if (window.matLab) matLab(true, matHave().stone, Math.max(krWood(), 220)); if (typeof NVL !== 'undefined') { NVL.iron = Math.max(NVL.iron | 0, 16); NV.iron = NVL.iron; nvSave(); }
     if (typeof LABM !== 'undefined' && typeof GOLD !== 'undefined') { if (!GOLD.local) { GOLD.local = true; if (LABM.gold == null) { LABM.gold = GOLD.n; LABM.cry = GOLD.cry; LABM.pick = GOLD.pick; } } LABM.cry = Math.max(LABM.cry | 0, 60); GOLD.cry = LABM.cry; try { localStorage.setItem('m2lab_mine', JSON.stringify(LABM)); } catch (e) {} if (typeof goldChip === 'function') goldChip(); }
     sea(m => { OC.sail = false; OC.boat = OC.mine; seaMoorBoat(0, OC.mine); krFleet(); const I = krKey(), p = I.spots.pete; isleArt(I); petArt(); m.x = I.x + p[0]; m.y = I.y + p[1] + 16; m.dir = 'back'; m.path = []; OC.camOk = false; if (window.pqArt) pqArt(); if (k === 'launched') { krFleet(); krMoorShip(); krNvSt(); } netMove(); if (k !== 'launched') setTimeout(krShopOpen, 900); }); return; }
-  if (k === 'reset') { for (const q in KRL) delete KRL[q]; try { localStorage.removeItem('m2lab_kraken'); localStorage.removeItem('m2_kr_seen'); } catch (e) {} KRA.sh = {}; KRA.l = 0; KRA.yb = null; KRA.seen = false; krApply(); toast('Kraken reset'); } };
+  if (k === 'reset') { if (KRA.L) { KRA.L = null; KRA.hush = false; sayOff(); hallBars(false); $('#phone').classList.remove('krCut'); } for (const q in KRL) delete KRL[q]; try { localStorage.removeItem('m2lab_kraken'); localStorage.removeItem('m2_kr_seen'); } catch (e) {} KRA.sh = {}; KRA.l = 0; KRA.yb = null; KRA.seen = false; krApply(); toast('Kraken reset'); } };
 if (typeof LAB !== 'undefined' && LAB) { const add = () => { const g = document.querySelector('#seaLabModal .slg'); if (!g) return false;
     for (const [n, k] of [['Kraken: fog wall', 'fog'], ['Kraken: attack', 'attack'], ['Kraken: enrage', 'rage'], ['Kraken: Koral', 'koral'], ['Kraken: washed up', 'washed'], ['Pete: shipyard', 'yard'], ['Pete: ready to launch', 'ready'], ['Pete: launched', 'launched'], ['Kraken: reset', 'reset']]) { const b = document.createElement('button'); b.className = 'btn dark'; b.textContent = n; b.onclick = () => { try { krakenLab(k); } catch (e) { console.error(e); toast(e.message); } }; g.appendChild(b); } return true; };
   if (!add()) { const iv = setInterval(() => { if (add()) clearInterval(iv); }, 500); } }

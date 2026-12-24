@@ -10,6 +10,7 @@
   const DAY = 240, NEAR = 34, BACK = 62;
   const lsG = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsS = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const dirFrom = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'back' : 'front');
+  const KY = () => window.W3D && !W3D.dead ? 42 : 44;   // where a keeper stands: in 3D on the step behind the counter
   const stall = i => (typeof S_STALLS !== 'undefined' && S_STALLS[i]) || [0, 0];
   const F = (i, dx) => () => { const s = stall(i); return [s[0] + 24 + (dx || 0), s[1] + 66]; };   /* standing in front of stall i */
   const P = (x, y) => () => [x, y];
@@ -69,7 +70,7 @@
   /* ---------- the shoppers' round: stops and the walks between them ---------- */
   function build() {
     const L = loc(); T.grid = hallOf(L);
-    for (const p of N) { if (p.keeper) { const s = stall(p.w.plot); p.x = s[0] + 24; p.y = s[1] + 44;   /* (his note) low enough that their eyes show under the awning */ p.e.loc = L; continue; }
+    for (const p of N) { if (p.keeper) { const s = stall(p.w.plot); p.x = s[0] + 24; p.y = s[1] + KY();   /* (his note) low enough that their eyes show under the awning */ p.e.loc = L; continue; }
       p.e.loc = L;
       const S = p.w.day.map(s => { const q = s.at(); let g = q; try { g = nearOk(L, q[0], q[1]); } catch (e) {} return {s, at: g}; }), n = S.length;
       for (let k = 0; k < n; k++) { const a = S[k].at, b = S[(k + 1) % n].at; let path = null; try { path = hallPath(L, a[0], a[1], b[0], b[1]); } catch (e) {}
@@ -103,7 +104,7 @@
       else { for (let x = 8; x < H.w - 8; x += 4) for (const d of [2, 6, 10, 14]) { const y = side === 'top' ? d : H.h - 1 - d; if (ok(x, y) && Math.abs(x - v) < bd) { bd = Math.abs(x - v); best = [x, y]; } } if (best) return p.exit = {at: best, off: [best[0], side === 'top' ? -34 : H.h + 34]}; } }
     return p.exit = {at: [p.x, p.y], off: [p.x, -34]}; }
   const along = (p, path, left) => { while (left > 0 && path.length) { const g = path[0], dd = Math.hypot(g[0] - p.x, g[1] - p.y); if (dd <= left) { p.x = g[0]; p.y = g[1]; left -= dd; path.shift(); } else { p.dir = dirFrom(g[0] - p.x, g[1] - p.y); p.x += (g[0] - p.x) / dd * left; p.y += (g[1] - p.y) / dd * left; left = 0; } } };
-  const spot = p => { const s = stall(p.w.plot); return [s[0] + 24, s[1] + 44]; }, front = p => { const s = stall(p.w.plot); let q = [s[0] + 24, s[1] + 66]; try { q = nearOk(loc(), q[0], q[1]); } catch (e) {} return q; };
+  const spot = p => { const s = stall(p.w.plot); return [s[0] + 24, s[1] + KY()]; }, front = p => { const s = stall(p.w.plot); let q = [s[0] + 24, s[1] + 66]; try { q = nearOk(loc(), q[0], q[1]); } catch (e) {} return q; };
   const spd = p => (p.w.spd || 30) * 1.15;
   /* -> true while this one is away, leaving or (a keeper) walking back in: the day's own moves wait */
   function night(p, dt, me) { const L = loc();
@@ -124,7 +125,7 @@
   function jumped(now) { const pn = performance.now(), was = T.seen, d = was ? Math.abs((now - was.now) - (pn - was.pn)) : 1e9, sk = (typeof DN !== 'undefined' && (DN.skew || 0) + '|' + DN.hold) || 0, r = !was || pn - was.pn > 1500 || d > 3000 || sk !== was.sk; T.seen = {now, pn, sk}; return r; }
   function snap() { for (const p of N) { if (!p.ok || (T.talk && T.talk.p === p)) continue; const h = homeTime(p); p.init = true; p.away = h; p.hm = null; p.back = null; p.ret = null; p.hold = 0; p.walk = false; if (h) p.stop = null; else if (p.keeper) { p.out = false; const q = spot(p); p.x = q[0]; p.y = q[1]; } } }
   function step(dt) {
-    const L = loc(); if (T.grid !== hallOf(L)) build();
+    const L = loc(); const g3 = !!(window.W3D && !W3D.dead && W3D.F.south && W3D.F.south.ok); if (T.grid !== hallOf(L) || T.g3 !== g3) { T.g3 = g3; build(); }   /* (23 Dec) their walks are worked out again when the 3D ground is there: around the stalls, never over them */
     const now = (typeof serverNow === 'function' ? serverNow() : Date.now()) + T.skew, me = WL.me; if (jumped(now)) snap(); let routes = 1;
     for (const p of N) { if (!p.ok) continue;
       if (night(p, dt, me)) continue;
