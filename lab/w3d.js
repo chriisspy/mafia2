@@ -255,7 +255,7 @@ if (window.W3D) { const W3 = W3D, SP_ = 84; let tr = null; const mid = (a, b, k)
 
 /* ---------- THE CAMERA, in the game's own menu (23 Dec 2026). Chris: "in settings have camera settings to change the default, and have a "Mafia Original" setting". Everyday, Mafia Original (straight on,
    like the flat map) or your own; the card lies low, so the world changes behind it. Kept on this phone (m2_cam: the island's page uses the same) ---------- */
-if (window.W3D) { const NM = {day: 'Everyday', orig: 'Mafia Original', own: 'My own'}, LO = .36, HI = 1.04, D = [-.41105, .55065], $1 = s => document.querySelector(s);
+if (window.W3D) { const NM = {day: 'Everyday', orig: 'Mafia Original', own: 'My own'}, LO = .36, HI = 1.04, D = [-12 * Math.PI / 180, .7544], $1 = s => document.querySelector(s);
   const load = (key, d) => { let q = {yaw: D[0], tilt: D[1], z: 0, own: null, ...d}; try { const s = JSON.parse(LABSTORE.getItem(key)); if (s && NM[s.k]) q = {...q, ...s}; } catch (e) {} if (!Array.isArray(q.own) || !q.own.every(isFinite)) q.own = q.k === 'own' ? [q.yaw, q.tilt] : null; q.key = key; q.n = 0; return q; };
   /* the mines have a camera of their own, Mafia Original until you pick another down there (Chris, 23 Dec 2026: "lets make the default view when entering the mines the mafia original camera"). c: the one for the place you are in */
   /* a boss fight is always seen the Mafia Original way, whatever your own camera is, and so are the end of Blight's story on his jetty and his workshop (Chris, 24 Dec 2026: "When in a boss fight, it should go to Mafia original camera view. So you can see a bit more"); your own comes back when it is over */

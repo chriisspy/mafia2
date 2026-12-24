@@ -8,7 +8,8 @@
 /* the everyday angle: Chris found it himself with the free camera (22 Dec 2026, his second pick, once the stretching was gone). His exact numbers.
    SX sizes the picture so that one art pixel up a wall is one pixel on the screen: planks, bricks and window bars stay even */
 const FREE=true;   /* the free camera (free.js) is everywhere now, inside its limits (22 Dec 2026) */
-const D_TILT=.55065,D_YAW=-.41105,SX=1/Math.cos(D_TILT),TILT_LO=.36,TILT_HI=1.04,O_TILT=42*Math.PI/180;
+/* (24 Dec 2026) the angle Chris set on his phone and asked for everywhere the camera is turned: 12 degrees round, 43 high (it was 23.55 and 31.55). S_TILT is the old height: it only says how big the picture is, so no zoom changed */
+const D_TILT=.7544,D_YAW=-12*Math.PI/180,S_TILT=.55065,SX=1/Math.cos(S_TILT),TILT_LO=.36,TILT_HI=1.04,O_TILT=42*Math.PI/180;
 /* the camera everybody goes back to. Chosen in the camera settings (camset.js): his everyday angle, "Mafia Original", or your own */
 const HOME={k:'day',yaw:D_YAW,tilt:D_TILT,z:0};
 {const f=n=>typeof n==='number'&&isFinite(n);let s=null;const q=/[?&]cam=orig/.test(location.search);try{s=/[?&]test=/.test(location.search)?null:JSON.parse(localStorage.getItem('m2_cam'));}catch(e){}if(q)s={k:'orig',z:0};
@@ -19,7 +20,7 @@ let ORIG=HOME.k==='orig';
 const PVX=MX/2,PVZ=MZ/2,yaw={p:0,t:0,v:0,c:1,s:0},tilt={p:D_TILT,t:D_TILT,v:0,a:1,b:1,k:1,s:1};
 /* a: how tall a step back looks on the screen, b: how tall a step up looks, s: how wide a step across looks.
    A true camera: a and b shrink and grow the way they really do, so nothing is ever stretched (Chris spotted that it was, 22 Dec 2026) */
-function setView(n,e){yaw.p=n;yaw.c=n?Math.cos(n):1;yaw.s=n?Math.sin(n):0;tilt.p=e;tilt.s=SX;tilt.a=SX*Math.sin(e);tilt.b=Math.abs(e-D_TILT)<1e-6?1:SX*Math.cos(e);if(ORIG){const d=Math.hypot(Math.atan2(yaw.s,yaw.c),e-O_TILT);if(d<.4){const q=1-d/.4,f=q*q*(3-2*q),mx=(a,b)=>a+(b-a)*f;tilt.s=mx(SX,O_S);tilt.a=mx(tilt.a,O_A);tilt.b=d<1e-6?1:mx(tilt.b,1);}else if(HOME.k!=='orig')ORIG=false;}tilt.k=tilt.b/tilt.a;}
+function setView(n,e){yaw.p=n;yaw.c=n?Math.cos(n):1;yaw.s=n?Math.sin(n):0;tilt.p=e;tilt.s=SX;tilt.a=SX*Math.sin(e);tilt.b=Math.abs(e-S_TILT)<1e-6?1:SX*Math.cos(e);if(ORIG){const d=Math.hypot(Math.atan2(yaw.s,yaw.c),e-O_TILT);if(d<.4){const q=1-d/.4,f=q*q*(3-2*q),mx=(a,b)=>a+(b-a)*f;tilt.s=mx(SX,O_S);tilt.a=mx(tilt.a,O_A);tilt.b=d<1e-6?1:mx(tilt.b,1);}else if(HOME.k!=='orig')ORIG=false;}tilt.k=tilt.b/tilt.a;}
 const toView=(x,z)=>[yaw.c*(x-PVX)+yaw.s*(z-PVZ)+PVX,-yaw.s*(x-PVX)+yaw.c*(z-PVZ)+PVZ];
 const fromView=(a,b)=>{a-=PVX;b-=PVZ;return[yaw.c*a-yaw.s*b+PVX,yaw.s*a+yaw.c*b+PVZ];};
 /* a spot in the world -> where it is on the picture, and back again if you say how high up it is. The ground (16 up) in the middle never moves */
