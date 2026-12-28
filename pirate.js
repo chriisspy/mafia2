@@ -135,7 +135,9 @@ function pirateLoad() { if (typeof OC === 'undefined' || !OC.J) return Promise.r
     PQ.ship = {x: 0, y: 0, a: 0, v: 0, av: 0, k: 'blight', at: PQ.moor.cove, lock: PQ.s < 3}; seaMoorBoat(PQ.moor.cove, PQ.ship); OC.fleet.push(PQ.ship);
     PQ.REPAIR = S.holes;   // THE REPAIR POINTS of a ship: where along her, how wide she is there, how high up her side (a bigger repair, later, is a longer list of these)
   }).catch(e => console.warn('pirate', e)); }
-function pqArt() { if (PQ.art) return; PQ.art = Promise.all([load('stack/pq_ship', 'assets/pirate/ship.png'), load('pirate/people', 'assets/pirate/people.png')]).then(() => { const P = PQ.J.people, im = IMG['pirate/people'];
+/* (28 Dec 2026: in 3D the ship is blocks. Her flat strip was 146 MB of a phone's memory for nothing: it only comes if this phone cannot draw the 3D sea) */
+const pqShipArt = () => load('stack/pq_ship', 'assets/pirate/ship.png');
+function pqArt() { if (PQ.noShip && !sea3()) { PQ.noShip = false; pqShipArt().catch(() => { PQ.noShip = true; }); } if (PQ.art) return; PQ.noShip = sea3(); PQ.art = Promise.all([PQ.noShip ? 0 : pqShipArt(), load('pirate/people', 'assets/pirate/people.png')]).then(() => { const P = PQ.J.people, im = IMG['pirate/people'];
     const D = (k, known) => makeDir(seaCut(im, P.rects[k]), false, known ? P.eyes[k].filter(e => e[2] === 2) : []);
     SP.blight = {front: D('blight/front', 1), back: D('blight/back'), right: D('blight/right', 1), left: D('blight/left', 1)};
     for (const n of [1, 2, 3]) { const f = D('surv' + n + '/front', 1); SP['pqs' + n] = {front: f, back: f, right: f, left: f}; } PQ.artOk = true; }).catch(() => { PQ.art = null; }); }
@@ -302,7 +304,7 @@ function pqRigParts(ai, full, lim) { if (!full) return null; if (full.width < 8)
 /* ---------- the frame: wrapped round the sea's own ---------- */
 function pqTick(m, dt, t) { if (!PQ.J) return; const sea = scene === scenes.town && m.loc === SEA, foot = sea && !OC.sail && !seaBusy() && !m.ko && !WL.fading;
   if (!PQ.art && (Math.hypot(m.x - PQ.ship.x, m.y - PQ.ship.y) < 700 || pqOnIsle(m, 'amethyst'))) pqArt();
-  if (!sea3() && PQ.artOk && IMG['stack/pq_ship'] && Math.hypot(m.x - PQ.ship.x, m.y - PQ.ship.y) < 700) pqBakeAhead(PQ.ship, OC.sail && OC.boat === PQ.ship);   // (3D: she is a block model, nothing to bake)
+  if (PQ.noShip && !sea3()) pqArt(); if (!sea3() && PQ.artOk && IMG['stack/pq_ship'] && Math.hypot(m.x - PQ.ship.x, m.y - PQ.ship.y) < 700) pqBakeAhead(PQ.ship, OC.sail && OC.boat === PQ.ship);   // (3D: she is a block model, nothing to bake)
   if (sea && !sea3()) pqPump();
   pqFixTick(dt); pqTrapTick(dt, m); pqSurvTick(dt);
   let act = null; const modal = !!document.querySelector('.modal.on');

@@ -1372,7 +1372,7 @@ SEH.frame = (m, people, dt, t, H) => {
       else if (OC.bite) { p.alpha = 0; p.noShadow = true; }   // (under the thrashing)
       else if (OC.mode === 'swim' || OC.mode === 'wade') { p.seaW = OC.mode; p.noShadow = true; }
       if (!OC.sail && !OC.dock && seaOnShip(m)) p.lift = (p.lift || 0) + sway; }
-    else if (e.remote && e.sl && e.sb) { if (!VES[e.sb.k]) e.sb.k = 'boat'; let sb = e.sb; if (!IMG['stack/' + ves(sb).st]) { if (ves(sb).need) ves(sb).need(); sb = e.sbB || (e.sbB = {}); Object.assign(sb, e.sb); sb.k = 'boat'; }   // (her picture not in yet on this phone: ask for it, and show them in a boat until it is)
+    else if (e.remote && e.sl && e.sb) { if (!VES[e.sb.k]) e.sb.k = 'boat'; let sb = e.sb; if (!sea3() && !IMG['stack/' + ves(sb).st]) { if (ves(sb).need) ves(sb).need(); sb = e.sbB || (e.sbB = {}); Object.assign(sb, e.sb); sb.k = 'boat'; }   // (her picture not in yet on this phone: ask for it, and show them in a boat until it is)
       seaBoatObjs(objs, sb, t, p, e.i * 2.1); seaDeckSh(objs, sb, p); if (e.pf) SEA_NOPET.push(e.pf); }
     else if (e.remote && e.moorB) { e.moorB.pl = 1; seaBoatObjs(objs, e.moorB, t, null, e.i * 2.1); }   // their boat, tied up where they got out of it (only known for boats you saw sailing: a phone that walks in later is not told)
     else if (seaOnShip(e)) p.lift = (p.lift || 0) + sway;
