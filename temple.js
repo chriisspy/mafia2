@@ -114,9 +114,24 @@ function peekObj(t) {   // Pip, and his "!", as one thing in the South's drawn s
   return {img: im, x, y, base: Math.round(PK.y), after: () => { if (PK.t < PKT.bang || PK.t >= PKT.run + .35) return; const e = PK.t - PKT.bang, bx = X(PK.x) - 3, by = Y(y) - 13 - (e < .12 ? 2 : 0);
     lx.fillStyle = '#1a1430'; lx.fillRect(bx - 1, by - 1, 9, 13); lx.fillStyle = '#ffffff'; lx.fillRect(bx, by, 7, 11); lx.fillStyle = '#e83b3b'; lx.fillRect(bx + 2, by + 1, 3, 6); lx.fillRect(bx + 2, by + 8, 3, 2); }};   // a white card with a red "!": pops a little on the beat
 }
-{ const so = southObjs; southObjs = function (m, dt) { peekTick(m, dt); const out = so(m, dt), p = peekObj(); if (p) out.push(p); return out; }; }
-{ const j = SH.joy; SH.joy = (m, J) => PK.t >= 0 ? true : j(m, J); }   // you watch: no walking while it plays
-{ const tp = SH.tap; SH.tap = (e, m, x, y) => PK.t >= 0 ? true : tp(e, m, x, y); }
+/* THE BOULDERS OPEN (28 Dec 2026, Chris: "the boulders didnt look open when i got all of the stones. let's add a stone opening sound or show an animation of the boulder door opening when all stones are collected").
+   The fourth stone in your hand: a deep rumble, far off. The first time you are in the South after that, the picture goes to the boulders: they shake, dust runs out of the crack, the two halves grind apart and the blue light
+   comes out. Once on each phone (m2_qrocks). RKO.k = how far open, 0 to 10 (w3quest.js moves the blocks). */
+const RKO = {t: -1, k: 0, seen: false, wait: 0, cam: null}, RKOT = {look: 0, crack: 1.5, part: 2.1, open: 4.7, end: 6.7};
+try { RKO.seen = localStorage.getItem('m2_qrocks') === '1'; } catch (e) {}
+const rocksOpen = () => QUEST.s < 5 ? 0 : RKO.t >= 0 ? RKO.k : RKO.seen || QUEST.s > 5 || !(window.W3D && !W3D.dead) ? 10 : 0;
+function rocksEnd() { RKO.t = -1; RKO.k = 0; RKO.cam = null; RKO.seen = true; try { localStorage.setItem('m2_qrocks', '1'); } catch (e) {} hallBars(false); }
+function rocksTick(m, dt) { const on3 = window.W3D && W3D.on;
+  if (RKO.t < 0) { if (RKO.seen || QUEST.s !== 5 || !m || m.loc !== SOUTH || PK.t >= 0 || !on3 || WL.fading || m.seat || m.car || isFly(m) || document.querySelector('.modal.on') || !$('#loader').classList.contains('off')) { RKO.wait = 0; return; }
+    if ((RKO.wait += dt) < .7) return; RKO.t = 0; RKO.k = 0; const d = rockDoor(); RKO.cam = [d[0], d[1] - 14]; m.path = []; m.todo = null; m.walk = false; hallBars(true); }
+  const t0 = RKO.t, T = RKO.t += Math.min(dt, .05), at = k => t0 < RKOT[k] && T >= RKOT[k]; m.walk = false; m.path = []; if (m.loc !== SOUTH) { rocksEnd(); return; }
+  if (at('crack')) sfx('tquake'); if (at('part')) sfx('tdoors'); if (at('open')) { sfx('krise'); try { navigator.vibrate && navigator.vibrate(60); } catch (e) {} }
+  const k = clamp((T - RKOT.part) / (RKOT.open - RKOT.part), 0, 1); RKO.k = Math.round((k < .5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k)) * 10); if (T >= RKOT.end) rocksEnd(); }
+const rocksShake = () => RKO.t < RKOT.crack || RKO.t > RKOT.open + .3 ? 0 : RKO.t < RKOT.part ? .9 : 1.4;
+{ let was = null; setInterval(() => { const s = QUEST.s; if (was === 4 && s === 5 && !RKO.seen) setTimeout(() => sfx('tquake'), 1500); was = s; }, 400); }
+{ const so = southObjs; southObjs = function (m, dt) { peekTick(m, dt); rocksTick(m, dt); const out = so(m, dt), p = peekObj(); if (p) out.push(p); return out; }; }
+{ const j = SH.joy; SH.joy = (m, J) => PK.t >= 0 || RKO.t >= 0 ? true : j(m, J); }   // you watch: no walking while it plays
+{ const tp = SH.tap; SH.tap = (e, m, x, y) => PK.t >= 0 || RKO.t >= 0 ? true : tp(e, m, x, y); }
 
 /* ---------- the baked pictures ---------- */
 function tplBake() {   // once: the temple asleep and awake, where its doorway is (found by the doorway's own colour, tools/make_temple.py VOID), the four door leaves without their navy line
@@ -461,7 +476,7 @@ function crownDraw(h, t) {   // the King's crown flaring: a hard four-point star
 }
 /* ---------- THE ENTRANCE ---------- */
 function hallBars(on) { let a = $('#hbarT'); if (!a) { for (const k of ['T', 'B']) { const d = document.createElement('div'); d.className = 'bar ' + k.toLowerCase(); d.id = 'hbar' + k; d.style.zIndex = 20; $('#townHud').appendChild(d); } a = $('#hbarT'); void a.offsetWidth; }
-  a.classList.toggle('on', on); $('#hbarB').classList.toggle('on', on); for (const id of ['#joy', '#mapBtn', '#townHud .tpanel']) {   /* (28 Nov, his ask) the bottom buttons too: the South shows them now */ const e = $(id); if (e) e.style.visibility = on ? 'hidden' : ''; } }   // nothing on the picture but the picture
+  a.classList.toggle('on', on); $('#hbarB').classList.toggle('on', on); for (const id of ['#joy', '#mapBtn', '#chopBtn', '#townHud .tpanel']) {   /* (28 Nov, his ask) the bottom buttons too: the South shows them now */ const e = $(id); if (e) e.style.visibility = on ? 'hidden' : ''; } }   // nothing on the picture but the picture
 function hallCutEnd(skip) { const m = WL.me, C = HALL.cut; if (!C) return; HALL.cut = null; HALL.seen = true; try { localStorage.setItem('m2_qhall', '1'); } catch (e) {} hallBars(false);
   const xf = $('#xfade'); xf.classList.add('on'); setTimeout(() => xf.classList.remove('on'), 260);   // the close-up lets go under a blink
   if (m) { m.x = KING_STAND[0]; m.y = KING_STAND[1]; m.dir = 'back'; m.walk = false; m.path = []; m.todo = null; netMove(); } HALL.camY = null; if (!skip) setTimeout(kingTalk, 500); }   // control is yours again, and he speaks (skipped: he waits to be asked)

@@ -12,7 +12,7 @@
 
 /* ---------- the place ---------- */
 const FOREST = 100 + HALLS.length;   // 107: loaded after race.js, so the places before it keep their numbers
-HALLS.push({k: 'forest', name: 'The Forgotten Forest', step: 'grass', door: [-999, -999], spawn: [770, 394, 'left'], out: true, spots: [], hint: '\u00a0', back: [-94, 469]});   // hint: a blank line (no "walk to the door")
+HALLS.push({k: 'forest', name: 'The Forgotten Forest', step: 'grass', door: [-999, -999], spawn: [770, 394, 'left'], out: true, spots: [], hint: '\u00a0', get back() { return gate3() ? [-22, 493] : [-94, 469]; }});   // hint: a blank line (no "walk to the door")
 const FRH = HALLS[FOREST - 100];
 const F_OUT = {x: 792, y: 394};                      // the path back to the town, off the right edge
 const F_MURAL = {x: 354, y: 58};                     // the mural's top left
@@ -35,11 +35,16 @@ function gapGrid() {   // the way through is floor only while you carry the snip
   if (!FOR.was) FOR.was = cells.map(i => [TOWNG[i], TOWNC[i]]);
   cells.forEach((i, n) => { TOWNG[i] = open ? 1 : FOR.was[n][0]; TOWNC[i] = FOR.was[n][1]; }); FOR.open = open;
 }
+/* in the 3D town the way in is an arch of old trees that looks out along the trail (island/gate.js), its middle at GATE3: standing in it is enough ("mouth" in w3d.js). A push at it from close by, whichever way you come, counts as well */
+const GATE3 = [-49, 478], GATE3_IN = [-.883, -.469];
+const gate3 = () => !!(window.W3D && !W3D.dead && W3D.F && W3D.F[W3D.places[-1].t] && W3D.F[W3D.places[-1].t].ok);
 function forestGate(m, J) {   // pushed left, out through the gap
+  if (gate3()) { const a = GATE3[0] - m.x, b = GATE3[1] - m.y; if (QUEST.s >= 2 && (J.x < -.5 && m.x < -36 && m.x > -80 && m.y > 462 && m.y < 530 || Math.hypot(a, b) < 34) && (J.x < -.5 || J.x * GATE3_IN[0] + J.y * GATE3_IN[1] > .35 || J.x * a + J.y * b > 14 && J.x < .2)) { wlDoor(FOREST); return true; } return false; }
   if (XMAS && QUEST.s >= 2 && J.x < -.5 && m.x < FGAP.x + 16 && Math.abs(m.y - FGAP.at) < 9) { wlDoor(FOREST); return true; }
   return false;
 }
 function forestTownTap(m, x, y) {
+  if (gate3()) { if (QUEST.s >= 2 && x < -34 && x > -112 && y > 416 && y < 496) { wlGo(m, -44, 482, () => wlDoor(FOREST)); return true; } return false; }
   if (XMAS && QUEST.s >= 2 && x < FGAP.x + FGAP.w + 4 && Math.abs(y - FGAP.at) < 14) { wlGo(m, FGAP.x + 10, FGAP.at, () => wlDoor(FOREST)); return true; }
   return false;
 }
@@ -107,7 +112,7 @@ FRH.frame = (m, people, dt, t, H, img) => {
   return hits;
 };
 FRH.joy = (m, J) => {
-  if (!FOR.snip && J.x > .5 && m.x > F_OUT.x - 6 && Math.abs(m.y - F_OUT.y) < 14) wlDoor(-1);   // back along the path to the town
+  if (!FOR.snip && J.x > .35 && m.x > F_OUT.x - 14 && Math.abs(m.y - F_OUT.y) < 34) wlDoor(-1);   // back along the path to the town
   return true;   // (never fall through to the town-building door check)
 };
 FRH.tap = (e, m, x, y) => {

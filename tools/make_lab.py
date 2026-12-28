@@ -2,9 +2,10 @@
 Makes lab.html + lab/*.js out of the working files: the whole game as it is on this computer, on a page of its own next to the live one. The live game's files
 (index.html, *.js in the root) are NOT touched by it, so they do not have to be pushed for him to try something.
   what is the lab's own:  the game's scripts (lab/), lab/version.txt, everything it remembers on the phone (keys start with "lab:"), its own signed-in nobody
-  what it shares:         assets/, island/, island-test.html, sw.js   (island/ is only used by lab pages until the 3D world goes live)
+                          lab-world.html + lab/w/*.js: the 3D world's page and scripts (28 Dec 2026: the live game uses island/ and island-test.html now, a push of those would change it)
+  what it shares:         the pictures and data in assets/ and island/, sw.js. A picture that is CHANGED needs its own copy here too (lab/map.png)
 It always runs as the lab does on this computer (LAB and LABLOCAL on): pretend coins, "Unlock all", the test tabs.
-RUN:  python -I tools/asset_versions.py  then  python -I tools/make_lab.py   (from the game folder), then push lab.html lab/ island/ island-test.html island-lab.html and any new assets."""
+RUN:  python -I tools/asset_versions.py  then  python -I tools/make_lab.py   (from the game folder), then push lab.html lab-world.html lab/ and any NEW assets (never a changed one, never island/*.js)."""
 import os, re, io, hashlib
 rd = lambda p: io.open(p, encoding='utf-8', newline='').read()
 def wr(p, s): io.open(p, 'w', encoding='utf-8', newline='').write(s)
@@ -61,7 +62,20 @@ for n in names + ['icons.js']:
     if n == 'crab.js':   # the bosses' measurements are the lab's own copy: the live game reads the one in assets/ (23 Dec 2026: the giant's eyes moved)
         a = "fetch(v('bosses.json') + q(v('bosses.json')))"; assert s.count(a) == 1
         J = rd('assets/bosses/bosses.json'); wr('lab/bosses.json', J); s = s.replace(a, "fetch('lab/bosses.json?v=%s')" % hashlib.md5(J.encode()).hexdigest()[:6])
+    s = s.replace('island-test.html', 'lab-world.html')
+    if n == 'w3d.js':
+        a = "g('island/' + n + q)"; assert s.count(a) == 1; s = s.replace(a, "g((/\\.js$/.test(n) ? 'lab/w/' : 'island/') + n + q)")
+    if n == 'forest.js':   # Pip's map: changed 28 Dec 2026, the live game still has the old one
+        a = "'assets/forest/map.png'"; assert s.count(a) == 1; J = open('assets/forest/map.png', 'rb').read(); open('lab/map.png', 'wb').write(J)
+        s = s.replace(a, "'lab/map.png?v=%s'" % hashlib.md5(J).hexdigest()[:6])
     wr('lab/' + os.path.basename(n), s)
+# the 3D world: its page and all its scripts, the lab's own
+os.makedirs('lab/w', exist_ok=True); W = rd('island-test.html')
+for a, b in (('src="island/loader.js"', 'src="lab/w/loader.js"'), ("'<script src=\"island/'+f+'.js?v='", "'<script src=\"lab/w/'+f+'.js?v='"), ("u=el.src.replace(/^.*?island\\//,'island/')", "u=el.src.replace(/^.*?lab\\/w\\//,'lab/w/')")):
+    assert W.count(a) == 1, (W.count(a), a); W = W.replace(a, b)
+wr('lab-world.html', W.replace('island-test.html', 'lab-world.html'))
+for f in os.listdir('island'):
+    if f.endswith('.js'): wr('lab/w/' + f, rd('island/' + f).replace('island-test.html', 'lab-world.html'))
 wr('lab/version.txt', build)
 left = [n for n in names if re.search(r'\blocalStorage\b', re.sub(r'/\*.*?\*/|//[^\n]*', '', rd('lab/' + os.path.basename(n)), flags=re.S))]
 print(len(names), 'scripts, build', build, '| still on the shared store:', left)

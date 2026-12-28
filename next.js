@@ -658,7 +658,7 @@
     PQ_STEPS.pip1 = {goal: 'Something is alive behind the broken rock', at: at([[MINE, () => (MN.lv === MR.pipLv && !MN.den ? 'Something moved behind the rock' : null)]])};
     PQ_STEPS.pip2 = {goal: 'Moonmoss grows where the trees forget to grow', items: () => [['pipsnips']], at: at([[FOREST, () => 'Something in here is glowing']])};
     PQ_STEPS.pip3 = {goal: 'Pip is still waiting in the dark', items: () => [['pipmoss']]};
-    PQ_STEPS.pip4 = {goal: () => (Q.hc && !Q.hearth ? 'A cracked Keystone needs a strong hand' : left() === 4 ? 'Four Keystones fell where the torn map shows' : left() === 1 ? 'One Keystone is still lost' : `${left()} Keystones are still lost`),
+    PQ_STEPS.pip4 = {goal: () => (Q.hc && !Q.hearth ? 'The cracked Keystone needs a hammer and an anvil' : left() === 4 ? 'Four Keystones fell where the torn map shows' : left() === 1 ? 'One Keystone is still lost' : `${left()} Keystones are still lost`),
       ticks: () => [['moon', 'Moon'], ['fang', 'Fang'], ['hearth', 'Hearth'], ['ember', 'Ember']].map(([k, n]) => [n + ' Keystone', !!Q[k]]),
       items: () => [['pipmap'], ...(Q.moon ? [] : [['pipbait']]), ...(Q.hc && !Q.hearth ? [['pipcrack']] : [])],
       at: at([[FOREST, () => (!Q.fang ? 'The fireflies are trying to show you something' : !Q.hc && !Q.hearth ? 'Something else fell in here' : null)], [LAKE, () => (!Q.moon ? 'Something sank out past the jetty' : null)],

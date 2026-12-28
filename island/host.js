@@ -94,9 +94,9 @@ const HOST=!window.HOSTQ?null:(()=>{
   H.cam=(k,y,t,z,snap)=>{if(k==='orig')ORIG=true;HOME.k=k;[HOME.yaw,HOME.tilt]=k==='day'?[D_YAW,D_TILT]:k==='orig'?[0,O_TILT]:[y,t];HOME.z=z||0;ZOOM0=ZB+HOME.z;camBack();if(zoomAt()!==ZOOM0)setZoom(ZOOM0-zoomAt());if(snap&&G3){if(cam.zt){zoomTo(cam.zt);cam.zt=0;}cam.zs=1;yaw.p=yaw.t=HOME.yaw;tilt.p=tilt.t=HOME.tilt;yaw.v=tilt.v=0;setView(yaw.p,tilt.p);camSnap();}};
   /* the door to another place: where it is, how far in you go, and a way to open it. hut = one of the ten cabins */
   /* every doorway of this place, for the game: where you stand, its own plane, which way in (w3d.js: nobody walks round inside a building's shell any more, 24 Dec 2026) */
-  H.doors=()=>[...DOR.L.filter(D=>!D.hut).map(D=>({to:D.to,x:D.x,at:D.at,z0:D.z0,s:D.dz||-1,w:D.x0!==undefined?(D.x1-D.x0)/2+3:14})),...(HERE==='1'?HUTS.map(C=>({to:'',hut:C.i,x:C.wx,at:C.wz+7,z0:C.wz-1,s:-1,w:10})):[])];
+  H.doors=()=>[...DOR.L.filter(D=>!D.hut).map(D=>({to:D.to,x:D.x,at:D.at,z0:D.z0,s:D.dz||-1,ex:D.ex,end:D.end,w:D.hw||(D.x0!==undefined?(D.x1-D.x0)/2+3:14)})),...(HERE==='1'?HUTS.map(C=>({to:'',hut:C.i,x:C.wx,at:C.wz+7,z0:C.wz-1,s:-1,w:10})):[])];
   H.door=(to,hut)=>{const near=()=>HUTS.slice().sort((a,b)=>Math.hypot(a.wx-me.x,a.wz-me.z)-Math.hypot(b.wx-me.x,b.wz-me.z))[0],D=hut>=0?null:DOR.L.find(d=>d.to===to),C=hut>=0?HUTS.find(h=>h.i===hut):D&&D.hut?near():null;
-    if(C)return{x:C.wx,at:C.wz+7,end:C.wz-9,s:-1,open(k){hutDoor(C,Math.round(k*3));}};if(!D)return null;return{x:D.x,at:D.at,end:D.end,s:D.dz||-1,open(k){D.want=k>.5?1:0;}};};
+    if(C)return{x:C.wx,at:C.wz+7,end:C.wz-9,s:-1,open(k){hutDoor(C,Math.round(k*3));}};if(!D)return null;return{x:D.x,at:D.at,end:D.end,s:D.dz||-1,sp:D.sp||0,ex:D.ex,open(k){D.want=k>.5?1:0;}};};
   /* a seat you are beside, or the one under a finger (w3sit.js): where you sit, how high, which way you look, where you get up */
   const seatIs=s=>{if(!s)return null;let q;if(s.h!==undefined)q={x:s.x,z:s.z,top:s.h,fx:s.fx,fz:s.fz};else{const o=seatOf(WS[s.i]);let fx=o.fx,fz=o.fz;if(!fx&&!fz)fz=1;q={x:s.x*16+8+fx*3,z:s.z*16+8+fz*3,top:s.y*16+o.h,fx,fz};}
     const cx=s.h!==undefined?s.x:s.x*16+8,cz=s.h!==undefined?s.z:s.z*16+8;for(const r of[14,18,24])for(const[a,b]of[[q.fx,q.fz],[q.fz,q.fx],[-q.fz,-q.fx],[-q.fx,-q.fz]]){const x=cx+a*r,z=cz+b*r,y=groundAt(x,z,me.y);if(Math.abs(y-me.y)<7&&y>SEA&&!solidW(x|0,y+10,z|0)&&!solidW(x|0,y+22,z|0)&&waysOut(x,z,y)>2){q.by=[x,z];return q;}}return null;};
@@ -121,7 +121,7 @@ const HOST=!window.HOSTQ?null:(()=>{
      Gives back how far each one moved */
   {const PN={fountain:'Town fountain',bakery:'Bakery',fishhut:'Fishing Hut',clock:'Clock Tower',miner:"Miner's Statue",monument:'Crystal Monument'},BX=new Map(),FRM=new Map();let ops=[],base=null;
     const box=id=>{let b=BX.get(id);if(b)return b;const it=IT(PN[id]);if(!it)return null;const L=(it.bigs?it.bigs[0]:it.big).cells,mn=i=>Math.min(...L.map(c=>c[i])),mx=i=>Math.max(...L.map(c=>c[i])),x0=mn(0),z0=mn(2);b={L:L.map(c=>[c[0]-x0,c[1],c[2]-z0,c[3]]),w:mx(0)-x0+1,d:mx(2)-z0+1,h:mx(1)+1};BX.set(id,b);return b;};
-    const land=(x,z)=>inG(x,1,z)&&z<65&&[[1,1],[14,1],[1,14],[14,14],[8,8]].every(([a,b])=>solidW(x*16+a,14,z*16+b)&&!pondAt(x*16+a,z*16+b)),leafy=id=>!id||!!M[id].soft||M[id].mat==='leaf';
+    const land=(x,z)=>inG(x,1,z)&&z<65&&!(x<10&&z>27&&z<39)&&[[1,1],[14,1],[1,14],[14,14],[8,8]].every(([a,b])=>solidW(x*16+a,14,z*16+b)&&!pondAt(x*16+a,z*16+b)),leafy=id=>!id||!!M[id].soft||M[id].mat==='leaf';
     const room=(b,X,Z)=>{for(let z=Z;z<Z+b.d;z++)for(let x=X;x<X+b.w;x++){if(!land(x,z))return false;for(let y=1;y<=b.h;y++)if(inG(x,y,z)&&!leafy(W[ci(x,y,z)]))return false;}
       for(const D of H.doors())if(D.x+20>X*16&&D.x-20<(X+b.w)*16&&D.at+44>Z*16&&D.at-8<(Z+b.d)*16)return false;return true;};
     /* the squares you can walk to from the square in the middle of town; b, X, Z: with that building there */
