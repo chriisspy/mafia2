@@ -33,7 +33,18 @@ window.W3D = (() => {
   W3.fetchTown = () => { if (W3.dead || /^(localhost|127\.)/.test(location.hostname) && !/[?&]ft\b/.test(location.search)) return null; const q = '?v=' + JSV, g = u => fetch(u).then(r => r.arrayBuffer()).catch(() => {});
     return Promise.all(['town.png', 'town-map.png', 'town-parts.png', 'town.json', 'tex.png', 'cabins.json', 'ship3d.png', 'me.png', 'me.json', 'agent.png', 'agent.json', ...'core more house smart furnish render fx3 view3d town play inside actors props3 prbase prblight prcrab prgrave prdaily prmine wreck park folk free cabins south life fish use decor3d projects3d looks3d cabins3d homes places spinwheel fire doors host ui camset'.split(' ').map(n => n + '.js')].map(n => g('island/' + n + q))); };
   /* a place is put away: the memory of its picture goes back at once (24 Dec 2026: with the town coming in behind Blight's ending an iPhone held three of them, and took the picture away from the one you were in) */
-  const drop = W3.drop = f => { f.gone = true; f.ok = false; try { if (f.H && f.H.drop) f.H.drop(); } catch (e) {} f.el.remove(); if (W3.F[f.t] === f) delete W3.F[f.t]; };
+  /* EVERY PLACE YOU LEFT STAYED IN MEMORY (Chris, 28 Dec 2026: "sometimes when entering a new location, getting a fish, the screen goes white and restarts the game"). One list made inside a place and kept out here holds the
+     whole place, 100 MB each, until the phone throws the game out. So never keep a list or an object of a place: copy it (Array.from). And whatever is still held by mistake is emptied here: its blocks, its pictures */
+  const BIG = 'TMAP TWN back lit TD gC gN gF gY gZ gT gD OUTF OUTW LD DF SFT FD W OBJ M'.split(' '), left = [];
+  function heavy(f) { const L = new Set(), seen = new Set(), w = f.el.contentWindow, go = (v, d) => { if (!v || typeof v !== 'object' || d > 3 || seen.has(v)) return; seen.add(v); if (v.buffer && v.byteLength != null) { if (v.buffer.byteLength > 4000) L.add(v.buffer); return; } if (v.nodeType || v.window === v) return; for (const k in v) go(v[k], d + 1); };
+    for (const n of BIG) { let v = null; try { v = w.eval('typeof ' + n + '==="undefined"?null:' + n); } catch (e) { continue; } go(v, 0); } return {L, C: [...w.document.querySelectorAll('canvas'), f.H && f.H.cv, f.H && f.H.pic && f.H.pic().c].filter(Boolean)}; }
+  function empty(q) { for (const b of q.L) try { if (b.transfer) b.transfer(0); else structuredClone(b, {transfer: [b]}); } catch (e) {} for (const c of q.C) try { c.width = c.height = 0; } catch (e) {} }
+  const drop = W3.drop = f => { f.gone = true; f.ok = false; try { left.push({f, t: performance.now(), ...heavy(f)}); } catch (e) {} try { if (f.H && f.H.drop) f.H.drop(); } catch (e) {} if (bare === f) bare = null; f.el.remove(); if (W3.F[f.t] === f) delete W3.F[f.t]; };
+  W3.toss = el => { try { left.push({f: {el}, t: performance.now(), ...heavy({el})}); } catch (e) {} el.remove(); };   /* the same for a page of its own (Parkville) */
+  W3.only = f => { for (const o of Object.values(W3.F)) if (o !== f) drop(o); };
+  /* once a second: empty what was put away (never the one that is still on the screen), and put away the oldest place you have been in when there are too many. One that is only got ready stays: somebody is at its door */
+  setInterval(() => { const n = performance.now(); for (let i = left.length - 1; i >= 0; i--) if (left[i].f !== W3.cur && n - left[i].t > 700) empty(left.splice(i, 1)[0]);
+    const L = Object.values(W3.F); if (L.length <= KEEP) return; const o = L.filter(f => f !== W3.cur && f !== R.hf && f.been && (f.ok || f.bad) && n - f.used > 2500).sort((a, b) => a.used - b.used)[0]; if (o) drop(o); }, 1000);
   /* THE PHONE TOOK THE PICTURE AWAY (Chris, 24 Dec 2026: "this part of the quest just went black and froze"): short of memory, or the game lay in the background. The place comes in again behind the loader while the story waits.
      Every other place goes first, there is no room for them. Three times in a minute: this phone cannot do it, the flat pictures take over */
   const lost = []; function again(f) { const t = performance.now(); lost.push(t); while (t - lost[0] > 60000) lost.shift(); console.warn('w3d', f.t, 'lost', lost.length); for (const o of Object.values(W3.F)) if (o !== f && o.t !== f.t) drop(o); drop(f); KEEP = 1; if (lost.length > 3) { W3.dead = true; if (window.flatsBack) flatsBack(); return; } frame(f.t).again = true; }
@@ -72,7 +83,7 @@ window.W3D = (() => {
     const f = frame(P.t); if (f.bad) { if (m.loc !== SEA && !f.told && !W3.dead) { f.told = 1; ldFail(() => { f.el.remove(); if (W3.F[P.t] === f) delete W3.F[P.t]; }, () => {}); } return false; }   /* (a file never came: Try again. The sea asks for itself: w3sea.js) */
     if (!f.ok) { if (R.hf !== f) letGo(); if (!R.hold) { R.hf = f; R.hold = ldHold({full: true, after: 0}); f.p.catch(() => {}).then(() => { if (R.hf === f) letGo(); }); } return false; }
     if (f.H.lost && !f.gone) { again(f); return W3.take(img, cx, cy, o); }
-    const H = f.H; W3.cur = f; f.used = performance.now(); fit(f); R.P = P; R.H = H; W3.on = true;
+    const H = f.H; W3.cur = f; f.been = true; f.used = performance.now(); fit(f); R.P = P; R.H = H; W3.on = true;
     if (P.wait && P.wait(f, m)) { W3.on = false; return false; } const g = P.to(m.x, m.y); H.put(g[0], g[1]); if (P.gy) H.me.y = P.gy(m.x, m.y, m); H.time(gameClock().f);
     H.bodies = casts(P, H, m);
     if (W3.camFix) W3.camFix(f);
@@ -129,7 +140,7 @@ window.W3D = (() => {
     const w = b[2] - b[0] + 1, hh = b[3] - b[1] + 1, m = H.hide(p[2], p[3], p[4], w, hh, ax, ay); let c = null;
     if (m) { c = h && h.c && h.c.width === w && h.c.height === hh ? h.c : mk(w, hh); const x = c.getContext('2d'), id = x.createImageData(w, hh); for (let i = 0; i < m.length; i++) if (m[i]) id.data[i * 4 + 3] = 255; x.putImageData(id, 0, 0); }
     HID.set(key, {k, c, n: nf}); return c; }
-  function lightOf(key, p) { const k = p[2].toFixed(0) + '|' + p[4].toFixed(0) + '|' + Math.floor(performance.now() / 700); let l = LIT.get(key); if (l && l.k === k) { l.n = nf; return l.v; } const v = R.H.light(p[2], p[3], p[4]).map(q => Math.round(clamp(q, 0, 1) * 255)); LIT.set(key, {k, v, n: nf}); return v; }
+  function lightOf(key, p) { const k = p[2].toFixed(0) + '|' + p[4].toFixed(0) + '|' + Math.floor(performance.now() / 700); let l = LIT.get(key); if (l && l.k === k) { l.n = nf; return l.v; } const v = Array.from(R.H.light(p[2], p[3], p[4]), q => Math.round(clamp(q, 0, 1) * 255)); LIT.set(key, {k, v, n: nf}); return v; }
   /* draw = the game's own drawing of it, done at art size with its foot in one place; then hidden, lit and put on the screen */
   /* the Alien, a jetpack or a dragon goes over roofs and trees: up to what is under him, gently */
   const high = e => { const H = R.H, q = R.P.to(e.x, e.y); let h = H.gy(q[0], q[1]); if (R.P.room || R.P.floor) return h; for (const [a, b] of [[0, 0], [-14, 0], [14, 0], [0, -12], [0, 12]]) h = Math.max(h, H.gy(q[0] + a, q[1] + b, 230)); const t = performance.now(), d = Math.min(.1, (t - (e.h3t || 0)) / 1000); e.h3t = t; if (e.h3 == null || d >= .1) return e.h3 = h; const v = h - e.h3; return e.h3 += Math.abs(v) < .4 ? v : v * Math.min(1, d * (v > 0 ? 13 : 6)); };

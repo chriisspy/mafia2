@@ -108,7 +108,8 @@ function navalLoad() { if (typeof OC === 'undefined' || typeof VES === 'undefine
     STACK.nv_hull = D(J.refit); if (STACK.pq_ship && STACK.nv_hull.cols) STACK.nv_hull.n = STACK.pq_ship.n;   /* (2 Dec: baked at her own height: no padded copy, half the memory) */ STACK.nv_guns = D(J.guns); STACK.nv_sloop = D(J.sloop); STACK.nv_brig = D(J.brig);
     for (const [k, q, K] of [['nvsloop', J.sloop, NK.sloop], ['nvbrig', J.brig, NK.brig]]) VES[k] = {st: K.st, vmax: k === 'nvbrig' ? 110 : NF.chaseV, acc: .8, coast: .4, turn: K.turn, bow: q.bow, stern: q.stern, hw: q.hw, big: 1, ang: 32};   // (for seaTrail / seaBowSpray / seaBoatHits only: never in VES_IDS, never sailed)
     navWrap(); }).catch(e => console.warn('naval', e)); }
-function navArt() { if (NV.art) return NV.art; const L = (k, f) => load('stack/' + k, 'assets/naval/' + f + '?v=' + (typeof av === 'function' ? av('assets/naval/' + f) : BUILD));
+function navArt() { if (NV.art) return NV.art; if (nv3()) { NV.no2 = true; NV.artOk = true; return NV.art = Promise.resolve(); }   /* (28 Dec 2026: in 3D she and the hunters are blocks. These four flat strips were 200 MB of a phone's memory, for nothing) */
+  NV.no2 = false; const L = (k, f) => load('stack/' + k, 'assets/naval/' + f + '?v=' + (typeof av === 'function' ? av('assets/naval/' + f) : BUILD));
   return NV.art = Promise.all([L('nv_hull', 'refit.png'), L('nv_guns', 'guns.png'), L('nv_sloop', 'sloop.png'), L('nv_brig', 'brig.png')]).then(() => { NV.artOk = true; }).catch(() => { NV.art = null; }); }
 
 /* ---------- HER NEW LOOK: her rows 0 and 1 swapped for the refit ones (only your own ship: seaBoatObjs says which boat is being drawn) ----------
@@ -188,7 +189,7 @@ function navTick(m, dt, t) {
     for (const id of ['#navFire', '#navRefit', '#navWheel', '#navFix']) { const b = $(id); if (b && b.classList.contains('on')) b.classList.remove('on'); }   // (QA, 2 Dec: the wheel and cannon buttons stayed up over the ride out)
     return; }
   if (NV.deck && !nvSailHer()) NV.deck = null;
-  if (nv3()) { DECK3.dress(); const B = PQ.ship, h = B && s >= 8 && !NV.sinkMe ? nrLean() : 0; if (B && !NV.sinkMe && (h || (B.s3 && B.s3.heel))) B.s3 = {...(B.s3 || {}), heel: h}; } if (s >= 7 && !NV.art) navArt(); if (s >= 7 && !nv3()) nvBakeWant(m);   // (in 3D: her own model, w3ship.js; no flat pictures to make)
+  if (nv3()) { DECK3.dress(); const B = PQ.ship, h = B && s >= 8 && !NV.sinkMe ? nrLean() : 0; if (B && !NV.sinkMe && (h || (B.s3 && B.s3.heel))) B.s3 = {...(B.s3 || {}), heel: h}; } if (s >= 7 && NV.no2 && !nv3()) { NV.art = null; NV.artOk = false; } if (s >= 7 && !NV.art) navArt(); if (s >= 7 && !nv3()) nvBakeWant(m);   // (in 3D: her own model, w3ship.js; no flat pictures to make)
   NV.reload = Math.max(0, NV.reload - dt); for (const k of ['-1', '1']) NV.rec[k] = Math.max(0, NV.rec[k] - dt * 2.6); NV.slow = Math.max(0, NV.slow - dt);
   if (NV.kick > 0) { NV.kick = Math.max(0, NV.kick - dt * 4); OC.shx = Math.round((Math.random() * 2 - 1) * NV.kick * 3); OC.shy = Math.round((Math.random() * 2 - 1) * NV.kick * 3); if (!NV.kick) OC.shx = OC.shy = 0; }
   // spawning: a clock of this phone's own, then the server's say (it also says what comes)
