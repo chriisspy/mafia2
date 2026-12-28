@@ -35,7 +35,7 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
     ['PLACES', [
       ['Town', () => QLAB.to(-1, [280, 436, 'front'], null, true)], ['The South', door('south')], ['Tavern', door('tavern')], ['Casino', door('casino')], ['Blacksmith', door('smithy')], ['Race Track', door('race')], ['Fishing Lake', door('lake')], ['My Cabin', async () => { try { await hutLab('off'); } catch (e) {} return QLAB.to(CABIN_OF[0], null, null, true); }],
       ['Bus Stop', door('stop')], ['Parkville', () => { if (window.PRK_) PRK_.fake = null; return door('parkville')(); }], ['Parkville + friends', pals], ['Forgotten Forest', door('forest')], ['Hidden Temple', door('hollow')], ['Throne Hall', door('throne')], ['The Shack', door('shack')], ['Graveyard', door('grave')], ["Postman's Hut", () => hutLab('in')],
-      ['Island builder', () => page('island-test.html')]]],
+      ['Island builder', () => page('lab-world.html')]]],
     ['MINE', [...Array.from({length: 20}, (_, i) => mineLv(i + 1)), ['Elevator', () => QLAB.lift(), 2], ["Pip's den", () => QLAB.den(), 2], ['Camp (level 15)', async () => { if (window.LABBANK) await LABBANK.give('camp'); await door('camp')(); }, 2], ['Gold chest', crown(0), 2]], 5],
     /* (24 Dec 2026) the Gold Hoarder's crown, step by step */
     ['CROWN QUEST', [['Chest shut', crown(0)], ['Find 3 pieces', crown(1)], ['Worm piece (17)', crown(1, 17)], ['Cart piece (18)', crown(1, 18)], ['Stone man (19)', crown(1, 19)], ['Mend it', crown(2, 'smith')], ['Bring it back', crown(3)], ['After', crown(4)]]],

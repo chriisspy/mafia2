@@ -56,7 +56,7 @@ if (window.W3D) (() => {
   /* ---------- there ---------- */
   HP.enter = () => { R = null; try { PRK.go(); } catch (e) { console.warn('parkville', e); } W3.aboard = false; close(); W3.only(W3.F[P[-1].t]);   /* (28 Dec 2026: room for Parkville, only the town waits for you) */
     el = document.createElement('iframe'); el.id = 'parkFrame'; el.title = 'Parkville'; el.allow = 'autoplay'; el.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;z-index:0;background:#04040e'; D0.st = ''; $('#phone').classList.add('parkAway');
-    el.src = `island-test.html?parkville=1&ingame=1&by=bus${LABLOCAL ? '' : '&live=1'}&at=${((gameClock().f + .0005) % 1).toFixed(4)}&v=${JSV}`; el.onload = () => { try { el.contentWindow.focus(); } catch (e) {} }; $('#c').after(el); };
+    el.src = `lab-world.html?parkville=1&ingame=1&by=bus${LABLOCAL ? '' : '&live=1'}&at=${((gameClock().f + .0005) % 1).toFixed(4)}&v=${JSV}`; el.onload = () => { try { el.contentWindow.focus(); } catch (e) {} }; $('#c').after(el); };
   const close = () => { if (el) { try { const I = el.contentWindow.PARKIN; if (I) I.bye(); } catch (e) {} W3.toss(el); el = null; PRK.end(); if (window.sleepPark) sleepPark(false); $('#phone').classList.remove('parkAway', 'parkBusy', 'parkCap'); try { window.focus(); } catch (e) {} } };
   /* ---------- and back ---------- */
   window.PARKBUS = {loc: PKV, board, get state() { return R && R.k; }, home() { const m = WL.me; if (!m || m.loc !== PKV) { close(); return; } WL.fading = false; wlDoor(-1); }, look: uid => uid ? look(PRK.ent(uid)) : look(WL.me),

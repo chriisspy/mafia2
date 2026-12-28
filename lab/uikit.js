@@ -253,6 +253,8 @@ ${W}>h3:first-child{margin-top:12px}${W}>.mhead b{text-align:left}
 #phone#phone.land #menuBtn{top:10px}#phone#phone.land #chatBtn{top:67px}#phone#phone.land #pqBtn#pqBtn,#phone#phone.land #mapBtn#mapBtn{top:124px}#phone#phone.land:is(.hasPq,#_x._x) #mapBtn#mapBtn{left:calc(var(--uL) + 57px);top:124px}
 #phone#phone #townHud#townHud .bottom{position:static;width:auto;max-height:none;padding:0;overflow:visible}
 #phone#phone #townHud#townHud .tpanel{display:none!important}
+/* decorating (28 Dec 2026, his note: "the decoration prop panel is on the top of the screen behind the buttons, move it below"): at the bottom, where the row of buttons is the rest of the time */
+#phone#phone #townHud#townHud #decorBar{position:absolute;left:10px;right:10px;bottom:var(--dk);z-index:9;pointer-events:auto}#phone#phone.land #townHud#townHud #decorBar{left:auto;right:var(--uR);width:min(420px,52%);bottom:calc(var(--dk) + 2px)}
 ${ON} #townHud#townHud:not(.decorating) .tpanel{display:flex!important;flex-flow:row nowrap!important;justify-content:center;align-items:flex-end;gap:9px!important;position:absolute;left:0;right:0;bottom:var(--dk);width:auto;padding:0!important;pointer-events:none;background:none!important;border:0!important;box-shadow:none!important}
 #phone#phone #townHud#townHud .tpanel .row{display:contents!important}#phone#phone #townHud#townHud .tpanel>*,#phone#phone #townHud#townHud .tpanel .tbtn{pointer-events:auto}
 #townHud .tbtn.coll{order:1}#townHud .tbtn.map{order:2}#townHud .tbtn.shop{order:3}#townHud .tbtn.daily{order:4}

@@ -116,8 +116,8 @@ SFX.kfizz = () => { hiss(.18, {vol: .05, bp: 2600}); tone(300, .12, {type: 'sine
 SFX.krise = () => { tone(90, .9, {type: 'triangle', vol: .12, to: 60}); hiss(.9, {vol: .06, lp: 700}); };
 
 /* ---------- HEARTH: the Blacksmith mends the cracked stone ---------- */
-const MEND = {walk: 2.6, blows: 4, beat: .9, home: 2.6, in: [SMITH_AT, [176, 114], [176, 152], SM_AT.anvil], watch: [140, 196]};   // seconds to the anvil, blows, seconds a blow, seconds back | his way there (his way back is the smelting job's own: SM_P4) | where you stand to watch
-function mendGo(o) { const m = WL.me, crown = !!(o && o.crown); if (KEYS.mend || !crown && (!QUEST.hc || QUEST.hearth) || !m) return; sfx('click'); $('#smithModal').classList.remove('on'); KEYS.mend = {t: 0, n: 0, h: false, ask: false, done: null, crown};   // (crown: the Gold Hoarder's, hoarder.js)
+const MEND = {toss: [1.1, 1.8], walk: 2.6, blows: 4, beat: .9, home: 2.6, in: [SMITH_AT, [176, 114], [176, 152], SM_AT.anvil], watch: [140, 196]};   // seconds to the anvil, blows, seconds a blow, seconds back | his way there (his way back is the smelting job's own: SM_P4) | where you stand to watch
+function mendGo(o) { const m = WL.me, crown = !!(o && o.crown); if (KEYS.mend || !crown && (!QUEST.hc || QUEST.hearth) || !m) return; sfx('click'); $('#smithModal').classList.remove('on'); KEYS.mend = {t: 0, n: 0, h: false, ask: false, done: null, crown, from: null};   // (crown: the Gold Hoarder's, hoarder.js)
   wlGo(m, MEND.watch[0], MEND.watch[1], () => { m.dir = 'back'; }); }   // you follow him over: from his counter the anvil is off the edge of the screen
 function mendNow() {   // where he is and what he does while he mends it (stands in for smithNow, which knows only the smelting job)
   const D = KEYS.mend, e = D.t, A = SM_AT.anvil;
@@ -129,6 +129,7 @@ function mendTick(dt) {
   const D = KEYS.mend, m = WL.me; if (!D) { KEYS.sp.length = 0; return; } if (!m || m.loc !== SMITHY) { KEYS.mend = null; return; }   // walked out on him: nothing was mended, ask again
   for (let i = KEYS.sp.length - 1; i >= 0; i--) { const p = KEYS.sp[i]; p.t += dt; if (p.t > p.l) { KEYS.sp.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 120 * dt; }
   D.t += dt; const se = D.t - MEND.walk;
+  if (!D.from && D.t >= MEND.toss[0]) { D.from = [m.x, m.y]; sfx('ktoss'); } if (!D.down && D.t >= MEND.toss[1]) { D.down = true; sfx('kset'); }
   if (D.done != null) { if (D.t - D.done > MEND.home) KEYS.mend = null; return; }
   if (se < 0) return; const hit = D.n < MEND.blows && (se % MEND.beat) / .6 > .55 && (se % MEND.beat) < .6;
   if (hit && !D.h) { D.n++; sfx('anvil'); for (let i = 0; i < 7; i++) KEYS.sp.push({x: ANVIL_TOP[0] + 5, y: ANVIL_TOP[1], vx: Math.random() * 60 - 30, vy: -20 - Math.random() * 40, t: 0, l: .3 + Math.random() * .25}); } D.h = hit;
@@ -136,13 +137,15 @@ function mendTick(dt) {
 }
 function mendDraw(t) {   // on the anvil's flat top: the stone lying there, its crack closing blow by blow; blue sparks off the hammer
   const D = KEYS.mend; if (!D) return; const bx = ANVIL_TOP[0], by = ANVIL_TOP[1] - 2;
-  if (D.t >= MEND.walk && D.done == null) { P1('#01032e', bx, by - 1, 11, 7); P1('#86a2d0', bx + 1, by, 9, 5); P1('#b9d2f4', bx + 1, by, 9, 1); P1('#5f7cb4', bx + 1, by + 4, 9, 1);
+  if (D.t >= MEND.toss[1] && D.done == null) { P1('#01032e', bx, by - 1, 11, 7); P1('#86a2d0', bx + 1, by, 9, 5); P1('#b9d2f4', bx + 1, by, 9, 1); P1('#5f7cb4', bx + 1, by + 4, 9, 1);
     P1(D.n >= MEND.blows ? '#e8fbff' : '#6ee2ff', bx + 4, by + 1, 3, 3); P1('#86a2d0', bx + 5, by + 2);                                    // its square
     [[5, 0], [6, 1], [5, 2], [4, 3], [5, 4]].forEach(([a, b], i) => { if (i * MEND.blows >= D.n * 5) P1('#01032e', bx + a, by + b); }); }   // the crack: a bit less of it with every blow
   for (const p of KEYS.sp) P1(p.t / p.l < .5 ? '#e8fbff' : '#6ee2ff', p.x, p.y);
 }
 { const sn = smithNow; smithNow = function () { return KEYS.mend ? mendNow() : sn(); }; }
-{ const sp = smithProps; smithProps = function (S, t) { sp(S, t); if (S.st === 'mendgo') { P1('#01032e', S.x + 3, S.y - 14, 7, 6); P1('#86a2d0', S.x + 4, S.y - 13, 5, 4); P1('#01032e', S.x + 6, S.y - 13, 1, 4); } }; }   // the cracked stone in his hands on the way over
+/* (28 Dec 2026, Chris: "the blacksmith went half invisible when holding the cracked stone. fix that also so he isnt holding anything and the stone goes to the anvil") his hands are empty: you toss it over, it lands on the anvil and lies there while he walks to it */
+SFX.ktoss = () => { tone(420, .16, {type: 'sine', vol: .045, to: 760}); };
+SFX.kset = () => { tone(210, .1, {type: 'triangle', vol: .1, to: 95}); tone(1240, .22, {type: 'sine', vol: .022, at: .01, to: 1180}); hiss(.05, {vol: .035, lp: 1100}); };
 { const so = SMH.objs; SMH.objs = t => { const L = so(t), an = IMG['sm/anvil']; if (KEYS.mend) for (const o of L) if (o.img === an) { const a = o.after; o.after = () => { if (a) a(); mendDraw(t); }; } return L; }; }
 { const sl = SMH.lights; SMH.lights = fl => { const L = sl(fl), D = KEYS.mend; if (D && D.t >= MEND.walk && D.done == null) L.push([ANVIL_TOP[0] + 5, ANVIL_TOP[1], 16, KS_GLOW, .2 + D.n * .05, 7]); return L; }; }
 { const su = smithUI; smithUI = function () { su(); const b = $('#mendYes'); if (b) b.style.display = QUEST.s >= 4 && QUEST.hc && !QUEST.hearth && !KEYS.mend ? '' : 'none'; }; }
