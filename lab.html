@@ -1667,7 +1667,7 @@ const hidden=s=>s.rar==='secret'&&!OWNED.has(s.id);   /* a secret thing is not l
 const OWNED=new Set(SKINS.filter(s=>s.rar==='common').map(s=>s.id).concat('r_classic')); // what this player has unlocked: the common outfits to start, the rest come from the Mafia case
 const ROLE_SPR={mafia:'mafia',doctor:'doctor',jester:'jester',detective:'detective'};
 const IMG={};
-const BUILD='12292057'; // changes every push, so phones never show an old picture from their cache
+const BUILD='12292106'; // changes every push, so phones never show an old picture from their cache
 document.getElementById('buildTag').textContent='v'+BUILD;
 const JSV=/^(localhost|127\.)/.test(location.hostname)?'l'+Date.now():BUILD;   /* the game's own code: on his own computer it is always the newest, never an old copy the browser kept */
 /* (27 Nov 2026, his report: "sometimes when i join a world it goes black") whatever breaks is written, small, after the version number, so a screenshot of the corner says what it was */
@@ -3282,7 +3282,7 @@ $('#sleepBtn').onclick=()=>{$('#sheet').classList.add('collapsed');setFold(1);in
 /* ---- DETECTIVE: watching through binoculars ---- */
 const WATCH={t:0,i:0,list:[],results:[],capI:0,done:false};
 // subtitles type themselves out inside a plate that is already full size, so it never jumps about
-let capTimer;function caption(el,txt,tone,who){clearInterval(capTimer);let s=who&&window.TALKF?TALKF.make(el,who):null;if(!s){el.textContent='';s=document.createElement('span');if(tone)s.className=tone;el.appendChild(s);}let i=0;
+let capTimer;function caption(el,txt,tone,who){clearInterval(capTimer);let s=who&&window.TALKF?TALKF.make(el,who,txt):null;if(!s){el.textContent='';s=document.createElement('span');if(tone)s.className=tone;el.appendChild(s);}let i=0;
   const paint=()=>{s.innerHTML=esc(txt.slice(0,i))+'<i>'+esc(txt.slice(i))+'</i>';};paint();
   capTimer=setInterval(()=>{i++;paint();if(i%2===0&&txt[i-1]!==' ')sfx('type');if(i>=txt.length)clearInterval(capTimer);},34);}   /* a soft tick for every other letter, for as long as the line takes to type */
 function binoculars(t,sway){

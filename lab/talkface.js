@@ -17,6 +17,15 @@ window.TALKF = (() => {
     me: '#f6f3ff'}, KEYS = Object.keys(P).filter(k => k !== 'me'), W = 28, H = 26, cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; },
     url = p => p + '?v=' + (typeof av === 'function' ? av(p) : typeof VER_ !== 'undefined' ? VER_ : 1);
   let sheet = null, plate = null; { const a = new Image(), b = new Image(); a.onload = () => { sheet = a; }; b.onload = () => { plate = b; }; a.src = url('assets/ui/faces.png'); b.src = url('assets/ui/plate-gold-2.png'); }
+  /* THE NAME, small, over the words, in the colour of the frame (29 Dec 2026, his ask: "have the peoples names above what they're saying small ... if the name is unknown make it ???").
+     Only a name the game has given you. Nobody has told you who the neighbours or the lake man are, so they are ??? */
+  const N = {mabel: 'Mabel', gus: 'Gus', wren: 'Wren', otis: 'Mayor Otis', nell: 'Nell', barnaby: 'Barnaby', pia: 'Pia', bram: 'Bram', odette: 'Odette', hank: 'Hank', saffi: 'Saffi', vesper: 'Vesper', jory: 'Jory', edna: 'Edna', dale: 'Dale', ruth: 'Ruth', toby: 'Toby',
+    barkeep: 'Rudd', cole: 'Cole', walt: 'Walt', silas: 'Silas', finn: 'Finn', agent: 'Estate Agent', nora: 'Nora', omar: 'Omar', kim: 'Kim', ava: 'Ava', joe: 'Joe', smith: 'Blacksmith', dealer: 'Dealer', pip: 'Pip', pipw: 'Pip', quarter: 'Hesta', cook: 'Otto', oldminer: 'Dunstan', hoarder: 'Gold Hoarder',
+    king: 'King Olloran', blight: 'Captain Blight', rot: 'Captain Blight', mon: 'Captain Blight', sm_isla: 'Captain Isla', pete: 'Pete', koral: 'Prince Koral', crabking: 'Crab King', crabrot: 'Crab King', capt: 'Captain Hale', deck: 'Tom', nav: 'Ellis', bosun: 'Bram', digger: 'Gravedigger', postman: 'Postman', lily: 'Lily', bride: 'The Bride', miner: 'The Miner'},
+    /* what they say before they have told you who they are (how the line starts) */
+    HUSH = {pip: ['Oh! A big one!'], blight: ['Well, well! A visitor!', 'Lovely evening for it!'], king: ['So. The old doors', 'Come closer, tall one'], capt: ['...Another one.', 'Then the bottles', 'Every ship on this reef', 'Blight\u2019s bottles.'], quarter: ['You made it to fifteen.'], cook: ['Come in, come in.'], oldminer: ['Sit down before'], hoarder: ['Who is in my GOLD'], koral: ['Do not worry young one']};
+  const mine = () => { try { return (typeof INGAME !== 'undefined' && INGAME ? INGAME.name() : typeof WL !== 'undefined' && WL.me && typeof wlName === 'function' ? wlName(WL.me) : '') || 'You'; } catch (e) { return 'You'; } };
+  const nameOf = (key, txt) => key === 'me' ? mine() : N[key] && !(txt && (HUSH[key] || []).some(h => txt.startsWith(h))) ? N[key] : '???';
   const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), mix = (a, b, k) => 'rgb(' + rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * k)) + ')';
   /* the box in somebody's colour: the same plate, its one flat line painted over */
   const PL = {}; function box(c) { if (PL[c]) return PL[c]; if (!plate) return null; const k = cv(plate.width, plate.height), x = k.getContext('2d'); x.drawImage(plate, 0, 0); const D = x.getImageData(0, 0, k.width, k.height), d = D.data, q = rgb(c);
@@ -30,9 +39,9 @@ window.TALKF = (() => {
     const col = P[key] || P.me, c = cv(W + 4, H + 4), x = c.getContext('2d'); x.fillStyle = col; x.fillRect(1, 0, W + 2, H + 4); x.fillRect(0, 1, W + 4, H + 2); x.fillStyle = mix(col, '#130e26', .62); x.fillRect(2, 2, W, H);
     if (f) x.drawImage(f, 2, 2); else x.drawImage(sheet, i % 10 * W, (i / 10 | 0) * H, W, H, 2, 2, W, H); return c; }
   /* fills el with a box for this speaker and gives back the place its words go; null when nobody (or nobody we know) is talking */
-  function make(el, who) { if (!who) return null; const c = chip(who); if (!c) return null; const key = typeof who === 'string' ? who : who.key, col = P[key] || P.me, s = document.createElement('span'), w = document.createElement('em'), u = box(col);
-    s.className = 'tkf' + (key === 'me' ? ' tkme' : ''); if (u) s.style.setProperty('border-image-source', `url(${u})`, 'important'); w.className = 'tkw'; s.append(c, w); el.textContent = ''; el.appendChild(s); return w; }
+  function make(el, who, txt) { if (!who) return null; const c = chip(who); if (!c) return null; const key = typeof who === 'string' ? who : who.key, col = P[key] || P.me, s = document.createElement('span'), w = document.createElement('em'), t = document.createElement('div'), n = document.createElement('b'), u = box(col);
+    s.className = 'tkf' + (key === 'me' ? ' tkme' : ''); if (u) s.style.setProperty('border-image-source', `url(${u})`, 'important'); w.className = 'tkw'; t.className = 'tkt'; n.className = 'tkn'; n.textContent = nameOf(key, txt); n.style.color = col; t.append(n, w); s.append(c, t); el.textContent = ''; el.appendChild(s); return w; }
   const st = document.createElement('style'); st.textContent = `#talkCap#talkCap#talkCap span.tkf{display:inline-flex;align-items:center;gap:11px;width:min(480px,100%);max-width:100%;box-sizing:border-box;text-align:left;font-size:21px;line-height:1.18;padding:5px 9px 7px 6px}#talkCap#talkCap#talkCap span.tkme{flex-direction:row-reverse;padding:5px 6px 7px 11px}
-#talkCap .tkf canvas{flex:none;width:64px;height:60px;image-rendering:pixelated}#talkCap .tkw{flex:1;min-width:0;font-style:normal;overflow-wrap:break-word}`; document.head.appendChild(st);
-  return {make, chip, col: P, keys: KEYS};
+#talkCap .tkf canvas{flex:none;width:64px;height:60px;image-rendering:pixelated}#talkCap .tkt{flex:1;min-width:0}#talkCap .tkn{display:block;font-size:14px;font-weight:600;line-height:1;letter-spacing:.5px;margin:1px 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#talkCap .tkw{display:block;font-style:normal;overflow-wrap:break-word}`; document.head.appendChild(st);
+  return {make, chip, nameOf, names: N, col: P, keys: KEYS};
 })();
