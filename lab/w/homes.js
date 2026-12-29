@@ -111,7 +111,7 @@ function hmOf(d,dx,dz){const H=hmHouses(),X=d.x+dx,Z=d.z+dz,inn=q=>d.x>=q[0]&&d.
 if(!TOWN){const td0=tryDoor;let kn=0;tryDoor=(jx,jz)=>{
     /* a door on the top floor with nothing outside it stays shut */
     if(HIN&&!TRIP&&mode==='play'&&ROOM&&ROOM.f){for(const q of[0,-6,6]){const d=doorAt((me.x+jx*7-jz*q)|0,(me.z+jz*7+jx*q)|0);if(d&&hmShell(1,d.x,d.z)){const n=performance.now();if(n-kn>1600){kn=n;snd('locked');}return false;}}}
-    if(HMRISE)return false;const r=td0(jx,jz);if(r&&TRIP&&!ROOM){const T_=TRIP,d=T_.d,h=T_.to==='in'||covered(d.x+T_.dx,d.y,d.z+T_.dz)?hmOf(d,T_.dx,T_.dz):0;if(h){T_.to='in';d.room=hmRoom(d,T_.dx,T_.dz,!!h[4],LAND?'sub':HMISL,h[5]);}}return r;};
+    if(HMRISE)return false;const r=td0(jx,jz);if(r&&TRIP&&!ROOM&&typeof MADDOOR!=='undefined'&&TRIP.d.x===MADDOOR[0]&&TRIP.d.z===MADDOOR[1]){TRIP.to='in';TRIP.d.room=madRoom(TRIP.d,TRIP.dx,TRIP.dz);return r;}if(r&&TRIP&&!ROOM){const T_=TRIP,d=T_.d,h=T_.to==='in'||covered(d.x+T_.dx,d.y,d.z+T_.dz)?hmOf(d,T_.dx,T_.dz):0;if(h){T_.to='in';d.room=hmRoom(d,T_.dx,T_.dz,!!h[4],LAND?'sub':HMISL,h[5]);}}return r;};
   /* the street, the bus, the neighbours and the cars wait outside */
   const w0=wreckStep,b0=busStep,f0=folkStep,p0=parkStep,m0=mend,k0=wakeCars;wreckStep=dt=>{if(!HIN)return w0(dt);airStep(dt);if(cam.sh>0)cam.sh=Math.max(0,cam.sh-dt*1.8);};busStep=dt=>{if(!HIN)b0(dt);};folkStep=dt=>{if(!HIN)f0(dt);};parkStep=dt=>{if(!HIN)p0(dt);};mend=(dt,all)=>HIN?0:m0(dt,all);wakeCars=()=>HIN?[]:k0();
   const sn0=saveNow;saveNow=()=>{if(!HIN)return sn0();clearTimeout(saveT);saveT=0;if(!HIN.own||HMRISE)return;HMS=hmKept();hmWrite();};
@@ -122,10 +122,10 @@ if(!TOWN){const td0=tryDoor;let kn=0;tryDoor=(jx,jz)=>{
   const db0=doBreak;doBreak=function(x,y,z,op){if(HIN&&ROOM){const m=M[at(x,y,z)],door=isDoor(at(x,y,z))&&x===HMX0+HMDOOR&&z===HMZ0+HMD;if(m&&y>ROOM.f&&(hmStair(x,y,z)||door||m.wall!==undefined&&hmShell(hmFl(),x,z))||HMRISE){if(!stroke||!stroke.paint)sfx('bad');return false;}}return db0.apply(null,arguments);};
   const dc0=doCut;doCut=(it,x,y,z,op)=>!(HIN&&ROOM&&(HMRISE||it.door&&ROOM.f&&hmShell(1,x,z)||hmStair(x,y,z)))&&dc0(it,x,y,z,op);
   /* the rail: from the stairs you bump along it, from the room you stop at it. The only way onto them upstairs is from the back */
-  const tm0=tryMove;tryMove=(nx,nz)=>{if(!HIN||!ROOM)return tm0(nx,nz);const X=HMX0*16,Z=HMZ0*16,a=nx-X,b=nz-Z,oa=me.x-X,ob=me.z-Z;if(oa<31&&ob>14&&ob<66&&(ROOM.f||me.y>16)){if(a>26&&b<65)nx=X+(oa>26?Math.max(26,oa-1.5):26);}else if(ROOM.f&&a<35&&b>17&&b<69)return false;return tm0(nx,nz);};
+  const tm0=tryMove;tryMove=(nx,nz)=>{if(!HIN||!ROOM||HIN.mad)return tm0(nx,nz);const X=HMX0*16,Z=HMZ0*16,a=nx-X,b=nz-Z,oa=me.x-X,ob=me.z-Z;if(oa<31&&ob>14&&ob<66&&(ROOM.f||me.y>16)){if(a>26&&b<65)nx=X+(oa>26?Math.max(26,oa-1.5):26);}else if(ROOM.f&&a<35&&b>17&&b<69)return false;return tm0(nx,nz);};
   /* never over the hole */
-  const fs0=freeSpot;freeSpot=(x,z)=>{if(!HIN)return fs0(x,z);const R=ROOM,P=R.plan;R.plan=new Set([...P].filter(k=>!hmHole(k)));try{return fs0(x,z);}finally{R.plan=P;}};
-  const us0=unstick;unstick=()=>{if(HIN&&hmHole(cc(me.x>>4,me.z>>4))&&Math.abs(groundAt(me.x,me.z,me.y)-me.y)<2)return;us0();};
+  const fs0=freeSpot;freeSpot=(x,z)=>{if(!HIN||HIN.mad)return fs0(x,z);const R=ROOM,P=R.plan;R.plan=new Set([...P].filter(k=>!hmHole(k)));try{return fs0(x,z);}finally{R.plan=P;}};
+  const us0=unstick;unstick=()=>{if(HIN&&!HIN.mad&&hmHole(cc(me.x>>4,me.z>>4))&&Math.abs(groundAt(me.x,me.z,me.y)-me.y)<2)return;us0();};
 }
 
 /* ---------- up and down ---------- */
@@ -140,7 +140,7 @@ if(!TOWN){const rs0=roomStep;roomStep=dt=>{if(HIN&&ROOM&&!TRIP&&mode==='play'){c
   const sh0=roomShow;roomShow=()=>{sh0();if(!HIN||!ROOM.f)return;const N=nearDirs();if(N[0]||N[2])return;for(let b=0;b<5;b++)for(let y=1;y<4;y++)for(let a=-1;a<2;a++){const i=ci(HMX0+a,y,HMZ0+b);WR[i]=W[i];}};if(HUT_){const s1=roomShow;roomShow=()=>{s1();HUT_.edge();};}
   /* how much of it is on the screen: walking about the camera stays as close as the first room needs and goes along with you; building, the whole floor is there with room round it */
   const rb0=roomBounds,box=(x0,x1,z0,z1)=>{const f=ROOM.f,P=[];for(const x of[x0,x1])for(const z of[z0,z1])for(const y of[f,f+4])P.push(proj(x*16,y*16,z*16));const a=P.map(p=>p[0]),b=P.map(p=>p[1]);return[Math.min(...a),Math.max(...a),Math.min(...b),Math.max(...b)];};
-  roomBounds=()=>{if(!HIN)return rb0();if(HMFIT){const b=box(HMX[1],HMX[2]+1,HMZ[1],HMZ[2]+1);/* the hut is small: a little further back, so all of it is on the screen */if(HUT_){b[0]-=28;b[1]+=28;}return b;}let x0=99,x1=0,z0=99,z1=0;for(const k of HIN.R[hmFl()]){const q=hmRect(k);x0=Math.min(x0,q[0]);x1=Math.max(x1,q[1]+1);z0=Math.min(z0,q[2]);z1=Math.max(z1,q[3]+1);}const b=box(x0,x1,z0,z1);if(mode==='build'&&HIN.own)for(const s of hmSpots()){const p=proj(s.x*16,ROOM.f*16+20,s.z*16);b[0]=Math.min(b[0],p[0]-15);b[1]=Math.max(b[1],p[0]+15);b[2]=Math.min(b[2],p[1]-15);b[3]=Math.max(b[3],p[1]+15);}return b;};
+  roomBounds=()=>{if(!HIN)return rb0();if(HIN.mad){const q=box(RM_[0]+.7,RM_[1]+.3,RM_[2]+.7,RM_[3]+.3);q[2]-=22;return q;}if(HMFIT){const b=box(HMX[1],HMX[2]+1,HMZ[1],HMZ[2]+1);/* the hut is small: a little further back, so all of it is on the screen */if(HUT_){b[0]-=28;b[1]+=28;}return b;}let x0=99,x1=0,z0=99,z1=0;for(const k of HIN.R[hmFl()]){const q=hmRect(k);x0=Math.min(x0,q[0]);x1=Math.max(x1,q[1]+1);z0=Math.min(z0,q[2]);z1=Math.max(z1,q[3]+1);}const b=box(x0,x1,z0,z1);if(mode==='build'&&HIN.own)for(const s of hmSpots()){const p=proj(s.x*16,ROOM.f*16+20,s.z*16);b[0]=Math.min(b[0],p[0]-15);b[1]=Math.max(b[1],p[0]+15);b[2]=Math.min(b[2],p[1]-15);b[3]=Math.max(b[3],p[1]+15);}return b;};
   const v0=viewRoom,ft0=fitRoom;viewRoom=()=>{if(!HIN)return v0();HMFIT=1;try{zoom=bestZoom();}finally{HMFIT=0;}yaw.t=yaw.p=wrap(yaw.p);yaw.v=0;cam.mode='follow';cam.zt=0;size();camSnap();};
   fitRoom=()=>{if(!HIN)return ft0();let d;if(mode==='play'){HMFIT=1;try{d=bestZoom()-zoomAt();}finally{HMFIT=0;}}else{const b=roomBounds();d=clamp(Math.floor(Math.min(view.clientWidth*dpr*1.02/(b[1]-b[0]),view.clientHeight*dpr/(b[3]-b[2]))),Math.max(2,SC0-2),SC0+1)-SC0-zoomAt();}if(d)setZoom(d);const h=camHome();cam.ax=h[0];cam.ay=h[1];if(mode==='build')cam.mode='build';};
 }

@@ -1,6 +1,6 @@
 /* MAFIA 2 PARKVILLE, THE NEW HALF (29 Dec 2026). Chris: "I would like to add a lot more expansion to this map too. It's basically like a second map where people can live. I want a lot more Easter eggs".
    What stands past the tunnel: the creek, the hedge maze, the ball court, the drive-in cinema, the lighthouse. And on this side of the hill, up the river: the caravans the neighbours moved into, and the ring of old stones.
-   buildPark (park.js) lays the ground and the streets and then calls parkEast. What moves or can be used is in parkfun.js, the story of the stone in parkeye.js. */
+   buildPark (park.js) lays the ground and the streets and then calls parkEast. What moves or can be used is in parkfun.js, the man who says it is not a lake in parkmad.js. */
 
 /* ---------- shapes of our own. Not in the drawer: they only stand here ---------- */
 const PKB={};
@@ -19,7 +19,7 @@ CARV.forEach((P_,v)=>pkBig('caravan'+v,80,48,48,put=>{const x0=4,x1=75,z0=8,z1=3
   /* wheels, the bar it is towed by, legs, a hatch and a chimney on the roof */
   for(const s of[z0,z1-3])for(let a=0;a<4;a++)for(let y=0;y<13;y++)for(let x=22;x<=36;x++){const d=Math.hypot(x-29,y-6);if(d<6.4)put(x,y,s+a,d<2.6?CON[1]:d<3.4?IRON2:IRON);}for(let x=70;x<80;x++)for(const z of[23,24]){put(x,5,z,IRON2);put(x,6,z,IRON);}for(let y=0;y<6;y++)for(const x of[8,9,66,67])for(const z of[12,35])put(x,y,z,IRON);
   for(let x=30;x<44;x++)for(let z=18;z<30;z++)for(let y=41;y<44;y++)put(x,y,z,y===43?WBL:WBD);for(let y=41;y<47;y++)for(let a=0;a<3;a++)for(let b=0;b<3;b++)put(14+a,y,15+b,y===46?IRON:IRON2);},'metal'));
-/* OLD ROCK (29 Dec 2026, his ask: "work on texturing of the 3d assets"). One way of cutting stone for everything in the story of the stone (parkeye.js too): ins(x, y, z) says where there is rock, and which piece of it.
+/* OLD ROCK (29 Dec 2026, his ask: "work on texturing of the 3d assets"). One way of cutting stone for the old stones: ins(x, y, z) says where there is rock, and which piece of it.
    Back comes the tone of every cube: 0 to 7 from the bottom of a crack to a worn edge, 8 to 10 moss, 11 lichen. Big soft patches, cracks that run on, light on the worn edges, dark where pieces meet, moss lying on top and hanging over. No loose speckle */
 const RK_HEX=[0x15132a,0x37324a,0x4c4660,0x6c6870,0x858086,0x9d979a,0xb7b2b2,0xcfcac4,0x3c5a34,0x587f3d,0x8ab75a,0xc9a561];
 const soft3=(x,y,z,s,n)=>{x/=s;y/=s;z/=s;const X=Math.floor(x),Y=Math.floor(y),Z=Math.floor(z),e=t=>t*t*(3-2*t),a=e(x-X),b=e(y-Y),c=e(z-Z),h=(i,j,k)=>hs(X+i+n*57,Y+j,Z+k+n*31),m=(p,q,t)=>p+(q-p)*t;return m(m(m(h(0,0,0),h(1,0,0),a),m(h(0,1,0),h(1,1,0),a),b),m(m(h(0,0,1),h(1,0,1),a),m(h(0,1,1),h(1,1,1),a),b),c);};
@@ -79,10 +79,10 @@ pkBig('poster',16,32,16,put=>{for(let y=0;y<26;y++)for(let a=7;a<9;a++)for(let b
 /* the hedge maze: always the same one. W_ x H_ rooms of two squares, a hedge between */
 function mazeOf(w,h,sd){const open=new Set(),seen=new Set([0]),st=[0];let k=0;while(st.length){const c=st[st.length-1],x=c%w,z=c/w|0,L=[[1,0],[-1,0],[0,1],[0,-1]].filter(([a,b])=>x+a>=0&&x+a<w&&z+b>=0&&z+b<h&&!seen.has(x+a+w*(z+b)));if(!L.length){st.pop();continue;}const[a,b]=L[hs(c,++k,sd)*L.length|0],n=x+a+w*(z+b);seen.add(n);st.push(n);open.add(Math.min(c,n)+(a?'r':'d'));}return open;}
 const MAZE={x:220,z:95,w:13,h:4};
-/* where things are, for parkfun.js and parkeye.js */
-const SPOT={court:[273,65,292,79],ring:[172,21],film:[275,107],light:[300,159],phone:[96,99],relic:[72,148],chest:[331,149],poster:[[98,99],[214,85],[86,139]],vans:[[163,37,0],[177,37,1],[177,45,2],[163,45,3]],mazeMid:[MAZE.x+3*6+1,MAZE.z+4]};
+/* where things are, for parkfun.js and parkmad.js */
+const SPOT={court:[273,65,292,79],ring:[172,21],film:[275,107],light:[300,159],phone:[96,99],chest:[331,149],poster:[[98,99],[214,85],[86,139]],vans:[[163,37,0],[177,37,1],[177,45,2],[163,45,3]],mazeMid:[MAZE.x+3*6+1,MAZE.z+4]};
 /* where nothing grows by itself */
-const CLEARED=[[269,62,296,84],[268,104,297,131],[217,94,262,109],[161,35,184,51],[163,13,181,31]];
+const CLEARED=[[269,62,296,84],[268,104,297,131],[217,94,262,109],[161,35,184,51],[163,13,181,31],[175,126,188,138]];
 function parkEast(K,o){const{S,put,V}=K,{trail,many,free,bare,is_,water,HL,D,stall}=o;
   /* THE CREEK, from the rocks at the foot of the hill to a pond, with two footbridges */
   {const cz=x=>56+1.7*Math.sin(x*.12)+.9*Math.sin(x*.31+1),wet=(x,z)=>x>220&&x<303&&Math.abs(z-cz(x))<1.25+.35*Math.sin(x*.5)||Math.hypot((x-306)/7.4,(z-56)/3.7)<1;
@@ -127,4 +127,4 @@ function parkEast(K,o){const{S,put,V}=K,{trail,many,free,bare,is_,water,HL,D,sta
     paintRing(a+1,b+1,HL);}
 
   /* odds and ends */
-  for(const[x,z]of SPOT.poster)pkPut('poster',x,1,z);pkPut('phone',SPOT.phone[0],1,SPOT.phone[1]);}
+  for(const[x,z]of SPOT.poster)pkPut('poster',x,1,z);pkPut('phone',SPOT.phone[0],1,SPOT.phone[1]);if(typeof madHouse==='function')madHouse(K,o);}

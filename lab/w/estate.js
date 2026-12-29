@@ -78,7 +78,7 @@ function lockCard(i){const it=ITEMS[i],L=lockOf(it);if(!L||HMASK||PK.pay)return;
 
 /* ---------- your friends ---------- */
 /* where somebody is: the street, the show home, or a home by whose it is */
-const roomId=()=>!HIN?'':HIN.own?INGAME.uid()||'me':HIN.who||'show';
+const roomId=()=>!HIN?'':HIN.own?INGAME.uid()||'me':HIN.who||HIN.id||'show';
 const carKey=v=>{if(v.key)return v.key;if(!v.home)return null;const l=LOTS.find(l=>inLot(l,v.home[0]>>4,v.home[1]>>4,1));return l?l.i+'_'+Math.round(v.home[0]-l.ox*16)+'_'+Math.round(v.home[1]-l.oz*16):null;};
 let LASTC=null;const PALS=new Map();
 /* what the others get to know about you, a few times a second and only when something changed */

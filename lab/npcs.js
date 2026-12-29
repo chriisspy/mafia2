@@ -267,26 +267,26 @@
 
   /* ---------- PARKVILLE (29 Dec 2026) ----------
      Chris: "I want more references to Parkville in the town. Once you've spoken to the real estate agent, that should trigger the Parkville references from the NPCs."
-     The agent has been met (agentTalk in island/park.js leaves the mark): the first talk with each of them after that is about it, and later about one in four. dog: Gus's dog came home (island/parkfun.js). eye: the stone from the beach is in your pocket */
+     The agent has been met (agentTalk in island/park.js leaves the mark): the first talk with each of them after that is about it, and later about one in four. dog: Gus's dog came home (island/parkfun.js). mad: you have seen the wall in the last house on the trail, and you tell them (island/parkmad.js) */
   const PKT = {
     mabel: {first: ["You've been to Parkville, haven't you. You've got that look.", 'The one in the green jacket. Did you get the smile?'], more: [['They asked me to open a bakery out in Parkville.', 'I said does it have my oven. It does not.'], ['I took the bus out there once, for the fountain.', 'I threw in a coin and wished for new knees.', "Don't bother."], ['The houses all have lawns, you know. LAWNS.', 'Who has time for a lawn?'], ["There's a phone box out there that rings.", "I don't answer phones I don't know."]],
-      eye: [['You feel cold, dear. No, not cold.', "You feel like a cellar.", "Have a loaf."]]},
+      mad: [["There's a picture of me on a wall?", '...', 'Was it a nice one?']]},
     gus: {first: ['Parkville, was it.', 'I cut the wood for half those houses.', 'The half that creaks.'], more: [['They planted cherry trees out there. In rows.', "Trees don't stand in rows."], ['Went out to Parkville looking for my dog, years back.', 'Put up some posters. Nobody rang.'], ["There's a hill in Parkville with a road through it.", 'I carried the props for that tunnel. My back remembers.'], ["Some old stones out there in the woods.", "I was asked to clear them. I said no.", "The axe didn't like it."]],
-      eye: [["What's in your pocket?", '...', "Don't tell me."]]},
+      mad: [["He's got my face up? Circled?", '...', 'Which side.']]},
     wren: {first: ['You went to PARKVILLE? On the BUS?', "I'm not allowed on the bus.", "I've been on the bus."], more: [["There's a maze in Parkville and there's something in the middle.", "I'm not telling you what.", "It's a gnome."], ['One of the gnomes in Parkville moves.', 'Nobody believes me about that either.'], ['The drive-in shows a monster film EVERY night.', "I watch it from behind the hedge. It's free behind the hedge."], ['There is a duck in the Parkville pond at midnight.', 'A really, REALLY big one.'], ['I got a basket from the middle of the court once.', 'Nobody saw. It still counts.']],
-      eye: [['Why is your pocket glowing?', "It's not? Okay.", "It is though."]]},
+      mad: [['I dug a hole once. A really deep one.', 'I hit something flat.', "Mum said it was a rock. It was PAINTED."]]},
     otis: {first: ['Ah, you have been to our charming suburb.', 'I founded it. I was asleep at the time, but I signed something.'], more: [['Parkville is technically in my care.', 'I visit whenever there is a ribbon.'], ['Twenty fine houses for sale out there.', "I'd buy one myself, but then who would govern this lamp post?"], ['I am told a Parkville house costs thirty five thousand coins.', 'I am also told I do not have thirty five thousand coins.'], ['The people of Parkville live in caravans by the river.', 'They sold their houses to the estate agent. Very smooth, that one.']],
-      eye: [['Do you mind not standing so close?', "It's not you. It's whatever is behind you."]]},
+      mad: [['My portrait. On a wall. Circled in red.', 'I suppose that is a kind of award.']]},
     nell: {first: ['You smell of cut grass. Parkville, then.', "They've a community garden out there. I gave them the seeds."], more: [['The sunflowers in Parkville all face the same way.', "It isn't always the sun."], ['I like the river out past Parkville.', 'Nobody stops you to sell you a house there.'], ["There's a ring of old stones in the Parkville woods.", 'Nothing I plant near it will come up.', 'I stopped trying.']],
-      eye: [['...', 'Sorry. I was listening to something.', "It's stopped now. It stopped when I said so."]]},
+      mad: [['I have never once been rained on in Parkville.', 'I always thought I was lucky.']]},
     barnaby: {first: ['Parkville! They built a lighthouse on a lake.', 'A lighthouse. On a lake.'], more: [['There is good fishing off the long jetty in Parkville.', "Don't tell Joe. He'll put the prices up."], ['That lighthouse in Parkville. I offered to run it.', 'They said it runs itself. Nothing runs itself.'], ['Things wash up on that beach in Parkville.', 'From where? It is a lake.', 'Exactly.'], ["Somebody buried a chest out by the lighthouse shore.", "I'd know Pete's digging anywhere. Shallow."]],
-      eye: [['I have seen that look on a man before.', 'He picked something up off a beach too.', 'Threw it back nine times.']]}};
+      mad: [['I dropped an anchor in that lake once.', 'It bounced.']]}};
   const DOGS = ["He's asleep by my stove. Biscuit. Right now.", "Eleven years. I'd stopped putting his bowl out.", "I'm not crying. It's sap."], dogs2 = [["Biscuit's back at work.", 'He carries one stick. Very slowly.'], ['The dog snores.', 'Best sound in the world.']];
   const wal = () => (typeof WALLET !== 'undefined' && WALLET.raw) || {};
   function parkTalk(p, n) { const id = p.w.id, K = PKT[id], W = wal(); if (!K) return null; const once = (k, L) => { if (lsG(k + id)) return null; lsS(k + id, '1'); return L; };
     if (id === 'gus' && W.pf && W.pf.dog) { const L = once('m2_npc_dog_', DOGS); if (L) return L; if (Math.random() < .2) return dogs2[Math.floor(Math.random() * dogs2.length)]; }
     if (lsG('m2_pk_agent') !== '1' && !W.pk) return null; const L = once('m2_npc_pk_', K.first); if (L) return L;
-    const s = W.eye | 0; if (s >= 1 && s < 4) { const e = once('m2_npc_eye' + s + '_', K.eye[0]); if (e && Math.random() < .7) return e; }
+    if ((W.mad | 0) >= 2) { const e = once('m2_npc_mad_', K.mad[0]); if (e && Math.random() < .7) return e; }
     if (Math.random() > .26) return null; const c = K.more.map((q, i) => ({q, k: 'pk' + i})).filter(o => !p.said.includes(o.k)); if (!c.length) return null; const o = c[Math.floor(Math.random() * c.length)]; p.said.push(o.k); if (p.said.length > 9) p.said.shift(); return o.q; }
 
   /* ---------- talking: their own life first; a hint only now and then ---------- */

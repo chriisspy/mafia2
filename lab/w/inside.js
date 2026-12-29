@@ -23,20 +23,20 @@ const WR=new Uint16Array(W.length);let sig='';
 const nearDirs=()=>{const tx=-yaw.s,tz=yaw.c;return[[-1,0],[1,0],[0,-1],[0,1]].map(d=>d[0]*tx+d[1]*tz>.12);};
 /* a house nobody has laid a floor in shows plain boards, not grass */
 const RAW=new Set();for(const n of['Grass','Sand','Dirt','Path'])try{const it=IT(n);for(const id of(it.vars||[]).concat(it.ids))if(id)RAW.add(baseOf(id));}catch(e){}
-function roomShow(){const R=ROOM,f=R.f,N=nearDirs();sig=N.join();WR.fill(0);const ring=R.ring=new Set(),inn=(x,z)=>x>=0&&z>=0&&x<GX&&z<GZ&&R.plan.has(cc(x,z));
+function roomShow(){const R=ROOM,f=R.f,H=R.h||3,N=nearDirs();sig=N.join();WR.fill(0);const ring=R.ring=new Set(),inn=(x,z)=>x>=0&&z>=0&&x<GX&&z<GZ&&R.plan.has(cc(x,z));
   /* while you hold the paint, a wall between two rooms stands up so you can get at it */
   const pt=mode==='build'&&ITEMS[cur].skin&&!ITEMS[cur].rug;
-  for(const k of R.plan){const x=k%GX,z=k/GX|0;for(const[a,b]of E8){const q=cc(x+a,z+b);if(!R.plan.has(q))ring.add(q);}for(let y=f;y<=f+3&&y<GY;y++){const id=W[ci(x,y,z)];WR[ci(x,y,z)]=y===f+3&&id&&SOLIDK(id)?0:y===f&&id&&RAW.has(baseOf(id))&&!(COV.get(ci(x,y,z))||Z5)[4]?need(ID['Floor boards']||IT('Floor boards').ids[0]):id;}}
+  for(const k of R.plan){const x=k%GX,z=k/GX|0;for(const[a,b]of E8){const q=cc(x+a,z+b);if(!R.plan.has(q))ring.add(q);}for(let y=f;y<=f+H&&y<GY;y++){const id=W[ci(x,y,z)];WR[ci(x,y,z)]=y===f+H&&id&&SOLIDK(id)?0:y===f&&id&&RAW.has(baseOf(id))&&!(COV.get(ci(x,y,z))||Z5)[4]?need(ID['Floor boards']||IT('Floor boards').ids[0]):id;}}
   const hide=new Set(),wall=new Map(),mid=new Map();
   for(const k of ring){const x=k%GX,z=k/GX|0;let near=false,far=false,top=0;
     for(let i=0;i<4;i++)if(inn(x-E8[i][0],z-E8[i][1])){if(N[i])near=true;else far=true;}
     if(!near&&!far)for(let i=4;i<8;i++)if(inn(x-E8[i][0],z-E8[i][1])&&(N[E8[i][0]<0?0:1]||N[E8[i][1]<0?2:3]))near=true;
-    for(let y=f+3;y>f&&!top;y--){const id=at(x,y,z);if(id&&SOLIDK(id)&&M[id].fam===undefined)top=y;}if(!top)continue;wall.set(k,top);if(near&&!(far&&pt))hide.add(k);mid.set(k,E8.slice(0,4).some(([a,b])=>inn(x+a,z+b)));}
+    for(let y=f+H;y>f&&!top;y--){const id=at(x,y,z);if(id&&SOLIDK(id)&&M[id].fam===undefined)top=y;}if(!top)continue;wall.set(k,top);if(near&&!(far&&pt))hide.add(k);mid.set(k,E8.slice(0,4).some(([a,b])=>inn(x+a,z+b)));}
   /* where walls meet, the piece in the middle does what the pieces on both sides of it do */
   const low=(x,z)=>!wall.has(cc(x,z))||hide.has(cc(x,z)),flip=[];for(const k of wall.keys()){const x=k%GX,z=k/GX|0;for(const[a,b]of[[1,0],[0,1]]){const u=low(x+a,z+b),v=low(x-a,z-b),side=wall.has(cc(x+a,z+b))&&wall.has(cc(x-a,z-b));if(side&&u&&v&&!hide.has(k)&&!pt)flip.push([k,1]);else if(!u&&!v&&hide.has(k)&&!mid.get(k))flip.push([k,0]);}}
   for(const[k,h]of flip)h?hide.add(k):hide.delete(k);
   /* whatever hangs on a wall that is cut away goes with it */
-  for(const k of R.plan){const x=k%GX,z=k/GX|0;for(let y=f+1;y<=f+3;y++){const i=ci(x,y,z),id=WR[i];if(!id)continue;const b=baseOf(id);if(!M[b].mount)continue;const d=BACK[M[b].rot|0];if(hide.has(cc(x+d[0],z+d[1])))WR[i]=0;}}
+  for(const k of R.plan){const x=k%GX,z=k/GX|0;for(let y=f+1;y<=f+H;y++){const i=ci(x,y,z),id=WR[i];if(!id)continue;const b=baseOf(id);if(!M[b].mount)continue;const d=BACK[M[b].rot|0];if(hide.has(cc(x+d[0],z+d[1])))WR[i]=0;}}
   for(const[k,top]of wall){const x=k%GX,z=k/GX|0,door=isDoor(at(x,f+1,z));WR[ci(x,f,z)]=need(X_BASE);
     if(hide.has(k)){if(door){let out=true;for(let i=0;i<4;i++)if(inn(x+E8[i][0],z+E8[i][1])&&inn(x-E8[i][0],z-E8[i][1]))out=false;WR[ci(x,f,z)]=out?need(X_STEP):W[ci(x,f,z)]||need(X_BASE);}else{const id=bareId(x,f+1,z);if(id)WR[ci(x,f+1,z)]=need(stubOf(id));}continue;}
     if(door&&W[ci(x,f,z)])WR[ci(x,f,z)]=W[ci(x,f,z)];
@@ -48,11 +48,11 @@ const bareId=(x,y,z)=>{const id=at(x,y,z);return id?shapeOf(baseOf(id),x,y,z,1):
 /* a wall sliced off at the top or at an end, and one cut right down so you can see over it */
 const capOf=(id,e)=>e?derive('Q'+id+'|'+e,id,(x,y,z)=>{const c=M[id].gen(x,y,z);return c&&((e&16&&y===15)||(e&1&&x===0)||(e&2&&x===15)||(e&4&&z===0)||(e&8&&z===15))?CAPC:c;},{}):id;
 const stubOf=id=>derive('Z'+id,id,(X,Y,Z)=>Y>3?0:Y===3?CAPC:M[id].gen(X,Y,Z),{});
-const inRoomCell=(x,y,z)=>ROOM&&x>=0&&z>=0&&x<GX&&z<GZ&&y>=ROOM.f&&y<=ROOM.f+3&&(ROOM.plan.has(cc(x,z))||(ROOM.ring.has(cc(x,z))&&y>ROOM.f));
+const inRoomCell=(x,y,z)=>ROOM&&x>=0&&z>=0&&x<GX&&z<GZ&&y>=ROOM.f&&y<=ROOM.f+(ROOM.h||3)&&(ROOM.plan.has(cc(x,z))||(ROOM.ring.has(cc(x,z))&&y>ROOM.f));
 /* something was built or broken in here: a new wall takes its spot out of the room, a broken one gives it back */
 function roomFix(){const R=ROOM;if(!R)return;const f=R.f,all=new Set([...R.plan,...(R.was||[])]);for(const k of R.ring){const x=k%GX,z=k/GX|0,id=at(x,f+1,z);if(!id&&covered(x,f+1,z)&&E8.slice(0,4).some(([a,b])=>R.plan.has(cc(x+a,z+b))))all.add(k);}
   const p=new Set();for(const k of all){const id=at(k%GX,f+1,k/GX|0);if(!(id&&SOLIDK(id)))p.add(k);}R.plan=p;R.was=all;grow(R.plan,f);roomShow();}
-function roomBounds(){let x0=99,z0=99,x1=0,z1=0;for(const k of ROOM.plan){const x=k%GX,z=k/GX|0;x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}const f=ROOM.f,P=[];for(const x of[x0-1,x1+2])for(const z of[z0-1,z1+2])for(const y of[f,f+4])P.push(proj(x*16,y*16,z*16));
+function roomBounds(){let x0=99,z0=99,x1=0,z1=0;for(const k of ROOM.plan){const x=k%GX,z=k/GX|0;x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}const f=ROOM.f,P=[];for(const x of[x0-1,x1+2])for(const z of[z0-1,z1+2])for(const y of[f,f+(ROOM.h||3)+1])P.push(proj(x*16,y*16,z*16));
   return[Math.min(...P.map(p=>p[0])),Math.max(...P.map(p=>p[0])),Math.min(...P.map(p=>p[1])),Math.max(...P.map(p=>p[1]))];}
 
 /* ---------- in and out ---------- */
@@ -60,7 +60,7 @@ let TRIP=null,OUT=null;
 const irisC=document.createElement('canvas');irisC.id='iris';view.appendChild(irisC);irisC.style.cssText='position:absolute;left:0;top:0;pointer-events:none;display:none;z-index:30';
 /* a round window of light that closes on you and opens again, in the game's own pixels */
 function iris(k){if(k>=1){irisC.style.display='none';return;}const w=Math.ceil(vw)+1,h=Math.ceil(vh)+1;if(irisC.width!==w||irisC.height!==h){irisC.width=w;irisC.height=h;irisC.style.width=w*SC/dpr+'px';irisC.style.height=h*SC/dpr+'px';}irisC.style.display='block';
-  const x=irisC.getContext('2d'),p=proj(me.x,me.y+12,me.z),X=Math.round(p[0]-cam.rx),Y=Math.round(p[1]-cam.ry),R=Math.hypot(Math.max(X,w-X),Math.max(Y,h-Y))+2,r=k*k*(3-2*k)*R;x.clearRect(0,0,w,h);x.fillStyle='#1b1a2e';
+  const x=irisC.getContext('2d'),p=proj(me.x,me.y+12,me.z),X=Math.round(p[0]-cam.rx),Y=Math.round(p[1]-cam.ry),R=Math.hypot(Math.max(X,w-X),Math.max(Y,h-Y))+2,r=k*k*(3-2*k)*R;x.clearRect(0,0,w,h);x.fillStyle='#000';
   for(let y=0;y<h;y++){const d=y-Y+.5;if(Math.abs(d)>=r){x.fillRect(0,y,w,1);continue;}const a=Math.round(Math.sqrt(r*r-d*d));x.fillRect(0,y,X-a,1);x.fillRect(X+a,y,w,1);}}
 function doorSet(d,st){const i=ci(d.x,d.y,d.z),j=ci(d.x,d.y+1,d.z);if((DOPEN.get(i)|0)===st)return;for(const k of[i,j])st?DOPEN.set(k,st):DOPEN.delete(k);refresh([i,j],1);}
 let creak=open=>{if(!AC)return;try{if(open){tone('triangle',150,210,.16,.07);tone('sawtooth',92,128,.2,.018,.02);hiss(.05,.1,'bandpass',1700,1.4);}else{tone('triangle',120,70,.09,.22);hiss(.06,.18,'lowpass',700);}}catch(e){}};

@@ -630,19 +630,19 @@
      (18 Dec, his catch: "when doing the pip quest the quest button doesn't update") Pip's hunt was never on the button at all (his first rule for it was no tracker); now it is. */
   const pipS = () => (typeof QUEST !== 'undefined' ? QUEST.s | 0 : 0);
   const hqS = () => (window.HOARD ? HOARD.stage() : 0);
-  const eyeS = () => (typeof WALLET !== 'undefined' && WALLET.raw ? WALLET.raw.eye | 0 : 0);   // (29 Dec 2026) eye: the stone from Parkville's beach (island/parkeye.js)
-  const qLive = () => ({yn: stage() >= 1 && !EN.done, pq: typeof PQ !== 'undefined' && pqReal() >= 1, pip: pipS() >= 1 && pipS() < 7, hq: hqS() >= 1 && hqS() < 4, eye: eyeS() >= 1 && eyeS() < 5});   // (24 Dec) hq: the Gold Hoarder's crown (hoarder.js)
+  const madS = () => (typeof WALLET !== 'undefined' && WALLET.raw ? WALLET.raw.mad | 0 : 0);   // (29 Dec 2026) mad: the man on Parkville's beach who says it is not a lake (island/parkmad.js)
+  const qLive = () => ({yn: stage() >= 1 && !EN.done, pq: typeof PQ !== 'undefined' && pqReal() >= 1, pip: pipS() >= 1 && pipS() < 7, hq: hqS() >= 1 && hqS() < 4, mad: madS() >= 1 && madS() < 3});   // (24 Dec) hq: the Gold Hoarder's crown (hoarder.js)
   let pipSoft = false;
   function which() { const m = WL.me; if (!m) return ''; const A = qLive(), pk = qPick(), H0 = m.loc >= 100 ? hallOf(m.loc) : null; if (pipSoft && A.pip && !(A.pq && H0 && SEA_K.includes(H0.k))) return 'pip'; if (pk && A[pk]) return pk;
     const L = m.loc, H = L >= 100 ? hallOf(L) : null;
     if (A.pq && H && SEA_K.includes(H.k)) { if (A.yn) try { const K = KEEP.find(k => k.id === 'ynring'); if (DG.met && K && kOn(K) && !has('ynring')) return 'yn'; } catch (e) {} return 'pq'; }
     if (A.hq && (L === MINE && MN.lv >= 13 || typeof CAMP !== 'undefined' && L === CAMP)) return 'hq';
-    if (A.eye && H && H.k === 'parkville') return 'eye';
+    if (A.mad && H && H.k === 'parkville') return 'mad';
     if (A.pip && (L === MINE || L === FOREST || L === HOLLOW || L === THRONE)) return 'pip';
-    return A.yn ? 'yn' : A.hq ? 'hq' : A.pip ? 'pip' : A.eye ? 'eye' : A.pq ? 'pq' : ''; }
+    return A.yn ? 'yn' : A.hq ? 'hq' : A.pip ? 'pip' : A.mad ? 'mad' : A.pq ? 'pq' : ''; }
   if (typeof LABLOCAL !== 'undefined' && LABLOCAL) window.qPickLab = k => { pipSoft = false; try { LABSTORE.setItem('m2_q_pick', k); } catch (e) {} };   // (labgo.js: a jump into a quest puts that quest on the button)
-  const mine = () => { const w = which(); return w === 'yn' || w === 'pip' || w === 'hq' || w === 'eye' ? w : ''; };
-  const qPick = () => { try { const v = LABSTORE.getItem('m2_q_pick'); return v === 'yn' || v === 'pq' || v === 'pip' || v === 'hq' || v === 'eye' ? v : ''; } catch (e) { return ''; } };
+  const mine = () => { const w = which(); return w === 'yn' || w === 'pip' || w === 'hq' || w === 'mad' ? w : ''; };
+  const qPick = () => { try { const v = LABSTORE.getItem('m2_q_pick'); return v === 'yn' || v === 'pq' || v === 'pip' || v === 'hq' || v === 'mad' ? v : ''; } catch (e) { return ''; } };
   let PQ_REAL = null; const pqReal = () => (PQ_REAL != null ? PQ_REAL : PQ.s | 0);
   if (typeof PQ_STEPS !== 'undefined') {
     const pile = new Image(); pile.src = av2('assets/creep/pile.png');
@@ -676,21 +676,19 @@
     PQ_STEPS.hq2 = {goal: 'The Blacksmith can melt the crown whole', items: () => HP3.map(q => [q[0]]), at: hat({smith: () => 'Ask him to mend the crown'})};
     PQ_STEPS.hq3 = {goal: 'Bring the crown back to level 20', items: () => [['hqcrown']], at: hat({20: () => 'He is waiting by his chest'})};
     /* THE STONE FROM THE BEACH (29 Dec 2026): Parkville's old secret. Hints, never directions */
-    const eyeIc = (() => { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'), C = {k: '#1a1626', s: '#6f7b84', d: '#4c5762', l: '#96a3a8', g: '#59d6c0', w: '#d6fff2', m: '#5f8a4e'};
-      ['................', '....kkkkkkkk....', '..kkmmmllllkkk..', '..kmmlsssssllk..', '.klmssssssssslk.', '.klssskkkkssssk.', '.klsskggggkkssk.', '.klskggwwggkssk.', '.kdskgwkkwgksdk.', '.kdskggwwggksdk.', '.kdsskggggkssdk.', '.kddssskkssssdk.', '..kddssssssddk..', '..kkdddddddkkk..', '....kkkkkkkk....', '................'].forEach((r, j) => [...r].forEach((q, i) => { if (C[q]) { x.fillStyle = C[q]; x.fillRect(i, j, 1, 1); } })); return c; })();
-    PQ_ITEMS.eyestone = () => ({name: 'Warm stone', cv: eyeIc}); const eat = (a, b) => ({eye: () => { const L = WL.me.loc; return L >= 100 && hallOf(L).k === 'parkville' ? a : b || null; }});
-    PQ_STEPS.eye1 = {goal: 'Carry on as normal', items: () => [['eyestone']], at: eat('The neighbours are a bit off today')};
-    PQ_STEPS.eye2 = {goal: 'You are not the only one still awake', items: () => [['eyestone']], at: eat('Count the lamps')};
-    PQ_STEPS.eye3 = {goal: 'Where the grass gave up', items: () => [['eyestone']], at: eat('Do you hear that?')};
-    PQ_STEPS.eye4 = {goal: 'Somebody old is owed a good morning', items: () => [], at: eat('Somebody old is owed a good morning')};
-    const DONE = {eye: ['Kept a rock that blinked', 'It is dark in your pocket', 'Everybody came to ask', 'It fits'], hq: ['Opened the chest on level 20', 'Found all three pieces', 'The crown is whole again'], yn: ['Found a note in a pool of blood', 'Found the shack and the diary page'], pip: ['Broke through the rock', 'Met Pip', 'Cut the Moonmoss', 'Mended Pip', 'Found all four Keystones', 'Opened the temple']}, nOf = {yn: stage, pip: pipS, hq: hqS, eye: eyeS};
+    const madIc = (() => { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'), C = {k: '#1a1626', y: '#ffe066', d: '#d9a93c', l: '#fff3b0', i: '#6b5330', r: '#d0242e'};
+      ['', '..kkkkkkkkkkkk', '..klllllllllyk', '..kyyyyyyyyyyk', '..kyiiyiiiyiyk', '..kyyyyyyyyyyk', '..kyiiiiyiiyyk', '..kyyyyyyyyyyk', '..kyrryrrryryk', '..kyyyyyyyyyyk', '..kyyyyyyyyddk', '..kyyyyyyydkk', '..kddddddddk', '..kkkkkkkkk'].forEach((r, b) => [...r].forEach((q, a) => { if (C[q]) { x.fillStyle = C[q]; x.fillRect(a, b, 1, 1); } })); return c; })();
+    PQ_ITEMS.madnote = () => ({name: 'His note', cv: madIc}); const mdAt = (a, b) => ({mad: () => { const L = WL.me.loc; return L >= 100 && hallOf(L).k === 'parkville' ? a : b || null; }});
+    PQ_STEPS.mad1 = {goal: 'Do not knock', items: () => [['madnote']], at: mdAt('Past the pumpkins', 'The note smells of pond')};
+    PQ_STEPS.mad2 = {goal: 'Walk out very normally', items: () => [['madnote']], at: mdAt('Act normal')};
+    const DONE = {mad: ['Met a man who does not trust a lake', 'Read his wall'], hq: ['Opened the chest on level 20', 'Found all three pieces', 'The crown is whole again'], yn: ['Found a note in a pool of blood', 'Found the shack and the diary page'], pip: ['Broke through the rock', 'Met Pip', 'Cut the Moonmoss', 'Mended Pip', 'Found all four Keystones', 'Opened the temple']}, nOf = {yn: stage, pip: pipS, hq: hqS, mad: madS};
     /* a step of Pip's hunt done now, in front of you: it takes the button, so the update is seen, until another quest is tapped in the panel (never out at sea while the pirate quest is on; not on loading: only a change from a step already known) */
     let pipWas = null; const pipTick = () => { if (!(WALLET.ok || (typeof LABLOCAL !== 'undefined' && LABLOCAL))) return; const s = pipS(), g = [s, Q.moon, Q.fang, Q.hc, Q.hearth, Q.ember].map(v => v | 0).join(); if (g === pipWas) return; const first = pipWas === null; pipWas = g;
       if (!first && s >= 1 && s < 7) pipSoft = true; };
     const st = pqStage; pqStage = function () { const w = mine(); return w ? w + nOf[w]() : st.apply(this, arguments); };
     const wh = pqWhere; pqWhere = function (m) { return mine() || wh.apply(this, arguments); };
     /* its own "seen" marks, so the two quests' "!" do not fight over one */
-    const rd = k => { let r = '', b = ''; try { r = LABSTORE.getItem(`m2_${k}_read`) || ''; b = LABSTORE.getItem(`m2_${k}_ban`) || ''; } catch (e) {} return {read: r, ban: b}; }, RDS = {yn: rd('yn'), pip: rd('pip'), hq: rd('hq'), eye: rd('eye')};
+    const rd = k => { let r = '', b = ''; try { r = LABSTORE.getItem(`m2_${k}_read`) || ''; b = LABSTORE.getItem(`m2_${k}_ban`) || ''; } catch (e) {} return {read: r, ban: b}; }, RDS = {yn: rd('yn'), pip: rd('pip'), hq: rd('hq'), mad: rd('mad')};
     const as = fn => function () { const w = mine(); if (!w) return fn.apply(this, arguments); const RD = RDS[w], s0 = PQ.s, r0 = PQG.read, b0 = PQG.ban, real0 = PQ_REAL; if (PQ_REAL == null) PQ_REAL = s0 | 0; PQ.s = Math.max(1, s0 | 0); PQG.read = RD.read; PQG.ban = RD.ban;
       try { return fn.apply(this, arguments); } finally { RD.read = PQG.read; RD.ban = PQG.ban; try { LABSTORE.setItem(`m2_${w}_read`, RD.read); LABSTORE.setItem(`m2_${w}_ban`, RD.ban); } catch (e) {}
         PQ.s = s0; PQ_REAL = real0; PQG.read = r0; PQG.ban = b0; pqGSave(); } };
@@ -701,7 +699,7 @@
       /* two or three quests on the go: a button each, the active one lit; a tap makes that one the active quest */
       let row = q.querySelector('.pqqp'); if (!row) { row = document.createElement('div'); row.className = 'pqqp'; row.style.cssText = 'display:none;flex-wrap:wrap;gap:8px;margin:0 0 10px'; q.querySelector('.pqqh').after(row);
         row.addEventListener('click', e => { const b = e.target.closest('button[data-q]'); if (!b) return; pipSoft = false; try { LABSTORE.setItem('m2_q_pick', b.dataset.q); } catch (e2) {} try { sfx('tap'); } catch (e2) {} pqQuest(); }); }
-      const A = qLive(), L = [['yn', "You're Next"], ['pip', 'Pip'], ['hq', 'The Crown'], ['eye', 'The Stone'], ['pq', 'The Bottle']].filter(([k]) => A[k]); row.style.display = L.length > 1 ? 'flex' : 'none';
+      const A = qLive(), L = [['yn', "You're Next"], ['pip', 'Pip'], ['hq', 'The Crown'], ['mad', 'The Lake'], ['pq', 'The Bottle']].filter(([k]) => A[k]); row.style.display = L.length > 1 ? 'flex' : 'none';
       row.innerHTML = L.length > 1 ? L.map(([k, l]) => `<button class="btn ${(on || 'pq') === k ? 'go' : 'dark'}" data-q="${k}" style="flex:1;font-size:13px;padding:6px 4px">${l}</button>`).join('') : '';
       return r; };
   }

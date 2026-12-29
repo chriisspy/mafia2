@@ -119,7 +119,7 @@ function drawBody(p,t,rx,ry){const fc=facing(p),fr=p.fr&&p.spr[p.fr]?p.fr:p.walk
     for(let j=0;j<s.h;j++)for(let i=0;i<s.w;i++){const q=(j*s.w+i)<<2;if(s.d[q+3]<128)continue;const px=ix+i,py=iy+j;if(py<0)continue;const o=(py*PW+px)<<2,h=(s.h-1-j)/tilt.b+.6,r_=(px-(PW>>1))/tilt.s;
       const X_=me.x+yaw.c*r_+tx_*2.5,Y_=me.y+h+2.5,Z_=me.z+yaw.s*r_+tz*2.5;if(rayHit(X_,Y_,Z_,tx_,1,tz)===2||VN.length&&vehHides(VN,X_,Y_,Z_,tx_,1,tz)){if(!me.desk&&!me.ride&&(bx+px+by+py)&1){D[o]=24;D[o+1]=28;D[o+2]=72;D[o+3]=214;}continue;}
       const r=s.d[q],g=s.d[q+1],b=s.d[q+2];let nr=r*U.night[0],ng=g*U.night[1],nb=b*U.night[2];if(wl>0){nr+=(r*LM_[0]-nr)*wl;ng+=(g*LM_[1]-ng)*wl;nb+=(b*LM_[2]-nb)*wl;}
-      D[o]=nr+(r*tn[0]-nr)*U.kd;D[o+1]=ng+(g*tn[1]-ng)*U.kd;D[o+2]=nb+(b*tn[2]-nb)*U.kd;D[o+3]=s.h-1-j<sunk?90:255;if(s.d[q+3]===253){/* (parkeye.js) eyes that shine */D[o]=r;D[o+1]=g;D[o+2]=b;}}
+      D[o]=nr+(r*tn[0]-nr)*U.kd;D[o+1]=ng+(g*tn[1]-ng)*U.kd;D[o+2]=nb+(b*tn[2]-nb)*U.kd;D[o+3]=s.h-1-j<sunk?90:255;if(s.d[q+3]===253){/* a dot that is never dark */D[o]=r;D[o+1]=g;D[o+2]=b;}}
     p.cx.putImageData(p.im,0,0);}
   /* standing in front of where the block goes: you turn see-through so the yellow square shows */
   let o=1;if(mode==='build'&&ghost){const G=proj(ghost.x*16+8,ghost.y*16+8,ghost.z*16+8);if(Math.abs(G[0]-P[0])<24&&G[1]>P[1]-50&&G[1]<P[1]+16)o=.4;}if(o!==p.o)p.cv.style.opacity=p.o=o;const st=PW*SC/dpr;if(p.st!==st){p.st=st;p.cv.style.width=st+'px';p.cv.style.height=PH*SC/dpr+'px';}

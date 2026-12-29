@@ -95,7 +95,7 @@ void over(inout int x,inout int z,int u){int P=${EDGE_}*u,X=GX*u,Z=GZ*u;if(x<0)x
 `:''}vec3 ground(int x,int z){return vec3(0.);}
 bool ownOf(uint g){return g==15u;}
 int rowOf(uint g){return 2;}
-`}int blk(ivec3 c){${TOWN?'if(c.y<0||c.y>=GY)return 0;over(c.x,c.z,1);if(c.z>=GZ)return int(texelFetch(uW,ivec2(c.x,GZ*GY+c.z-GZ+c.y*'+PZ+'),0).r);':PARK?'if(c.y<0||c.y>=GY)return 0;over(c.x,c.z,1);':''}return int(texelFetch(uW,ivec2(c.x,c.z+c.y*GZ),0).r);}
+`}int blk(ivec3 c){${TOWN?'if(c.y<0||c.y>=GY)return 0;over(c.x,c.z,1);if(c.z>=GZ)return int(texelFetch(uW,ivec2(c.x,GZ*GY+c.z-GZ+c.y*'+PZ+'),0).r);':PARK?'if(c.y<0||c.y>=GY||uIn>.5&&(c.x<0||c.z<0||c.x>=GX||c.z>=GZ))return 0;over(c.x,c.z,1);':''}return int(texelFetch(uW,ivec2(c.x,c.z+c.y*GZ),0).r);}
 uvec2 cube(int id,ivec3 l){return texelFetch(uA,ivec2((id&${PER-1})*256+l.z*16+l.x,(id/${PER})*16+l.y),0).rg;}
 uint vox(ivec3 p){if(${WIDE?'p.y<0||p.y>=GY*16':'p.x<0||p.y<0||p.z<0||p.x>=GX*16||p.y>=GY*16||p.z>=GZ*16'})return 0u;int id=blk(p>>4);return id==0?0u:cube(id,p&15).r;}
 vec3 fix(vec3 d){return vec3(abs(d.x)<1e-5?1e-5:d.x,abs(d.y)<1e-5?1e-5:d.y,abs(d.z)<1e-5?1e-5:d.z);}
@@ -242,7 +242,7 @@ float pane_(vec3 p,vec3 n){float w=0.;for(int i=0;i<uNW;i++){vec4 A=uWn[i];bool 
     vec3 L=s?vec3(-1.,uWs.y,-uWs.x):vec3(-uWs.x,uWs.y,-1.);float l=length(L);L/=l;float nd=dot(n,L);if(nd<.06)continue;float k=(e<.9?.5:1.)*(1.-t/190.)*min(1.,nd*1.7);if(k<=w||t>30.&&occ(p,L,(t-26.)*l))continue;w=k;}return w;}
 bool sandAt(ivec3 c){return c.x>=0&&c.z>=0&&c.x<GX&&c.z<GZ&&(texelFetch(uW,ivec2(c.x,c.z+c.y*GZ),0).g==2u);}
 float key(ivec2 p){ivec4 g=texelFetch(uG,p,0);return keyOf(vec3(g.xyz));}
-void main(){ivec2 px=ivec2(gl_FragCoord.xy),b=px+uCam;ivec4 g=texelFetch(uG,px,0);int x=g.x,y=g.y,z=g.z,c=g.w&255,f=g.w>>8&7,nc=g.w>>11&7;bool tx=(g.w>>14&1)!=0,low=false;vec3 col,dy,nt;int band=2,em=0;float wl=0.;bool day=uKd>.12;vec3 T;float dp=99.;int wt=0;if(c==0&&uIn>.5){C=vec4(27.,26.,46.,0.)/255.;return;}
+void main(){ivec2 px=ivec2(gl_FragCoord.xy),b=px+uCam;ivec4 g=texelFetch(uG,px,0);int x=g.x,y=g.y,z=g.z,c=g.w&255,f=g.w>>8&7,nc=g.w>>11&7;bool tx=(g.w>>14&1)!=0,low=false;vec3 col,dy,nt;int band=2,em=0;float wl=0.;bool day=uKd>.12;vec3 T;float dp=99.;int wt=0;if(c==0&&uIn>.5){C=vec4(0.,0.,0.,0.)/255.;return;}
   if(c==0){ivec3 q=((z+((x>>3)&1)*3)%9==0&&hs(x>>2,z,1)>.5)?ivec3(${WAT.deep2}):ivec3(${WAT.deep});wt=1;
     if(${WIDE?'true':'z>=-60&&z<GZ*16+60&&x>=-60&&x<GX*16+60'}){${WIDE?'int fx=x,fz=z;over(fx,fz,16);float df=float(texelFetch(uF,ivec2(fx,fz),0).r),':'ivec2 fc=clamp(ivec2(x,z),ivec2(0),ivec2(GX*16-1,GZ*16-1));float df=float(texelFetch(uF,fc,0).r)+2.*length(vec2(ivec2(x,z)-fc)),'}e=df/2.,wv=e+sin((float(x)+float(z)*1.7)*.23)*1.6+(hs(x>>1,z>>1,8)-.5)*3.2;dp=min(254.,df)*.5;bool ck=((x+z)&1)==1;
       if(e<1.4){q=ivec3(${WAT.foam});wt=3;}else if(wv<11.||(wv<13.&&ck)){q=hs(x>>2,z>>1,6)>.84?ivec3(${WAT.shal2}):ivec3(${WAT.shal});wt=2;}${PLC.sea?'else if(true){float D=wv+(hs(x>>3,z>>2,12)-.5)*5.;bool h2=((x+z)&1)==1;q=D<20.||(D<23.&&h2)?ivec3(64,164,206):D<31.||(D<34.&&h2)?ivec3(44,132,192):D<48.||(D<52.&&h2)?ivec3(32,106,174):D<78.||(D<83.&&h2)?ivec3(25,86,156):ivec3(20,70,138);wt=D<34.?2:1;}':''}else if(wv<24.){q=ck&&wv>21.?ivec3(${WAT.deep}):ivec3(${WAT.mid});wt=2;}else if(wv<27.&&ck)q=ivec3(${WAT.mid});}
@@ -445,7 +445,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,uH-gl_FragCoord.y);ivec2 k=ivec2(floor((p
   function drive(S,U){CARS_=[];const ALL=ROOM?PROPS.slice():VEH.concat(JUNK,PROPS);if(!ALL.length)return;
     if(!PV_||PV_.np!==VPAL.length+(VPAL.v||0)*1e3){if(!PV_)PV_=prog(VS,FV);if(tQ)gl.deleteTexture(tQ);tQ=tex(9);PV_.np=VPAL.length+(VPAL.v||0)*1e3;const a=new Uint8Array(256*VPAL.length*4);VPAL.forEach((r,j)=>r.forEach((c,i)=>{if(c)a.set(c,(j*256+i)*4);}));gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8UI,256,VPAL.length,0,gl.RGBA_INTEGER,gl.UNSIGNED_BYTE,a);}
     const night=U.kd<.9,L=U.L,q=U.kd>.12?Math.min(3.2,1/Math.max(.1,L[1])):0;gl.enable(gl.SCISSOR_TEST);let used=false;
-    for(const v of ALL.sort((a,b)=>toView(a.x,a.z)[1]-toView(b.x,b.z)[1])){const m=VMOD[v.m],hw=m.w/2,hd=m.d/2;let R=v.R||rowsOf({a:step_(v.a,QA),pit:step_(v.pit||0,.008),rol:step_(v.rol||0,.008)}),pv=v.pv||[hw,0,hd];if(v.k3&&v.k3!==1){R=R.map(q=>q*v.k3);}let bx0,by0,bx1,by1,x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const add=(x,y,z)=>{const p=proj(x,y,z);x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]);};
+    /* un: lies under the rest, or hangs on a wall behind it (parkmad.js) */for(const v of ALL.sort((a,b)=>(b.un|0)-(a.un|0)||toView(a.x,a.z)[1]-toView(b.x,b.z)[1])){const m=VMOD[v.m],hw=m.w/2,hd=m.d/2;let R=v.R||rowsOf({a:step_(v.a,QA),pit:step_(v.pit||0,.008),rol:step_(v.rol||0,.008)}),pv=v.pv||[hw,0,hd];if(v.k3&&v.k3!==1){R=R.map(q=>q*v.k3);}let bx0,by0,bx1,by1,x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const add=(x,y,z)=>{const p=proj(x,y,z);x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]);};
       if(v.R)for(const a of[-pv[0],m.w-pv[0]])for(const b of[-pv[1],m.h-pv[1]])for(const c of[-pv[2],m.d-pv[2]]){const x=v.x+a*R[0]+b*R[3]+c*R[6],y=v.y+a*R[1]+b*R[4]+c*R[7],z=v.z+a*R[2]+b*R[5]+c*R[8];add(x,y,z);}
       else for(const a of[-hw-3,hw+3])for(const c of[-hd-2,hd+2]){const p=CR(v,a,0,c);add(p[0],p[1]-4,p[2]);add(p[0],p[1]+m.h+4,p[2]);}
       bx0=x0;by0=y0;bx1=x1;by1=y1;if(PLC.sea)y1+=m.h*tilt.b+8;

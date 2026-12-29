@@ -1,7 +1,7 @@
 /* MAFIA 2 PARKVILLE: THE THINGS THAT MOVE, AND THE ONES YOU COME ACROSS (29 Dec 2026).
    Chris: "Let's obviously improve the water fountain. It's just frozen right now. Just animate that." And: "I want a lot more Easter eggs and things that start quests".
    Every loose thing here is a model of tiny cubes (props3.js); funStep says what is where, every picture. What you find is yours once, for ever: the server keeps the list and pays (pkFind in functions/park.js).
-   The words are mine. The story of the stone on the beach is in parkeye.js */
+   The words are mine. The man who says it is not a lake is in parkmad.js */
 const FUN={B:[],L:[],t:0,got:{}};
 const funGot=k=>!!(FUN.got[k]||INGAME&&(INGAME.wallet().pf||{})[k]);
 /* found something. say: what to do when it is written down */
@@ -31,7 +31,7 @@ function wishStep(dt){const q=WISH_;if(!q)return;q.t+=dt/.75;const d=Math.hypot(
 
 /* ---------- THE FILM at the drive-in, once it gets dark ---------- eight pictures: a little ship, a big squid. Now and then there is one picture in it that is not from this film */
 for(let f=0;f<9;f++)PR3.def('film'+f,224,64,2,(put,C)=>{const P_=[0x0e0c16,0x2c2a38,0x6a6878,0xb4b2c0,0xeceaf4].map(h=>C(h,7));for(let y=0;y<64;y++)for(let x=0;x<224;x++){let c=1;
-    if(f===8){const a=(x-112)/86,b=(y-32)/(24*Math.max(.05,1-a*a)),r=Math.hypot((x-112),(y-32));c=Math.abs(a)<1&&Math.abs(b)<1?r<6?0:r<21?(Math.atan2(y-32,x-112)*9|0)&1?2:3:4:0;}
+    if(f===8){/* two rows of houses, the same ones: the second hangs upside down under a line of water */const v=y>32?y-33:31-y,u=x%37-6,h=u>=0&&u<25,rf=v>=12&&v<22&&u>=v-13&&u<38-v,w=Math.abs(y-32+Math.sin(x*.12)*1.4)<1;c=w?4:h&&v<12?(u>3&&u<9||u>15&&u<21)&&v>3&&v<9?4:u>10&&u<14&&v<7?0:2:rf?3:y>32?1:0;}
     else{const w=Math.sin(x*.07+f*.785)*2.6+Math.sin(x*.19-f*1.57)*1.2+15,moon=Math.hypot(x-176,y-50);c=y<w-6?0:y<w-1?1:y<w?3:moon<8?4:moon<8.8?3:hs(x>>1,y>>1,63)>.986?3:1;
       /* the ship, rocking; the squid's arms, closing in */
       const r=Math.sin(f*.785)*.07,sx=74+f*1.2,u=(x-sx)*Math.cos(r)+(y-16)*Math.sin(r),v=(y-16)*Math.cos(r)-(x-sx)*Math.sin(r);if(y>w-3){if(v>-1&&v<8&&Math.abs(u)<20-Math.max(0,6-v)*1.3)c=v>6.4?3:v>3&&v<4?2:0;if(Math.abs(u)<1&&v>7&&v<40)c=0;for(const[m,h,b]of[[0,12,13],[0,26,9]])if(v>h&&v<h+11&&u-m>-b+(v-h)*.25&&u-m<b-(v-h)*.25)c=4;if(v>38&&v<42&&u>0&&u<8)c=0;}
@@ -60,14 +60,14 @@ ACTS.unshift(()=>DUCK>.6&&FUN.duck&&near2(...FUN.duck,96)?{ic:'eye',go(){lookAt(
 
 /* the caravans: somebody lives in each. By day they are out, at night there is a light on */
 const KNOCK=["Nobody's home."],VANF=['gardener','omar','kim','grandpa'],vanDoor=k=>{const[x,z]=SPOT.vans[k];return[(x+2)*16+45,(z+1)*16+54];};
-function knock(k){const[x,z]=vanDoor(k);lookAt(me,{x,z:z-30});for(let i=0;i<3;i++)snd('tap_wood',{vol:2.4,wait:i*.17,rate:.8});const p=FOLK.find(q=>q.name===VANF[k]);setTimeout(()=>{if(TALK||CUT)return;if(!p||!p.out)sayMe(KNOCK);else if(k===3&&eyeAt()===4)say(null,["It's late.","If it's a message, it can wait till morning."]);else say(null,[["Who is it? It's late!","I'm in my slippers."],["We're full of sausages. Come back tomorrow!"],["Five more minutes!"],["If you're selling something, no.","If it's about the duck, also no."]][k]);},620);}
+function knock(k){const[x,z]=vanDoor(k);lookAt(me,{x,z:z-30});for(let i=0;i<3;i++)snd('tap_wood',{vol:2.4,wait:i*.17,rate:.8});const p=FOLK.find(q=>q.name===VANF[k]);setTimeout(()=>{if(TALK||CUT)return;if(!p||!p.out)sayMe(KNOCK);else say(null,[["Who is it? It's late!","I'm in my slippers."],["We're full of sausages. Come back tomorrow!"],["Five more minutes!"],["If you're selling something, no.","If it's about the duck, also no."]][k]);},620);}
 ACTS.unshift(()=>{for(let k=0;k<4;k++){const[x,z]=vanDoor(k);if(Math.abs(me.x-x)<13&&me.z-z>-8&&me.z-z<16)return{ic:'knock',go:()=>knock(k)};}return null;});
 ACT_ICO.knock=['..........','...KKKK...','..KPPPPK..','.KPKPKPKK.','.KPKPKPKPK','.KPPPPPKPK','.KPPPPPPPK','..KPPPPPK.','...KKKKK..','..........'];
 ACT_ICO.hand=['....KK....','...KPPK...','.KKKPPKKK.','KPKPPPPKPK','KPPPPPPPPK','.KPPPPPPPK','.KPPPPPPK.','..KPPPPK..','..KRRRRK..','..KKKKKK..'];
 
 /* THE TELEPHONE by the square rings on some nights. There is always somebody on it */
 const RING_={t:0,on:0,n:0};function ringStep(dt){const[a,b]=SPOT.phone,x=cx_(a),z=cx_(b);if(!nightNow()||ROOM){RING_.on=0;return;}RING_.t-=dt;if(RING_.on){RING_.on-=dt;if((RING_.b=(RING_.b||0)-dt)<0){RING_.b=2.4;const d=Math.hypot(me.x-x,me.z-z);if(d<260&&!TALK&&AC){const v=(1-d/260)**2*.028;for(const w of[0,.42])for(let i=0;i<7;i++)tone('square',i&1?880:740,i&1?880:740,.045,v,w+i*.045);}}if(RING_.on<=0)RING_.t=70+Math.random()*50;}else if(RING_.t<0&&near2(x,z,300)){RING_.on=26;RING_.b=0;}}
-ACTS.unshift(()=>{const[a,b]=SPOT.phone;if(!near2(cx_(a),cx_(b)+14,24))return null;return{ic:'phone',go(){lookAt(me,{x:cx_(a),z:cx_(b)});snd('pick');if(!RING_.on){sayMe(["No tone.","It's not even plugged in."]);return;}RING_.on=0;RING_.t=120;const s=eyeAt();say(null,s===0?["...","Don't pick it up."]:s<4?["...","It's warm, isn't it."]:["...","GOOD MORNING."],()=>{funFind('phone');});}};});
+ACTS.unshift(()=>{const[a,b]=SPOT.phone;if(!near2(cx_(a),cx_(b)+14,24))return null;return{ic:'phone',go(){lookAt(me,{x:cx_(a),z:cx_(b)});snd('pick');if(!RING_.on){sayMe(["No tone.","It's not even plugged in."]);return;}RING_.on=0;RING_.t=120;say(null,RING_.n++?["...","Is it raining there yet?","...No. No, of course not."]:["...","Lovely day in Parkville. Cue the birds.","...","Who is this?"],()=>{funFind('phone');});}};});
 ACT_ICO.phone=['..........','.KKKKKKKK.','KRRRRRRRRK','KRRKKKKRRK','KKKKRRKKKK','..KRRRRK..','.KRRWWRRK.','.KRRWWRRK.','.KRRRRRRK.','.KKKKKKKK.'];
 
 /* PETE'S TREASURE, on the far beach. X marks the spot */
@@ -103,9 +103,9 @@ ACTS.unshift(()=>{if(LOT||RISE)return null;for(const l of LOTS)if(l.sale){const[
 ACT_ICO.wish=['..KKKKKK..','.KYYYGGGK.','KYYGGGGGgK','KYGGKKGGgK','KYGKGGKGgK','KGGGGKGGgK','KGGGKGGGgK','KGGGGGGggK','.KGgKgggK.','..KKKKKK..'];
 
 /* ---------- every picture ---------- */
-let filmT=0;function funStep(dt){const B=FUN.B=[],L=FUN.L=[];FUN.t+=dt;if(ROOM||mode!=='play'&&mode!=='build'){PR3.frame(B,[],[],L);return;}
+let filmT=0;function funStep(dt){const B=FUN.B=[],L=FUN.L=[];FUN.t+=dt;if(ROOM||mode!=='play'&&mode!=='build'){if(window.madStep)madStep(dt,B,L);PR3.frame(B,[],[],L);return;}
   if(seen(FTN[0],FTN[1],50)){B.push({m:'fount'+((FUN.t*12|0)%6),key:0,x:102*16+40,y:16,z:104*16+40,a:0,ns:1});if(Math.random()<dt*26&&!blk()){const a=Math.random()*6.283;parts.push({x:FTN[0]+Math.cos(a)*3,y:84,z:FTN[1]+Math.sin(a)*3,vx:Math.cos(a)*(16+Math.random()*22),vy:16+Math.random()*26,vz:Math.sin(a)*(16+Math.random()*22),g:150,l:.75,f:.2,c:Math.random()<.5?[216,242,255]:[143,208,245],s:1,bias:16});}}
-  wishStep(dt);const fx=cx_(SPOT.film[0]+7)+8,fz=SPOT.film[1]*16+17;if(nightNow()&&seen(fx,fz,130)){filmT+=dt;const f=eyeAt()>1&&filmT%11<.34?8:(filmT*5|0)%8;B.push({m:'film'+f,key:0,x:fx,y:36,z:fz,a:0,ns:1});L.push([fx,60,fz+30,120]);}
-  gnomeStep(dt);duckStep(dt);chestStep(dt);dogStep(dt);ballStep(dt);ringStep(dt);if(window.eyeStep)eyeStep(dt,B,L);PR3.frame(B,[],[],L);}
+  wishStep(dt);const fx=cx_(SPOT.film[0]+7)+8,fz=SPOT.film[1]*16+17;if(nightNow()&&seen(fx,fz,130)){filmT+=dt;const f=filmT%23<.34?8:(filmT*5|0)%8;B.push({m:'film'+f,key:0,x:fx,y:36,z:fz,a:0,ns:1});L.push([fx,60,fz+30,120]);}
+  gnomeStep(dt);duckStep(dt);chestStep(dt);dogStep(dt);ballStep(dt);ringStep(dt);if(window.madStep)madStep(dt,B,L);PR3.frame(B,[],[],L);}
 {const ps=parkStep;parkStep=dt=>{ps(dt);try{funStep(Math.min(dt,.05));}catch(e){if(!FUN.bad){FUN.bad=1;console.error('parkfun',e);}}};}
 Object.defineProperties(window.TEST,Object.getOwnPropertyDescriptors({FUN,DOG,GN,BALL,SPOT,PR3}));

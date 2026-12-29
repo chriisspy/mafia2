@@ -18,7 +18,7 @@ const PR3=(()=>{
   const turn=(a=0,p=0,r=0)=>{const c=Math.cos(a),s=Math.sin(a),cp=Math.cos(p),sp=Math.sin(p),cr=Math.cos(r),sr=Math.sin(r),X=[c,0,-s],Z=[s,0,c],Y=[0,1,0],mix=(A,B,u,v)=>[A[0]*u+B[0]*v,A[1]*u+B[1]*v,A[2]*u+B[2]*v],Z2=mix(Z,Y,cp,-sp),Y2=mix(Z,Y,sp,cp),X3=mix(X,Y2,cr,sr),Y3=mix(X,Y2,-sr,cr);return[...X3,...Y3,...Z2];};
   const old=new Map(),miss=new Set();
   function frame(B,M,V,L){PROPS.length=0;const seen_=new Map();for(const b of B){const q=get(b.m);if(!q){if(!miss.has(b.m)){miss.add(b.m);console.warn('no model',b.m);}continue;}if(PROPS.length>=72)break;const i=(seen_.get(b.m)||0)+1;seen_.set(b.m,i);const k=b.key!=null?b.m+'~'+b.key:b.m+i;let v=old.get(k);if(!v||v.m!==q.m)old.set(k,v={m:q.m,pal:PAL_,ph:0,t:0,un:0,gl:0});
-      const st=v.x===b.x&&v.y===b.y&&v.z===b.z&&v.qa===b.a;v.sl=st?1:0;v.qa=b.a;v.x=b.x;v.y=b.y;v.z=b.z;v.a=b.a||0;v.R=b.R||turn(b.a,b.pit,b.rol);v.pv=q.pv;v.k3=b.s||1;v.tint=b.tint;v.fade=b.fade||0;v.ns=b.ns;v.hd=b.hide;v.n_=H_.n;PROPS.push(v);}
+      const st=v.x===b.x&&v.y===b.y&&v.z===b.z&&v.qa===b.a;v.sl=st?1:0;v.qa=b.a;v.x=b.x;v.y=b.y;v.z=b.z;v.a=b.a||0;v.R=b.R||turn(b.a,b.pit,b.rol);v.pv=q.pv;v.k3=b.s||1;v.tint=b.tint;v.fade=b.fade||0;v.ns=b.ns;v.un=b.un|0;v.hd=b.hide;v.n_=H_.n;PROPS.push(v);}
     if(H_.n++%120===0)for(const[k,v]of old)if(v.n_<H_.n-240)old.delete(k);FX3.M=M;FX3.V=V;FX3.L=L;}
   const H_={n:0};
   const part=o=>{if(parts.length<390)parts.push(o);};
