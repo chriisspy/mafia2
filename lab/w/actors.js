@@ -144,7 +144,7 @@ function say(who,L,end){audio();TALK={who,L,i:0,end,n:0,t:0};me.walk=false;joy.o
 /* whose face and colour go on the box (talkface.js). You: cut from the outfit you have on. Nobody (a sign, a letter): the plain box */
 const sprPic=S=>{const c=document.createElement('canvas');c.width=S.w;c.height=S.h;c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(S.d),S.w,S.h),0,0);return c;};
 function whoSays(p){if(!p)return null;const n=p===me?'me':p===AG?'agent':p.name==='pip'?'pipw':p.name;if(TALKF.keys.includes(n))return n;const S=p.spr&&p.spr.front;try{return S?{key:n||'?',img:sprPic(S)}:null;}catch(e){return null;}}
-function sayDraw(){const K=TALK;if(!K){talkEl.textContent='';return;}
+function sayDraw(){const K=TALK;document.body.classList.toggle('talking',!!K);if(!K){talkEl.textContent='';return;}
   if(!K.w||!K.w.isConnected||(K.di!==K.i&&!K.f)){K.di=K.i;K.w=TALKF.make(talkEl,whoSays(K.who));K.f=!!K.w;if(!K.w){talkEl.textContent='';K.w=document.createElement('span');talkEl.appendChild(K.w);}}
   const s=K.w,a=document.createTextNode(K.L[K.i].slice(0,K.n)),b=document.createElement('i');b.textContent=K.L[K.i].slice(K.n);s.textContent='';s.append(a,b);}
 function sayStep(dt){const K=TALK;if(!K)return;const l=K.L[K.i];if(K.n<l.length){K.t+=dt;while(K.t>.03&&K.n<l.length){K.t-=.03;K.n++;if(K.n%2===0&&l[K.n-1]!==' ')talkTick();}sayDraw();}}

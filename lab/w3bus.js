@@ -55,7 +55,8 @@ if (window.W3D) (() => {
   /* ---------- there ---------- */
   HP.enter = () => { R = null; try { PRK.go(); } catch (e) { console.warn('parkville', e); } W3.aboard = false; close(); W3.only(W3.lean ? null : W3.F[P[-1].t]);   /* (28 Dec 2026: room for Parkville, only the town waits for you) */
     el = document.createElement('iframe'); el.id = 'parkFrame'; el.title = 'Parkville'; el.allow = 'autoplay'; el.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;z-index:0;background:#04040e'; D0.st = ''; $('#phone').classList.add('parkAway');
-    el.src = `lab-world.html?parkville=1&ingame=1&by=bus${LABLOCAL ? '' : '&live=1'}&at=${((gameClock().f + .0005) % 1).toFixed(4)}&v=${JSV}`; el.onload = () => { try { el.contentWindow.focus(); } catch (e) {} }; $('#c').after(el); };
+    const sp = PRK.spot; PRK.spot = null;   /* (the phone lab's jumps: straight to a block, no bus to wait for) */
+    el.src = `lab-world.html?parkville=1&ingame=1&${sp ? 'spot=' + sp : 'by=bus'}${LABLOCAL ? '' : '&live=1'}&at=${((gameClock().f + .0005) % 1).toFixed(4)}&v=${JSV}`; el.onload = () => { try { el.contentWindow.focus(); } catch (e) {} }; $('#c').after(el); };
   const close = () => { if (el) { try { const I = el.contentWindow.PARKIN; if (I) I.bye(); } catch (e) {} W3.toss(el); el = null; PRK.end(); if (window.sleepPark) sleepPark(false); $('#phone').classList.remove('parkAway', 'parkBusy', 'parkCap'); try { window.focus(); } catch (e) {} } };
   /* ---------- and back ---------- */
   /* on a phone Parkville goes before the town comes in (w3d.js, clear). And if the town never came: once more */
@@ -75,7 +76,7 @@ if (window.W3D) (() => {
     keep: l => { if (window.LABBANK) LABBANK.edit(w => { w.pk = {l, t: Date.now(), r: {}}; }); }, sleep: on => { if (window.sleepPark) sleepPark(on); }, asleep: () => !!(window.sleepPark && sleepPark())};
   { const wa = walletApply; walletApply = function (w) { WALLET.pk = (w && w.pk) || null; WALLET.raw = w; return wa.apply(this, arguments); }; }
   /* ---------- the game and Parkville, every picture ---------- */
-  const D0 = {st: '', t: 0, sk: '', cam: ''}, css = document.createElement('style'); css.textContent = `#phone#phone#phone.parkAway :is(#townHud,#townHud *,#menuBtn,#chatBtn,#pqBtn,#mapBtn,#joy,#chatPop,.rndBtn){visibility:hidden!important;pointer-events:none!important}#phone#phone#phone.parkBusy #joy{visibility:hidden}#phone#phone.land.parkCap #townHud#townHud .tpanel{visibility:hidden}`; document.head.append(css);
+  const D0 = {st: '', t: 0, sk: '', cam: ''}, css = document.createElement('style'); css.textContent = `#phone#phone#phone.parkAway :is(#townHud,#townHud *,#menuBtn,#chatBtn,#pqBtn,#mapBtn,#joy,#chatPop,.rndBtn){visibility:hidden!important;pointer-events:none!important}#phone#phone#phone.parkBusy #joy{visibility:hidden}#phone#phone#phone.parkCap #joy{opacity:0;visibility:hidden}#phone#phone.land.parkCap #townHud#townHud .tpanel{visibility:hidden}`; document.head.append(css);
   { const hb = window.hudBusy; window.hudBusy = m => (el && D0.st === 'busy') || (hb ? hb(m) : false); }   // fishing: the row of buttons gets out of the way, as at the lake
   function drive() { let I = null; try { I = el && el.contentWindow.PARKIN; } catch (e) {} const st = I ? I.state : 'load', ph = $('#phone'), n = performance.now();
     if (st !== D0.st) { const was = D0.st; D0.st = st; ph.classList.toggle('parkAway', st === 'load' || st === 'away'); ph.classList.toggle('parkBusy', st === 'busy'); ph.classList.toggle('parkCap', st === 'talk'); if (was === 'load' || was === '') { if (st !== 'load') placeShow(PKV); } D0.t = 0; }
@@ -83,7 +84,7 @@ if (window.W3D) (() => {
     const J = JOY.on && JOY.m > .18 && (!win || win.id === 'chatBox') && st !== 'load' && st !== 'away' ? JOY : null; I.stick(J ? J.x * J.m : 0, J ? J.y * J.m : 0);
     if (st === 'load' || n - D0.t < 400) return; D0.t = n; if (!WL.me) return; I.time(gameClock().f); I.sound(SND.on);
     const m = WL.me, sk = (m.skin || '') + '|' + (m.i != null && PEOPLE[m.i] ? PEOPLE[m.i].skin : '') + '|' + PEOPLE[0].skin + '|' + KIT.rod + (FISH.rods ? 1 : 0); if (sk !== D0.sk || D0.el !== el) { if (I.look()) { D0.sk = sk; D0.el = el; } }
-    const cap = $('#talkCap') || (typeof sayEl === 'function' && sayEl()), pb = probe(), r = ph.getBoundingClientRect(), q = pb.getBoundingClientRect(); I.place(Math.round(r.bottom - q.bottom), Math.round(r.right - q.right), cap ? parseFloat(getComputedStyle(cap).bottom) || 278 : 278, LAND ? 19 : 23);
+    const cap = $('#talkCap') || (typeof sayEl === 'function' && sayEl()), pb = probe(), r = ph.getBoundingClientRect(), q = pb.getBoundingClientRect(), up = Math.max(0, r.bottom - el.getBoundingClientRect().bottom); /* (the phone lab's bar: Parkville ends above it, so it counts from there) */ I.place(Math.round(r.bottom - q.bottom - up), Math.round(r.right - q.right), LAND ? Math.max(8, (cap && parseFloat(getComputedStyle(cap).bottom) || 14) - up) : joyFixed() + 6 - up, LAND ? 19 : 23);
     if (!win && !typing() && document.activeElement !== el) { try { el.contentWindow.focus(); } catch (e) {} } }   // the keys of a computer go on working after a button
   const typing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
   let pbE = null; const probe = () => { if (!pbE) { pbE = document.createElement('div'); pbE.style.cssText = 'position:absolute;width:0;height:0;right:calc(22px + var(--sr,0px));bottom:var(--sA);pointer-events:none'; $('#phone').append(pbE); } return pbE; };

@@ -56,6 +56,8 @@ body:not(.turned) .tilt{display:none}
 #talkCap{position:fixed;left:0;right:0;bottom:calc(238px + env(safe-area-inset-bottom));text-align:center;z-index:6;padding:0 12px;pointer-events:none}
 #talkCap span{display:inline-block;max-width:min(560px,100%);box-sizing:border-box;font-size:23px;font-weight:700;line-height:1.2;letter-spacing:.3px;color:#fff;border:8px solid transparent;border-image:url(assets/ui/plate-gold-2.png) 24 fill/8px stretch;image-rendering:pixelated;padding:4px 11px 7px;text-shadow:0 2px 0 #0f0b1e}
 #talkCap i{font-style:normal;visibility:hidden}
+/* while somebody talks the stick is away and the box sits where it was */
+#joy{transition:opacity .16s}.talking :is(#joy,#act,#goBuild){opacity:0;visibility:hidden}@media (min-height:481px){.talking #talkCap{bottom:calc(96px + env(safe-area-inset-bottom))}}
 /* the house card: a listing with a photo of the show home (assets/ui/home.webp, taken in this world), in the game's window frame (uikit.js) */
 #deal{position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);width:328px;max-width:calc(100% - 20px);box-sizing:border-box;padding:0 0 12px;display:none;z-index:8;text-align:center;border:8px solid transparent;border-image:url(assets/ui/frame-gold.png) 60 fill/20px stretch;background:#1d1639 url(assets/ui/inside.png) 0 0/8px 176px repeat-x padding-box;box-shadow:none;filter:drop-shadow(0 6px 0 #0007);image-rendering:pixelated}
 #deal.on{display:block}

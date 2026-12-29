@@ -1247,7 +1247,7 @@ function sayEl() { if (SAY.el) return SAY.el; const d = document.createElement('
   const st = document.createElement('style'); st.textContent = '#townHud #talkCap{bottom:calc(20% + 34px);z-index:9}#phone.land #townHud #talkCap{bottom:calc(var(--lb) + 14px)}'; document.head.appendChild(st); return SAY.el = d; }   // clear of the joystick and the bottom bar
 /* who: the name of whoever says it (talkface.js): their face and their own colour go on the box. 'me' = you. Nobody = the plain box */
 function sayMeFace() { try { const n = (WL.me && WL.me.skin) || PEOPLE[0].skin, d = SP[n] && SP[n].front; return d && d.frames ? {key: 'me', img: d.frames[0][0]} : null; } catch (e) { return null; } }
-function sayLine(txt, who) { SAY.txt = txt; SAY.end = performance.now() + txt.length * 34 + 60; caption(sayEl(), txt, '', who === 'me' ? sayMeFace() : who); }
+function sayLine(txt, who) { SAY.txt = txt; SAY.free = false; SAY.end = performance.now() + txt.length * 34 + 60; caption(sayEl(), txt, '', who === 'me' ? sayMeFace() : who); }
 const sayTyping = () => !!SAY.txt && performance.now() < SAY.end;
 function sayFinish() { clearInterval(capTimer); SAY.end = 0; const sp = SAY.el && (SAY.el.querySelector('.tkw') || SAY.el.firstChild); if (sp) sp.textContent = SAY.txt; }   // the whole sentence at once
 function sayOff() { if (!SAY.txt) return; SAY.txt = ''; SAY.end = 0; clearInterval(capTimer); if (SAY.el) SAY.el.textContent = ''; }

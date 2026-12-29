@@ -252,7 +252,7 @@ function dpHallTick(m, dt, t) { const H = DP.H, S = DP.J.hall.spots; if (!H) ret
   // the beam: what it reaches now
   // the puzzle: the first time you walk into the mirror room, one whisper (once ever: m2_dp_hint)
   const RM = DP.J.hall.rooms.M; if (!H.pz.hint && !H.pz.done && m.x > RM[0] && m.x < RM[2] && m.y > RM[1] && m.y < RM[3]) { H.pz.hint = true; let seen = false; try { seen = LABSTORE.getItem('m2_dp_hint') === '1'; } catch (e) {}
-    if (!seen) { try { LABSTORE.setItem('m2_dp_hint', '1'); } catch (e) {} sayLine(DP_HINT); sfx('dp_lamp'); setTimeout(() => { if (SAY.txt === DP_HINT) sayOff(); }, 5200); } }
+    if (!seen) { try { LABSTORE.setItem('m2_dp_hint', '1'); } catch (e) {} sayLine(DP_HINT); SAY.free = true; sfx('dp_lamp'); setTimeout(() => { if (SAY.txt === DP_HINT) sayOff(); }, 5200); } }
   // solved: brazier 3 catches at once; a moment later a lance of light from the stones burns the nest
   if (H.pz.done) { H.pz.t += dt; if (!H.pz.lance && H.nest && H.pz.t > 1.3) { H.pz.lance = true; dpBeam(); } }
   const B = H.beam; if (B) { if (B.solved && !H.lit[2]) dpLight(2);
