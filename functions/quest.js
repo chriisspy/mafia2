@@ -31,7 +31,9 @@ const THRONE = 109;       // the throne hall inside the temple (temple.js: the p
 const REWARD = { own: ['stag', 'r_temple'], dec: ['keystoneplaque'] };   // what the King gives: an outfit and a cabin (wallet.own), a decoration (wallet.dec)
 const STONES = ['moon', 'fang', 'hearth', 'ember'];
 const THANKS = 2000;      // the King's thanks in coins (7 Dec 2026, his number)
+const MR = require('./mine.js').MR, PATCHES = 3;   // how many patches of moss the forest has (forest.js F_MOSS, assets/forest/layout.json)
 module.exports = ({ tx, bad }) => {
+  const patch = d => { const i = d && d.i; return Number.isInteger(i) && i >= 0 && i < PATCHES ? i : -1; }, grown = Q => Q.mt && typeof Q.mt === 'object' ? Q.mt : (Q.mt = {});
   const quest = w => { const Q = w.q && typeof w.q === 'object' ? w.q : (w.q = { s: 0 }); Q.s = Math.max(0, Q.s | 0); return Q; };
   const atBottom = w => { if (!w.mine || (w.mine.lv | 0) !== MINE_BOTTOM) bad('You are not there.'); };
   // batch 3, one Keystone: the place is checked first, then the order (nothing before Pip is mended, and whatever else that stone needs);
@@ -46,7 +48,12 @@ module.exports = ({ tx, bad }) => {
     qpip: (uid) => tx(uid, w => { const Q = quest(w); atBottom(w); if (Q.s < 1) bad('Not yet.'); const got = Q.s === 1; if (got) Q.s = 2; return { s: Q.s, got }; }),
     // Moonmoss, cut with the snips. Where you stand in the town and its places is not on the wallet (it lives in the lobby), so the game
     // says which place it asks from; what is really checked here is the order: no snips, no moss
-    qmoss: (uid, d) => tx(uid, w => { const Q = quest(w); if (((d && d.at) | 0) !== FOREST) bad('You are not there.'); if (Q.s < 2) bad('Not yet.'); const got = Q.s === 2; if (got) Q.s = 3; return { s: Q.s, got }; }),
+    qmoss: (uid, d) => tx(uid, w => { const Q = quest(w); if (((d && d.at) | 0) !== FOREST) bad('You are not there.'); if (Q.s < 2) bad('Not yet.'); const got = Q.s === 2; if (got) { Q.s = 3; const i = patch(d); if (i >= 0) grown(Q)['p' + i] = Date.now(); } return { s: Q.s, got, mt: Q.mt || null }; }),
+    // MOONMOSS FOR THE MOONSTEEL PICKAXE (29 Dec 2026, Chris: "the moonmoss should be collected in the forgotten forest not in the mines"): the same patches, with the same snips, once
+    // Pip has had his. Each patch grows back on its own as slowly as an ore in the mine did, and gives as much. q.mt = { p0: when it was cut, ... }
+    fmoss: (uid, d) => tx(uid, w => { const Q = quest(w); if (((d && d.at) | 0) !== FOREST) bad('You are not there.'); if (Q.s < 3) bad('Not yet.'); const i = patch(d); if (i < 0) bad('No moss there.');
+      const T = grown(Q), t = Date.now(); if (t - (+T['p' + i] || 0) < MR.oreRegrowMs - 1500) bad('It has not grown back yet.'); T['p' + i] = t; const K = w.kit = w.kit || {}, O = K.or && typeof K.or === 'object' ? K.or : (K.or = {}), n = Math.random() < .3 ? 2 : 1;
+      O.moss = (O.moss | 0) + n; return { s: Q.s, mt: T, or: { id: 'moss', n, have: O.moss } }; }),
     // back down to Pip with the moss: he is mended, and hands over the torn map and the Glow Bait, once
     qheal: (uid) => tx(uid, w => { const Q = quest(w); atBottom(w); if (Q.s < 3) bad('Not yet.'); const got = Q.s === 3; if (got) Q.s = 4; return { s: Q.s, got }; }),
     // THE FOUR KEYSTONES. Like the moss, the lake, the forest and the smithy are not on the wallet: the game says where it asks from

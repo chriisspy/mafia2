@@ -21,7 +21,7 @@
      bus, a loop: quiet while it waits, loud once it drives), spook (the moment every ghost turns), flicker + out (a lantern stuttering, a lantern dying),
      heart + steps (the choice in the crypt). Loops are cross-faded into themselves here (nsSeam) so the join cannot be heard. All of it obeys the
      game's sound switch, and a quarter-second tick decides which loop plays from where you stand, so leaving any way at all stops them. */
-  const NS = {buf: {}, ask: {}, lp: {}, seam: {}, bz: 0};
+  const NS = {buf: {}, ask: {}, lp: {}, seam: {}, bz: 0, idle: 0};
   function nsBuf(k) { if (NS.buf[k]) return NS.buf[k]; if (NS.ask[k] || !SND.on) return null; const c = typeof sndCtx === 'function' && sndCtx(); if (!c) return null; NS.ask[k] = 1;
     fetch(av2('assets/next/sfx/' + k + '.mp3')).then(r => r.arrayBuffer()).then(a => c.decodeAudioData(a)).then(b => { NS.buf[k] = b; }).catch(() => { NS.ask[k] = 0; }); return null; }
   function nsSeam(c, b, sec) { const n = Math.min(Math.floor(sec * b.sampleRate), b.length >> 2), L = b.length - n, o = c.createBuffer(b.numberOfChannels, L, b.sampleRate);
@@ -37,6 +37,7 @@
       for (let i = 0; i < (n || 1); i++) { const o = c.createOscillator(), g = c.createGain(), at = t0 + i * .085 + Math.random() * .03, len = .03 + Math.random() * .045; o.type = 'sawtooth'; o.frequency.value = 96 + Math.random() * 24;
         g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol || .2, at + .004); g.gain.linearRampToValueAtTime(0, at + len); o.connect(g); g.connect(SND.out); o.start(at); o.stop(at + len + .02); } } catch (e) {} }
   setInterval(() => { try { const m = typeof WL !== 'undefined' && WL.me, inW = m && typeof scene !== 'undefined' && scene === scenes.town, Lc = inW ? m.loc : -99;
+      if (inW && Lc !== STOP && Lc !== GRAVE && Lc !== BUSIN && Lc !== CRYPT) { if (NS.buf.bus && !Object.keys(NS.lp).length && ++NS.idle > 80) { NS.buf = {}; NS.seam = {}; NS.ask = {}; } } else NS.idle = 0;   /* 40 MB of sound, let go 20 seconds after you leave (29 Dec 2026, the white screen) */
       if ((Lc === STOP || Lc === GRAVE || Lc === BUSIN || Lc === CRYPT) && SND.on) for (const k of ['forest', 'bus', 'spook', 'flicker', 'out', 'heart', 'steps']) nsBuf(k);
       nsLoop('forest', Lc === STOP || Lc === GRAVE, Lc === GRAVE ? .6 : .85); nsLoop('bus', Lc === BUSIN, RIDE.t > 3.2 ? 1 : .4);
       const ch = Lc === CRYPT && CR.s === 2, pr = ch ? crProg() : 0; nsLoop('heart', ch, 1, 1 + .7 * pr); nsLoop('steps', ch, .5 + .5 * pr); crHud(ch || (EN.s > 0 && EN.s < 5 && Lc === GRAVE)); } catch (e) {} }, 250);

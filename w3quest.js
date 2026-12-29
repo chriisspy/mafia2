@@ -93,8 +93,8 @@ if (window.W3D) (() => {
       return o.w3b || o.img === ksImg('hearth-cracked') ? {...o, glow: true} : o; },   // a Keystone shines by itself
     skip: o => { for (let i = 0; i < 3; i++) if (o.img === mossImg(i)) return 'after'; return o.img === IMG['f/mural'] || F_PROPS.some(q => propImg(q) === o.img); },   // the moss is there in blocks: only its twinkle and its light are the game's
     /* the clump you have snipped is gone, in blocks too */
-    state: () => ({cut: FOR.cut == null ? -1 : FOR.cut, at: F_MOSS.map(q => [q[0], q[1] + 224])}),
-    own: `{let gone=[];HERE_.game=s=>{const put=L=>V3.patch(boxOf(L),()=>V3.touch(false));for(const q of gone)W[q[0]]=q[1];if(gone.length)put(gone);gone=[];const m=s.at[s.cut];if(!m)return;for(let x=m[0]-14>>4;x<=m[0]+14>>4;x++)for(let z=m[1]-14>>4;z<=m[1]>>4;z++){const i=ci(x,1,z);if(W[i]&&!OBJ[i]){gone.push([i,W[i]]);W[i]=0;}}if(gone.length)put(gone);};}`});
+    state: () => ({cut: F_MOSS.map((q, i) => mossCut(i) ? 1 : 0), at: F_MOSS.map(q => [q[0], q[1] + 224])}),
+    own: `{let gone=[];HERE_.game=s=>{const put=L=>V3.patch(boxOf(L),()=>V3.touch(false));for(const q of gone)W[q[0]]=q[1];if(gone.length)put(gone);gone=[];s.at.forEach((m,k)=>{if(!s.cut[k])return;for(let x=m[0]-14>>4;x<=m[0]+14>>4;x++)for(let z=m[1]-14>>4;z<=m[1]>>4;z++){const i=ci(x,1,z);if(W[i]&&!OBJ[i]){gone.push([i,W[i]]);W[i]=0;}}});if(gone.length)put(gone);};}`});
 
   /* ================= THE HIDDEN TEMPLE ================= */
   /* the temple and the altar are there in blocks (island/place-temple.js: it is told how far you are). Drawn here: the stones on their way to the altar, the light that runs from it to the doors, the beam */

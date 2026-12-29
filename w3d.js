@@ -40,8 +40,21 @@ window.W3D = (() => {
     for (const n of BIG) { let v = null; try { v = w.eval('typeof ' + n + '==="undefined"?null:' + n); } catch (e) { continue; } go(v, 0); } return {L, C: [...w.document.querySelectorAll('canvas'), f.H && f.H.cv, f.H && f.H.pic && f.H.pic().c].filter(Boolean)}; }
   function empty(q) { for (const b of q.L) try { if (b.transfer) b.transfer(0); else structuredClone(b, {transfer: [b]}); } catch (e) {} for (const c of q.C) try { c.width = c.height = 0; } catch (e) {} }
   const drop = W3.drop = f => { f.gone = true; f.ok = false; try { left.push({f, t: performance.now(), ...heavy(f)}); } catch (e) {} try { if (f.H && f.H.drop) f.H.drop(); } catch (e) {} if (bare === f) bare = null; f.el.remove(); if (W3.F[f.t] === f) delete W3.F[f.t]; };
-  W3.toss = el => { try { left.push({f: {el}, t: performance.now(), ...heavy({el})}); } catch (e) {} el.remove(); };   /* the same for a page of its own (Parkville) */
+  W3.toss = el => { try { left.push({f: {el}, t: performance.now(), ...heavy({el})}); } catch (e) {} try { el.contentWindow.eval('V3.drop();SND.loop={};SND.buf=null;SND.raw={}'); } catch (e) {} el.remove(); };   /* the same for a page of its own (Parkville) */
   W3.only = f => { for (const o of Object.values(W3.F)) if (o !== f) drop(o); };
+  /* A PHONE HAS ROOM FOR ONE BIG PLACE (Chris, 29 Dec 2026: "still getting the white screen and game restarting when entering some locations"). The new place used to be built while the old one still stood: for a second
+     there were two or three, and that second threw the game out. On a phone the old place now goes first, once the screen is all black, and only then the new one comes in. Only a small room keeps the place its door is
+     in, so you walk out again at once. gap = the place that went: it is not made again, and nothing is drawn, until you are through the door */
+  W3.lean = /[?&]lean\b/.test(location.search) || matchMedia('(hover:none) and (pointer:coarse)').matches;
+  const ROOMS = new Set('tavern casino smithy shack cabin crypt bus hutdown evildown throne ossuary'.split(' ')); let gap = null;
+  W3.clear = loc => { const P = placeOf(loc), m = WL.me; if (!W3.lean || !P || !m || W3.F[P.t] && !W3.F[P.t].bad) return null; const o = placeOf(m.loc), stay = ROOMS.has(P.t) && !W3.fell && o ? o.t : null;
+    const L = Object.values(W3.F).filter(f => f.t !== stay); if (W3.leave) W3.leave(loc); if (W3.shut) W3.shut(loc); if (!L.length) return null; if (o && o.t !== stay) { gap = o.t; under(null); }
+    for (const f of L) drop(f); return new Promise(ok => setTimeout(() => { while (left.length) empty(left.pop()); setTimeout(ok, 60); }, 40)); };
+  /* the phone threw the game out last time all the same (it was open, on the screen, and never said goodbye): then for a day not even a room keeps its place */
+  { const k = 'm2_open', d = 'm2_fell', get = q => { try { return JSON.parse(localStorage.getItem(q)); } catch (e) { return null; } }, put = (q, v) => { try { v ? localStorage.setItem(q, JSON.stringify(v)) : localStorage.removeItem(q); } catch (e) {} }, was = get(k), fell = get(d);
+    if (was && Date.now() - was.t < 60000) put(d, {t: Date.now(), at: was.at, n: ((fell && fell.n) | 0) + 1}); put(k, null); const f = get(d); W3.fell = !!f && Date.now() - f.t < 864e5; W3.fallen = f;
+    const note = () => { const m = WL.me, P = m && scene === scenes.town && placeOf(m.loc); put(k, P && document.visibilityState === 'visible' ? {t: Date.now(), at: P.t} : null); };
+    setInterval(note, 4000); addEventListener('pagehide', () => put(k, null)); document.addEventListener('visibilitychange', note); W3.note = note; }
   /* once a second: empty what was put away (never the one that is still on the screen), and put away the oldest place you have been in when there are too many. One that is only got ready stays: somebody is at its door */
   setInterval(() => { const n = performance.now(); for (let i = left.length - 1; i >= 0; i--) if (left[i].f !== W3.cur && n - left[i].t > 700) empty(left.splice(i, 1)[0]);
     const L = Object.values(W3.F); if (L.length <= KEEP) return; const o = L.filter(f => f !== W3.cur && f !== R.hf && f.been && (f.ok || f.bad) && n - f.used > 2500).sort((a, b) => a.used - b.used)[0]; if (o) drop(o); }, 1000);
@@ -74,7 +87,7 @@ window.W3D = (() => {
   setInterval(() => { if (bare && performance.now() - R.shown > 400) under(null); }, 400);
   /* the picture at art size, for whoever is behind something in a place that is copied. At most once a frame */
   let low = null, lowN = -1; const lowPic = () => { const P = R.pic, w = Math.round(P.w / P.s), h = Math.round(P.h / P.s); if (lowN === R.n) return low; lowN = R.n; if (!low || low.width !== w || low.height !== h) low = mk(w, h); const x = low.getContext('2d'); x.imageSmoothingEnabled = false; x.globalCompositeOperation = 'copy'; x.drawImage(P.c, 0, 0, w, h); return low; };
-  { const fr = scenes.town.frame; scenes.town.frame = function (dt, t) { if (R.hold && R.hf && R.hf.again && !R.hf.ok) dt = 0; inTown = true; W3.dt = dt; try { return fr.call(this, dt, t); } finally { inTown = false; W3.end(); } }; }
+  { const fr = scenes.town.frame; scenes.town.frame = function (dt, t) { if (gap) { const m = WL.me, P = m && placeOf(m.loc); if (WL.fading && P && P.t === gap) return; gap = null; } if (R.hold && R.hf && R.hf.again && !R.hf.ok) dt = 0; inTown = true; W3.dt = dt; try { return fr.call(this, dt, t); } finally { inTown = false; W3.end(); } }; }
   /* the loader waits for the place you are in, never for one you have left */
   const letGo = () => { if (R.hold) R.hold(); R.hold = R.hf = null; };
   setInterval(() => { if (R.hold) { const m = WL.me, P = m && placeOf(m.loc); if (!P || scene !== scenes.town || W3.F[P.t] !== R.hf) letGo(); } }, 200);
@@ -132,14 +145,20 @@ window.W3D = (() => {
   W3.show = () => { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; };   /* the picture is on the screen already: only the names go on top now */
 
   /* ---------- people and things, one at a time ---------- */
-  const TW = 224, TH = 224, AX = 112, AY = 168, T = mk(TW, TH), tx = T.getContext('2d', {willReadFrequently: false}), T2 = mk(TW, TH), t2 = T2.getContext('2d'), HID = new Map(), LIT = new Map();
+  /* these sheets all live on the graphics chip (gmk). mk() keeps small pictures in the computer's own memory: then every person was fetched back FROM the chip and sent to it again, 20 times a second each,
+     and with five friends in the town the game waited for that most of the time (Chris, 29 Dec 2026) */
+  const TW = 224, TH = 224, AX = 112, AY = 168, gmk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, T = gmk(TW, TH), tx = T.getContext('2d'), T2 = gmk(TW, TH), t2 = T2.getContext('2d'), HID = new Map(), LIT = new Map();
   let nf = 0;
   /* what is in front of somebody goes over them again, dot for dot where it is in the world's own picture: so a wire one dot thick is all there (Chris, 23 Dec 2026: "standing behind skinny objects like lights doesnt fully show the object") */
-  const T3 = mk(TW + 2, TH + 2), t3 = T3.getContext('2d');
-  function maskOf(key, p, b, ax, ay) { const H = R.H, k = [ax.toFixed(2), ay.toFixed(2), p[2].toFixed(1), p[3], p[4].toFixed(1), b.join(), H.yaw.toFixed(3), H.tilt.toFixed(3), H.vk(p[2], p[4])].join('|'); let h = HID.get(key); if (h && h.k === k) { h.n = nf; return h.c; }
-    const w = b[2] - b[0] + 1, hh = b[3] - b[1] + 1, m = H.hide(p[2], p[3], p[4], w, hh, ax, ay); let c = null;
-    if (m) { c = h && h.c && h.c.width === w && h.c.height === hh ? h.c : mk(w, hh); const x = c.getContext('2d'), id = x.createImageData(w, hh); for (let i = 0; i < m.length; i++) if (m[i]) id.data[i * 4 + 3] = 255; x.putImageData(id, 0, 0); }
-    HID.set(key, {k, c, n: nf}); return c; }
+  const T3 = gmk(TW + 2, TH + 2), t3 = T3.getContext('2d');
+  /* (29 Dec 2026, six friends together in the town) What hides somebody hardly changes from one step to the next. So it is worked out with PAD dots to spare all round, and that one answer is used until they have walked
+     further than that (exactly right again as soon as they stand still): a third of the work for everybody who walks about */
+  const PAD = 3;
+  function maskOf(key, p, b, kx, ky, ax, ay) { const H = R.H, w = b[2] - b[0] + 1, hh = b[3] - b[1] + 1, X = R.pic.cx + kx, Y = R.pic.cy + ky, k = p[3] + '|' + H.yaw.toFixed(3) + '|' + H.tilt.toFixed(3) + '|' + H.vk(p[2], p[4]); let h = HID.get(key);
+    if (h && h.k === k && X >= h.X && Y >= h.Y && X + w <= h.X + h.w && Y + hh <= h.Y + h.h) { const d = Math.abs(p[2] - h.x) + Math.abs(p[4] - h.z), still = p[2] === h.lx && p[4] === h.lz; h.lx = p[2]; h.lz = p[4]; if (d < .02 || d < PAD && !still) { h.n = nf; h.o.x = X - h.X; h.o.y = Y - h.Y; return h.o.c && h.o; } }
+    const W_ = w + PAD * 2, H_ = hh + PAD * 2, m = H.hide(p[2], p[3], p[4], W_, H_, ax + PAD, ay + PAD); let c = null;
+    if (m) { c = h && h.o.c && h.o.c.width === W_ && h.o.c.height === H_ ? h.o.c : mk(W_, H_); const x = c.getContext('2d'), id = x.createImageData(W_, H_); for (let i = 0; i < m.length; i++) if (m[i]) id.data[i * 4 + 3] = 255; x.putImageData(id, 0, 0); }
+    HID.set(key, h = {k, x: p[2], z: p[4], lx: p[2], lz: p[4], X: X - PAD, Y: Y - PAD, w: W_, h: H_, n: nf, o: {c, x: PAD, y: PAD}}); return c && h.o; }
   function lightOf(key, p) { const k = p[2].toFixed(0) + '|' + p[4].toFixed(0) + '|' + Math.floor(performance.now() / 700); let l = LIT.get(key); if (l && l.k === k) { l.n = nf; return l.v; } const v = Array.from(R.H.light(p[2], p[3], p[4]), q => Math.round(clamp(q, 0, 1) * 255)); LIT.set(key, {k, v, n: nf}); return v; }
   /* draw = the game's own drawing of it, done at art size with its foot in one place; then hidden, lit and put on the screen */
   /* the Alien, a jetpack or a dragon goes over roofs and trees: up to what is under him, gently */
@@ -155,21 +174,23 @@ window.W3D = (() => {
     if (!keep) { const s0 = [cam.x, cam.y, cam.hi]; tx.setTransform(1, 0, 0, 1, 0, 0); tx.globalAlpha = 1; tx.globalCompositeOperation = 'source-over'; tx.clearRect(0, 0, TW, TH); tx.imageSmoothingEnabled = false;
     lx = tx; cam.x = x - AX; cam.y = y - AY; cam.hi = false; r = null; try { r = draw(); } finally { lx = was; cam.hi = true; }
     b = (r && r.box ? [r.box[0] - 6, r.box[1] - 14, r.box[2] + 6, r.box[3] + 5] : big).map((v, i) => clamp(Math.round(v), 0, i & 1 ? TH : TW)); O.k = null; } if (b[2] <= b[0] || b[3] <= b[1]) return null; const w = b[2] - b[0], h = b[3] - b[1];
-    const P = R.pic, kx = Math.floor(p[0] - AX + b[0] + P.X), ky = Math.floor(p[1] - AY + b[1] + P.Y), m = maskOf(key, p, b, p[0] + P.X - kx - .5, p[1] + P.Y - ky - .5);
+    const P = R.pic, kx = Math.floor(p[0] - AX + b[0] + P.X), ky = Math.floor(p[1] - AY + b[1] + P.Y), m = maskOf(key, p, b, kx, ky, p[0] + P.X - kx - .5, p[1] + P.Y - ky - .5);
     if (!keep) { tx.setTransform(1, 0, 0, 1, 0, 0); tx.globalAlpha = 1;
     if (wet) { const wl = Math.round(R.H.at(p[2], 6, p[4])[1] - R.H.at(p[2], 10, p[4])[1]); tx.globalCompositeOperation = 'destination-out'; tx.globalAlpha = .66; tx.fillRect(0, AY - wl, TW, TH); tx.globalAlpha = .6; tx.globalCompositeOperation = 'source-atop'; tx.fillStyle = '#c8ecf6'; tx.fillRect(0, AY - wl - 1, TW, 1); tx.globalAlpha = 1; tx.globalCompositeOperation = 'source-over'; }   /* wading: what is under the water shows faintly */
     let src = T; if (L && Math.min(...L) < 250) { t2.globalCompositeOperation = 'copy'; t2.drawImage(T, b[0], b[1], w, h, b[0], b[1], w, h); if (soft) { t2.globalCompositeOperation = 'source-over'; for (let i = 0; i < 3; i++) t2.drawImage(T2, b[0], b[1], w, h, b[0], b[1], w, h); }   /* see-through: full colour first, or the light turns it pale */ t2.globalCompositeOperation = 'multiply'; t2.fillStyle = `rgb(${L})`; t2.fillRect(b[0], b[1], w, h); t2.globalCompositeOperation = 'destination-in'; t2.drawImage(T, b[0], b[1], w, h, b[0], b[1], w, h); src = T2; }
-    if (!O.c || O.c.width < w || O.c.height < h) { O.c = mk(Math.ceil(w / 16) * 16, Math.ceil(h / 16) * 16); O.x = O.c.getContext('2d'); } O.x.globalCompositeOperation = 'copy'; O.x.drawImage(src, b[0], b[1], w, h, 0, 0, w, h); O.k = sk; O.t = now; O.r = r; O.b = b; }
+    if (!O.c || O.c.width < w || O.c.height < h) { O.c = gmk(Math.ceil(w / 16) * 16, Math.ceil(h / 16) * 16); O.x = O.c.getContext('2d'); } O.x.globalCompositeOperation = 'copy'; O.x.drawImage(src, b[0], b[1], w, h, 0, 0, w, h); O.k = sk; O.t = now; O.r = r; O.b = b; }
     const s = R.S, X0 = Math.round((p[0] - AX + b[0]) * s) / s, Y0 = Math.round((p[1] - AY + b[1]) * s) / s; base(0, 0); lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over'; lx.drawImage(O.c, 0, 0, w, h, X0, Y0, w, h);
-    if (m && R.fast) { lx.globalCompositeOperation = 'destination-out'; lx.drawImage(m, 0, 0, w, h, kx - P.x / s, ky - P.y / s, w, h); lx.globalCompositeOperation = 'source-over'; }
-    else if (m) { t3.imageSmoothingEnabled = false; t3.globalCompositeOperation = 'copy'; t3.drawImage(lowPic(), kx, ky, w + 1, h + 1, 0, 0, w + 1, h + 1); t3.globalCompositeOperation = 'destination-in'; t3.drawImage(m, 0, 0); lx.drawImage(T3, 0, 0, w + 1, h + 1, kx - P.x / s, ky - P.y / s, w + 1, h + 1); }
+    if (m && R.fast) { lx.globalCompositeOperation = 'destination-out'; lx.drawImage(m.c, m.x, m.y, w, h, kx - P.x / s, ky - P.y / s, w, h); lx.globalCompositeOperation = 'source-over'; }
+    else if (m) { t3.imageSmoothingEnabled = false; t3.globalCompositeOperation = 'copy'; t3.drawImage(lowPic(), kx, ky, w + 1, h + 1, 0, 0, w + 1, h + 1); t3.globalCompositeOperation = 'destination-in'; t3.drawImage(m.c, -m.x, -m.y); lx.drawImage(T3, 0, 0, w + 1, h + 1, kx - P.x / s, ky - P.y / s, w + 1, h + 1); }
     const dx = p[0] - AX, dy = p[1] - AY; return r ? {...r, cx: r.cx + dx, top: r.top + dy, box: r.box && [r.box[0] + dx, r.box[1] + dy, r.box[2] + dx, r.box[3] + dy]} : {cx: p[0], top: p[1] + b[1] - AY}; }
   /* which way somebody looks, seen from where the camera is */
   const VEC = {front: [0, 1], back: [0, -1], left: [-1, 0], right: [1, 0]};
   const seen = d => { const v = VEC[d]; if (!v) return d; const a = -R.H.yaw, x = Math.cos(a) * v[0] - Math.sin(a) * v[1], y = Math.sin(a) * v[0] + Math.cos(a) * v[1]; return Math.abs(x) > Math.abs(y) ? (x < 0 ? 'left' : 'right') : y < 0 ? 'back' : 'front'; };
   /* what the 3D place has of its own */
   let own = null; const mine = o => { if (o.img.pj3) return true; if (o.ci != null || (o.fw != null && o.fade != null && o.solid != null)) return true; if (!own) { own = new WeakSet(); for (const b of BUILDINGS) if (IMG['bld/' + b.k]) own.add(IMG['bld/' + b.k]); } return own.has(o.img) || (IMG['fish/stall'] && o.img === IMG['fish/stall'] ? R.P.t === 'lake' ? 'after' : true : R.P.skip ? R.P.skip(o) : false); };
-  W3.scene = (people, objs) => { nf++; const items = [], hits = new Map(), H = R.H;
+  /* (29 Dec 2026) everybody but you is painted again a little less often, and less again in a crowd. They still move on every frame: only the picture itself waits */
+  const oth = p => !!(p.e && p.e !== WL.me && (p.e.remote || p.e.npc));
+  W3.scene = (people, objs) => { nf++; const items = [], hits = new Map(), H = R.H, slow = (people || []).length > 5 ? 80 : 50;
     CAST = (people || []).map(p => ({p, e: p.e, dx: p.e ? p.x - p.e.x : 0, dy: p.e ? p.y - p.e.y : 0, no: R.P.raw && p.e && p.e.h3c != null || p.up3 != null || !!p.wet3 || p.pose === 'sit' || p.pose === 'dead' || p.head || !!p.cover || p.a != null && p.a < .5 || p.alpha != null && p.alpha < .7})); castAt = WL.me && WL.me.loc;
     for (const p of people || []) { if (W3.aboard && p.e === WL.me) continue; const q = R.P.to(p.x, p.y); items.push({d: H.deep(q[0], q[1]) + (p.sortY != null ? (p.sortY - p.y) : 0), p}); }
     const bare = W3.bare; W3.bare = null;
@@ -177,9 +198,9 @@ window.W3D = (() => {
       if (o.base > o.y + oh + 60) { top = true; let bd = 70; for (const p of people || []) { const d = Math.abs(p.x - fx) * 2 + Math.abs(p.y - (o.y + oh) - 26); if (Math.abs(p.x - fx) < 16 && p.y > o.y && d < bd) { bd = d; fx = p.x; fy = p.y; } } }
       if (R.P.foot) { const q = R.P.foot(o); if (q) { fx = q[0]; fy = q[1]; } } const flat = o.base < o.y + 2; if (flat) fy = o.y + oh / 2; const q = R.P.to(fx, fy); items.push({d: top ? 1e9 : flat ? -1e9 + q[1] : H.deep(q[0], q[1]), o, fx, fy, ow, oh, top, only: sk === 'after'}); }
     items.sort((a, b) => a.d - b.d);
-    for (const it of items) { if (it.p) { const p = it.p, c = {...p, dir: seen(p.dir), noShadow: true}; if (p.ang != null) c.ang = p.ang - H.yaw; c.w3 = -H.yaw; const h = stand(p.e || p.p || p.name + (p.phase || ''), p.x, p.y, () => drawChar(c), [AX - 40, AY - 80, AX + 40, AY + 14], false, p.up3 != null ? p.up3 : R.P.raw && p.e && p.e.h3c != null ? R.P.floor + p.e.h3c : p.e && isFly(p.e) ? high(p.e) : undefined, SOFT(p), STACK[p.name] || FLY[p.name] ? null : sigOf(c), p.walk || p.pose && p.pose !== 'sit' ? 45 : 95); if (h && !(R.P.raw && p.e && p.e.dk3 < .7 && p.e.dk3 != null)) hits.set(p, h); }
+    for (const it of items) { if (it.p) { const p = it.p, c = {...p, dir: seen(p.dir), noShadow: true}; if (p.ang != null) c.ang = p.ang - H.yaw; c.w3 = -H.yaw; const h = stand(p.e || p.p || p.name + (p.phase || ''), p.x, p.y, () => drawChar(c), [AX - 40, AY - 80, AX + 40, AY + 14], false, p.up3 != null ? p.up3 : R.P.raw && p.e && p.e.h3c != null ? R.P.floor + p.e.h3c : p.e && isFly(p.e) ? high(p.e) : undefined, SOFT(p), !oth(p) && (STACK[p.name] || FLY[p.name]) ? null : sigOf(c), oth(p) ? slow : p.walk || p.pose && p.pose !== 'sit' ? 45 : 95); if (h && !(R.P.raw && p.e && p.e.dk3 < .7 && p.e.dk3 != null)) hits.set(p, h); }
       else { const o = it.o, x0 = AX + o.x - it.fx, y0 = AY + o.y - it.fy; if (it.ow > 200 || it.oh > 160) { W3.at(it.fx, it.fy); if (it.only) o.after(); else drawObj(o); continue; }
-        stand(o.w3k || o.img, it.fx, it.fy, () => { if (it.only) o.after(); else drawObj(o); return null; }, [x0 - 10, y0 - 14, x0 + it.ow + 10, y0 + it.oh + 8], it.top || o.glow, undefined, false, it.only || o.after ? null : sigOf(o) + (o.x - it.fx).toFixed(2) + ',' + (o.y - it.fy).toFixed(2), o.img instanceof HTMLImageElement ? 1e9 : 45); } }
+        stand(o.w3k || o.img, it.fx, it.fy, () => { if (it.only) o.after(); else drawObj(o); return null; }, [x0 - 10, y0 - 14, x0 + it.ow + 10, y0 + it.oh + 8], it.top || o.glow, undefined, false, it.only || o.after ? null : sigOf(o) + (o.x - it.fx).toFixed(2) + ',' + (o.y - it.fy).toFixed(2), o.img instanceof HTMLImageElement ? 1e9 : slow); } }
     for (const M of [HID, LIT, OWN]) if (M.size > 60) for (const [k, v] of M) if (v.n < nf - 30) M.delete(k);
     const m = WL.me; W3.at(m.x, m.y); return hits; };
 
@@ -238,7 +259,7 @@ if (window.W3D) { const w = wxy; wxy = function (e) { const m = WL.me, P = m && 
 /* wading in a small pond sounds as it does by the Deep Seas */
 if (window.W3D) { const fs = footstep; footstep = function (e, dt, s) { const H = W3D.on !== undefined && W3D.cur && W3D.cur.H; return fs(e, dt, H && e === WL.me && W3D.places[e.loc] && H.me.y === H.WADE ? 'wade' : s); }; }
 /* a door waits for the 3D place behind it as well */
-if (window.W3D) { const da = doorArt; doorArt = function (ci) { const a = da.apply(this, arguments), b = W3D.ready(ci); return a && b ? Promise.all([a, b]) : a || b; }; }
+if (window.W3D) { const da = doorArt; doorArt = function (ci) { const a = da.apply(this, arguments), g = W3D.clear(ci), b = g ? g.then(() => W3D.ready(ci)) : W3D.ready(ci); return a && b ? Promise.all([a, b]) : a || b; }; }
 /* finding the way: the 3D place's own ground */
 if (window.W3D) { const gp = gridPath; gridPath = function (G, gw, gh, gs, ...a) { try { if (scene === scenes.town && WL.me) { const l = G === TOWNG || G === TOWNC ? -1 : WL.me.loc, H = l >= 100 ? hallOf(l) : null; if (l === -1 || (H && H.g === G)) { const g3 = W3D.grid(l, gw, gh, gs, l === -1 ? MAPX : 0); if (g3) { G = g3; if (l === -1) gh = W3D.town.rows; } } } } catch (e) { console.warn('w3d grid', e); } return gp.call(this, G, gw, gh, gs, ...a); }; }
 

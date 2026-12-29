@@ -103,7 +103,7 @@ async function worldCreate(name){await netLoad();const u=acctUser();if(!u)throw 
   up['userWorlds/'+u.uid+'/'+wid]={name,own:true};
   await NET.db.ref().update(up);sfx('rare');return worldEnter(wid);}
 async function worldAccept(wid){await netLoad();const u=acctUser();if(!u)throw new Error('Sign in with Google first.');
-  let w=null;try{w=(await NET.db.ref('worlds/'+wid).get()).val();}catch(e){if(!/permission/i.test(String(e&&(e.code||'')+e.message)))throw e;}if(!w||!w.meta)throw new Error('That world is gone.');
+  let w=null;try{const[meta,members,slots]=await Promise.all(['meta','members','slots'].map(k=>NET.db.ref('worlds/'+wid+'/'+k).get().then(s=>s.val())));w={meta,members,slots};}catch(e){if(!/permission/i.test(String(e&&(e.code||'')+e.message)))throw e;}if(!w||!w.meta)throw new Error('That world is gone.');
   if(!(w.members&&w.members[u.uid])){const used=w.slots||{};let s=0;while(s<10&&used[s])s++;if(s>=10)throw new Error('That world is full.');
     const up={};up['worlds/'+wid+'/slots/'+s]=u.uid;up['worlds/'+wid+'/members/'+u.uid]={n:myName,p:wPhoto(),e:wEmail(),skin:PEOPLE[0].skin,s:String(s),at:TS()};
     up['userWorlds/'+u.uid+'/'+wid]={name:w.meta.name,own:false};if(wEmail())up['invitesByEmail/'+ekey(wEmail())+'/'+wid]=null;if(WORLD.invU&&WORLD.invU[wid])up['invitesByUid/'+u.uid+'/'+wid]=null;
@@ -113,7 +113,8 @@ async function worldAccept(wid){await netLoad();const u=acctUser();if(!u)throw n
    The server refuses a world you are not in and one that was deleted, so after a refusal one more read (always allowed when you are signed in) makes sure it is
    really that. Gives back the world, or null = you are not in it. Anything else is thrown, and nothing is forgotten. */
 async function worldRead(wid,u){const soon=p=>Promise.race([p,new Promise((ok,no)=>setTimeout(()=>no(new Error('offline')),12000))]),fail=e=>new Error(/offline|network|disconnect/i.test(String(e&&e.message))?'offline':'Could not open the world. Try again.');
-  let w=null;try{w=(await soon(NET.db.ref('worlds/'+wid).get())).val();}
+  /* (29 Dec 2026) only the parts that are needed. The whole world also has every chat, wave and step ever sent in it, and it was all fetched and kept each time */
+  let w=null;try{const[meta,members,invites,players,game]=await soon(Promise.all(['meta','members','invites','live/players','live/game'].map(k=>NET.db.ref('worlds/'+wid+'/'+k).get().then(s=>s.val()))));w=meta||members?{meta,members,invites,live:{players,game}}:null;}
   catch(e){if(!/permission/i.test(String((e&&e.code||'')+(e&&e.message||''))))throw fail(e);
     let own;try{own=(await soon(NET.db.ref('owned/'+u.uid).get())).val();}catch(x){throw fail(x);}if(own===wid)throw fail();}
   if(w&&w.members&&w.members[u.uid])return w;if(WORLD.owned===wid)throw fail();return null;}
@@ -126,12 +127,15 @@ async function worldEnter(wid,back){await netLoad();const u=acctUser();if(!u)thr
   if(back){const g=w.live&&w.live.game;if(!g||!g.roles||!g.pl||!g.pl[NET.uid]||(g.left&&g.left[NET.uid])||Date.now()+NET.off-(g.t0||0)>3600000)return false;}
   WORLD.wid=wid;WORLD.meta=w.meta;WORLD.members=w.members||{};WORLD.invites=w.invites||{};
   await netEnter('w:'+wid,(w.live&&w.live.players)||{},false,{path:'worlds/'+wid+'/live',slot:+me.s||0,world:wid});
-  if(WORLD.wref)WORLD.wref.off();WORLD.wref=NET.db.ref('worlds/'+wid);
-  WORLD.wref.on('value',s=>{const v=s.val();if(!NET.on||NET.world!==wid)return;
-    if(!v||!v.members||!v.members[NET.uid]){netLeave();homeMsg(v?'You were removed from that world.':'That world was deleted.',true);return;}
-    WORLD.meta=v.meta;WORLD.members=v.members||{};WORLD.invites=v.invites||{};worldPaint();},()=>{});
+  /* (29 Dec 2026, "the game got really low fps when we were all together in the town") This listened to the WHOLE world: every step of every friend (up to 30 a second with six of them) read all of it again, with every
+     message and wave ever sent there. Now only its name, its people and its invites, which hardly ever change */
+  if(WORLD.wref)WORLD.wref();const here=()=>NET.on&&NET.world===wid,out=t=>{if(here()){netLeave();homeMsg(t,true);}};
+  const lost=()=>{if(here())worldRead(wid,u).then(v=>{if(!v)out('You are not in that world any more.');}).catch(()=>{});};   /* the server stopped telling us: look once more why */
+  const L=[['meta',v=>{if(!v)return out('That world was deleted.');WORLD.meta=v;}],['members',v=>{if(!v||!v[NET.uid])return v?out('You were removed from that world.'):lost();WORLD.members=v;}],['invites',v=>{WORLD.invites=v||{};}]]
+    .map(([k,f])=>{const q=NET.db.ref('worlds/'+wid+'/'+k),h=s=>{if(!here())return;f(s.val());if(here())worldPaint();};q.on('value',h,lost);return()=>q.off('value',h);});
+  WORLD.wref=()=>L.forEach(f=>f());
   worldPaint();return true;}
-function worldOff(){if(WORLD.seenRef){try{WORLD.seenRef.set(TS()).catch(()=>{});WORLD.seenRef.onDisconnect().cancel().catch(()=>{});}catch(e){}WORLD.seenRef=null;}if(WORLD.wref){WORLD.wref.off();WORLD.wref=null;}WORLD.wid=null;$('#worldModal').classList.remove('on');}
+function worldOff(){if(WORLD.seenRef){try{WORLD.seenRef.set(TS()).catch(()=>{});WORLD.seenRef.onDisconnect().cancel().catch(()=>{});}catch(e){}WORLD.seenRef=null;}if(WORLD.wref){WORLD.wref();WORLD.wref=null;}WORLD.wid=null;$('#worldModal').classList.remove('on');}
 
 /* ---- the world's own box at the top of the town, and its window ---- */
 /* THE WORLD'S PICTURE for its card on the home screen: every so often while you walk round the town, the screen is saved (small) on this phone */

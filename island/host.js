@@ -86,7 +86,7 @@ const HOST=!window.HOSTQ?null:(()=>{
     for(const[i,j]of from){for(let r=0;r<9;r++){let ok=false;for(let b=-r;b<=r&&!ok;b++)for(let a=-r;a<=r&&!ok;a++){const I=i+a,J=j+b,k=J*gw+I;if(I<0||J<0||I>=gw||J>=gh||Math.max(Math.abs(a),Math.abs(b))!==r)continue;const[X,Z]=C(I,J),y=groundAt(X,Z,24);if(y<=SEA||solidW(X|0,y+10,Z|0)||solidW(X|0,y+22,Z|0)||!waysOut(X,Z,y))continue;ok=true;if(!G[k]){G[k]=1;Y[k]=y;q.push(k);}}if(ok)break;}}
     for(let n=0;n<q.length;n++){const k=q[n],i=k%gw,j=(k/gw)|0,[X,Z]=C(i,j);for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const I=i+a,J=j+b,e=J*gw+I;if(I<0||J<0||I>=gw||J>=gh||G[e])continue;const[X1,Z1]=C(I,J);me.x=X;me.z=Z;me.y=Y[k];if(!tryMove((X+X1)/2,(Z+Z1)/2)||!tryMove(X1,Z1))continue;G[e]=1;Y[e]=me.y;q.push(e);}}
     [me.x,me.y,me.z]=o;return G;};
-  H.pic=()=>({c:gcv,X:cam.rx-camX,Y:cam.ry-camY,x:Math.round((cam.rx-camX)*SC),y:Math.round((cam.ry-camY)*SC),w:VW*SC,h:VH*SC,s:SC,z:cam.zs});
+  H.pic=()=>({c:gcv,cx:camX,cy:camY,X:cam.rx-camX,Y:cam.ry-camY,x:Math.round((cam.rx-camX)*SC),y:Math.round((cam.ry-camY)*SC),w:VW*SC,h:VH*SC,s:SC,z:cam.zs});
   for(const[k,f]of Object.entries({me:()=>me,yaw:()=>yaw.p,tilt:()=>tilt.p,cv:()=>cv,busy:()=>!!job,full:()=>V3.full,lost:()=>V3.lost}))Object.defineProperty(H,k,{get:f});
   /* snap: at once, for a place you have only just come into. Otherwise it glides there */
   /* behind the loader the whole picture is made at once, so the first steps in a place are not slow */

@@ -53,7 +53,7 @@
     K.rods = {}; for (const r of KIT.rods) K.rods[r] = 1; K.bait = KIT.bait | 0; K.bag = copy(KIT.bag) || []; K.fc = Object.assign({}, K.fc, LABF.fc);
     const m = matHave(); K.stone = m.stone | 0; K.wood = m.wood | 0; if (m.axe) K.axe = 1; else delete K.axe; K.iron = NV.iron | 0; K.iu = invLabIu();
     w.own = {}; for (const id of OWNED) if (!LABOWN.has(id)) w.own[id] = 1; w.dec = Object.assign({}, WALLET.dec); w.pq = PQ.s | 0; if (LABM.q) w.q = copy(LABM.q); }
-  function push() { const w = copy(W()); if (!w) return; const K = w.kit = w.kit || {};
+  function push() { const w = copy(W()); if (!w) return; const K = w.kit = w.kit || {}; if (LABM.q && w.q && w.q.mt) LABM.q.mt = copy(w.q.mt);
     GOLD.local = true; LABM.gold = GOLD.n = K.gold | 0; LABM.cry = GOLD.cry = K.cry | 0; LABM.pick = GOLD.pick = Math.min(MR.picks.length - 1, K.pick | 0); LABM.gb = K.gb | 0; LABM.sm = K.sm || null; GOLD.job = LABM.sm; LABM.smd = GOLD.smd = +K.smd || 0; if (w.mine) LABM.mine = copy(w.mine); else delete LABM.mine;
     LABF.bag = copy(K.bag) || []; LABF.rods = Object.keys(K.rods || {}); NVL.iron = NV.iron = K.iron | 0; nvSave(); matLab(!!K.axe, K.stone | 0, K.wood | 0); invLabIu(K.iu | 0);
     lsSet('m2lab_mine', LABM); lsSet('m2lab_fish', LABF);

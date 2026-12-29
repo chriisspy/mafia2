@@ -70,6 +70,7 @@ function buildTown(){document.body.classList.add('land');
     const H=PZ*16,A=new Uint8Array(MX*H);for(let z=0;z<H;z++)for(let x=0;x<MX;x++){const id=OUTW[(x>>4)+GX*(z>>4)];A[z*MX+x]=id&&M[id].c[SEA<<8|(z&15)<<4|x&15]?0:250;}far2(A,MX,H);OUTF=new Uint8Array(MX*H*2);for(let i=0;i<A.length;i++)OUTF[i*2]=A[i];
     /* which part of a cabin each cube is (cabins.js) */
     {const b=new Map(),q=TWN.Q;if(q){const g=i=>q[(i/3|0)*4+i%3];for(let k=0;k<J.np;k++){const p=new Uint8Array(4096);for(let i=0,o=J.np*2+k*4096;i<4096;i++)p[i]=g(o+i);b.set(g(k*2)|g(k*2+1)<<8,p);}hutInit(m,b);}}
+    TWN.bl=TWN.Q=null;   /* 21 MB that nobody asks for again (29 Dec 2026, the white screen) */
     /* the lamps and the smoke belong to the town, not to one block: the same block may stand in ten places */
     const f=findLights;findLights=()=>{f();if(ROOM)return;const j=TWN&&TWN.J||J;LIGHTS.push(...j.lights);SMOKERS.push(...j.smoke);};}
   if(FAR)return(HERE_.build||(SOUTH?buildSouth:FORE?buildForest:INCAVE?buildCave:()=>{reshapeAll();cabinsInit();}))(TWN&&TWN.J.free);
