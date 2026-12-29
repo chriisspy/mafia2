@@ -431,7 +431,7 @@
   const digAt = () => { const d = hutDoor(); return [d[0], d[1] + 6]; };
   /* its own little talk (pirate.js hushes its own the moment you are not at sea): the game's caption line, a tap for the next one */
   const YT = {talk: null, cool: 0};
-  function ynLine() { const T = YT.talk, l = T.L[T.i]; YT.who = typeof l === 'string' ? null : l[0]; try { sfx('pip'); } catch (e) {} sayLine(typeof l === 'string' ? l : l[1]); }
+  function ynLine() { const T = YT.talk, l = T.L[T.i]; YT.who = typeof l === 'string' ? null : l[0]; try { sfx('pip'); } catch (e) {} sayLine(typeof l === 'string' ? l : l[1], {p: 'postman', d: 'digger'}[YT.who] || YT.who || 'digger'); }
   function ynSay(L, end) { const m = WL.me; m.path = []; m.todo = null; m.walk = false; YT.talk = {L, i: 0, end}; ynLine(); }
   function ynNext() { const T = YT.talk; if (!T) return; if (sayTyping()) { sayFinish(); return; } if (++T.i < T.L.length) { ynLine(); return; } YT.talk = null; YT.who = null; YT.cool = performance.now() + 700; sayOff(); if (T.end) T.end(); }
   function digTalk() { if (typeof sayLine !== 'function' || YT.talk || performance.now() < YT.cool) return; const pqSay = ynSay, n = keepN();

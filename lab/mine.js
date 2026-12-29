@@ -1229,9 +1229,10 @@ function denPeople(m, t) { if (!pipSet()) return []; const dx = m.x - PIP_AT[0],
   const well = pipWell() && !!SP.pipw, T = PIP.talk, k = t % 2400, hop = well && (!T || T.i === PIP_UP) && k < 760 ? Math.round(Math.abs(Math.sin(k / 380 * Math.PI)) * 4) : 0;   // mended: two little hops, then a rest (never while his words are up, but for the line he gets up on)
   return [PIP.p = {name: well ? 'pipw' : 'pip', dir: Math.hypot(dx, dy) < 90 ? dirFrom(dx, dy) : 'front', x: PIP_AT[0], y: PIP_AT[1] - hop, sortY: PIP_AT[1], t, phase: 400, walk: false, noShadow: true}]; }
 function pipTalk() { const m = WL.me, now = performance.now(); if (PIP.talk || now < PIP.coolT || !MN.den || QUEST.s < 1) return; m.path = []; m.todo = null; m.walk = false; m.dir = dirFrom(PIP_AT[0] - m.x, PIP_AT[1] - m.y);
-  const s = QUEST.s; PIP.talk = {L: s >= 7 ? PIP_DONE[Math.floor(Math.random() * PIP_DONE.length)].concat(PIP_BAIT) : s === 6 ? PIP_OPEN.concat(PIP_BAIT) : s === 5 ? PIP_ALL4.concat(PIP_BAIT) : s >= 4 ? PIP_MAP.concat(PIP_BAIT) : s === 3 ? PIP_HEAL : s >= 2 ? PIP_WAIT : PIP_FIRST, i: 0, give: s === 1 ? 'qpip' : s === 3 ? 'qheal' : null, shop: s >= 4}; sfx('pip'); sayLine(PIP.talk.L[0]); }
+  const s = QUEST.s; PIP.talk = {L: s >= 7 ? PIP_DONE[Math.floor(Math.random() * PIP_DONE.length)].concat(PIP_BAIT) : s === 6 ? PIP_OPEN.concat(PIP_BAIT) : s === 5 ? PIP_ALL4.concat(PIP_BAIT) : s >= 4 ? PIP_MAP.concat(PIP_BAIT) : s === 3 ? PIP_HEAL : s >= 2 ? PIP_WAIT : PIP_FIRST, i: 0, give: s === 1 ? 'qpip' : s === 3 ? 'qheal' : null, shop: s >= 4}; sfx('pip'); sayLine(PIP.talk.L[0], pipFace()); }
+const pipFace = () => QUEST.s >= 4 ? 'pipw' : 'pip';
 function pipNext() { const T = PIP.talk; if (!T) return; if (sayTyping()) { sayFinish(); return; }   // (26 Nov) a tap while a line is still typing finishes it; the next tap is the next line
-  if (++T.i < T.L.length) { sfx('pip'); sayLine(T.L[T.i]); return; } pipHush(); if (T.shop) baitOpen();
+  if (++T.i < T.L.length) { sfx('pip'); sayLine(T.L[T.i], pipFace()); return; } pipHush(); if (T.shop) baitOpen();
   if (T.give === 'qpip') qop('qpip').then(r => { if (r && r.got) itemGot('MOON SNIPS', SNIPS_ICON, '120,200,255'); }, e => wlSay(e.message, 'bad'));
   if (T.give === 'qheal') qop('qheal').then(r => { if (r && r.got && typeof pipGifts === 'function') pipGifts(); }, e => wlSay(e.message, 'bad')); }   // the torn map, then the Glow Bait (forest.js)
 function pipHush() { PIP.talk = null; PIP.coolT = performance.now() + 700; sayOff(); }
@@ -1244,9 +1245,11 @@ function pipBubble(hits) {   // (26 Nov: his words are the night films' subtitle
 const SAY = {el: null, txt: '', end: 0};
 function sayEl() { if (SAY.el) return SAY.el; const d = document.createElement('div'); d.className = 'cap'; d.id = 'talkCap'; $('#heads').after(d);
   const st = document.createElement('style'); st.textContent = '#townHud #talkCap{bottom:calc(20% + 34px);z-index:9}#phone.land #townHud #talkCap{bottom:calc(var(--lb) + 14px)}'; document.head.appendChild(st); return SAY.el = d; }   // clear of the joystick and the bottom bar
-function sayLine(txt) { SAY.txt = txt; SAY.end = performance.now() + txt.length * 34 + 60; caption(sayEl(), txt); }
+/* who: the name of whoever says it (talkface.js): their face and their own colour go on the box. 'me' = you. Nobody = the plain box */
+function sayMeFace() { try { const n = (WL.me && WL.me.skin) || PEOPLE[0].skin, d = SP[n] && SP[n].front; return d && d.frames ? {key: 'me', img: d.frames[0][0]} : null; } catch (e) { return null; } }
+function sayLine(txt, who) { SAY.txt = txt; SAY.end = performance.now() + txt.length * 34 + 60; caption(sayEl(), txt, '', who === 'me' ? sayMeFace() : who); }
 const sayTyping = () => !!SAY.txt && performance.now() < SAY.end;
-function sayFinish() { clearInterval(capTimer); SAY.end = 0; const sp = SAY.el && SAY.el.firstChild; if (sp) sp.textContent = SAY.txt; }   // the whole sentence at once
+function sayFinish() { clearInterval(capTimer); SAY.end = 0; const sp = SAY.el && (SAY.el.querySelector('.tkw') || SAY.el.firstChild); if (sp) sp.textContent = SAY.txt; }   // the whole sentence at once
 function sayOff() { if (!SAY.txt) return; SAY.txt = ''; SAY.end = 0; clearInterval(capTimer); if (SAY.el) SAY.el.textContent = ''; }
 function denTick() {   // the pickaxe button also turns his page (for thumbs on the joystick); walking off ends the talk
   const m = WL.me; if (!m || m.loc !== MINE || !MN.den) { if (PIP.talk) pipHush(); return; }

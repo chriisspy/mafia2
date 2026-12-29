@@ -223,7 +223,7 @@ const BL_LAST = 'I only wanted to live.';
 const BL_KING = ['The Seeing Stone. Returned by the hand that freed us.', 'Twice you have broken his rot. Once in me. Once in him.', 'Rise, friend of the deep. The Brinekin bow to you.'];
 /* (4 Dec, Chris: "an intimate moment between the player and Blight ... feel sorry for Blight a little bit") his last words; the ghosts' (who speaks: END_G index) */
 const BL_DYING = ['...It burns... it always burned.', 'I only wanted... a little more time.', 'The rot took my crew first. Then my ship. Then... me.', 'Every bottle... I told myself... the next one would be the last.', "Tell them... I'm sorry."];
-const BL_GHOSTS = [[0, 'Leave him to us now.'], [1, 'He sent us to that rock, one by one.'], [0, 'But we know what the rot does to a man.'], [0, "Rest now, Blight. There's no stone where we're going."]];
+const BL_GHOSTS = [[0, 'Leave him to us now.'], [2, 'He sent us to that rock, one by one.'], [0, 'But we know what the rot does to a man.'], [0, "Rest now, Blight. There's no stone where we're going."]];
 const BL_SEEN = 'm2blIntro';
 const blSeen = () => { try { return LABSTORE.getItem(BL_SEEN) === '1'; } catch (e) { return false; } };
 
@@ -279,9 +279,10 @@ function blLeave(after) {   // fade out; back where you came from (Rot Island); 
     else { setTimeout(() => { if (!WL.fading) xf.classList.remove('on'); }, 320); try { if (after) after(); } catch (e) { console.error(e); } } }, 420); }
 
 /* ================= LINES ON THE SCREEN (tap for the next) ================= */
-function blSay(lines, voice, done) { BL.say = {lines, i: 0, voice, done, vT: 0}; sayLine(lines[0]); sfx(voice); }
+const blFace = (v, i) => ({bl_voice: 'rot', bl_weak: 'rot', bl_mvoice: 'mon', bl_king: 'crabking', bl_gvoice: BL_GHOSTS[i] ? END_G[BL_GHOSTS[i][0]][0].slice(2) : ''})[v];   // whose voice it is: the face on the talk box
+function blSay(lines, voice, done) { BL.say = {lines, i: 0, voice, done, vT: 0}; sayLine(lines[0], blFace(voice, 0)); sfx(voice); }
 function blSayTap() { const S = BL.say; if (!S) return false; if (sayTyping()) { sayFinish(); return true; }
-  if (++S.i < S.lines.length) { sayLine(S.lines[S.i]); sfx(S.voice); return true; } sayOff(); BL.say = null; if (S.done) S.done(); return true; }
+  if (++S.i < S.lines.length) { sayLine(S.lines[S.i], blFace(S.voice, S.i)); sfx(S.voice); return true; } sayOff(); BL.say = null; if (S.done) S.done(); return true; }
 
 /* ================= GETTING HURT ================= */
 function blHurt(fx, fy, big) {

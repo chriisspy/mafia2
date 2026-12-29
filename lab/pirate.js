@@ -151,7 +151,7 @@ window.seaEnterHook = () => { if (!PQ.ship || PQ.back) return; pqBerthFit(); sea
 
 /* ---------- talking: the night films' subtitles (mine.js sayLine), a tap (or the yellow button) for the next line ---------- */
 function pqSay(L, end, who) { const m = WL.me; m.path = []; m.todo = null; m.walk = false; PQ.talk = {L, i: 0, end, who}; pqLine(); }
-function pqLine() { const T = PQ.talk, l = T.L[T.i]; sfx('pip'); sayLine(typeof l === 'string' ? l : l[1]); }
+function pqLine() { const T = PQ.talk, l = T.L[T.i]; sfx('pip'); sayLine(typeof l === 'string' ? l : l[1], T.who === 'surv' ? 'pqs' + (l[0] + 1) : T.who); }
 function pqNext() { const T = PQ.talk; if (!T) return; if (sayTyping()) { sayFinish(); return; } if (++T.i < T.L.length) { pqLine(); return; } const end = T.end; pqHush(); if (end) end(); }
 function pqHush() { PQ.talk = null; PQ.coolT = performance.now() + 700; sayOff(); }
 function blightTalk() { const m = WL.me, now = performance.now(); if (PQ.talk || now < PQ.coolT || PQ.s >= 5) return; const B = pqAt('cove', pqIsle('cove').spots.blight); m.dir = dirFrom(B[0] - m.x, B[1] - m.y); const s = PQ.s;

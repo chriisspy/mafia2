@@ -115,12 +115,12 @@ function dpSeaTick(dt) { const A = DP.A; if (!A) return; A.t += dt; const T = A.
   if (A.ph === 'glow') { if (T > 2.4) { A.ph = 'rise'; A.t = 0; sfx('kr_surge'); } }
   else if (A.ph === 'rise' || A.ph === 'after') { const D = A.ph === 'after' ? 2.6 : 6.4, s0 = A.ph === 'after' ? .2 : 1.6;
     A.up = ease(ramp(T, s0 + (A.ph === 'after' ? 0 : 1.2), D)); if (T > s0 + 1.3 && !A.pour) { A.pour = 1; sfx('kr_rise'); sfx('dp_pour'); }
-    if (T > D + .4 && A.li < 0) { A.li = 0; A.L = A.ph === 'after' ? KORAL_AFTER : KORAL_RISE; sayLine(A.L[0]); sfx('pip'); } }
+    if (T > D + .4 && A.li < 0) { A.li = 0; A.L = A.ph === 'after' ? KORAL_AFTER : KORAL_RISE; sayLine(A.L[0], 'koral'); sfx('pip'); } }
   else if (A.ph === 'sink') { A.up = 1 - ease(ramp(T, .2, 2.6)); if (T > 2.8) { if (A.next === 'down') { A.ph = 'pull'; A.t = 0; } else dpSeaEnd(); } }
   else if (A.ph === 'pull') { A.up = 0; if (T > 2.2 && !A.go) { A.go = true; dpDescend(); } }
   DP.shk = A.ph === 'rise' ? .6 * ramp(T, 1.2, 2) * (1 - ramp(T, 5.6, 6.4)) : A.ph === 'pull' ? ramp(T, .4, 2) * 1.4 : 0;
   OC.shx = Math.round((Math.random() * 2 - 1) * DP.shk); OC.shy = Math.round((Math.random() * 2 - 1) * DP.shk * .6); }
-function dpSeaNext() { const A = DP.A; if (!A || A.li < 0 || !A.L) return; if (sayTyping()) { sayFinish(); return; } if (++A.li < A.L.length) { sayLine(A.L[A.li]); sfx('pip'); return; }
+function dpSeaNext() { const A = DP.A; if (!A || A.li < 0 || !A.L) return; if (sayTyping()) { sayFinish(); return; } if (++A.li < A.L.length) { sayLine(A.L[A.li], 'koral'); sfx('pip'); return; }
   sayOff(); const after = A.ph === 'after'; A.ph = 'sink'; A.t = 0; A.li = -1; A.next = after ? 'end' : 'down'; sfx('kr_surge');
   if (!after && !DP.seen) { DP.seen = true; try { LABSTORE.setItem('m2_dp_seen', '1'); } catch (e) {} } }
 function dpSeaEnd() { DP.A = null; OC.shx = OC.shy = 0; hallBars(false); sayOff(); DP.noAuto = performance.now() + 4000; }

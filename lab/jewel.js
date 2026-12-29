@@ -342,7 +342,7 @@ function jwReveal(dt, t) { const K = JW.cut, T = K.t, P = JW.P, R = JW.R, I = R.
   lx.fillStyle = `rgba(${Math.round(90 - 40 * cold)},${Math.round(30 - 10 * cold)},${Math.round(150 - 20 * cold)},${(.08 + .16 * cold).toFixed(3)})`; lx.fillRect(0, 0, cam.lw, cam.lh);   // (colder once the lamp is out)
   jwVision(t, Math.min(1, T / 1.2)); vignette(.3 + .25 * cold); jwRevealEnd(K, T, dt); }
 function jwRevealEnd(K, T, dt) {   // his words, and out
-  for (let i = 0; i < JW_LINES.length; i++) if (K.said < i && T >= JW_LINES[i][0]) { K.said = i; sayLine(JW_LINES[i][1]); sfx(i === 0 ? 'jw_laugh' : 'jw_sting'); }
+  for (let i = 0; i < JW_LINES.length; i++) if (K.said < i && T >= JW_LINES[i][0]) { K.said = i; sayLine(JW_LINES[i][1], T >= JW_TF.monster ? 'rot' : 'blight'); sfx(i === 0 ? 'jw_laugh' : 'jw_sting'); }
   if (T >= JW_END && K.out == null) K.out = 0;
   const smo = W3D_() && window.VIS && !VIS.bad(), fin = !smo && T < .8 ? 1 - T / .8 : 0; if (fin > 0) { lx.globalAlpha = fin; lx.fillStyle = '#05030a'; lx.fillRect(0, 0, cam.lw, cam.lh); lx.globalAlpha = 1; }
   if (K.out != null) { K.out += dt; if (!smo) { lx.globalAlpha = Math.min(1, K.out / .5); lx.fillStyle = '#05030a'; lx.fillRect(0, 0, cam.lw, cam.lh); lx.globalAlpha = 1; } if (K.out >= (smo ? .9 : .55)) jwToD(); } }

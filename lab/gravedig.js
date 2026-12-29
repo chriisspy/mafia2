@@ -202,9 +202,9 @@
   const LINE = {help: "Two of you. Good. I always dig them in pairs.", kill: "Thirty years I've buried this town. You're one more hole."};
   const TAUNT = {2: 'The ground is mine. Every inch of it.', 4: "You can't kill what's already dead.", 5: 'Lights out. I work better in the dark.'};
   const POTION = ['Ahh. Thirty years I held it back.', 'No more. Welcome to the bottom of the grave.'];
-  function sayL(lines, done) { G.say = {lines, i: 0, done}; sayLine(lines[0]); say('dg_voice'); }
+  function sayL(lines, done) { G.say = {lines, i: 0, done}; sayLine(lines[0], 'digger'); say('dg_voice'); }
   function sayTap() { const S = G.say; if (!S) return false; if (sayTyping()) { sayFinish(); return true; }
-    if (++S.i < S.lines.length) { sayLine(S.lines[S.i]); say('dg_voice'); return true; } sayOff(); G.say = null; if (S.done) S.done(); return true; }
+    if (++S.i < S.lines.length) { sayLine(S.lines[S.i], 'digger'); say('dg_voice'); return true; } sayOff(); G.say = null; if (S.done) S.done(); return true; }
 
   /* ---------- sprite pieces ---------- */
   function sp(f, x, y, z, o) { if (G.sp.length > 200) return; G.sp.push(Object.assign({f, x, y, z: z || 0, vx: 0, vy: 0, vz: 0, g: 0, t: 0, l: .5, fps: 0, sort: false, a: 1}, o || {})); }

@@ -299,7 +299,7 @@
     if (n >= HINT.after && since >= HINT.gap && Math.random() < HINT.odds) { const L = fresh(w.hint, 'h'); if (L) { lsS('m2_npc_h_' + id, String(n)); return L; } }
     const tag = p.stop && p.stop.tag, here = tag && w.at[tag], hr = w.hour[hour()], r = Math.random();
     return (here && r < .4 && fresh(here, 'a' + tag)) || (hr && r > .82 && fresh(hr, 't' + hour())) || fresh(w.life.concat(w.folk), 'l') || w.life[Math.floor(Math.random() * w.life.length)]; }
-  function line() { const K = T.talk; try { sfx('pip'); } catch (e) {} sayLine(K.L[K.i]); }
+  function line() { const K = T.talk; try { sfx('pip'); } catch (e) {} sayLine(K.L[K.i], K.p.w.id); }
   function talk(p) { const m = WL.me; if (T.talk || performance.now() < T.cool || typeof sayLine !== 'function' || !inTown() || m.ko || m.car || m.ab) return;
     m.path = []; m.todo = null; m.walk = false; m.dir = dirFrom(p.x - m.x, p.y - m.y); try { netMove(); } catch (e) {}
     const L = pick(p); p.hold = performance.now() + 6e5; p.back = null; T.want = null; T.talk = {p, L, i: 0}; line(); }

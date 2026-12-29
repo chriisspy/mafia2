@@ -785,7 +785,7 @@ function krCloseTick(A, dt) { const T = A.t;
   if (A.ph === 'dark' || A.ph === 'koral' || A.ph === 'close') { const gap = A.ph === 'dark' ? lerp(1.25, 1.9, ramp(T, 0, KRN.T.dark)) : A.ph === 'koral' ? 1.9 : lerp(1.9, 3.2, ramp(T, 0, KRN.T.lids + KRN.T.close)); if (T - A.beat > gap && !(A.ph === 'close' && T > KRN.T.lids + KRN.T.close)) { A.beat = T; sfx('kr_beat'); } if (A.ph !== 'close' && (!A.br || T - A.br > 3.2)) { A.br = T; sfx('kr_breath'); } }
   if (A.ph === 'dark' && T > KRN.T.dark && (krKoral('idle') || T > KRN.T.dark + 12)) { A.ph = 'koral'; A.t = 0; sfx('kr_glow'); }
   else if (A.ph === 'koral') { if (T > 1.4 && !A.s1) { A.s1 = 1; sfx('kr_surge'); } if (T > 3.8 && !A.s2) { A.s2 = 1; sfx('kr_rise'); sfx('kr_pour'); } if (T > 6.2 && !A.s3) { A.s3 = 1; sfx('kr_pour'); }
-    if (T > KRN.T.koral && !A.said) { A.said = true; sayLine(KR_LINE); } }
+    if (T > KRN.T.koral && !A.said) { A.said = true; sayLine(KR_LINE, 'koral'); } }
   else if (A.ph === 'close') { if (T > KRN.T.reach[0] && !A.r1) { A.r1 = 1; sfx('kr_reach'); } if (T > KRN.T.lids && !A.r2) { A.r2 = 1; sfx('kr_breath'); }
     if (T > KRN.T.lids + KRN.T.close + 1.2) krWakeStart(); }
   }   // (his splashes: krKoralSea, as he is drawn)
@@ -1040,8 +1040,8 @@ function krPeople(m, t) { if (!KRA.P || krS() < 9 || !krOnKey(m)) return []; if 
   return [{e: KRA.npc, name: 'pete', dir: KRA.L ? 'right' : Math.hypot(dx, dy) < 80 ? dirFrom(dx, dy) : 'front', x: P[0], y: P[1] - (T ? Math.round(Math.abs(Math.sin(t / 170)) * 1) : 0), sortY: P[1], t, phase: 900, walk: false}]; }
 function krTalk() { const m = WL.me, now = performance.now(); if (KRA.talk || now < KRA.coolT || krS() < 9 || (KRA.A)) return; const P = krPeteAt(); m.dir = dirFrom(P[0] - m.x, P[1] - m.y); m.path = []; m.todo = null; m.walk = false;
   const first = krS() === 9, A2 = krS() >= 11 ? PETE_DONE : PETE_AGAIN, L = first ? PETE_FIRST : A2[Math.floor(Math.random() * A2.length)];
-  KRA.talk = {L, i: 0, end() { if (first) krOp('krPete').then(r => { pqSet(r.s); krShopOpen(); }, e => wlSay(e.message, 'bad')); else krShopOpen(); }}; sfx('pip'); sayLine(L[0]); }
-function krTalkNext() { const T = KRA.talk; if (!T) return; if (sayTyping()) { sayFinish(); return; } if (++T.i < T.L.length) { sfx('pip'); sayLine(T.L[T.i]); return; } const e = T.end; krHush(); if (e) e(); }
+  KRA.talk = {L, i: 0, end() { if (first) krOp('krPete').then(r => { pqSet(r.s); krShopOpen(); }, e => wlSay(e.message, 'bad')); else krShopOpen(); }}; sfx('pip'); sayLine(L[0], 'pete'); }
+function krTalkNext() { const T = KRA.talk; if (!T) return; if (sayTyping()) { sayFinish(); return; } if (++T.i < T.L.length) { sfx('pip'); sayLine(T.L[T.i], 'pete'); return; } const e = T.end; krHush(); if (e) e(); }
 function krHush() { KRA.talk = null; KRA.coolT = performance.now() + 700; sayOff(); }
 function krWalkUp(m, J) { if (!KRA.pOk || KRA.talk || KRA.L || OC.sail || seaBusy() || KRA.A || krS() < 9 || !J || !krOnKey(m)) return false; const jl = Math.hypot(J.x, J.y); if (jl < .3) return false;
   const P = krPeteAt(), dx = P[0] - m.x, dy = P[1] - m.y, d = Math.hypot(dx, dy); if (d < 22 && d > 0 && (J.x * dx + J.y * dy) / (jl * d) > .55) { krTalk(); return !!KRA.talk; } return false; }
@@ -1212,11 +1212,11 @@ function krLaunchTick(dt) { const L = KRA.L; if (!L) return; L.t += dt; const T 
   if (u > .8 && !L.s2) { L.s2 = 1; sfx('kr_down'); KRA.shk = Math.max(KRA.shk || 0, 1.6); krSplash(L.x - 40, L.y, 30, 1); krSplash(L.x + 40, L.y, 30, 1); for (let i = 0; i < 4; i++) seaStamp('ring', L.x + krRnd(-50, 50), L.y + krRnd(-8, 8), 0, 0, .9); }
   L.bob = t < t2 ? 0 : Math.round(Math.sin((t - t2) * 4.2) * 3 * Math.exp(-(t - t2) * 1.1));
   if (u > .3 && u < 1 && Math.random() < dt * 30) krSplash(L.x + krRnd(-45, 45), Math.max(L.y0 + 50, L.y + krRnd(30, 64)), 2);
-  if (t > t2 + T.settle && L.i < 0) { L.i = 0; sayLine(PETE_LAUNCH[0]); sfx('pip'); }
+  if (t > t2 + T.settle && L.i < 0) { L.i = 0; sayLine(PETE_LAUNCH[0], 'pete'); sfx('pip'); }
   krPartsTick(dt); KRA.shk = Math.max(0, (KRA.shk || 0) - dt * 2.4); OC.shx = Math.round((Math.random() * 2 - 1) * KRA.shk); OC.shy = Math.round((Math.random() * 2 - 1) * KRA.shk * .7); }
 function krLaunchFx(L, x, y, t) { if (L.t < KRN.launch.creak) return; const u = ramp(L.t, KRN.launch.creak, KRN.launch.creak + KRN.launch.slide), wy = Y(Math.max(L.y0 + 46, y + 40)), tt = t / 1000;   // the white water where she meets the sea
   if (u <= .25 || u >= 1.4) return; lx.fillStyle = '#f2fdff'; for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI, r = 48 + Math.sin(tt * 7 + i) * 3; if ((i + Math.floor(tt * 10)) % 3 === 0) continue; lx.fillRect(Math.round(X(x) + Math.cos(a) * r), Math.round(wy + Math.sin(a) * r * .32), 2, 1); } }
-function krLaunchNext() { const L = KRA.L; if (!L || L.i < 0) return; if (sayTyping()) { sayFinish(); return; } if (++L.i < PETE_LAUNCH.length) { sfx('pip'); sayLine(PETE_LAUNCH[L.i]); return; } krLaunchEnd(); }
+function krLaunchNext() { const L = KRA.L; if (!L || L.i < 0) return; if (sayTyping()) { sayFinish(); return; } if (++L.i < PETE_LAUNCH.length) { sfx('pip'); sayLine(PETE_LAUNCH[L.i], 'pete'); return; } krLaunchEnd(); }
 function krLaunchEnd() { sayOff(); hallBars(false); $('#phone').classList.remove('krCut'); KRA.L = null; KRA.l = 1; KRA.hush = false; OC.shx = OC.shy = 0;
   const done = s => { if (s != null) pqSet(s); krFleet(); krMoorShip(); krNvSt(); if (typeof seaMusic === 'function') seaMusic('calm'); itemGot(KR_SHIP.toUpperCase(), KR_ICON.rig, '255,210,94'); };
   krOp('krLaunch').then(r => done(r.s), e => { KRA.l = 0; wlSay(e.message, 'bad'); }); }

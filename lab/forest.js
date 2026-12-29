@@ -168,7 +168,7 @@ const BAIT_ICON = pxIcon(['......KKKK......', '.....KWWWWK.....', '....KKKKKKKK.
 function pipGifts() { itemGot('THE TORN MAP', MAP_ICON, '255,200,120', () => itemGot('GLOW BAIT', BAIT_ICON, '120,255,225')); }   // one card, then the other (mine.js: Pip, once the server says he is mended)
 function mapOpen() { const im = IMG['f/map']; if (!im || QUEST.s < 4) return; const c = $('#mapCv'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0);
   document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); $('#mapModal').classList.add('on'); sfx('click'); }
-function mapBtnTick() { const b = $('#mapBtn'), m = WL.me, show = QUEST.s >= 4 && !!m && scene === scenes.town && $('#joy').classList.contains('on') && !document.querySelector('.modal.on');
+function mapBtnTick() { const b = $('#mapBtn'), m = WL.me, show = QUEST.s >= 4 && QUEST.s < 7 && !!m && scene === scenes.town && $('#joy').classList.contains('on') && !document.querySelector('.modal.on');
   if (b && b.classList.contains('on') !== show) b.classList.toggle('on', show); }
 (() => {
   const b = document.createElement('button'); b.id = 'mapBtn'; const c = mk(32, 32), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(MAP_ICON, 0, 2, 32, 28);
