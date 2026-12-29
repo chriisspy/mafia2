@@ -5,7 +5,8 @@
      carts   a signal at the mouth of the tunnel goes red and the rails hum, then a cart full of rock runs through. Pockets in the wall are safe
      steam   grates in the floor: they spit first, then blow. The two ways through a wall blow in turn
      pits    you fall in, lose a heart and are back where you last stood. Loose slabs hold you for a moment, drop, and come back
-     crawler sleeps till you are near. Crouches (the ring shows where it will land), jumps, then needs a breath: hit it then. Two swings
+     crawler sleeps till you are near. From far off it crouches (the ring shows where it will land) and jumps, almost across the screen; close up it rears and bites (a small ring, much quicker). After either it
+             needs a breath: hit it then. Two swings. (29 Dec 2026, Chris: "make the spiders in the mines attack a bit more, they have a long range jump and a short range hit")
      worm    a hump in the ground that comes after you. It stops, the ring shows, it comes up, and stays up a while: hit it then. Three swings. It cannot dig under boards
      guard   a stone man who looks like part of the cave. Slow. Lifts both arms (the ring), slams, then rests. Six swings, and it reels at every second one
    THE RULES OF ALL OF IT: nothing in the first seconds; nothing ever within a square of the ladder, the lift or the way down (and creatures lose interest while you stand there); a red ring always means
@@ -111,11 +112,16 @@ window.MDEEP = (() => {
       if (c.st === 'sleep') { const F = field('crawl')[mci(Math.floor(c.x / CS), Math.floor(c.y / CS))]; if (D.t > 2.5 && !tired && d < 104 && F >= 0 && F < 12) { go('wake'); hear('dchit', c.x, c.y); } }
       else if (c.st === 'wake') { face(dt * 6); if (c.t > .6) go('hunt'); }
       else if (c.st === 'hunt') { if (tired) { if (d < 90) walk(c, 30, dt, true); return; }
-        if (c.cd <= 0 && d < 48 && Math.abs(c.x - f[0]) < 27 && clearLine('crawl', c.x, c.y, f[0], f[1])) { go('crouch'); c.to = null; hear('dchit', c.x, c.y); return; } walk(c, 36 + up * 2.5, dt); }
-      else if (c.st === 'crouch') { if (!c.to) { face(dt * 14); if (c.t > .16) { const a = Math.atan2(f[0] - c.x, f[1] - c.y), L = Math.min(58, Math.hypot(f[0] - c.x, f[1] - c.y)); let n = 0; for (let q = 4; q <= L; q += 2) { if (!free1('crawl', Math.floor((c.x + Math.sin(a) * q) / CS), Math.floor((c.y + Math.cos(a) * q) / CS))) break; n = q; } c.to = [c.x + Math.sin(a) * n, c.y + Math.cos(a) * n]; c.fr = [c.x, c.y]; } }
-        if (c.t > .72 - up * .03) { go('leap'); hear('dleap', c.x, c.y); } }
-      else if (c.st === 'leap') { const k = clamp(c.t / .3, 0, 1); c.x = c.fr[0] + (c.to[0] - c.fr[0]) * k; c.y = c.fr[1] + (c.to[1] - c.fr[1]) * k; c.h = Math.sin(k * Math.PI) * 17; if (k >= 1) { c.h = 0; puffAt(c.x, c.y + 3, 4); if (d < 10.5) mineHurt(c.x, c.y, 'bite'); go('rest'); } }
-      else if (c.st === 'rest') { if (c.t > 1.25 - up * .06) { c.cd = .9; go('hunt'); } }
+        if (c.cd <= 0 && d < 88 && clearLine('crawl', c.x, c.y, f[0], f[1])) {
+          if (d < 19) { go('rear'); const a = Math.atan2(f[0] - c.x, f[1] - c.y), n = Math.min(13, Math.hypot(f[0] - c.x, f[1] - c.y)); c.a = a; c.to = [c.x + Math.sin(a) * n, c.y + Math.cos(a) * n]; hear('dchit', c.x, c.y); return; }
+          if (d > 25 && seenFrom(c, f) && !D.cr.some(o => o !== c && o.k === 'crawl' && o.st === 'crouch' && o.t < .3)) { go('crouch'); c.to = null; hear('dchit', c.x, c.y); return; } }   /* (only from where you can see it, and never two in the same breath) */
+        walk(c, 41 + up * 2.5, dt); }
+      else if (c.st === 'rear') { if (c.t > .42 - up * .02) { go('bite'); hear('dleap', c.x, c.y); if (dist(c.to[0], c.to[1]) < 9) mineHurt(c.to[0], c.to[1], 'bite'); } }
+      else if (c.st === 'bite') { if (c.t > .8 - up * .04) { c.cd = .35; go('hunt'); } }
+      else if (c.st === 'crouch') { if (!c.to) { face(dt * 14); if (c.t > .16) { const a = Math.atan2(f[0] - c.x, f[1] - c.y), L = Math.min(88, Math.hypot(f[0] - c.x, f[1] - c.y)); let n = 0; for (let q = 4; q <= L; q += 2) { if (!free1('crawl', Math.floor((c.x + Math.sin(a) * q) / CS), Math.floor((c.y + Math.cos(a) * q) / CS))) break; n = q; } c.to = [c.x + Math.sin(a) * n, c.y + Math.cos(a) * n]; c.fr = [c.x, c.y]; } }
+        if (c.t > .7 - up * .03) { go('leap'); hear('dleap', c.x, c.y); } }
+      else if (c.st === 'leap') { const far = Math.hypot(c.to[0] - c.fr[0], c.to[1] - c.fr[1]), k = clamp(c.t / (.24 + far / 480), 0, 1); c.x = c.fr[0] + (c.to[0] - c.fr[0]) * k; c.y = c.fr[1] + (c.to[1] - c.fr[1]) * k; c.h = Math.sin(k * Math.PI) * (13 + far * .12); if (k >= 1) { c.h = 0; puffAt(c.x, c.y + 3, 4); if (d < 10.5) mineHurt(c.x, c.y, 'bite'); go('rest'); } }
+      else if (c.st === 'rest') { if (c.t > .95 - up * .05) { c.cd = .3; go('hunt'); } }
       else if (c.st === 'reel' && c.t > .75) { c.cd = .4; go('hunt'); }
     } else if (c.k === 'worm') {
       if (c.st === 'under') { const mv = !tired && D.t > 2.5 && walk(c, 40 + up * 1.5, dt); c.mv = mv; if (mv) { c.rum = (c.rum || 0) - dt; if (c.rum <= 0) { c.rum = .7; hear('dworm', c.x, c.y, 90); } }
@@ -132,6 +138,8 @@ window.MDEEP = (() => {
       else if (c.st === 'slam') { if (c.t > 1.5) { c.cd = .5; go('walk'); } } else if (c.st === 'reel') { if (c.t > 1.7) { c.cd = .5; go('walk'); } }
     }
   }
+  /* is it on your screen, with a little to spare? (sideways a phone shows little of the mine) */
+  const seenFrom = (c, f) => { const z = r3() ? 4 : 2; return Math.abs(c.x - f[0]) < cam.lw / z - 7 && Math.abs(c.y - f[1]) < cam.lh / z - 20; };
   function sweep() { const A = D.cr.filter(c => c.k === 'crawl' && c.st === 'hunt'); for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) { const a = A[i], b = A[j], dx = a.x - b.x, dy = a.y - b.y, L = Math.hypot(dx, dy); if (L < 13 && L > .1) { a.kx = dx / L * 26; a.ky = dy / L * 26; b.kx = -dx / L * 26; b.ky = -dy / L * 26; } } }
   const chip = (x, y, i) => { const a = Math.random() * TAU, s = 22 + Math.random() * 46; MN.fx.push({k: 'chip', x: x + Math.cos(a) * 4, y: y + 2, z: 4 + Math.random() * 6, vx: Math.cos(a) * s, vy: Math.sin(a) * s * .5, vz: 50 + Math.random() * 70, col: STONE3[1][i % 4], sz: 1 + i % 3, t: 0, l: .5 + Math.random() * .3}); };
   function stones(c) { const lv = MN.lv, X = c.x, Y = c.y, n0 = MG.golemAt(MR, MN.gs, lv, Date.now() + (MN.off || 0), MN.st); if (MN.st) MN.st.kg = n0 || MN.st.kg; c.king = false; sfx('rare'); MN.shake = .4;
@@ -300,7 +308,7 @@ window.MDEEP = (() => {
       if (q.ph === 2 && q.p > 4 && q.p < q.L - 4) { const x = q.a[0] + q.ux * q.p, y = q.a[1] + q.uy * q.p; if (near(x, y)) { const a = Math.atan2(q.ux, q.uy); if (q3) { cart3(q, n, x, y, a); return; } const r = shot('cart', Math.floor(q.p / 5) % 2, dir16(a)), b = Math.floor(q.p / 7) % 3 === 0 ? 1 : 0; flat(L, 'cs' + n, shade(17), x, y, 1, true); put(L, 'cart' + n, r, x, y, b); } } });
     for (const j of D.jets) { const st = jetSt(j); if (!st) continue; j.c.forEach((i, n) => { const [x, y] = S0(i); if (!near(x, y)) return; if (q3) { steam3(x, y, st, n, t); return; } const c = st === 1 ? steam(Math.floor(s * 9 + n) % 3, n) : steam(3 + Math.floor(s * 13 + n * 2) % 6, n); L.push({img: pic(c), w3k: 'stm' + i, x: x - 22, y: y - 59, base: y + 5, glow: st === 2}); }); }
     for (const c of D.cr) { if (c.st === 'gone' || !near(c.x, c.y)) continue; const h = dir16(c.a), id = 'cr' + c.id, wh = c.fl > .05;
-      if (c.k === 'crawl') { const f = {sleep: 4, wake: c.t > .3 ? 0 : 4, hunt: Math.floor(c.w / 4.5) % 4, crouch: 5, leap: 6, rest: 7, reel: 7}[c.st], jit = c.st === 'crouch' ? Math.sin(s * 60) * .7 : 0; if (q3) P3.mark('shade', c.x, c.y, c.h > 3 ? 11 : 14, {a: .8}); else flat(L, id + 's', shade(c.h > 3 ? 9 : 12), c.x, c.y, 1, true); put(L, id, look(id, 'crawl', f, h), c.x + jit, c.y, c.h, wh); if (c.st === 'crouch' && c.to) L.push(ring(id, c.to[0], c.to[1], 9.5, clamp(c.t / .7, 0, 1))); if (c.st === 'leap') L.push(ring(id, c.to[0], c.to[1], 9.5, 1)); }
+      if (c.k === 'crawl') { const f = {sleep: 4, wake: c.t > .3 ? 0 : 4, hunt: Math.floor(c.w / 4.5) % 4, crouch: 5, leap: 6, rest: 7, reel: 7, rear: 5, bite: c.t < .16 ? 6 : 7}[c.st], jit = c.st === 'crouch' ? Math.sin(s * 60) * .7 : 0, lu = c.st === 'rear' ? -3.5 * Math.min(1, c.t / .25) : c.st === 'bite' ? 8 * Math.max(0, 1 - Math.abs(c.t - .07) / .16) : 0, lx_ = Math.sin(c.a) * lu, ly_ = Math.cos(c.a) * lu; if (q3) P3.mark('shade', c.x, c.y, c.h > 3 ? 11 : 14, {a: .8}); else flat(L, id + 's', shade(c.h > 3 ? 9 : 12), c.x, c.y, 1, true); put(L, id, look(id, 'crawl', f, h), c.x + jit + lx_, c.y + ly_, c.st === 'rear' ? 2 : c.h, wh); if (c.st === 'rear') L.push(ring(id, c.to[0], c.to[1], 7, clamp(c.t / .4, 0, 1))); if (c.st === 'crouch' && c.to) L.push(ring(id, c.to[0], c.to[1], 9.5, clamp(c.t / .7, 0, 1))); if (c.st === 'leap') L.push(ring(id, c.to[0], c.to[1], 9.5, 1)); }
       else if (c.k === 'worm') { if (/under|away/.test(c.st)) { if (c.st === 'under' || c.t > .2) if (q3) hump3(c, id, 0); else put(L, id, look(id, 'hump', c.mv ? Math.floor(c.w / 5) % 2 : 0, h), c.x, c.y, 0); }
         else if (c.st === 'warn') { if (q3) hump3(c, id, 1); else put(L, id, look(id, 'hump', Math.floor(s * 14) % 2, h), c.x + Math.sin(s * 70) * .8, c.y, 0); L.push(ring(id, c.x, c.y, 11.5, clamp(c.t, 0, 1))); }
         else { const f = c.st === 'burst' ? Math.min(3, Math.floor(c.t / .045)) : c.st === 'dive' ? Math.max(0, 3 - Math.floor(c.t / .075)) : c.st === 'reel' ? 5 : c.t < .1 ? 3 : 4; if (q3) rim3(c, id); else put(L, id + 'r', look(id + 'r', 'rim', 0, 0), c.x, c.y - .3, 0); put(L, id, look(id, 'worm', f, dir16(c.a + (c.st === 'up' ? Math.sin(s * 3) * .35 : 0))), c.x, c.y, 0, wh); } }

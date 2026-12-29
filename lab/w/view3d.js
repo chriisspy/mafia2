@@ -54,7 +54,8 @@ const LHUE={0:[255,196,104],1:[122,214,255],4:[150,250,140],5:[204,128,255]};
 const LT4=l=>[l[0],l[1],l[2],l[3]+(l[4]||0)*1024];
 const V3=(()=>{
   const cv=document.getElementById('g');let gl=null,ok=false,dirty=true,fieldDirty=true,AR=0,ver=0;
-  const SLOT=new Uint16Array(16384),PER=TOWN?16:8;let MAXS=TOWN?4096:1024,nsl=1;const MAXO=56,MAXL=TOWN?32:24;
+  const SLOT=new Uint16Array(16384),PER=TOWN?16:8;/* MAXS: room on the chip for so many different blocks, 8 KB each. The town and the sea fill 4096; a room has 450 and the South 1800: they start small and take what they need (fitAll), 24 MB less each (29 Dec 2026, the white screen) */
+  let MAXS=TOWN&&(PLC.sea||!FAR)?4096:1024,nsl=1;const MAXO=56,MAXL=TOWN?32:24;
   const HEAD=`#version 300 es
 precision highp float;precision highp int;precision highp usampler2D;precision highp isampler2D;
 #define GX ${GX}

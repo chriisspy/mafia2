@@ -1665,7 +1665,7 @@ const hidden=s=>s.rar==='secret'&&!OWNED.has(s.id);   /* a secret thing is not l
 const OWNED=new Set(SKINS.filter(s=>s.rar==='common').map(s=>s.id).concat('r_classic')); // what this player has unlocked: the common outfits to start, the rest come from the Mafia case
 const ROLE_SPR={mafia:'mafia',doctor:'doctor',jester:'jester',detective:'detective'};
 const IMG={};
-const BUILD='12281424'; // changes every push, so phones never show an old picture from their cache
+const BUILD='12291116'; // changes every push, so phones never show an old picture from their cache
 document.getElementById('buildTag').textContent='v'+BUILD;
 const JSV=/^(localhost|127\.)/.test(location.hostname)?'l'+Date.now():BUILD;   /* the game's own code: on his own computer it is always the newest, never an old copy the browser kept */
 /* (27 Nov 2026, his report: "sometimes when i join a world it goes black") whatever breaks is written, small, after the version number, so a screenshot of the corner says what it was */
@@ -1930,6 +1930,8 @@ function stackFrame(name,row,ai,tint){const k=name+row+'|'+ai+'|'+(tint||'');if(
   return STK.fr[k]=c2;}
 /* is this angle built yet? and: build all of a stack's angles (every row, or the rows given) in the background, ~3 ms at a time (at least one), starting from angle `from` and working out both ways */
 const stackHas=(name,row,ai,tint)=>!!STK.fr[name+row+'|'+ai+'|'+(tint||'')];
+/* (29 Dec 2026, a town full of friends) somebody else's outfit takes the nearest angle that is ready (up to a quarter turn off); the exact one follows from the background. Building it there and then cost a frame each time */
+function stackNear(name,row,ai,tint){for(let d=0;d<=12;d++){if(stackHas(name,row,(ai+d)%48,tint))return(ai+d)%48;if(stackHas(name,row,(ai-d+48)%48,tint))return(ai-d+48)%48;}return ai;}
 const STW={q:[],on:{},t:0};
 function stackWarm(name,rows,from,tint){const D=STACK[name],im=IMG['stack/'+name];if(!D||!im||D.cols)return;   /* (a wrapped strip, D.cols, is pirate.js's own) */const ws=name+'|'+(tint||'');if(STW.on[ws])return;STW.on[ws]=1;
   const R=rows||Math.max(1,Math.min(D.rows||9,Math.floor(im.height/D.s))),f=((from|0)%48+48)%48;
@@ -1937,7 +1939,7 @@ function stackWarm(name,rows,from,tint){const D=STACK[name],im=IMG['stack/'+name
   if(!STW.t)STW.t=setTimeout(stackWarmRun,0);}
 function stackWarmRun(){STW.t=0;const t0=performance.now();
   while(STW.q.length&&performance.now()-t0<3){const[n,r,ai,tint]=STW.q.shift();if(!stackHas(n,r,ai,tint))try{stackFrame(n,r,ai,tint);}catch(e){}}
-  if(STW.q.length)STW.t=setTimeout(stackWarmRun,Math.max(33,(performance.now()-t0)*3));}   /* every other frame at most, and never more than a quarter of the time: a slow phone keeps its frame rate while it builds */
+  if(STW.q.length)STW.t=setTimeout(stackWarmRun,Math.max(33,(performance.now()-t0)*(NET.ents.size>1?8:3)));}   /* every other frame at most, and never more than a quarter of the time: a slow phone keeps its frame rate while it builds */
 /* THE BEAM (21 Nov, his note: match the angle too): a cone seen from the game's own angle. It lands on the ground as an OVAL pool of light (half as tall as it is wide,
    like the shadow and the saucer), not a flat line: the sides run down to the middle of the oval and its front edge curves round below. A ring of light pulses on the ground. */
 function stackBeam(fx,fy,top,k,t){const n=fy-top;if(n<2)return;const RX=21,RY=10,hwAt=y=>y<=fy?7+(y-top)/n*(RX-7):RX*Math.sqrt(Math.max(0,1-((y-fy)/RY)**2));
@@ -1955,7 +1957,7 @@ function drawStack(c){const D=STACK[c.name],now=performance.now(),nk=c.name+(c.p
   if(c.ang!=null)st.a=c.ang-Math.PI/2;   /* a driven car says which way its body points (carStep) */
   else if(st.a==null||(dt>=.1&&!D.keep))st.a=ta;else if(!D.keep||(c.walk&&mv>.05))st.a+=(((ta-st.a)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI)*Math.min(1,dt*(D.keep?7:D.walk?12:9));   /* a car only turns while it is moving */
   const ai=((Math.round(st.a/(Math.PI*2)*48)%48)+48)%48;if(D.s<=48)stackWarm(c.name,0,ai,c.tint);   /* (8 Dec) a stacked outfit's other angles are built in the background from the first time it is seen, not one by one mid-walk */
-  const im=stackFrame(c.name,dead?2:D.walk&&c.walk?3+Math.floor(c.t/170)%2:Math.floor(c.t/320)%2,ai,c.tint);if(!im)return null;
+  const row_=dead?2:D.walk&&c.walk?3+Math.floor(c.t/170)%2:Math.floor(c.t/320)%2,im=stackFrame(c.name,row_,c.e&&c.e.remote?stackNear(c.name,row_,ai,c.tint):ai,c.tint);if(!im)return null;
   const al=c.alpha??1,fx=XP(c.x),fy=YP(c.y),rise=c.rise||0,bob=dead||D.ground?0:Math.sin(c.t*.004+(c.phase||0)),hov=dead?0:D.ground?(c.walk?Math.floor(c.t/(D.walk?170:110))%2:0):D.hover+bob*2+rise*40;
   const w=im.width,h=im.height,bx=fx-(w>>1),by=Math.round(fy-h+(D.px===1?2:4)-hov-(c.lift||0))+(D.ground?Math.round(D.s*D.squash*(D.px===1?.5:1)):0);   /* a car's spot is the middle of it, not its front bumper */
   /* THE SHADOW (21 Nov, his notes: too squashed, and make it react): a rounder oval at the saucer's own angle (half as tall as wide, was a quarter);

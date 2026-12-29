@@ -19,7 +19,7 @@ const F_MURAL = {x: 354, y: 58};                     // the mural's top left
 const F_MOSS = [[128, 470], [640, 172], [556, 726]]; // the foot of each Moonmoss patch
 const F_GLADE = {x: 205, y: 280}, F_HEARTH = {x: 605, y: 610};   // the middle of the firefly glade | where the cracked stone stands (keystones.js)
 const F_PROPS = [];                                  // his trees: {lib, x, y, flip, shadow, solid, fade}
-const FOR = {snip: null, cut: -1, fx: [], g: null, open: null, was: null, mist: null};
+const FOR = {snip: null, fx: [], g: null, open: null, was: null, mist: null};
 
 /* ---------- the gap in the town's trees ---------- */
 const FGAP = {x: -120, y: 457, w: 44, h: 24, at: 469};   // the patch on the town's ground (game x = picture x - 120); at = the row you walk along
@@ -77,10 +77,12 @@ function forestMask() {   // the walk mask, with the mural and the feet of his t
 }
 
 /* ---------- the forest ---------- */
+/* a patch you have cut is gone until it has grown back (q.mt on the wallet: functions/quest.js fmoss) */
+const mossCut = i => { const t = QUEST.mt && +QUEST.mt['p' + i]; return !!t && Date.now() + ((typeof NET !== 'undefined' && NET.off) || 0) < t + MR.oreRegrowMs; };
 const mossImg = i => IMG['f/moss' + (i % 4 + 1)];
 function forestObjs(m, dt, t) {
   const out = [], mu = IMG['f/mural']; if (mu) out.push({img: mu, x: F_MURAL.x, y: F_MURAL.y, base: F_MURAL.y + mu.height - 2});
-  F_MOSS.forEach(([x, y], i) => { const im = mossImg(i); if (!im || FOR.cut === i) return; const S = FOR.snip && FOR.snip.i === i ? FOR.snip : null;
+  F_MOSS.forEach(([x, y], i) => { const im = mossImg(i); if (!im || mossCut(i)) return; const S = FOR.snip && FOR.snip.i === i ? FOR.snip : null;
     out.push({img: im, x: x - (im.width >> 1) + (S && S.t % .34 < .08 ? 1 : 0), y: y - im.height, base: y - im.height + 2, after: () => mossTwinkle(x, y - 6, t, i)}); });   // base: it lies on the ground, you stand over its near edge
   for (const q of F_PROPS) { const im = propImg(q); if (!im) continue; const o = {img: im, x: q.x, y: q.y, base: q.y + im.base};   // his trees: walk behind them, the one you are behind fades (south.js)
     if (q.fade !== false) { const hid = m.y < o.base && m.y > q.y + 6 && m.x > q.x + 3 && m.x < q.x + im.width - 3; q.a = clamp((q.a ?? 1) + (hid ? -1 : 1) * dt * 4, .45, 1); if (q.a < 1) o.alpha = q.a; }
@@ -104,7 +106,7 @@ FRH.frame = (m, people, dt, t, H, img) => {
   const hits = drawScene(people, null, img, forestObjs(m, dt, t)); wlFx(dt, m.loc); drawPuffs(dt); wlCases(dt, m.loc);
   for (let i = FOR.fx.length - 1; i >= 0; i--) { const p = FOR.fx[i]; p.t += dt; if (p.t > p.l) { FOR.fx.splice(i, 1); continue; } if (window.P3 && P3.on()) { if (!p.p3) { p.p3 = 1; P3.part(p.x, p.y + 6, 10, {vx: p.vx, vz: (Math.random() - .5) * 34, vy: -p.vy * 1.8, g: 90, drag: .8, l: p.l * 1.7, s: Math.random() < .5 ? 2 : 1, em: 1, b: 1, c: Math.random() < .5 ? [234, 248, 255] : [143, 214, 255]}); } continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 30 * dt; W3at(p.x, p.y); lx.fillStyle = p.t / p.l < .5 ? '#eaf8ff' : '#8fd6ff'; lx.fillRect(X(p.x), Y(p.y), 1, 1); }   // snipped moss
   // (25 Nov, his note on the forest look) no mist: forestMist(dt, t) left unused
-  const L = [[190, 632, 60, '150,200,255', .16, 3]]; F_MOSS.forEach(([x, y], i) => { if (FOR.cut !== i) L.push([x, y - 6, 22, '140,215,255', .34, i * 7 + 1]); });   // the moon in the pond, the moss
+  const L = [[190, 632, 60, '150,200,255', .16, 3]]; F_MOSS.forEach(([x, y], i) => { if (!mossCut(i)) L.push([x, y - 6, 22, '140,215,255', .34, i * 7 + 1]); });   // the moon in the pond, the moss
   { const mu = IMG['f/mural']; if (mu) [.15, .385, .615, .85].forEach((k, i) => L.push([F_MURAL.x + mu.width * k, F_MURAL.y + mu.height / 2, 11, '150,220,255', .2, 40 + i])); }
   if (typeof keyForest === 'function') keyForest(dt, t, m, L);   // the fireflies and the two stones: drawn over the scene, lit like the rest (keystones.js)
   lights(L, t); if (!(window.W3D && W3D.on)) { lx.fillStyle = 'rgba(70,120,255,.05)'; lx.fillRect(0, 0, cam.lw, cam.lh); vignette(.5); }   // a cold blue moon over all of it
@@ -118,7 +120,7 @@ FRH.joy = (m, J) => {
 FRH.tap = (e, m, x, y) => {
   if (FOR.snip) return true; if (m.seat) { wlUp(m); return true; }
   if (x > F_OUT.x - 26 && Math.abs(y - F_OUT.y) < 20) { wlGo(m, F_OUT.x, F_OUT.y, () => wlDoor(-1)); return true; }
-  const i = F_MOSS.findIndex(([mx, my], k) => FOR.cut !== k && Math.abs(x - mx) < 12 && y > my - 18 && y < my + 6);
+  const i = F_MOSS.findIndex(([mx, my], k) => !mossCut(k) && Math.abs(x - mx) < 12 && y > my - 18 && y < my + 6);
   if (i >= 0) { const [mx, my] = F_MOSS[i], L = m.x < mx; wlGo(m, mx + (L ? -15 : 15), my + 1, () => { m.dir = L ? 'right' : 'left'; }); return true; }   // beside it, so it is not under your feet
   wlGo(m, x, y + 6); holdWalk(e, scenes.town, (x, y) => { const m = WL.me; if (m.loc === FOREST && !m.ko && !FOR.snip) wlGo(m, x, y + 6); });
   return true;
@@ -127,18 +129,19 @@ FRH.tap = (e, m, x, y) => {
 /* ---------- MOONMOSS ---------- */
 const MOSS_ICON = pxIcon(['....KKKK...KK...', '..KKLLLLK.KLLK..', '.KLLLWLLLKLLWLK.', 'KLLWLLLLLLLLLLLK', 'KLLLLLLWLLLLLLDK', 'KLLLLLLLLLLWLLDK', '.KLLWLLLLLLLLDDK', '.KLLLLLLLWLLLDK.', 'KLLLLLWLLLLLLDDK', 'KLWLLLLLLLLWLLDK', 'KLLLLLLLLLLLLDDK', '.KDLLLWLLLLLDDK.', '..KDDLLLLDDDDK..', '...KKDDDDDKKK...', '.....KKKKK......'],
   {K: '#1a1430', L: '#9fdcff', W: '#ffffff', D: '#5aa8e0'});
-const nearMoss = m => F_MOSS.findIndex(([x, y], i) => FOR.cut !== i && Math.hypot(m.x - x, m.y - (y + 2)) < 24);
+const nearMoss = m => F_MOSS.findIndex(([x, y], i) => !mossCut(i) && Math.hypot(m.x - x, m.y - (y + 2)) < 24);
 function snipGo() {
-  const m = WL.me, i = m ? nearMoss(m) : -1; if (i < 0 || FOR.snip || QUEST.s !== 2 || m.loc !== FOREST) return;
+  const m = WL.me, i = m ? nearMoss(m) : -1; if (i < 0 || FOR.snip || QUEST.s < 2 || m.loc !== FOREST) return;
   const [x, y] = F_MOSS[i]; FOR.snip = {i, t: 0, n: 0, x: m.x, y: m.y, dir: dirFrom(x - m.x, (y - 4) - m.y)}; WL.sel = null; wlMenu();
 }
 function snipTick(dt, m) {
-  const b = $('#mossBtn'), S = FOR.snip, show = !S && QUEST.s === 2 && m.loc === FOREST && !m.ko && !WL.fading && nearMoss(m) >= 0 && !document.querySelector('.modal.on');   // his rule: only with the snips (and only until you have your moss)
+  const b = $('#mossBtn'), S = FOR.snip, show = !S && QUEST.s >= 2 && m.loc === FOREST && !m.ko && !WL.fading && nearMoss(m) >= 0 && !document.querySelector('.modal.on');   // his rule: only with the snips. (29 Dec 2026, his ask: the moss for the Moonsteel pickaxe is cut here too, so it goes on after Pip has had his)
   if (b.classList.contains('on') !== show) b.classList.toggle('on', show);
   if (!S) return; S.t += dt; const [x, y] = F_MOSS[S.i];
   if (S.n < 3 && S.t > .12 + S.n * .28) { S.n++; sfx('snip'); for (let k = 0; k < 6; k++) FOR.fx.push({x: x + Math.random() * 12 - 6, y: y - 4 - Math.random() * 6, vx: Math.random() * 30 - 15, vy: -14 - Math.random() * 22, t: 0, l: .45 + Math.random() * .3}); }   // three snips, bits of moss flying
   if (S.t < 1.05 || S.ask) return; S.ask = true;
-  qop('qmoss', {at: FOREST}).then(r => { FOR.snip = null; if (r && r.got) { FOR.cut = S.i; itemGot('MOONMOSS', MOSS_ICON, '150,215,255'); } }, e => { FOR.snip = null; wlSay(e.message, 'bad'); });
+  if (QUEST.s > 2) { qop('fmoss', {at: FOREST, i: S.i}).then(r => { FOR.snip = null; if (r && r.or && WL.me) { GOLD.kit.or.moss = r.or.have; sfx('rare'); headSay(WL.me, `${iconImg(MOSS_ICON, 2)} <b>+${r.or.n}</b>`, {t: 2.6, cls: 'res'}); } }, e => { FOR.snip = null; wlSay(e.message, 'bad'); }); return; }
+  qop('qmoss', {at: FOREST, i: S.i}).then(r => { FOR.snip = null; if (r && r.got) { itemGot('MOONMOSS', MOSS_ICON, '150,215,255'); } }, e => { FOR.snip = null; wlSay(e.message, 'bad'); });
 }
 SFX.snip = () => { tone(2300, .035, {type: 'square', vol: .05, to: 1500}); tone(3100, .03, {type: 'square', vol: .04, to: 2200, at: .05}); hiss(.05, {vol: .05, bp: 4200, at: .04}); };
 (() => {

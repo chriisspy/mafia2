@@ -54,11 +54,13 @@ if (window.W3D) (() => {
   function board() { const m = WL.me, H = live(), D = H && door(H); if (!D || !D.b.on || !free(m)) return false;
     m.path = []; m.todo = null; m.act = null; WL.sel = null; try { wlMenu(); } catch (e) {} WL.fading = true; R = {k: 'on', t: 0, D, a: [m.x, m.y]}; return true; }
   /* ---------- there ---------- */
-  HP.enter = () => { R = null; try { PRK.go(); } catch (e) { console.warn('parkville', e); } W3.aboard = false; close(); W3.only(W3.F[P[-1].t]);   /* (28 Dec 2026: room for Parkville, only the town waits for you) */
+  HP.enter = () => { R = null; try { PRK.go(); } catch (e) { console.warn('parkville', e); } W3.aboard = false; close(); W3.only(W3.lean ? null : W3.F[P[-1].t]);   /* (28 Dec 2026: room for Parkville, only the town waits for you) */
     el = document.createElement('iframe'); el.id = 'parkFrame'; el.title = 'Parkville'; el.allow = 'autoplay'; el.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;z-index:0;background:#04040e'; D0.st = ''; $('#phone').classList.add('parkAway');
     el.src = `lab-world.html?parkville=1&ingame=1&by=bus${LABLOCAL ? '' : '&live=1'}&at=${((gameClock().f + .0005) % 1).toFixed(4)}&v=${JSV}`; el.onload = () => { try { el.contentWindow.focus(); } catch (e) {} }; $('#c').after(el); };
   const close = () => { if (el) { try { const I = el.contentWindow.PARKIN; if (I) I.bye(); } catch (e) {} W3.toss(el); el = null; PRK.end(); if (window.sleepPark) sleepPark(false); $('#phone').classList.remove('parkAway', 'parkBusy', 'parkCap'); try { window.focus(); } catch (e) {} } };
   /* ---------- and back ---------- */
+  /* on a phone Parkville goes before the town comes in (w3d.js, clear). And if the town never came: once more */
+  W3.shut = () => { if (el && WL.me && WL.me.loc === PKV) close(); }; setInterval(() => { const m = WL.me; if (m && m.loc === PKV && !el && !WL.fading && scene === scenes.town) wlDoor(-1); }, 2700);
   window.PARKBUS = {loc: PKV, board, get state() { return R && R.k; }, home() { const m = WL.me; if (!m || m.loc !== PKV) { close(); return; } WL.fading = false; wlDoor(-1); }, look: uid => uid ? look(PRK.ent(uid)) : look(WL.me),
     /* who lives there and who is there (island/estate.js) */
     uid: () => LABLOCAL ? 'lab' : WALLET.uid, wallet: () => WALLET.raw || {}, rows: () => PRK.rows(), lots: () => PRK.lots(), house: uid => PRK.house(uid), inside: uid => PRK.inside(uid), save: (k, s, h) => PRK.save(k, s, h), friends: () => PRK.friends(), send: o => { PRK.out = o; netMove(); },

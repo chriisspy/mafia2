@@ -13,10 +13,10 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
   /* ---------- the hunt ---------- */
   function setQ(s, k) {   // the step, and beside it the stones held (step 5 and on: all four, as the server would have it)
     const Q = {s}; if (s >= 5) for (const f of STONES) Q[f] = 1; for (const f in k || {}) if (k[f]) Q[f] = 1; else delete Q[f];
-    LABM.q = Q; QUEST.s = s; questKeys(Q); saveM();
+    LABM.q = Q; QUEST.mt = null; QUEST.s = s; questKeys(Q); saveM();
     if (s >= 7) { own('stag'); own('r_temple'); WALLET.dec = WALLET.dec || {}; if (!WALLET.dec.keystoneplaque) WALLET.dec.keystoneplaque = 1; }   // what the King gives (mineLocal qking)
     if (MN.crack) { MN.crack.open = s >= 1; MN.dirty = true; }   // what is already on the screen follows the step
-    TPL.set = 0; TPL.anim = null; TPL.fly = null; TPL.pop.length = 0; KEYS.fang = null; KEYS.mend = null; FOR.cut = -1; FOR.snip = null;
+    TPL.set = 0; TPL.anim = null; TPL.fly = null; TPL.pop.length = 0; KEYS.fang = null; KEYS.mend = null; FOR.snip = null;
     paint();
   }
   const held = () => ({moon: QUEST.moon, fang: QUEST.fang, hc: QUEST.hc, hearth: QUEST.hearth, ember: QUEST.ember});

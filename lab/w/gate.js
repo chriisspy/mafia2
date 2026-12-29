@@ -61,7 +61,7 @@ if(HERE==='1'){
   const tall=(o,k)=>{let y=0;for(const i of GATE.objs.get(o)||[])y=Math.max(y,i/(GX*GZ)|0);return y>k;};
   HERE_.game=s=>{const on=s&&s.gate?1:0;if(on===GATE.on)return;GATE.on=on;const cells=new Set();
     if(!on){for(let i=GATE.ops.length-1;i>=0;i--){const[c,w,o,v]=GATE.ops[i];W[c]=w;OBJ[c]=o;v?COV.set(c,v):COV.delete(c);cells.add(c);}GATE.ops=[];DOR.L=DOR.L.filter(d=>d!==GATE.D);gatePaint(0);refresh([...cells],true);return;}
-    const op=GATE.ops=[],m=GATE.m=GATE.m||make(),gone=[];GATE.objs=new Map();for(let i=0;i<W.length;i++)if(OBJ[i]){const L=GATE.objs.get(OBJ[i]);L?L.push(i):GATE.objs.set(OBJ[i],[i]);}
+    const op=GATE.ops=[],m=GATE.m=make(),gone=[];GATE.objs=new Map();for(let i=0;i<W.length;i++)if(OBJ[i]){const L=GATE.objs.get(OBJ[i]);L?L.push(i):GATE.objs.set(OBJ[i],[i]);}
     const away=(x,y,z)=>{const c=ci(x,y,z);if(!W[c])return;const o=OBJ[c];for(const i of o&&GATE.objs.get(o)||[c]){if(!W[i])continue;setCell(i,0,0,op);cells.add(i);gone.push(i);}};
     const base=[];for(const[a,b,c,id]of m.cells){const x=4+a,z=34+c;if(x>=0)base.push([x,1+b,z,id]);}
     for(const[x,y,z]of base)away(x,y,z);
@@ -74,5 +74,5 @@ if(HERE==='1'){
     for(const sz of[4,3,2])for(let n=0;n<(sz===2?5:3);n++){const L=[];for(let z=21;z<48;z++)for(let x=0;x<11;x++)L.push([hs(x,z,sz*31+n),x,z]);L.sort((a,b)=>a[0]-b[0]);for(const[h,x,z]of L){const K=WILD.filter(k=>k[1]===sz);stand(K[h*997*K.length%K.length|0],x,z);}}
     for(let n=0;n<2;n++)for(let z=21;z<48;z++)for(let x=0;x<11;x++)if(free(x,z)||free(x+1,z))stand(WILDB[hs(x,z,55+n)*WILDB.length|0],x,z);
     for(let z=21;z<48;z++)for(let x=0;x<11;x++){if(!free(x,z))continue;const i=ci(x,1,z);setCell(i,pickId(IT(hs(x,z,77)<.62?'Bush':'Tall grass'),x,1,z,0),0,op);cells.add(i);}
-    GATE.D={to:'forest',x:PX-IN[0]*4,at:PZ_-IN[1]*4,ex:PX+IN[0]*36,end:PZ_+IN[1]*36,z0:PZ_,hw:20,sp:56};DOR.L.push(GATE.D);GATE.objs=null;gatePaint(1);refresh([...cells],true);};
+    GATE.D={to:'forest',x:PX-IN[0]*4,at:PZ_-IN[1]*4,ex:PX+IN[0]*36,end:PZ_+IN[1]*36,z0:PZ_,hw:20,sp:56};DOR.L.push(GATE.D);GATE.objs=GATE.m=null;gatePaint(1);refresh([...cells],true);};
 }

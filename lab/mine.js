@@ -28,8 +28,8 @@ const MR = {
   // cryTick = the old odds, still used for the ones that turn up while you wait; cryHard = how much tougher a crystal is there (5 swings on level 7, 10 to 14 with the right pickaxe from 13 down)
   cryTick: [0, 0, 0, 0, 0, 0, 1 / 400, 1 / 300, 1 / 200, 1 / 80, 1 / 100, 1 / 110, 1 / 111, 1 / 112, 1 / 114, 1 / 115, 1 / 117, 1 / 118, 1 / 120, 1 / 122],
   cryHard: [1, 1, 1, 1, 1, 1, 1, 1.1, 1.3, 1.5, 2.6, 2.9, 4.5, 4.9, 7.4, 8, 12, 13, 17, 18.5],
-  // ORES in the walls: o obsidian, l a lava rock (ember ore), m moonmoss. kit.or = {obs, emb, moss, steel, king}: no backpack slot, only the Blacksmith wants them (picks: need)
-  ores: {o: {lv: [11, 12], n: 3, id: 'obs'}, l: {lv: [13, 14], n: 3, id: 'emb'}, m: {lv: [15, 16], n: 3, id: 'moss'}}, oreRegrowMs: 480000, steel: {stone: 20, price: 400},
+  // ORES in the walls: o obsidian, l a lava rock (ember ore). Moonmoss is cut in the Forgotten Forest (29 Dec 2026, his ask: forest.js, op fmoss). kit.or = {obs, emb, moss, steel, king}: no backpack slot, only the Blacksmith wants them (picks: need)
+  ores: {o: {lv: [11, 12], n: 3, id: 'obs'}, l: {lv: [13, 14], n: 3, id: 'emb'}}, oreRegrowMs: 480000, steel: {stone: 20, price: 400},
   camp: {lv: 15}, chest: 7500, hoard: {mend: 500, cry: 10},   // level 15's doorway to the camp (minegear.js), the bottom's chest, the Gold Hoarder's crown (hoarder.js)
   golem: {lv: [17, 18], ms: 720000, odds: .25, two: .4},   // the King's Golem: 1 Kingstone, two of them this often            // s stone, g gold rock, r rich rock, w plain wall, G gold vein, R rich vein, e emerald, u ruby, d diamond
   rocks: 16, veins: 8, rockOdds: [[70, 28, 2], [64, 32, 4], [58, 36, 6], [53, 38, 9], [48, 40, 12], [44, 41, 15], [40, 42, 18], [36, 43, 21], [32, 44, 24], [28, 45, 27], [24, 45, 31], [20, 45, 35], [18, 45, 37], [16, 45, 39], [14, 45, 41], [12, 45, 43], [11, 44, 45], [10, 43, 47], [9, 42, 49], [8, 40, 52]],   // per level: stone, gold, rich (out of 100)
@@ -117,7 +117,7 @@ function mineLocal(op, d) {
     if (Q.s < 1) bad('Not yet.'); const got = Q.s === 1; if (got) Q.s = 2; QUEST.s = Q.s; save(); return {s: Q.s, got}; }
   if (op === 'qmoss' || op === 'qheal') { const Q = W.q || (W.q = {s: 0}), heal = op === 'qheal';   // batch 2, the same order as functions/quest.js: the moss is cut in the forest (107), Pip is mended on level 12
     if (heal ? !W.mine || W.mine.lv !== MR.pipLv : (d.at | 0) !== 107) bad('You are not there.'); if (Q.s < (heal ? 3 : 2)) bad('Not yet.');
-    const got = Q.s === (heal ? 3 : 2); if (got) Q.s++; QUEST.s = Q.s; save(); return {s: Q.s, got}; }
+    const got = Q.s === (heal ? 3 : 2); if (got) Q.s++; if (got && !heal && d.i >= 0) (Q.mt = Q.mt || {})['p' + d.i] = Date.now(); QUEST.s = Q.s; save(); return {s: Q.s, got, mt: heal ? null : Q.mt}; }
   if (/^q(moon|fang|hcrack|forge|ember)$/.test(op)) { const Q = W.q || (W.q = {s: 0}), at = d.at | 0;   // batch 3, THE FOUR KEYSTONES, the same order as functions/quest.js: the place, then Pip mended (and the cracked stone, for the forge); each flag set once; all four = step 5
     const [flag, here, need] = {qmoon: ['moon', at === 102], qfang: ['fang', at === 107], qhcrack: ['hc', at === 107], qforge: ['hearth', at === 104, 'hc'], qember: ['ember', !!W.mine && W.mine.lv === 11]}[op];
     if (!here) bad('You are not there.'); if ((Q.s | 0) < 4 || (need && !Q[need])) bad('Not yet.'); const got = !Q[flag] && !(flag === 'hc' && Q.hearth); if (got) Q[flag] = 1;
@@ -155,7 +155,7 @@ async function mop(op, d) {
   const r = await mop0(op, d); if (op === 'mgo' && r && r.v && r.s != null) mineGot(r); return r;
 }
 /* (24 Dec 2026) the lab: its own bank runs the server's real mine code (labsrv.js), so digging, falling, pickaxes and the camp go there; the smelter and Pip still use mineLocal */
-const labMine = op => typeof LABLOCAL !== 'undefined' && LABLOCAL && !!window.labSrv && /^(mgo|mbreak|mfall|mpick|msteel|mgolem|campbuy|campuse|mchest|mhq)$/.test(op);
+const labMine = op => typeof LABLOCAL !== 'undefined' && LABLOCAL && !!window.labSrv && /^(mgo|mbreak|mfall|mpick|msteel|mgolem|campbuy|campuse|mchest|mhq|fmoss)$/.test(op);
 async function mop0(op, d) {
   if (labMine(op)) return srv(op, d);
   if ((typeof LABLOCAL !== 'undefined' && LABLOCAL) || GOLD.local) return mineLocal(op, d);
@@ -1124,11 +1124,11 @@ SFX.mspike = () => { tone(2600, .03, {type: 'square', vol: .03, to: 1800}); };
    QUEST.s = the step, kept by the server on the wallet (w.q.s, functions/quest.js has the table). Nothing on the screen tracks it (his rule). */
 const QUEST = {s: 0};
 const questKeys = q => { for (const k of ['moon', 'fang', 'hc', 'hearth', 'ember']) QUEST[k] = q && q[k] ? 1 : 0; };   // batch 3: the Keystones you hold (hc = the Hearth stone, still cracked), beside the step
-{ const _wa = walletApply; walletApply = function (w) { _wa(w); if (!GOLD.local) { QUEST.s = (w && w.q && w.q.s) | 0; questKeys(w && w.q); } labPlaque(); }; }
+{ const _wa = walletApply; walletApply = function (w) { _wa(w); if (!GOLD.local) { QUEST.s = (w && w.q && w.q.s) | 0; questKeys(w && w.q); QUEST.mt = w && w.q && w.q.mt || null; } labPlaque(); }; }
 function labPlaque() { if (typeof LABLOCAL !== 'undefined' && LABLOCAL && LABM.q && LABM.q.s >= 7) { WALLET.dec = WALLET.dec || {}; if (!WALLET.dec.keystoneplaque) WALLET.dec.keystoneplaque = 1; } }   // the lab only: the plaque the lab's own King gave is kept with the lab's hunt
-questKeys(null); if (typeof LABLOCAL !== 'undefined' && LABLOCAL && LABM.q) { QUEST.s = LABM.q.s | 0; questKeys(LABM.q); labPlaque(); }
+questKeys(null); if (typeof LABLOCAL !== 'undefined' && LABLOCAL && LABM.q) { QUEST.s = LABM.q.s | 0; questKeys(LABM.q); QUEST.mt = LABM.q.mt || null; labPlaque(); }
 // not through mop(): an old server without these ops must not switch the whole mine over to this phone's own rules
-const qop = (op, d) => Promise.resolve().then(() => (typeof LABLOCAL !== 'undefined' && LABLOCAL) || GOLD.local ? mineLocal(op, d) : srv(op, d)).then(r => { if (r && r.s != null) QUEST.s = Math.max(QUEST.s, r.s | 0); if (r && r.k) questKeys(r.k); return r; });
+const qop = (op, d) => Promise.resolve().then(() => labMine(op) ? srv(op, d) : (typeof LABLOCAL !== 'undefined' && LABLOCAL) || GOLD.local ? mineLocal(op, d) : srv(op, d)).then(r => { if (r && r.mt) QUEST.mt = r.mt; if (r && r.s != null) QUEST.s = Math.max(QUEST.s, r.s | 0); if (r && r.k) questKeys(r.k); return r; });
 const mArt = () => MN.den ? 6 : artLv();   // the stone a place is drawn in: the den is cold teal, not level 12's black rock
 
 /* ---------- the crack, on level 12 ---------- */
