@@ -631,7 +631,7 @@
   const pipS = () => (typeof QUEST !== 'undefined' ? QUEST.s | 0 : 0);
   const hqS = () => (window.HOARD ? HOARD.stage() : 0);
   const eyeS = () => (typeof WALLET !== 'undefined' && WALLET.raw ? WALLET.raw.eye | 0 : 0);   // (29 Dec 2026) eye: the stone from Parkville's beach (island/parkeye.js)
-  const qLive = () => ({yn: stage() >= 1 && !EN.done, pq: typeof PQ !== 'undefined' && pqReal() >= 1, pip: pipS() >= 1 && pipS() < 7, hq: hqS() >= 1 && hqS() < 4, eye: eyeS() >= 1 && eyeS() < 4});   // (24 Dec) hq: the Gold Hoarder's crown (hoarder.js)
+  const qLive = () => ({yn: stage() >= 1 && !EN.done, pq: typeof PQ !== 'undefined' && pqReal() >= 1, pip: pipS() >= 1 && pipS() < 7, hq: hqS() >= 1 && hqS() < 4, eye: eyeS() >= 1 && eyeS() < 5});   // (24 Dec) hq: the Gold Hoarder's crown (hoarder.js)
   let pipSoft = false;
   function which() { const m = WL.me; if (!m) return ''; const A = qLive(), pk = qPick(), H0 = m.loc >= 100 ? hallOf(m.loc) : null; if (pipSoft && A.pip && !(A.pq && H0 && SEA_K.includes(H0.k))) return 'pip'; if (pk && A[pk]) return pk;
     const L = m.loc, H = L >= 100 ? hallOf(L) : null;
@@ -679,10 +679,11 @@
     const eyeIc = (() => { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'), C = {k: '#1a1626', s: '#6f7b84', d: '#4c5762', l: '#96a3a8', g: '#59d6c0', w: '#d6fff2', m: '#5f8a4e'};
       ['................', '....kkkkkkkk....', '..kkmmmllllkkk..', '..kmmlsssssllk..', '.klmssssssssslk.', '.klssskkkkssssk.', '.klsskggggkkssk.', '.klskggwwggkssk.', '.kdskgwkkwgksdk.', '.kdskggwwggksdk.', '.kdsskggggkssdk.', '.kddssskkssssdk.', '..kddssssssddk..', '..kkdddddddkkk..', '....kkkkkkkk....', '................'].forEach((r, j) => [...r].forEach((q, i) => { if (C[q]) { x.fillStyle = C[q]; x.fillRect(i, j, 1, 1); } })); return c; })();
     PQ_ITEMS.eyestone = () => ({name: 'Warm stone', cv: eyeIc}); const eat = (a, b) => ({eye: () => { const L = WL.me.loc; return L >= 100 && hallOf(L).k === 'parkville' ? a : b || null; }});
-    PQ_STEPS.eye1 = {goal: 'Parkville has not felt the same since the beach', items: () => [['eyestone']], at: eat('Somebody is looking at you')};
-    PQ_STEPS.eye2 = {goal: 'Something in Parkville knows you have it', items: () => [['eyestone']], at: eat('It stands further off when it is dark')};
-    PQ_STEPS.eye3 = {goal: 'It wants to go back to the old stones', items: () => [['eyestone']], at: eat('Something is humming in the woods')};
-    const DONE = {eye: ['Found a warm stone on the beach', 'Heard it speak', 'Saw all of them at once'], hq: ['Opened the chest on level 20', 'Found all three pieces', 'The crown is whole again'], yn: ['Found a note in a pool of blood', 'Found the shack and the diary page'], pip: ['Broke through the rock', 'Met Pip', 'Cut the Moonmoss', 'Mended Pip', 'Found all four Keystones', 'Opened the temple']}, nOf = {yn: stage, pip: pipS, hq: hqS, eye: eyeS};
+    PQ_STEPS.eye1 = {goal: 'Carry on as normal', items: () => [['eyestone']], at: eat('The neighbours are a bit off today')};
+    PQ_STEPS.eye2 = {goal: 'You are not the only one still awake', items: () => [['eyestone']], at: eat('Count the lamps')};
+    PQ_STEPS.eye3 = {goal: 'Where the grass gave up', items: () => [['eyestone']], at: eat('Do you hear that?')};
+    PQ_STEPS.eye4 = {goal: 'Somebody old is owed a good morning', items: () => [], at: eat('Somebody old is owed a good morning')};
+    const DONE = {eye: ['Kept a rock that blinked', 'It is dark in your pocket', 'Everybody came to ask', 'It fits'], hq: ['Opened the chest on level 20', 'Found all three pieces', 'The crown is whole again'], yn: ['Found a note in a pool of blood', 'Found the shack and the diary page'], pip: ['Broke through the rock', 'Met Pip', 'Cut the Moonmoss', 'Mended Pip', 'Found all four Keystones', 'Opened the temple']}, nOf = {yn: stage, pip: pipS, hq: hqS, eye: eyeS};
     /* a step of Pip's hunt done now, in front of you: it takes the button, so the update is seen, until another quest is tapped in the panel (never out at sea while the pirate quest is on; not on loading: only a change from a step already known) */
     let pipWas = null; const pipTick = () => { if (!(WALLET.ok || (typeof LABLOCAL !== 'undefined' && LABLOCAL))) return; const s = pipS(), g = [s, Q.moon, Q.fang, Q.hc, Q.hearth, Q.ember].map(v => v | 0).join(); if (g === pipWas) return; const first = pipWas === null; pipWas = g;
       if (!first && s >= 1 && s < 7) pipSoft = true; };

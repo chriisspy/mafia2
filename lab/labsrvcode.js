@@ -2148,11 +2148,11 @@ module.exports.NAV = NAV; module.exports.FIX = FIX; module.exports.LOOT = LOOT;
 //   pkBuy  {n}        a thing for the house, for ever (functions/parkshop.js has the prices). What a quest gives cannot be bought
 //   pkSave {o, i}     keep the house: either or both
 //   pkFind {k}        something hidden in Parkville was found (island/parkfun.js): w.pf[k] = 1 and a few coins, once ever. Needs no house
-//   pkEye  {s}        the stone from the beach (island/parkeye.js): w.eye = how far that story has gone, 0 to 4, one step at a time and never back
+//   pkEye  {s}        the stone from the beach (island/parkeye.js): w.eye = how far that story has gone, 0 to 5, one step at a time and never back
 const SHOP = require('./parkshop.js');
 // the order in which blocks are given out. Any that nobody lives on can be bought; 12 to 21 are past the tunnel (29 Dec 2026)
 const PR = { lot: SHOP.LOT, room: SHOP.ROOM, lots: [1, 5, 6, 7, 8, 9, 10, 11, 0, 2, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21], max: 60000 };
-const FIND = { dog: 500, chest: 250, hoops: 100, phone: 50, gnome: 50, duck: 50 }, EYE = 4;
+const FIND = { dog: 500, chest: 250, hoops: 100, phone: 50, gnome: 50, duck: 50 }, EYE = 5;
 module.exports = ({ tx, bad, spend, db }) => {
   const world = async (uid, wid) => { wid = String(wid || ''); if (!/^[-\w]{5,40}$/.test(wid)) bad('Bad world.');
     const m = (await db.ref('worlds/' + wid + '/members').get()).val() || {}; if (!m[uid]) bad('You are not in that world.'); return m; };

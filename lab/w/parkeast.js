@@ -19,12 +19,40 @@ CARV.forEach((P_,v)=>pkBig('caravan'+v,80,48,48,put=>{const x0=4,x1=75,z0=8,z1=3
   /* wheels, the bar it is towed by, legs, a hatch and a chimney on the roof */
   for(const s of[z0,z1-3])for(let a=0;a<4;a++)for(let y=0;y<13;y++)for(let x=22;x<=36;x++){const d=Math.hypot(x-29,y-6);if(d<6.4)put(x,y,s+a,d<2.6?CON[1]:d<3.4?IRON2:IRON);}for(let x=70;x<80;x++)for(const z of[23,24]){put(x,5,z,IRON2);put(x,6,z,IRON);}for(let y=0;y<6;y++)for(const x of[8,9,66,67])for(const z of[12,35])put(x,y,z,IRON);
   for(let x=30;x<44;x++)for(let z=18;z<30;z++)for(let y=41;y<44;y++)put(x,y,z,y===43?WBL:WBD);for(let y=41;y<47;y++)for(let a=0;a<3;a++)for(let b=0;b<3;b++)put(14+a,y,15+b,y===46?IRON:IRON2);},'metal'));
+/* OLD ROCK (29 Dec 2026, his ask: "work on texturing of the 3d assets"). One way of cutting stone for everything in the story of the stone (parkeye.js too): ins(x, y, z) says where there is rock, and which piece of it.
+   Back comes the tone of every cube: 0 to 7 from the bottom of a crack to a worn edge, 8 to 10 moss, 11 lichen. Big soft patches, cracks that run on, light on the worn edges, dark where pieces meet, moss lying on top and hanging over. No loose speckle */
+const RK_HEX=[0x15132a,0x37324a,0x4c4660,0x6c6870,0x858086,0x9d979a,0xb7b2b2,0xcfcac4,0x3c5a34,0x587f3d,0x8ab75a,0xc9a561];
+const soft3=(x,y,z,s,n)=>{x/=s;y/=s;z/=s;const X=Math.floor(x),Y=Math.floor(y),Z=Math.floor(z),e=t=>t*t*(3-2*t),a=e(x-X),b=e(y-Y),c=e(z-Z),h=(i,j,k)=>hs(X+i+n*57,Y+j,Z+k+n*31),m=(p,q,t)=>p+(q-p)*t;return m(m(m(h(0,0,0),h(1,0,0),a),m(h(0,1,0),h(1,1,0),a),b),m(m(h(0,0,1),h(1,0,1),a),m(h(0,1,1),h(1,1,1),a),b),c);};
+const rockCut=(w,h,d,ins,o={})=>{const T=new Uint8Array(w*h*d),R=new Uint8Array(w*h*d),at_=(x,y,z)=>x<0||y<0||z<0||x>=w||y>=h||z>=d?0:T[x+w*(y+h*z)],n=o.n||1,cs=o.crack||13,base=o.base??4,ms=o.moss??.5;
+  for(let z=0;z<d;z++)for(let y=0;y<h;y++)for(let x=0;x<w;x++)T[x+w*(y+h*z)]=ins(x,y,z);
+  for(let z=0;z<d;z++)for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=x+w*(y+h*z),p=T[i];if(!p)continue;const L=!at_(x-1,y,z),r=!at_(x+1,y,z),u=!at_(x,y+1,z),b=!at_(x,y-1,z),f=!at_(x,y,z+1),k=!at_(x,y,z-1);if(!(L||r||u||b||f||k)){R[i]=3;continue;}
+    /* how open it is: two cubes out, all round */
+    let op=0;for(const[a,c,e]of[[2,0,0],[-2,0,0],[0,2,0],[0,0,2],[0,0,-2],[2,2,0],[-2,2,0],[0,2,2],[2,0,2],[-2,0,2]])op+=at_(x+a,y+c,z+e)?0:1;
+    let v=base+(soft3(x,y*.8,z,9,n+p)-.5)*2.7+(soft3(x,y,z,3.2,n)-.5)*1.1;v+=op>=6?1.2:op>=5?.45:op<2?-1.2:0;if(b&&!u)v-=1;
+    /* a crack: where two lumps of the rock meet */
+    let d1=9e9,d2=9e9,c1=[0,0,0],c2=[0,0,0];const X=Math.floor(x/cs),Y=Math.floor(y/cs),Z=Math.floor(z/cs);for(let a=-1;a<2;a++)for(let c=-1;c<2;c++)for(let e=-1;e<2;e++){const A=X+a,B=Y+c,E=Z+e,i_=(A+hs(A,B,E+n*9))*cs-x,j_=(B+hs(B,E,A+n*7))*cs-y,k_=(E+hs(E,A,B+n*5))*cs-z,q=Math.hypot(i_,j_,k_);if(q<d1){d2=d1;c2=c1;d1=q;c1=[i_,j_,k_];}else if(q<d2){d2=q;c2=[i_,j_,k_];}}
+    /* (one that lies flat along the face would be a black patch, not a crack) */const nx=(r?1:0)-(L?1:0),ny=(u?1:0)-(b?1:0),nz=(f?1:0)-(k?1:0),pl=c1.map((q,i_)=>c2[i_]/d2-q/d1),flat_=Math.abs(pl[0]*nx+pl[1]*ny+pl[2]*nz)/(Math.hypot(...pl)*Math.hypot(nx,ny,nz)||1)>.72;
+    const g=flat_?9:d2-d1,run=soft3(x,y,z,8,n+40);if(g<.62&&run>.47)v=run>.62?0:1.6;else if(g<1.5&&run>.5)v+=.6;
+    let t=Math.max(0,Math.min(7,Math.round(v)));
+    /* moss: how far down is this from the top of its stone? */
+    const sp=soft3(x,0,z,6.5,n+70)+(hs(x>>1,y>>1,z>>1)-.5)*.16;let q=0;while(q<9&&at_(x,y+q,z))q++;const hang=q<=1?0:1+hs(x,n,z>>1)*6*Math.max(0,sp-ms+.25)*2.4;
+    if(q<9&&sp>1-ms&&(q<=1||q<=hang)&&t>0)t=q<=1?(sp>1-ms+.2?10:sp>1-ms+.05?9:8):q>=hang-1?8:9;
+    else if(o.foot&&y<o.foot*(.3+soft3(x,3,z,5,n+80))&&t>0)t=soft3(x,y,z,2.4,n+6)>.55?9:8;
+    else if(t>3&&soft3(x,y,z,4,n+90)>.875)t=11;
+    R[i]=t;}
+  return(x,y,z)=>R[x+w*(y+h*z)];};
+/* the marks they cut: three wide, five high. And the eye: 1 its line, 2 the middle of it */
+const GLYPH=['111101111000010','010111010010101','100110101110100','111000111010111','101010101111010','110011010110011'],glyph=(k,u,v)=>u>=0&&u<3&&v>=0&&v<5&&GLYPH[k%6][(4-v)*3+u]==='1';
+const eyeCut=(u,v)=>{const a=Math.abs(u);if(a>4||Math.abs(v)>2)return 0;if(Math.abs(v)===(a<3?2:a<4?1:0))return 1;return a<1&&Math.abs(v)<2||a<2&&v===0?2:0;};
 /* an old standing stone, taller than you, and the flat one in the middle with a hollow in it */
-for(const v of[0,1,2])pkBig('menhir'+v,32,64,32,put=>{const H=[52,44,57][v];for(let y=0;y<H;y++){const k=y/H,rx=7.4-k*2.2-(k>.86?(k-.86)*22:0)+Math.sin(y*.3+v*2)*.5,rz=4.8-k*1.2-(k>.86?(k-.86)*14:0),lx=16+(v-1)*k*3.4;for(let z=6;z<26;z++)for(let x=3;x<29;x++){const a=(x-lx)/rx,b=(z-16)/rz,q=Math.abs(a)**3+Math.abs(b)**3+hs(x>>2,y>>2,(z>>2)+v)*.24;if(q>1)continue;
-    /* moss up from the ground, and an eye scratched in the front of it */
-    const n=hs(x>>1,y>>1,(z>>1)+v),e=Math.hypot((x-lx)/1.7,y-H*.62),f=b>.45&&(Math.abs(e-3)<.62||e<.9);put(x,y,z,f?CAVE:n+k*.9<.42?FO[n<.2?2:0]:[MRK[2],6][0]===undefined?RK2:n>.78?RK3:n<.3?RK2:RK);}}},'stone');
-pkBig('altar',48,16,48,put=>{for(let y=0;y<13;y++)for(let z=2;z<46;z++)for(let x=2;x<46;x++){const d=Math.hypot(x-23.5,(z-23.5)*1.08),r=(y<3?20:y<9?16:21)+hs(x>>2,y>>1,z>>2)*1.6;if(d>r)continue;const top=y===12;if(top&&d<6.5)continue;if(y>9&&d<5)continue;
-    const an=Math.atan2(z-23.5,x-23.5),cut=top&&(Math.abs(d-9.5)<.6||Math.abs(d-17)<.6||d>10&&d<16.4&&Math.abs(((an*8/Math.PI+16)%1)-.5)<.09);const n=hs(x>>1,y,z>>1);put(x,y,z,cut?CAVE:n<.1?FO[2]:top?n>.7?RK3:RK:n>.6?RK:RK2);}},'stone');
+const RKW=[CAVE,MRK[3],MRK[1],GRV[3],GRV[1],GRV[0],GRV[2],CON[0],MOSS[1],MOSS[0],MOSS[2],SANDS2],MEN_H=[52,44,57],menEyeY=v=>Math.round(MEN_H[v]*.6),menLean=(v,y)=>16+(v-1)*y/MEN_H[v]*3.4;
+for(const v of[0,1,2])pkBig('menhir'+v,32,64,32,put=>{const H=MEN_H[v],ins=(x,y,z)=>{if(y>=H)return 0;const k=y/H,tip=k>.84?(k-.84)*(v===1?26:20)*(1+(x-16)*(v===2?-.05:.04)):0,rx=8.2-k*1.7-tip+(y<4?(4-y)*.35:0),rz=5.4-k*1.1-tip*.6,a=(x-menLean(v,y))/rx,b=(z-16)/rz;return Math.abs(a)**3.6+Math.abs(b)**3.6+(soft3(x,y,z,5,v+3)-.5)*.75<1?1:0;},R=rockCut(32,64,32,ins,{n:v+2,crack:12,moss:.46,foot:15});
+  const ey=menEyeY(v),cx=Math.round(menLean(v,ey)),front=(x,y)=>{let z=31;while(z>0&&!ins(x,y,z))z--;return z;};for(let y=0;y<H;y++)for(let z=4;z<28;z++)for(let x=2;x<30;x++)if(ins(x,y,z))put(x,y,z,RKW[R(x,y,z)]);
+  /* cut into the front of it: the eye, and a row of marks going down */
+  for(let y=0;y<H;y++)for(let x=cx-5;x<=cx+5;x++){const g=[0,1,2].some(k=>glyph(k*2+v,x-cx+1,y-(ey-10-k*7)));if(!eyeCut(x-cx,y-ey)&&!(g&&y>6))continue;const z=front(x,y);if(z>4)put(x,y,z,g&&!eyeCut(x-cx,y-ey)?MRK[1]:CAVE);}},'stone');
+pkBig('altar',48,16,48,put=>{const D=(x,z)=>Math.hypot(x-23.5,(z-23.5)*1.06),ins=(x,y,z)=>{const d=D(x,z)+(soft3(x,y*2,z,6,8)-.5)*2.6;if(y>12||d>(y<3?21.5:y<8?17:y<12?22:21.2))return 0;/* two pieces have broken off the rim */if(y>7&&(Math.hypot(x-41,z-34)<5.2||Math.hypot(x-8,z-12)<4))return 0;
+    /* the hollow: the shape of an eye */const u=(x-23.5)/10,q=(z-23.5)/(6.6*Math.max(.05,1-u*u));if(y>8&&Math.abs(u)<1&&Math.abs(q)<1)return 0;return 1;},R=rockCut(48,16,48,ins,{n:6,crack:15,moss:.4,foot:4});
+  for(let y=0;y<13;y++)for(let z=0;z<48;z++)for(let x=0;x<48;x++){if(!ins(x,y,z))continue;let c=RKW[R(x,y,z)];const d=D(x,z);if(y===12){const an=(Math.atan2(z-23.5,x-23.5)/Math.PI/2+1)*12%12,k=an|0,u=Math.round((an-k-.5)*7.4)+1,v=Math.round(17.6-d);if(Math.abs(d-11.2)<.55||Math.abs(d-19.2)<.55)c=MRK[3];else if(glyph(k*5+1,u,v))c=MRK[3];else if(d<19&&R(x,y,z)>7)c=soft3(x,2,z,5,3)>.66?MOSS[1]:GRV[1];}else if(y===8&&d<12)c=CAVE;put(x,y,z,c);}},'stone');
 /* the net at the end of the court. The board looks along the court */
 for(const s of[0,1])pkBig('hoop'+s,48,64,48,put=>{const X=x=>s?47-x:x;for(let y=0;y<52;y++)for(let a=0;a<3;a++)for(let b=0;b<3;b++)put(X(8+a),y,22+b,y%13===12?IRON2:IRN[a]);for(let x=10;x<17;x++)for(const y of[46,47])for(const z of[22,23,24])put(X(x),y,z,IRN[1]);
   for(let y=36;y<59;y++)for(let z=8;z<40;z++){const e=y===36||y===58||z===8||z===39,q=y>40&&y<52&&z>17&&z<30&&(y===41||y===51||z===18||z===29);for(const x of[16,17])put(X(x),y,z,e?RED:q?RED:WB);}

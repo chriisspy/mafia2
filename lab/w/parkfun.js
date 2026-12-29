@@ -60,14 +60,14 @@ ACTS.unshift(()=>DUCK>.6&&FUN.duck&&near2(...FUN.duck,96)?{ic:'eye',go(){lookAt(
 
 /* the caravans: somebody lives in each. By day they are out, at night there is a light on */
 const KNOCK=["Nobody's home."],VANF=['gardener','omar','kim','grandpa'],vanDoor=k=>{const[x,z]=SPOT.vans[k];return[(x+2)*16+45,(z+1)*16+54];};
-function knock(k){const[x,z]=vanDoor(k);lookAt(me,{x,z:z-30});for(let i=0;i<3;i++)snd('tap_wood',{vol:2.4,wait:i*.17,rate:.8});const p=FOLK.find(q=>q.name===VANF[k]);setTimeout(()=>{if(TALK||CUT)return;if(!p||!p.out)sayMe(KNOCK);else say(null,[["Who is it? It's late!","I'm in my slippers."],["We're full of sausages. Come back tomorrow!"],["Five more minutes!"],["If you're selling something, no.","If it's about the duck, also no."]][k]);},620);}
+function knock(k){const[x,z]=vanDoor(k);lookAt(me,{x,z:z-30});for(let i=0;i<3;i++)snd('tap_wood',{vol:2.4,wait:i*.17,rate:.8});const p=FOLK.find(q=>q.name===VANF[k]);setTimeout(()=>{if(TALK||CUT)return;if(!p||!p.out)sayMe(KNOCK);else if(k===3&&eyeAt()===4)say(null,["It's late.","If it's a message, it can wait till morning."]);else say(null,[["Who is it? It's late!","I'm in my slippers."],["We're full of sausages. Come back tomorrow!"],["Five more minutes!"],["If you're selling something, no.","If it's about the duck, also no."]][k]);},620);}
 ACTS.unshift(()=>{for(let k=0;k<4;k++){const[x,z]=vanDoor(k);if(Math.abs(me.x-x)<13&&me.z-z>-8&&me.z-z<16)return{ic:'knock',go:()=>knock(k)};}return null;});
 ACT_ICO.knock=['..........','...KKKK...','..KPPPPK..','.KPKPKPKK.','.KPKPKPKPK','.KPPPPPKPK','.KPPPPPPPK','..KPPPPPK.','...KKKKK..','..........'];
 ACT_ICO.hand=['....KK....','...KPPK...','.KKKPPKKK.','KPKPPPPKPK','KPPPPPPPPK','.KPPPPPPPK','.KPPPPPPK.','..KPPPPK..','..KRRRRK..','..KKKKKK..'];
 
 /* THE TELEPHONE by the square rings on some nights. There is always somebody on it */
 const RING_={t:0,on:0,n:0};function ringStep(dt){const[a,b]=SPOT.phone,x=cx_(a),z=cx_(b);if(!nightNow()||ROOM){RING_.on=0;return;}RING_.t-=dt;if(RING_.on){RING_.on-=dt;if((RING_.b=(RING_.b||0)-dt)<0){RING_.b=2.4;const d=Math.hypot(me.x-x,me.z-z);if(d<260&&!TALK&&AC){const v=(1-d/260)**2*.028;for(const w of[0,.42])for(let i=0;i<7;i++)tone('square',i&1?880:740,i&1?880:740,.045,v,w+i*.045);}}if(RING_.on<=0)RING_.t=70+Math.random()*50;}else if(RING_.t<0&&near2(x,z,300)){RING_.on=26;RING_.b=0;}}
-ACTS.unshift(()=>{const[a,b]=SPOT.phone;if(!near2(cx_(a),cx_(b)+14,24))return null;return{ic:'phone',go(){lookAt(me,{x:cx_(a),z:cx_(b)});snd('pick');if(!RING_.on){sayMe(["No tone.","It's not even plugged in."]);return;}RING_.on=0;RING_.t=120;const s=eyeAt();say(null,s===0?["...","Is it still on the beach?"]:s<4?["...","Put it back."]:["...","Thank you."],()=>{funFind('phone');});}};});
+ACTS.unshift(()=>{const[a,b]=SPOT.phone;if(!near2(cx_(a),cx_(b)+14,24))return null;return{ic:'phone',go(){lookAt(me,{x:cx_(a),z:cx_(b)});snd('pick');if(!RING_.on){sayMe(["No tone.","It's not even plugged in."]);return;}RING_.on=0;RING_.t=120;const s=eyeAt();say(null,s===0?["...","Don't pick it up."]:s<4?["...","It's warm, isn't it."]:["...","GOOD MORNING."],()=>{funFind('phone');});}};});
 ACT_ICO.phone=['..........','.KKKKKKKK.','KRRRRRRRRK','KRRKKKKRRK','KKKKRRKKKK','..KRRRRK..','.KRRWWRRK.','.KRRWWRRK.','.KRRRRRRK.','.KKKKKKKK.'];
 
 /* PETE'S TREASURE, on the far beach. X marks the spot */
