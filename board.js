@@ -29,6 +29,7 @@ $('#phone').insertAdjacentHTML('beforeend',`<button class="btn dark" id="boardBt
   <div class="bhead"><span class="lbMonth" id="lbMonth"></span><button class="btn dark" id="boardX">${ic('cross',2,'solo')}</button></div>
   <div id="lbTitle"><canvas class="logoCv" data-word="LEADERBOARD" data-pal="coin" data-calm="1" width="118" height="16"></canvas></div>
   <div id="lbPrize">${ic('coin',2)}<span>1st place each month wins 1 of each case + 500 coins</span></div>
+  <div id="lbSkin"></div>
   <div id="lbLast"></div>
   <div id="lbScroll"><div id="lbList"></div></div>
 </div>`);
@@ -43,6 +44,8 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #boardModal .bhead .btn{padding:5px 8px 8px}
 #lbTitle{width:100%;margin:10px 0 10px;flex:none}#lbTitle .logoCv{width:min(250px,70%)}   /* (27 Nov, his note) smaller */
 #lbPrize{flex:none;display:flex;align-items:center;justify-content:center;gap:4px;font:600 13px "Pixelify Sans";color:#ffd25e;text-align:center;margin-bottom:22px}#lbPrize img{margin:0;flex:none}
+/* December (29 Dec 2026, his ask): the winner's Santa */
+#lbSkin{flex:none;display:none;align-items:flex-end;gap:10px;margin:-12px 0 20px;padding:8px 16px 0 10px;background:#2a1a3c;border:3px solid #ffd25e;font:600 14px "Pixelify Sans";color:#fff;text-align:left}#lbSkin.on{display:flex}#lbSkin img{width:75px;image-rendering:pixelated;display:block}#lbSkin span{padding-bottom:12px}#lbSkin b{color:#ffd25e}
 #lbLast{flex:none;width:100%;max-width:420px}#lbLast:empty{display:none}
 .lbWon{display:flex;align-items:center;gap:8px;justify-content:center;font:600 14px "Pixelify Sans";color:#f6dfae;background:#0c0919;border:2px solid #5b4a8a;border-radius:5px;padding:6px 10px;margin-bottom:8px}
 .lbWon b{color:#ffd25e}.lbWon .btn{font-size:14px;padding:4px 10px 7px}
@@ -72,7 +75,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 @keyframes lbArrow{0%{opacity:0;transform:translateY(8px)}15%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
 .lbTi{font:700 12px "Pixelify Sans";font-style:normal;letter-spacing:.5px;color:#4a2a00;background:#ffd25e;border:2px solid #0f0b1e;border-radius:4px;padding:0 4px 1px;vertical-align:1px;white-space:nowrap}   /* the title they wear (keep.js: sets) */
 .lbNone{text-align:center;font:600 14px "Pixelify Sans";opacity:.7;padding:30px 10px}
-#phone.land #boardModal{padding:8px calc(14px + var(--sr)) 8px calc(14px + var(--sl))}#phone.land #lbTitle{margin:2px 0 4px}#phone.land #lbTitle .logoCv{width:min(210px,30%)}#phone.land #lbPrize{margin-bottom:10px}#phone.land #lbScroll{max-width:560px}
+#phone.land #boardModal{padding:8px calc(14px + var(--sr)) 8px calc(14px + var(--sl))}#phone.land #lbTitle{margin:2px 0 4px}#phone.land #lbTitle .logoCv{width:min(210px,30%)}#phone.land #lbPrize{margin-bottom:10px}#phone.land #lbSkin{margin:-2px 0 8px;padding:4px 12px 0 8px}#phone.land #lbSkin img{width:50px}#phone.land #lbSkin span{padding-bottom:6px}#phone.land #lbScroll{max-width:560px}
 </style>`);
 
 /* ---------- who is on the board ---------- */
@@ -89,6 +92,7 @@ function mockMake(){const N=['mrmafia','lily_x','big_tom','sunnyd','ava_k','benj
 function render(){const L=$('#lbList');if(!$('#boardModal').classList.contains('on'))return;
   const P=people().sort((a,b)=>b.e-a.e||b.t-a.t||(a.n<b.n?-1:1));
   $('#lbMonth').textContent=MONTHS[+monthKey().split('-')[1]-1];
+  {const k=$('#lbSkin'),on=+monthKey().split('-')[1]===12;k.classList.toggle('on',on);if(on&&!k.firstChild)k.innerHTML=`<img src="assets/final/santa/front.png?v=${typeof av==='function'?av('assets/final/santa/front.png'):BUILD}" alt=""><span>December's winner<br>also gets <b>Santa</b></span>`;}
   if(!P.length){L.style.height='auto';L.innerHTML='<div class="lbNone">Nobody is here yet.</div>';LB.els={};LB.rank={};return;}
   if(L.querySelector('.lbNone'))L.innerHTML='';
   L.style.height=P.length*ROWH+'px';const seen=new Set();
@@ -114,9 +118,9 @@ function last(){const el=$('#lbLast');if(LB.mock||!LB.wid){el.innerHTML='';retur
   const R=Object.keys(M).map(id=>({id,n:(LB.rows[id]&&LB.rows[id].n)||M[id].n||'Player',...inMonth(LB.rows[id],mo)})).sort((a,b)=>b.e-a.e);
   const top=R[0],enough=R.filter(r=>r.mt>0).length>=4,done=LB.win;
   if(!top||top.e<=0||!enough||done===undefined){el.innerHTML='';return;}
-  const mine=top.id===NET.uid;
-  el.innerHTML=`<div class="lbWon"><span>${name}: <b>${esc(top.n)}</b> won</span>${mine&&!done?'<button class="btn go" id="lbClaim">Collect prize</button>':''}</div>`;
-  const b=$('#lbClaim');if(b)b.onclick=async()=>{const fin=btnBusy(b);try{await srv('lbClaim',{wid:LB.wid});fin();LB.win={uid:NET.uid};last();boardShut();if(typeof buyFx==='function')buyFx(500);}catch(e){fin();toast(e.message);}};}
+  const mine=top.id===NET.uid,late=mine&&done&&done.uid===NET.uid&&mo.endsWith('-12')&&!OWNED.has('santa');/* (collected December's prize before Santa was here) */
+  el.innerHTML=`<div class="lbWon"><span>${name}: <b>${esc(top.n)}</b> won</span>${mine&&!done||late?'<button class="btn go" id="lbClaim">Collect prize</button>':''}</div>`;
+  const b=$('#lbClaim');if(b)b.onclick=async()=>{const fin=btnBusy(b);try{const r=await srv('lbClaim',{wid:LB.wid})||{};fin();LB.win={uid:NET.uid};if(r.skin)OWNED.add(r.skin);last();boardShut();if(r.coins!==0&&typeof buyFx==='function')buyFx(500);if(r.skin)setTimeout(()=>toast('Santa is with your outfits now'),r.coins===0?0:2600);}catch(e){fin();toast(e.message);}};}
 
 /* ---------- opening and shutting ---------- */
 function watchBalances(wid){
@@ -172,3 +176,8 @@ function lbBeat(force){if(typeof LABLOCAL!=='undefined'&&LABLOCAL)return;if(!NET
   srv('beat',{a:doing(),sk:PEOPLE[0].skin}).catch(()=>{});}
 setInterval(lbBeat,60000);
 })();
+
+/* ---------- SANTA'S SNOW ---------- (29 Dec 2026) whoever wears him: a few flakes come down round him all the time, more when he walks, and now and then his gold star glints. 3D world only (w3d.js) */
+{const ds=drawScene,T=new WeakMap(),R=v=>(Math.random()-.5)*v;drawScene=function(people){if(people&&window.W3D&&W3D.on&&window.P3)for(const o of people){const e=o.e,t=performance.now();if(o.name!=='santa'||!e||o.pose==='dead')continue;const q=T.get(e)||{x:e.x,y:e.y,n:0,g:t+900};T.set(e,q);const mv=Math.hypot(e.x-q.x,e.y-q.y)>.2;q.x=e.x;q.y=e.y;
+  if(t>q.n){q.n=t+(mv?45:80);P3.part(e.x+R(34),e.y+R(16),44+R(10),{vx:R(8),vz:R(4),vy:-13,g:0,l:2.3,f:.8,s:Math.random()<.6?2:1,c:Math.random()<.35?[190,212,244]:[246,250,255]});if(mv)P3.part(e.x+R(10),e.y+R(6),3,{vx:R(14),vz:R(8),vy:16,g:50,l:.5,f:.3,s:1,c:[246,250,255]});}
+  if(t>q.g){q.g=t+1800+Math.random()*2200;for(let i=0;i<5;i++)P3.part(e.x+R(7),e.y+1,33+R(6),{vx:R(18),vz:R(6),vy:R(18),g:0,l:.5,f:.4,em:1,s:1,c:[255,226,120]});}}return ds.apply(this,arguments);};}

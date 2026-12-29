@@ -11,9 +11,10 @@
 // refunds and anything you spend in a shop are NOT counted: index.js names the ops that count (EARN) and tx() reports their change here.
 // TIME: the phone says "one more minute, doing this" (op beat). The server never counts two minutes less than 50 s apart, so nobody can run the clock fast.
 // THE PRIZE (his rule: only if at least 4 people in that world played that month, or one person with a world of their own would farm it):
+// DECEMBER (29 Dec 2026, his ask): that month's winner also gets the Santa outfit (wallet.own.santa). Somebody who had already collected December's prize before this was here gets it by asking again.
 //   op lbClaim {wid}: last month's winner of that world collects once. One prize a world a month (lbwin/{wid}/{mo}), one prize a player a month (wallet.lbw).
 module.exports = ({ db, bad, tx, C }) => {
-  const MIN_PLAYERS = 4, PRIZE_COINS = 500;
+  const MIN_PLAYERS = 4, PRIZE_COINS = 500, SKIN_OF = { 12: 'santa' };
   const CATS = new Set(['fish', 'mine', 'click', 'casino', 'race']);
   const ym = d => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit' }).format(d);   // '2026-11'
   const monthKey = () => ym(new Date());
@@ -60,11 +61,12 @@ module.exports = ({ db, bad, tx, C }) => {
       if (rows.filter(r => r.mt > 0).length < MIN_PLAYERS) bad('The prize needs ' + MIN_PLAYERS + ' players who played that month.');
       if (!rows.length || rows[0].e <= 0 || rows[0].id !== uid) bad('Only last month\'s winner can collect it.');
       const r = await db.ref(`lbwin/${wid}/${mo}`).transaction(cur => cur === null ? { uid, e: rows[0].e, at: Date.now() } : undefined);
-      if (!r.committed) bad('That prize was already collected.');
+      const skin = SKIN_OF[+mo.slice(5)], give = w => { if (skin) { w.own = w.own || {}; w.own[skin] = 1; } };
+      if (!r.committed) { const by = r.snapshot.val(); if (skin && by && by.uid === uid) { let had = false; await tx(uid, w => { had = !!(w.own && w.own[skin]); if (!had) give(w); return {}; }); if (!had) return { coins: 0, cases: [], skin }; } bad('That prize was already collected.'); }
       let twice = false;
-      await tx(uid, w => { if (w.lbw === mo) { twice = true; return {}; } w.lbw = mo; w.c += PRIZE_COINS; w.fc = w.fc || {}; for (const k of Object.keys(C.cases)) w.fc[k] = (w.fc[k] | 0) + 1; return {}; });
+      await tx(uid, w => { if (w.lbw === mo) { twice = true; return {}; } w.lbw = mo; w.c += PRIZE_COINS; give(w); w.fc = w.fc || {}; for (const k of Object.keys(C.cases)) w.fc[k] = (w.fc[k] | 0) + 1; return {}; });
       if (twice) { await db.ref(`lbwin/${wid}/${mo}`).remove().catch(() => {}); bad('You already collected a prize for that month in another world.'); }
-      return { coins: PRIZE_COINS, cases: Object.keys(C.cases) };
+      return { coins: PRIZE_COINS, cases: Object.keys(C.cases), ...(skin ? { skin } : {}) };
     },
   };
   return { ops, earn };

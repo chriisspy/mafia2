@@ -52,6 +52,7 @@ const rowsOf=v=>{if(v.R)return v.R;const c=Math.cos(v.a),s=Math.sin(v.a),p=v.pit
 /* the colour of a lamp's light on the waves: warm, 1 = ice blue (the Dead Letter), 4 = green, 5 = violet (the Black Tide) */
 const LHUE={0:[255,196,104],1:[122,214,255],4:[150,250,140],5:[204,128,255]};
 const LT4=l=>[l[0],l[1],l[2],l[3]+(l[4]||0)*1024];
+const EDGE_=10,WIDE=TOWN||PARK;
 const V3=(()=>{
   const cv=document.getElementById('g');let gl=null,ok=false,dirty=true,fieldDirty=true,AR=0,ver=0;
   const SLOT=new Uint16Array(16384),PER=TOWN?16:8;/* MAXS: room on the chip for so many different blocks, 8 KB each. The town and the sea fill 4096; a room has 450 and the South 1800: they start small and take what they need (fitAll), 24 MB less each (29 Dec 2026, the white screen) */
@@ -89,12 +90,14 @@ void over(inout int x,inout int z,int u){if(x>=0&&z>=0&&x<GX*u&&z<GZ*u)return;in
 vec3 ground(int x,int z){over(x,z,16);return texelFetch(uMap,ivec2(x,z),0).rgb*255.;}
 bool ownOf(uint g){return g==15u||g==13u||g==5u||g==7u||g==14u;}
 int rowOf(uint g){return g==15u?2:g==13u?4:g==5u?5:g==7u?6:7;}
-`:`vec3 ground(int x,int z){return vec3(0.);}
+`:`${PARK?`/* PARKVILLE HAS NO EDGE EITHER (29 Dec 2026, Chris: "it still feels small especially with the boundaries/invisible walls on the edges of the map"): the outermost EDGE_ blocks go on for ever, the woods as woods, the lake as lake */
+void over(inout int x,inout int z,int u){int P=${EDGE_}*u,X=GX*u,Z=GZ*u;if(x<0)x=P-1-((-x-1)%P);else if(x>=X)x=X-P+(x-X)%P;if(z<0)z=P-1-((-z-1)%P);else if(z>=Z)z=Z-P+(z-Z)%P;}
+`:''}vec3 ground(int x,int z){return vec3(0.);}
 bool ownOf(uint g){return g==15u;}
 int rowOf(uint g){return 2;}
-`}int blk(ivec3 c){${TOWN?'if(c.y<0||c.y>=GY)return 0;over(c.x,c.z,1);if(c.z>=GZ)return int(texelFetch(uW,ivec2(c.x,GZ*GY+c.z-GZ+c.y*'+PZ+'),0).r);':''}return int(texelFetch(uW,ivec2(c.x,c.z+c.y*GZ),0).r);}
+`}int blk(ivec3 c){${TOWN?'if(c.y<0||c.y>=GY)return 0;over(c.x,c.z,1);if(c.z>=GZ)return int(texelFetch(uW,ivec2(c.x,GZ*GY+c.z-GZ+c.y*'+PZ+'),0).r);':PARK?'if(c.y<0||c.y>=GY||uIn>.5&&(c.x<0||c.z<0||c.x>=GX||c.z>=GZ))return 0;over(c.x,c.z,1);':''}return int(texelFetch(uW,ivec2(c.x,c.z+c.y*GZ),0).r);}
 uvec2 cube(int id,ivec3 l){return texelFetch(uA,ivec2((id&${PER-1})*256+l.z*16+l.x,(id/${PER})*16+l.y),0).rg;}
-uint vox(ivec3 p){if(${TOWN?'p.y<0||p.y>=GY*16':'p.x<0||p.y<0||p.z<0||p.x>=GX*16||p.y>=GY*16||p.z>=GZ*16'})return 0u;int id=blk(p>>4);return id==0?0u:cube(id,p&15).r;}
+uint vox(ivec3 p){if(${WIDE?'p.y<0||p.y>=GY*16':'p.x<0||p.y<0||p.z<0||p.x>=GX*16||p.y>=GY*16||p.z>=GZ*16'})return 0u;int id=blk(p>>4);return id==0?0u:cube(id,p&15).r;}
 vec3 fix(vec3 d){return vec3(abs(d.x)<1e-5?1e-5:d.x,abs(d.y)<1e-5?1e-5:d.y,abs(d.z)<1e-5?1e-5:d.z);}
 /* walk through one block's 16 x 16 x 16 cubes */
 bool inside(vec3 o,vec3 d,float t,int id,ivec3 org,inout int ax,out ivec3 hit,out uvec2 col){vec3 iv=1./d;ivec3 st=ivec3(sign(d));ivec3 p=clamp(ivec3(floor(o+d*(t+1e-3)))-org,ivec3(0),ivec3(15));vec3 tm=(vec3(org+p+max(st,0))-o)*iv,td=abs(iv);
@@ -103,9 +106,9 @@ bool inside(vec3 o,vec3 d,float t,int id,ivec3 org,inout int ax,out ivec3 hit,ou
 /* walk through the world a block at a time */
 bool trace(vec3 o,vec3 d,float t,float tmax,inout int ax,out ivec3 hit,out uvec2 col){d=fix(d);vec3 iv=1./d;
   /* from the sea outside the island's square: first go to where the square begins */
-  if(${TOWN?'false':'o.x<0.||o.z<0.||o.x>MXf||o.z>MZf'}){vec2 a0=-o.xz*iv.xz,a1=(vec2(MXf,MZf)-o.xz)*iv.xz,lo=min(a0,a1);float te=max(lo.x,lo.y);if(te>t)t=te;}
+  if(${WIDE?'false':'o.x<0.||o.z<0.||o.x>MXf||o.z>MZf'}){vec2 a0=-o.xz*iv.xz,a1=(vec2(MXf,MZf)-o.xz)*iv.xz,lo=min(a0,a1);float te=max(lo.x,lo.y);if(te>t)t=te;}
   ivec3 st=ivec3(sign(d));ivec3 c=ivec3(floor((o+d*(t+1e-3))/16.));vec3 tm=(vec3(c+max(st,0))*16.-o)*iv,td=abs(iv)*16.;
-  for(int i=0;i<${LAND?96:72};i++){if(${TOWN?'c.y<0||c.y>=GY':'c.x<0||c.y<0||c.z<0||c.x>=GX||c.y>=GY||c.z>=GZ'}||t>tmax)return false;int id=blk(c);if(id!=0){int a=ax;if(inside(o,d,t,id,c*16,a,hit,col)){ax=a;return true;}}
+  for(int i=0;i<${LAND?96:72};i++){if(${WIDE?'c.y<0||c.y>=GY':'c.x<0||c.y<0||c.z<0||c.x>=GX||c.y>=GY||c.z>=GZ'}||t>tmax)return false;int id=blk(c);if(id!=0){int a=ax;if(inside(o,d,t,id,c*16,a,hit,col)){ax=a;return true;}}
     if(tm.x<tm.y&&tm.x<tm.z){t=tm.x;c.x+=st.x;tm.x+=td.x;ax=0;}else if(tm.y<tm.z){t=tm.y;c.y+=st.y;tm.y+=td.y;ax=1;}else{t=tm.z;c.z+=st.z;tm.z+=td.z;ax=2;}}return false;}
 int faceOf(int ax,vec3 d){return ax==1?0:ax==2?(d.z<0.?1:2):(d.x<0.?3:4);}
 float keyOf(vec3 v){return uE.x*v.y+uE.y*toV(v.xz+.5).y;}
@@ -183,15 +186,15 @@ void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-
   const F1=HEAD+`layout(location=0) out ivec4 G;uniform int uN;uniform vec4 uO[${MAXO}];
 void main(){ivec2 px=ivec2(gl_FragCoord.xy);vec2 b=vec2(px+uCam)+.5;vec2 w=frV(vec2(PV.x+(b.x-PV.x)/SX,PV.y+(b.y-PV.y+16.-MYf+uE.y*(MYf-16.))/uE.x));vec3 o=vec3(w.x,MYf,w.y),d=fix(vec3(uR.y*uE.z,-1.,-uR.x*uE.z));float ts=MYf-SEA,t0=0.;
   vec2 a0=(vec2(0)-o.xz)/d.xz,a1=(vec2(MXf,MZf)-o.xz)/d.xz,lo=min(a0,a1),hi=max(a0,a1);float te=max(lo.x,lo.y);int ax=1;if(te>0.){t0=te;ax=lo.x>lo.y?0:2;}
-  if(LAND>.5&&uIn<.5){vec2 e=o.xz+d.xz*(MYf-16.);if(e.x<0.||e.y<0.||e.x>=MXf||e.y>=MZf)ts=MYf-16.;}
+  if(${PARK?'false':'LAND>.5&&uIn<.5'}){vec2 e=o.xz+d.xz*(MYf-16.);if(e.x<0.||e.y<0.||e.x>=MXf||e.y>=MZf)ts=MYf-16.;}
   /* the town's road goes on over the water, both ways (town.js) */
   bool cause=false;vec2 e2=o.xz+d.xz*(MYf-16.);bool sideway=CZ1>0.&&uIn<.5&&(e2.x<0.||e2.x>=MXf);if(sideway&&e2.y>=CZ0&&e2.y<CZ1){ts=MYf-16.;cause=true;}
-  ivec3 hit;uvec2 col;bool on=false;${TOWN?'t0=0.;ax=1;':''}if(${TOWN?'true':'min(hi.x,hi.y)>t0&&t0<ts'})on=trace(o,d,t0,ts,ax,hit,col);
+  ivec3 hit;uvec2 col;bool on=false;${WIDE?'t0=0.;ax=1;':''}if(${WIDE?'true':'min(hi.x,hi.y)>t0&&t0<ts'})on=trace(o,d,t0,ts,ax,hit,col);
   if(on&&hit.y<int(SEA))on=false;
   if(uIn>.5&&!on)G=ivec4(0,-3000,0,0);else{
   /* no sea here: past the edge of the square, the ground at the edge just carries on */
   /* a hole in the ground is a pond */
-  bool pond=false;if(LAND>.5&&!on){ivec3 q=ivec3(floor(o+d*(MYf-SEA)));if(q.x>=0&&q.z>=0&&q.x<int(MXf)&&q.z<int(MZf))pond=blk(ivec3(q.x>>4,0,q.z>>4))==0;}
+  bool pond=${PARK};if(LAND>.5&&!on&&!pond){ivec3 q=ivec3(floor(o+d*(MYf-SEA)));if(q.x>=0&&q.z>=0&&q.x<int(MXf)&&q.z<int(MZf))pond=blk(ivec3(q.x>>4,0,q.z>>4))==0;}
   if((LAND>.5||cause)&&uIn<.5&&!on&&!pond){int k=15;vec3 s;for(int n=0;n<2;n++){s=o+d*(MYf-float(k)-1.);ivec3 q=ivec3(floor(s));int id=blk(ivec3(clamp(q.x>>4,0,GX-1),0,clamp(q.z>>4,0,GZ-1)));if(id==0)break;for(k=15;k>9;k--){col=cube(id,ivec3(q.x&15,k,q.z&15));if(col.r!=0u)break;}if(k==15)break;}
     if(col.r==0u){col=uvec2(${DIRT},8);k=int(SEA)-1;}on=true;ax=1;hit=ivec3(int(floor(s.x)),k,int(floor(s.z)));}
   if(!on&&sideway&&e2.y>=CZ1&&e2.y<CZ1+6.*uE.z*uR.x){on=true;hit=ivec3(int(floor(e2.x)),15-int((e2.y-CZ1)/(uE.z*uR.x)),int(CZ1)-1);col=uvec2(${STM},8);ax=2;}
@@ -239,9 +242,9 @@ float pane_(vec3 p,vec3 n){float w=0.;for(int i=0;i<uNW;i++){vec4 A=uWn[i];bool 
     vec3 L=s?vec3(-1.,uWs.y,-uWs.x):vec3(-uWs.x,uWs.y,-1.);float l=length(L);L/=l;float nd=dot(n,L);if(nd<.06)continue;float k=(e<.9?.5:1.)*(1.-t/190.)*min(1.,nd*1.7);if(k<=w||t>30.&&occ(p,L,(t-26.)*l))continue;w=k;}return w;}
 bool sandAt(ivec3 c){return c.x>=0&&c.z>=0&&c.x<GX&&c.z<GZ&&(texelFetch(uW,ivec2(c.x,c.z+c.y*GZ),0).g==2u);}
 float key(ivec2 p){ivec4 g=texelFetch(uG,p,0);return keyOf(vec3(g.xyz));}
-void main(){ivec2 px=ivec2(gl_FragCoord.xy),b=px+uCam;ivec4 g=texelFetch(uG,px,0);int x=g.x,y=g.y,z=g.z,c=g.w&255,f=g.w>>8&7,nc=g.w>>11&7;bool tx=(g.w>>14&1)!=0,low=false;vec3 col,dy,nt;int band=2,em=0;float wl=0.;bool day=uKd>.12;vec3 T;float dp=99.;int wt=0;if(c==0&&uIn>.5){C=vec4(27.,26.,46.,0.)/255.;return;}
+void main(){ivec2 px=ivec2(gl_FragCoord.xy),b=px+uCam;ivec4 g=texelFetch(uG,px,0);int x=g.x,y=g.y,z=g.z,c=g.w&255,f=g.w>>8&7,nc=g.w>>11&7;bool tx=(g.w>>14&1)!=0,low=false;vec3 col,dy,nt;int band=2,em=0;float wl=0.;bool day=uKd>.12;vec3 T;float dp=99.;int wt=0;if(c==0&&uIn>.5){C=vec4(0.,0.,0.,0.)/255.;return;}
   if(c==0){ivec3 q=((z+((x>>3)&1)*3)%9==0&&hs(x>>2,z,1)>.5)?ivec3(${WAT.deep2}):ivec3(${WAT.deep});wt=1;
-    if(${TOWN?'true':'z>=-60&&z<GZ*16+60&&x>=-60&&x<GX*16+60'}){${TOWN?'int fx=x,fz=z;over(fx,fz,16);float df=float(texelFetch(uF,ivec2(fx,fz),0).r),':'ivec2 fc=clamp(ivec2(x,z),ivec2(0),ivec2(GX*16-1,GZ*16-1));float df=float(texelFetch(uF,fc,0).r)+2.*length(vec2(ivec2(x,z)-fc)),'}e=df/2.,wv=e+sin((float(x)+float(z)*1.7)*.23)*1.6+(hs(x>>1,z>>1,8)-.5)*3.2;dp=min(254.,df)*.5;bool ck=((x+z)&1)==1;
+    if(${WIDE?'true':'z>=-60&&z<GZ*16+60&&x>=-60&&x<GX*16+60'}){${WIDE?'int fx=x,fz=z;over(fx,fz,16);float df=float(texelFetch(uF,ivec2(fx,fz),0).r),':'ivec2 fc=clamp(ivec2(x,z),ivec2(0),ivec2(GX*16-1,GZ*16-1));float df=float(texelFetch(uF,fc,0).r)+2.*length(vec2(ivec2(x,z)-fc)),'}e=df/2.,wv=e+sin((float(x)+float(z)*1.7)*.23)*1.6+(hs(x>>1,z>>1,8)-.5)*3.2;dp=min(254.,df)*.5;bool ck=((x+z)&1)==1;
       if(e<1.4){q=ivec3(${WAT.foam});wt=3;}else if(wv<11.||(wv<13.&&ck)){q=hs(x>>2,z>>1,6)>.84?ivec3(${WAT.shal2}):ivec3(${WAT.shal});wt=2;}${PLC.sea?'else if(true){float D=wv+(hs(x>>3,z>>2,12)-.5)*5.;bool h2=((x+z)&1)==1;q=D<20.||(D<23.&&h2)?ivec3(64,164,206):D<31.||(D<34.&&h2)?ivec3(44,132,192):D<48.||(D<52.&&h2)?ivec3(32,106,174):D<78.||(D<83.&&h2)?ivec3(25,86,156):ivec3(20,70,138);wt=D<34.?2:1;}':''}else if(wv<24.){q=ck&&wv>21.?ivec3(${WAT.deep}):ivec3(${WAT.mid});wt=2;}else if(wv<27.&&ck)q=ivec3(${WAT.mid});}
     col=vec3(q);vec3 sp=vec3(float(x)+.5,SEA+.5,float(z)+.5);
     if(wt!=3){int ax=1;ivec3 h;uvec2 v;vec2 wob=vec2(uR.x,uR.y)*float(int[4](0,1,0,-1)[(z>>1)&3]);if(trace(sp+vec3(wob.x,.5,wob.y),vec3(uR.y*uE.z,1.,-uR.x*uE.z),0.,70.,ax,h,v)&&h.y>=int(SEA)){vec3 m=vec3((ownOf(v.g)?texelFetch(uP,ivec2(int(v.r),rowOf(v.g)),0):pal(int(v.r))).rgb);if(ownOf(v.g)&&v.r==1u)m=ground(h.x,h.z);int l=lay(int(v.r));if(l>0&&!ownOf(v.g)&&(v.g&8u)!=0u)m=texelFetch(uX,ivec3(spot(int(v.g)&7,1,h),l-1),0).rgb*255.;col=col*.6+m*.4*vec3(.8,.8,.86);wt=4;}}
@@ -379,7 +382,7 @@ ${PLC.sea?`  /* on the waves: its shade, and its picture upside down */
   function fitAll(){USE_.fill(0);let n=0,more=0;const c=id=>{if(id&&!USE_[id]){USE_[id]=1;n++;if(!SLOT[id])more++;}};for(let i=0;i<WS.length;i++)c(WS[i]);if(TOWN&&OUTW)for(let i=0;i<OUTW.length;i++)c(OUTW[i]);
     if(n+160>MAXS){const top=Math.min(16384,gl.getParameter(gl.MAX_TEXTURE_SIZE)/16*PER),m=Math.min(top,Math.ceil((n+500)/1024)*1024);if(m>MAXS){MAXS=m;gl.deleteTexture(tA);AR=MAXS/PER*16;tA=tex(1);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RG8UI,PER*256,AR);SLOT.fill(0);nsl=1;return;}}
     if(nsl+more+100>=MAXS){SLOT.fill(0);nsl=1;}}
-  function sync(){if(dirty){dirty=false;ver++;const wait=new Set();for(const f of falls)for(const c of f.cells)wait.add(c);fitAll();for(let y=0,q=0;y<GY;y++)for(let z=0;z<GZ;z++)for(let x=0;x<GX;x++,q+=2){const i=ci(x,y,z),id=wait.has(i)?0:WS[i];WD[q]=id?up(id):0;WD[q+1]=KIND[id];}dirty=false;
+  function sync(){if(dirty){dirty=false;ver++;const wait=new Set();for(const f of falls)for(const c of f.cells)wait.add(c);fitAll();for(let i=0,q=0,n=WS.length,w=wait.size;i<n;i++,q+=2){const id=w&&wait.has(i)?0:WS[i];if(id){WD[q]=SLOT[id]||up(id);WD[q+1]=KIND[id];}else WD[q]=WD[q+1]=0;}dirty=false;
       gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tW);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,GX,GZ*GY,gl.RG_INTEGER,gl.UNSIGNED_SHORT,WD);
       if(TOWN&&OUTW){const o=new Uint16Array(OUTW.length*2);for(let i=0;i<OUTW.length;i++)if(OUTW[i]){o[i*2]=up(OUTW[i]);o[i*2+1]=KIND[OUTW[i]];}gl.activeTexture(gl.TEXTURE0);gl.texSubImage2D(gl.TEXTURE_2D,0,0,GZ*GY,GX,PZ*GY,gl.RG_INTEGER,gl.UNSIGNED_SHORT,o);}}
     if(fieldDirty){fieldDirty=false;const a=new Uint8Array(MX*MZ*2);for(let i=0;i<MX*MZ;i++){a[i*2]=DF[i];a[i*2+1]=LD[i];}gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,tF);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,MX,MZ,gl.RG_INTEGER,gl.UNSIGNED_BYTE,a);if(TOWN&&OUTF)gl.texSubImage2D(gl.TEXTURE_2D,0,0,MZ,MX,PZ*16,gl.RG_INTEGER,gl.UNSIGNED_BYTE,OUTF);}}
@@ -403,7 +406,20 @@ ${PLC.sea?`  /* on the waves: its shade, and its picture upside down */
   const isleBox=()=>{const L=window.LANDB||[0,0,MX,MZ],m=150;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const x of[Math.max(0,L[0]-m),Math.min(MX,L[2]+m)])for(const z of[Math.max(0,L[1]-m),Math.min(MZ,L[3]+m)])for(const y of[SEA-1,Math.min(MY,(window.LANDH||100)+8)]){const p=proj(x,y,z);x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]);}
     return[Math.floor(x0),Math.ceil(x1),Math.floor(y0),Math.ceil(y1)];},onScr=m=>{const E=isleBox();return E[1]>camX-m&&E[0]<camX+VW+m&&E[3]>camY-m&&E[2]<camY+VH+m;};let nil=null;
   const TL_=128;let jobC=null;
-  function whole(want,U,n){const E=PLC.sea?isleBox():camEdge(),w=PLC.sea?E[1]-E[0]:Math.ceil(Math.max(E[1]-E[0]+VW,VW))+8,h=PLC.sea?E[3]-E[2]:Math.ceil(Math.max(E[3]-E[2]+VH,VH))+8;
+  /* PARKVILLE KEEPS ONLY WHAT IS NEAR YOU (29 Dec 2026). The picture of the whole suburb was 170 MB on a phone, and that is what decided how big Parkville could be. Now it is a window round the camera, made of the same tiles.
+     When you get near its side it moves along: the tiles that are in the old one too are copied, only the new ones are drawn */
+  const winOn=()=>PARK&&!ROOM,room_=(c,m)=>c.ox<=camX-m&&c.oy<=camY-m&&c.ox+c.w>=camX+VW+m&&c.oy+c.h>=camY+VH+m;
+  function near_(want,U,n){const w=Math.ceil((VW+512)/TL_)*TL_,h=Math.ceil((VH+512)/TL_)*TL_;
+    if(!jobC||jobC.want!==want||jobC.w!==w||jobC.h!==h||!room_(backC,60)){if(!backC||backC.w!==w||backC.h!==h){kill(backC);backC=mk(w,h);}backC.key='';backC.ox=Math.round((camX+(VW-w)/2)/TL_)*TL_;backC.oy=Math.round((camY+(VH-h)/2)/TL_)*TL_;
+      const nx=w/TL_,ny=h/TL_,L=[[],[]],b=backC,f=front&&front.key===want&&front.w===w&&front.h===h?front:null,same=f&&f.U===lk(U),dx=f?b.ox-f.ox:0,dy=f?b.oy-f.oy:0;let any=false;
+      for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){const X=x*TL_+dx,Y=y*TL_+dy,in_=f&&X>=0&&Y>=0&&X+TL_<=w&&Y+TL_<=h;if(in_)any=true;else L[0].push([x,y]);
+        /* (a tile that was the last one on its side did not know what lay next to it: painted once more) */
+        if(!in_||!same||dx<0&&X===0||dx>0&&X+TL_===w||dy<0&&Y===0||dy>0&&Y+TL_===h)L[1].push([x,y]);}
+      if(any){const x0=Math.max(0,dx),y0=Math.max(0,dy),x1=Math.min(w,w+dx),y1=Math.min(h,h+dy);gl.disable(gl.SCISSOR_TEST);for(const k of same?['fG','fL']:['fG']){gl.bindFramebuffer(gl.READ_FRAMEBUFFER,f[k]);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,b[k]);gl.blitFramebuffer(x0,y0,x1,y1,x0-dx,y0-dy,x1-dx,y1-dy,gl.COLOR_BUFFER_BIT,gl.NEAREST);}gl.bindFramebuffer(gl.FRAMEBUFFER,null);}
+      jobC={want,w,h,U,i:0,L:L[0].map(q=>[0,q]).concat(L[1].map(q=>[1,q]))};}
+    const j=jobC;while(n-->0&&j.i<j.L.length){const[k,q]=j.L[j.i++];piece(backC,k,q[0]*TL_,q[1]*TL_,TL_,TL_,j.U,[]);}
+    if(j.i>=j.L.length){backC.key=want;backC.Uo=j.U;backC.U=lk(j.U);backC.T=j.U.T;const f=front,late=j.late;front=backC;backC=f;jobC=null;if(late)for(const b of late)patch(front,b,1);}}
+  function whole(want,U,n){if(winOn())return near_(want,U,n);const E=PLC.sea?isleBox():camEdge(),w=PLC.sea?E[1]-E[0]:Math.ceil(Math.max(E[1]-E[0]+VW,VW))+8,h=PLC.sea?E[3]-E[2]:Math.ceil(Math.max(E[3]-E[2]+VH,VH))+8;
     if(!jobC||jobC.want!==want||jobC.w!==w||jobC.h!==h){if(!backC||backC.w!==w||backC.h!==h){kill(backC);backC=mk(w,h);}backC.key='';backC.ox=Math.floor(E[0])-4;backC.oy=Math.floor(E[2])-4;jobC={want,w,h,U,i:0,nx:Math.ceil(w/TL_),ny:Math.ceil(h/TL_)};
       /* only the light is another one (the clock went on): what is there has not moved, so that half is taken over in one go (Chris, 23 Dec 2026, the lag) */
       if(front&&front.key===want&&front.w===w&&front.h===h&&front.ox===backC.ox&&front.oy===backC.oy){gl.disable(gl.SCISSOR_TEST);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,front.fG);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,backC.fG);gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);jobC.i=jobC.nx*jobC.ny;}}
@@ -429,7 +445,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,uH-gl_FragCoord.y);ivec2 k=ivec2(floor((p
   function drive(S,U){CARS_=[];const ALL=ROOM?PROPS.slice():VEH.concat(JUNK,PROPS);if(!ALL.length)return;
     if(!PV_||PV_.np!==VPAL.length+(VPAL.v||0)*1e3){if(!PV_)PV_=prog(VS,FV);if(tQ)gl.deleteTexture(tQ);tQ=tex(9);PV_.np=VPAL.length+(VPAL.v||0)*1e3;const a=new Uint8Array(256*VPAL.length*4);VPAL.forEach((r,j)=>r.forEach((c,i)=>{if(c)a.set(c,(j*256+i)*4);}));gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8UI,256,VPAL.length,0,gl.RGBA_INTEGER,gl.UNSIGNED_BYTE,a);}
     const night=U.kd<.9,L=U.L,q=U.kd>.12?Math.min(3.2,1/Math.max(.1,L[1])):0;gl.enable(gl.SCISSOR_TEST);let used=false;
-    for(const v of ALL.sort((a,b)=>toView(a.x,a.z)[1]-toView(b.x,b.z)[1])){const m=VMOD[v.m],hw=m.w/2,hd=m.d/2;let R=v.R||rowsOf({a:step_(v.a,QA),pit:step_(v.pit||0,.008),rol:step_(v.rol||0,.008)}),pv=v.pv||[hw,0,hd];if(v.k3&&v.k3!==1){R=R.map(q=>q*v.k3);}let bx0,by0,bx1,by1,x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const add=(x,y,z)=>{const p=proj(x,y,z);x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]);};
+    /* un: lies under the rest, or hangs on a wall behind it (parkmad.js) */for(const v of ALL.sort((a,b)=>(b.un|0)-(a.un|0)||toView(a.x,a.z)[1]-toView(b.x,b.z)[1])){const m=VMOD[v.m],hw=m.w/2,hd=m.d/2;let R=v.R||rowsOf({a:step_(v.a,QA),pit:step_(v.pit||0,.008),rol:step_(v.rol||0,.008)}),pv=v.pv||[hw,0,hd];if(v.k3&&v.k3!==1){R=R.map(q=>q*v.k3);}let bx0,by0,bx1,by1,x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const add=(x,y,z)=>{const p=proj(x,y,z);x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]);};
       if(v.R)for(const a of[-pv[0],m.w-pv[0]])for(const b of[-pv[1],m.h-pv[1]])for(const c of[-pv[2],m.d-pv[2]]){const x=v.x+a*R[0]+b*R[3]+c*R[6],y=v.y+a*R[1]+b*R[4]+c*R[7],z=v.z+a*R[2]+b*R[5]+c*R[8];add(x,y,z);}
       else for(const a of[-hw-3,hw+3])for(const c of[-hd-2,hd+2]){const p=CR(v,a,0,c);add(p[0],p[1]-4,p[2]);add(p[0],p[1]+m.h+4,p[2]);}
       bx0=x0;by0=y0;bx1=x1;by1=y1;if(PLC.sea)y1+=m.h*tilt.b+8;
@@ -483,7 +499,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,uH-gl_FragCoord.y);ivec2 k=ivec2(floor((p
     else if(PLC.sea&&mode==='play'&&yaw.p===yaw.t&&tilt.p===tilt.t&&!solid.length&&(!onScr(4)||!turned&&(!front||front.key!==want))){/* nothing but water to be seen; or this island's picture is still being made: it comes out of the mist when it is done */S=nil;const on=onScr(4);if(hurry||onScr(400)){if(!front||front.key!==want||front.U!==u&&steady>8){const f0=front;whole(want,U,hurry||(on?5:3));if(front!==f0&&front.key===want){if(front.key!==f0?.key&&on)born=hurry||f0&&f0.w>1&&isle_?-1e9:performance.now();if(on)S=front;}}}full_=!!front&&front.key===want;}
     const old=!front||Math.abs(front.T-U.T)>.02&&Math.abs(front.T-U.T)<.98;
     if(!S&&mode==='play'&&!solid.length&&yaw.p===yaw.t&&tilt.p===tilt.t){/* it must also reach to every side of the screen: one made while the page was still opening was too small, and the ground smeared where it ended */
-      const fits=()=>front&&front.key===want&&(PLC.sea||front.ox<=camX&&front.oy<=camY&&front.ox+front.w>=camX+VW&&front.oy+front.h>=camY+VH),good=fits();if(good&&(front.U===u||(auto||RUN)&&!old))S=front;if(!good||front.U!==u)if(auto||steady>8)whole(want,U,good?1:hurry||(PARK||TOWN?4:2));full_=fits();if(fits()&&(front.U===u||(auto||RUN)&&Math.abs(front.T-U.T)<.02))S=front;}
+      const fits=()=>front&&front.key===want&&(PLC.sea||front.ox<=camX&&front.oy<=camY&&front.ox+front.w>=camX+VW&&front.oy+front.h>=camY+VH),good=fits();if(good&&(front.U===u||(auto||RUN)&&!old))S=front;const low=winOn()&&good&&!room_(front,120);if(low)whole(want,old?U:front.Uo,4);else if(!good||front.U!==u)if(auto||steady>8||winOn()&&!good)whole(want,U,good?1:hurry||(PARK?6:TOWN?4:2));full_=fits();if(fits()&&(front.U===u||(auto||RUN)&&Math.abs(front.T-U.T)<.02))S=front;}
     if(!S){if(!live||live.w!==VW||live.h!==VH){kill(live);live=mk(VW,VH);}const k=want+'|'+camX+'|'+camY+'|'+u;
       if(solid.length||live.key!==k){live.ox=camX;live.oy=camY;piece(live,0,0,0,VW,VH,U,solid);piece(live,1,0,0,VW,VH,U);live.key=solid.length?'':k;}S=live;}
     if(see.length){if(hw!==VW||hh!==VH){hw=VW;hh=VH;if(tH)gl.deleteTexture(tH);tH=tex(5);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA16I,VW,VH);gl.bindFramebuffer(gl.FRAMEBUFFER,fH);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tH,0);}

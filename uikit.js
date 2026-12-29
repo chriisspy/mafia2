@@ -121,7 +121,9 @@ ${W}>h3:first-child{margin-top:12px}${W}>.mhead b{text-align:left}
   { const ph = document.querySelector('#phone'), hud = document.querySelector('#townHud'), hall = document.querySelector('#hallLine'), set = (e, c, on) => { if (e && e.classList.contains(c) !== on) e.classList.toggle(c, on); };
     const Q = [['hasChat', '#chatBox.on'], ['hasModal', '.modal.on'], ['hasWin', '.modal.on:not(#menuModal)'], ['hasPq', '#pqBtn.on'], ['hasLoad', '#loader:not(.off)'], ['hasHbar', '#hbarT.on']];
     const look = () => { for (const [c, q] of Q) set(ph, c, !!ph.querySelector(q)); for (const d of document.querySelectorAll('.ukDim')) { const p = d.parentElement; if (!p) continue; if (d.classList.contains('w')) set(p, 'hasWinFx', !!p.querySelector(':scope>#winFx.on')); else set(p, 'hasUp', !!p.querySelector(':scope>.modal.on')); } };
-    const words = () => { set(hud, 'hasHall', !!(hall && hall.firstChild)); set(ph, 'hasCap', [...document.querySelectorAll('.cap span')].some(e => e.firstChild)); };
+    const words = () => { set(hud, 'hasHall', !!(hall && hall.firstChild)); set(ph, 'hasCap', [...document.querySelectorAll('.cap span')].some(e => e.firstChild));
+      /* somebody is talking: the stick goes away until they are done (29 Dec 2026, his ask). A hint you read while you walk (SAY.free) leaves it */
+      const tc = document.querySelector('#talkCap'); set(ph, 'hasTalk', !!(tc && tc.firstChild) && !(typeof SAY !== 'undefined' && SAY.free)); };
     new MutationObserver(look).observe(ph, {subtree: true, attributes: true, attributeFilter: ['class']});
     const wo = new MutationObserver(words), seen = new Set(), watch = () => { for (const e of [hall, ...document.querySelectorAll('.cap')]) if (e && !seen.has(e)) { seen.add(e); wo.observe(e, {childList: true, subtree: true, characterData: true}); } look(); words(); };
     watch(); setInterval(watch, 700); window.uiFlags = watch; }
@@ -280,8 +282,11 @@ ${ON} #townHud#townHud:not(.decorating) .tpanel{display:flex!important;flex-flow
 #phone#phone.land #joy{bottom:calc(var(--lb) + 8px)!important}
 /* upright, the talk box sits clear above the stick (130 px tall), never touching it */
 #phone#phone:not(.land) #townHud #talkCap{bottom:calc(var(--joyb,120px) + 130px + 16px)}
+/* (29 Dec 2026, his ask: "the dialogue box is covering them. hide the joystick temporarily when theres dialogue") while somebody talks the stick and the round buttons are away, and the box sits where the stick was. A tap anywhere is the next line */
+#joy{transition:opacity .16s}#phone#phone.hasTalk :is(#joy,.rndBtn,#beltBtn,#beltRow,#pickBtn,#fishRodBtn,#carBtn,#raceBtn,#jetBtn){opacity:0!important;visibility:hidden!important}
+#phone#phone:not(.land).hasTalk #townHud #talkCap{bottom:calc(var(--joyb,136px) + 6px)}
 /* in a film there is no stick: the words sit low, right on top of the lower black bar, so they never lie over the people (24 Dec 2026, his phone test: "the subtitles were blocking too much of the screen ... move it down") */
-#phone#phone:not(.land):is(.hasHbar,.jwCut,.pqCut,.krCut,.smCut,.bossCut) #townHud #talkCap{bottom:calc(13% + 12px);z-index:21}
+#phone#phone#phone:not(.land):is(.hasHbar,.jwCut,.pqCut,.krCut,.smCut,.bossCut) #townHud #talkCap{bottom:calc(13% + 12px);z-index:21}
 #phone#phone.land:is(.hasHbar,.jwCut,.pqCut,.krCut,.smCut,.bossCut) #townHud #talkCap{bottom:calc(var(--lb) + 6px);z-index:21}
 /* sideways the talk box takes the row's place */
 #phone#phone.land:is(.hasCap,._x._x i) #townHud#townHud .tpanel{visibility:hidden}

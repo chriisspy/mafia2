@@ -83,7 +83,7 @@
   /* ---------- talking ---------- */
   function pick(p) { const n = +lsG('m2_camp_' + p.id) || 0; lsS('m2_camp_' + p.id, String(n + 1)); if (!n) return p.first;
     const c = p.life.map((L, i) => i).filter(i => !p.said.includes(i)), i = p === OLD && n < 4 ? n - 1 : c[Math.floor(Math.random() * c.length)]; p.said.push(i); if (p.said.length > p.life.length - 2) p.said.shift(); return p.life[i]; }   /* what Dunstan knows comes first, the rest after */
-  function line() { const K = T.talk; try { sfx('pip'); } catch (e) {} sayLine(K.L[K.i]); }
+  function line() { const K = T.talk; try { sfx('pip'); } catch (e) {} sayLine(K.L[K.i], K.p.id); }
   function talk(p) { const m = WL.me; if (T.talk || performance.now() < T.cool || typeof sayLine !== 'function' || !inCamp() || WL.fading || m.ko || !p.ok) return;
     m.path = []; m.todo = null; m.walk = false; if (!m.seat) { m.dir = dirFrom(p.x - m.x, p.y - m.y); try { netMove(); } catch (e) {} } T.want = null; T.talk = {p, L: pick(p), i: 0}; line(); }
   function end() { if (!T.talk) return; T.talk = null; T.cool = performance.now() + 500; try { sayOff(); } catch (e) {} }

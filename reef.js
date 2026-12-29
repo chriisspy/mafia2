@@ -144,9 +144,9 @@ function rfPickTick(m) { if (!rfHere() || RF.busy || RF.cut || RF.talk || OC.sai
       rfOp('reefItem', {k}).then(r => { RF.busy = false; RF.st = {it: Object.assign({}, r.it), fr: Object.assign({}, r.fr)}; itemGot(RF_ITEM[k], RF_ICON[k], RF_GLOW[k]); }, e => { RF.busy = false; wlSay(e.message, 'bad'); }); return; } } }
 
 /* ---------- talking: the night films' subtitles (mine.js sayLine), a tap for the next line ---------- */
-function rfSay(L, end) { const m = WL.me; m.path = []; m.todo = null; m.walk = false; RF.talk = {L, i: 0, end}; sfx('pip'); sayLine(L[0]); }
+function rfSay(L, end) { const m = WL.me; m.path = []; m.todo = null; m.walk = false; RF.talk = {L, i: 0, end}; sfx('pip'); sayLine(L[0], 'capt'); }
 function rfNext() { const T = RF.talk; if (!T) return; if (sayTyping()) { sayFinish(); return; } if (T.mid && T.i === T.mid.at) { const f = T.mid.fn; T.mid = null; f(); }
-  if (++T.i < T.L.length) { sfx('pip'); sayLine(T.L[T.i]); return; } const e = T.end; rfHush(); if (e) e(); }
+  if (++T.i < T.L.length) { sfx('pip'); sayLine(T.L[T.i], 'capt');   /* (Captain Hale speaks for his whole crew) */ return; } const e = T.end; rfHush(); if (e) e(); }
 function rfHush() { RF.talk = null; RF.coolT = performance.now() + 700; sayOff(); }
 const rfAll = () => RF_K.every(rfFreed);
 function rfTalk(k) { const m = WL.me; if (RF.talk || RF.cut || RF.busy || performance.now() < RF.coolT || !rfHere()) return; const p = rfGhostAt(k); m.dir = dirFrom(p[0] - m.x, p[1] - m.y);
@@ -176,8 +176,8 @@ function rfDeckPt(B, k) { if (rf3()) return RF3.deck(B, k); const d = RF_DECK[k]
 function rfCutStart() { if (RF.cut || !RF.ok) return; const m = WL.me; if (RF.talk) rfHush(); m.path = []; m.todo = null; m.walk = false; WL.sel = null; if (typeof wlMenu === 'function') wlMenu();
   document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); hallBars(true); const B = rfShipHere(), I = rfIsle();
   RF.cut = {ph: 'lines', t: 0, i: 0, B, rip: [], g: RF_K.map((k, i) => { const p = rfGhostAt(k), tg = B ? rfDeckPt(B, k) : [I.x - 150, p[1] + (i - 1.5) * 14]; return {k, i, x: p[0], y: p[1], x0: p[0], y0: p[1], tx: tg[0], ty: tg[1], vis: 1, rt: rfRnd(0, .4), wait: i * .45}; })};
-  sfx('rf_go'); setTimeout(() => { if (RF.cut && RF.cut.ph === 'lines') { sfx('pip'); sayLine(RF_END[0]); } }, 700); }
-function rfCutNext() { const C = RF.cut; if (!C || C.ph !== 'lines' || C.t < .7) return; if (sayTyping()) { sayFinish(); return; } if (++C.i < RF_END.length) { sfx('pip'); sayLine(RF_END[C.i]); return; } sayOff(); C.ph = 'walk'; C.t = 0; }
+  sfx('rf_go'); setTimeout(() => { if (RF.cut && RF.cut.ph === 'lines') { sfx('pip'); sayLine(RF_END[0], 'capt'); } }, 700); }
+function rfCutNext() { const C = RF.cut; if (!C || C.ph !== 'lines' || C.t < .7) return; if (sayTyping()) { sayFinish(); return; } if (++C.i < RF_END.length) { sfx('pip'); sayLine(RF_END[C.i], 'capt'); return; } sayOff(); C.ph = 'walk'; C.t = 0; }
 function rfCutTick(dt) { const C = RF.cut; if (!C) return; C.t += dt; for (let i = C.rip.length - 1; i >= 0; i--) if ((C.rip[i].t += dt) > 1.2) C.rip.splice(i, 1);
   if (C.ph === 'walk') { let done = true; if (C.B) for (const g of C.g) { const p = rfDeckPt(C.B, g.k); g.tx = p[0]; g.ty = p[1]; }
     for (const g of C.g) { if (C.t < g.wait) { done = false; continue; } const dx = g.tx - g.x, dy = g.ty - g.y, d = Math.hypot(dx, dy), st = RFN.walkV * dt;

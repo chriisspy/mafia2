@@ -84,7 +84,7 @@ try { PK.seen = localStorage.getItem('m2_qpeek') === '1'; } catch (e) {}
    After he bolts, the picture CUTS to the mine's entrance (PK.cam: south.js points the camera there), Pip comes running in from the boulders' side,
    along the ground in front of it, hops up to the doorway and is gone inside it (only then does he pass behind the entrance's picture). A beat on the empty doorway, then back to you. */
 const PKT = {say: 0, sayOff: 2.2, peek: 2.3, peekIn: 3.4, turn: 6.0, bang: 6.4, run: 7.0, cut: 8.1, hold: .9, end: 12};   // seconds (end: only a stop in case he never arrives)
-function peekStart(m) { PK.t = 0; PK.cam = null; PK.in = 0; m.path = []; m.todo = null; m.walk = false; m.dir = 'back'; hallBars(true); sayLine('What is this?'); }
+function peekStart(m) { PK.t = 0; PK.cam = null; PK.in = 0; m.path = []; m.todo = null; m.walk = false; m.dir = 'back'; hallBars(true); sayLine('What is this?', 'me'); }
 function peekEnd() { PK.t = -1; PK.cam = null; PK.in = 0; PK.seen = true; try { localStorage.setItem('m2_qpeek', '1'); } catch (e) {} hallBars(false); sayOff(); }
 function peekTick(m, dt) {
   if (PK.t < 0) { if (!PK.seen && QUEST.s < 5 && m && m.loc === SOUTH && !m.seat) { const d = rockDoor(); if (Math.abs(m.x - d[0]) < 30 && m.y > d[1] - 6 && m.y < d[1] + 24) peekStart(m); } return; }
@@ -418,8 +418,8 @@ const KING_AFTER = [
   ['I have ruled for nine hundred winters.', 'You are the first guest who wiped their feet.'],
   ['I gave you all I had to give.', 'Except my chair. The chair stays.']];
 function kingLines() { if (QUEST.s < 7) return KING_LINES; let i = Math.floor(Math.random() * KING_AFTER.length); if (i === KING.last) i = (i + 1) % KING_AFTER.length; KING.last = i; return KING_AFTER[i]; }
-function kingTalk() { const m = WL.me, now = performance.now(); if (KING.talk || HALL.cut || now < KING.coolT || !m || m.loc !== THRONE || QUEST.s < 6) return; m.path = []; m.todo = null; m.walk = false; m.dir = 'back'; const L = kingLines(); KING.talk = {L, i: 0}; sfx('king'); sayLine(L[0]); }
-function kingNext() { const T = KING.talk; if (!T) return; if (sayTyping()) { sayFinish(); return; } if (++T.i < T.L.length) { sfx('king'); sayLine(T.L[T.i]); return; } kingHush(); kingDone(); }   // a tap while it types finishes the line; the next tap turns it
+function kingTalk() { const m = WL.me, now = performance.now(); if (KING.talk || HALL.cut || now < KING.coolT || !m || m.loc !== THRONE || QUEST.s < 6) return; m.path = []; m.todo = null; m.walk = false; m.dir = 'back'; const L = kingLines(); KING.talk = {L, i: 0}; sfx('king'); sayLine(L[0], 'king'); }
+function kingNext() { const T = KING.talk; if (!T) return; if (sayTyping()) { sayFinish(); return; } if (++T.i < T.L.length) { sfx('king'); sayLine(T.L[T.i], 'king'); return; } kingHush(); kingDone(); }   // a tap while it types finishes the line; the next tap turns it
 function kingHush() { KING.talk = null; KING.coolT = performance.now() + 700; sayOff(); }
 /* BATCH 5 STARTS HERE: called once his last line is put away, every time you hear him out. The reward (the spirit stag skin, the temple
    cabin, the plaque) and the op that moves the hunt on to step 7 hang off this; until then it does nothing. */

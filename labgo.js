@@ -18,12 +18,12 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
 
   const give = (k, n) => async () => { if (!window.LABBANK) throw new Error('Not loaded yet. Try again.'); await LABBANK.give(k, n); };   // (24 Dec 2026, his ask) labsrv.js: the lab's own bank
 
-  /* (24 Dec 2026, his ask: "make friends visible in Parkville") the lab has no other players, so here are two pretend ones: Mia walks about by the bus stop, Leo drives up and down the second
+  /* (24 Dec 2026, his ask: "make friends visible in Parkville") the lab has no other players, so here are two pretend ones: Mia walks up and down in front of her house, Leo drives along the bottom
      street. Their houses, their steps and the numbers sent about them are the same as a real friend's (w3bus.js PRK, island/estate.js) */
   const pals = async () => { if (!window.PRK_) throw new Error('Not loaded yet. Try again.'); const H = await (await fetch('island/labfriends.json')).json(), ID = {mia: 'ponytail', leo: 'curly'}, E = {}, t0 = performance.now(), L = [['mia', 5], ['leo', 7]], N = {mia: 'Mia', leo: 'Leo'}, hs = {mia: {on: 1, o: H[0]}, leo: {on: 1, o: H[1]}}; for (const u in ID) E[u] = {uid: u, n: N[u], skin: ID[u], i: 0, loc: 125};
     const at = u => { const t = (performance.now() - t0) / 1000;
-      if (u === 'mia') { const k = t % 22, X0 = 38 * 16, X1 = 57 * 16, z = 58 * 16 + 14, r = k < 9 ? [X0 + (X1 - X0) * k / 9, 1, 1] : k < 11 ? [X1, 0, 0] : k < 20 ? [X1 - (X1 - X0) * (k - 11) / 9, -1, 1] : [X0, 0, 0]; return {x: Math.round(r[0]), y: 16, z, h: r[1] ? Math.round(157 * r[1]) : 0, w: r[2], f: null, r: '', o: 0, c: null}; }
-      const A = 150, B = 1290, R = 18, V = 78, S1 = B - A, arc = Math.PI * R, all = 2 * S1 + 2 * arc; let d = t * V % all, x, z, a; const C = 1384;
+      if (u === 'mia') { const k = t % 22, X0 = 80 * 16, X1 = 95 * 16, z = 45 * 16 + 8, r = k < 9 ? [X0 + (X1 - X0) * k / 9, 1, 1] : k < 11 ? [X1, 0, 0] : k < 20 ? [X1 - (X1 - X0) * (k - 11) / 9, -1, 1] : [X0, 0, 0]; return {x: Math.round(r[0]), y: 16, z, h: r[1] ? Math.round(157 * r[1]) : 0, w: r[2], f: null, r: '', o: 0, c: null}; }
+      const A = 66 * 16, B = 110 * 16, R = 18, V = 78, S1 = B - A, arc = Math.PI * R, all = 2 * S1 + 2 * arc; let d = t * V % all, x, z, a; const C = 137 * 16 + 8;
       if (d < S1) { x = A + d; z = C + R; a = Math.PI / 2; } else if ((d -= S1) < arc) { const q = d / R; x = B + Math.sin(q) * R; z = C + Math.cos(q) * R; a = Math.PI / 2 + q; } else if ((d -= arc) < S1) { x = B - d; z = C - R; a = Math.PI * 1.5; } else { const q = (d - S1) / R; x = A - Math.sin(q) * R; z = C - Math.cos(q) * R; a = Math.PI * 1.5 + q; }
       return {x: Math.round(x), y: 16, z: Math.round(z), h: 0, w: 0, f: null, r: '', o: 1, c: {k: 'x_leo', x, z, a: Math.round(a * 100), p: 2, d: 1}}; };
     let n = 0; const P = {}; PRK_.fake = {lots: () => L.filter(l => !WALLET.pk || l[1] !== WALLET.pk.l), house: u => hs[u] || null, inside: () => null, ent: u => E[u], friends: () => { const s = Math.floor((performance.now() - t0) / 250); return Object.keys(E).map(u => { if (!P[u] || P[u].s !== s) P[u] = {uid: u, name: N[u], pv: at(u), s, sk: ID[u]}; return P[u]; }); }}; await door('parkville')(); };
@@ -31,6 +31,10 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
   /* ---------- the list ---------- */
   const mineLv = n => [String(n), () => QLAB.mine(n, false)];
   const crown = (s, at) => async () => { if (!window.LABBANK) throw new Error('Not loaded yet. Try again.'); if (s) await LABBANK.give('hq', s); else await LABBANK.give('chest'); if (at === 'smith') QLAB.smith(); else QLAB.mine(at || 20, false, at ? null : () => window.HOARD && HOARD.C() ? [HOARD.C()[0], HOARD.C()[1] + 26, 'back'] : null); };
+  /* the man who says it is not a lake (island/parkmad.js): as far as step s, standing at a block, and then something at once */
+  const mad = (s, at, then) => async () => { await until(() => window.LABBANK && window.PRK_); if (!window.LABBANK || !window.PRK_) throw new Error('Not loaded yet. Try again.'); await LABBANK.edit(w => { if (s) w.mad = s; else delete w.mad; }); PRK_.fake = null; PRK_.spot = at.join(); for (let k = 0; k < 6 && PRK_.spot; k++) { await until(() => !WL.fading, 6000); WL.noDoor = null; door('parkville')(); await until(() => !PRK_.spot, 3000); }   // (it opens at that block: the bus used to drop you at the fountain after the jump, on a slow phone or when you were there already)
+    const f = () => { const e = document.getElementById('parkFrame'), w = e && e.contentWindow; try { return w && w.TEST && w.TEST.MAD && w.TEST.me ? w.TEST : null; } catch (x) { return null; } }; const there = await until(() => { const w = document.getElementById('parkFrame').contentWindow; return w.location.search.includes('spot=' + at.join()) && w.PARKIN && w.PARKIN.state !== 'load' && f(); }, 90000); if (!there) throw new Error('Parkville did not open. Try again.');
+    const T = f(); T.MAD.s = s; T.me.x = at[0] * 16 + 8; T.me.z = at[1] * 16 + 8; T.me.way = []; T.hushAg(); T.camSnap(); if (then) { await nap(500); then(T); } };
   const GROUPS = [
     ['PLACES', [
       ['Town', () => QLAB.to(-1, [280, 436, 'front'], null, true)], ['The South', door('south')], ['Tavern', door('tavern')], ['Casino', door('casino')], ['Blacksmith', door('smithy')], ['Race Track', door('race')], ['Fishing Lake', door('lake')], ['My Cabin', async () => { try { await hutLab('off'); } catch (e) {} return QLAB.to(CABIN_OF[0], null, null, true); }],
@@ -38,6 +42,7 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
       ['Island builder', () => page('island-test.html')]]],
     ['MINE', [...Array.from({length: 20}, (_, i) => mineLv(i + 1)), ['Elevator', () => QLAB.lift(), 2], ["Pip's den", () => QLAB.den(), 2], ['Camp (level 15)', async () => { if (window.LABBANK) await LABBANK.give('camp'); await door('camp')(); }, 2], ['Gold chest', crown(0), 2]], 5],
     /* (24 Dec 2026) the Gold Hoarder's crown, step by step */
+    ['THE LAKE MAN', [['On the beach', mad(0, [75, 142])], ['His house', mad(1, [182, 138])], ['His wall', mad(1, [182, 134], T => T.goMad())], ['Coming back out', mad(2, [182, 134])], ['After', mad(3, [104, 101])]]],
     ['CROWN QUEST', [['Chest shut', crown(0)], ['Find 3 pieces', crown(1)], ['Worm piece (17)', crown(1, 17)], ['Cart piece (18)', crown(1, 18)], ['Stone man (19)', crown(1, 19)], ['Mend it', crown(2, 'smith')], ['Bring it back', crown(3)], ['After', crown(4)]]],
     ['ISLANDS', [
       ['Ride out to sea', sea('seaLab', 'cut')], ['The big ship', sea('seaLab')], ['Your small boat', sea('seaLab', 'sail')], ['Coconut Cay', sea('seaLab', 'cay')], ['Gull Rock', sea('seaLab', 'rock')], ['Dead Calm Cove', sea('pirateLab', 'patched')], ['Amethyst Cay', sea('amethystLab', 'jetty')],
@@ -77,7 +82,9 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
     || quiet(() => DGB.on) || quiet(() => OC.cut || OC.hop || OC.dock) || quiet(() => FISH.on) || quiet(() => LIFT.ride) || quiet(() => WL.me.loc >= 100 && /^(crabpit|bldock|blpit|crypt|ossuary|busin|parkville|race|deep|rotw)$/.test(HALLS[WL.me.loc - 100].k)));
   let going = false;
   /* there, and staying there: the door is through and the picture is up (a few steps of the grave quest wait a second before their own door: those are waited for) */
-  const still = () => scene !== scenes.town || (WL.me && !WL.fading && !quiet(() => MN.busy) && (!window.W3D || !W3D.cur || W3D.cur.ok));
+  /* (Parkville is a page of its own: the town that was put away for it never gets ready again) */
+  const pkUp = () => { const f = document.getElementById('parkFrame'); return !!f && !!quiet(() => f.contentWindow.PARKIN && f.contentWindow.PARKIN.state !== 'load'); };
+  const still = () => scene !== scenes.town || (WL.me && !WL.fading && !quiet(() => MN.busy) && (pkUp() || (!document.getElementById('parkFrame') && (!window.W3D || !W3D.cur || W3D.cur.ok))));
   async function settle(ms) { const t0 = performance.now(); let t1 = 0; for (;;) { const n = performance.now(); if (still()) { t1 = t1 || n; if (n - t1 >= ms) return; } else t1 = 0; if (n - t0 > 15000) return; await nap(50); } }
   const LATE = /\|(10c|19|22|23) |Gravedigger, below/;
   async function run(I) { if (going) return; if (I.group === 'GIVE ME') { try { await I.item[1](); toast(I.item[0] + ' ✓'); } catch (e) { toast(e.message); } return; }   /* (the card stays open: he may want more) */
@@ -87,7 +94,7 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
       await until(() => window.QLAB && window.YNLAB && window.W3D !== undefined && typeof seaRough !== 'undefined');
       if (quiet(rough)) { try { if (window.DGB && DGB.on && DGB.stop) DGB.stop(); } catch (e) {} go('home'); await nap(650); }
       if (I.group !== 'MAFIA GAME') { if (scene !== scenes.town || !WL.me) go('town'); await until(inTown); await nap(120); }
-      { const q = {'PIRATE QUEST': 'pq', 'GRAVE QUEST': 'yn', 'PIP QUEST': 'pip', 'CROWN QUEST': 'hq'}[I.group]; if (q && window.qPickLab) qPickLab(q);
+      { const q = {'PIRATE QUEST': 'pq', 'GRAVE QUEST': 'yn', 'PIP QUEST': 'pip', 'CROWN QUEST': 'hq', 'THE LAKE MAN': 'mad'}[I.group]; if (q && window.qPickLab) qPickLab(q);
         if (q === 'pq' && parseInt(I0[0]) <= 11) quiet(() => { PQ.cove = 0; NVL.h = NVL.i = NVL.g = 0; nvSave(); NV.st = {h: 0, i: 0, g: 0}; if (NV.baked) NV.baked.ship = null; }); }   // (before the refit: her ship has not been upgraded yet, however far you were a moment ago)
       QLAB.hush(); try { sayOff(); } catch (e) {} try { DN.noteOff(); } catch (e) {} { const c = $('#camCard'); if (c) c.classList.remove('on'); } await I0[1](); await nap(150); await settle(LATE.test(I.id) ? 1150 : 250);
       if (quiet(rough)) $('#townHud .title.banner').classList.remove('place'); }

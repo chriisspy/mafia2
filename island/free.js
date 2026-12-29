@@ -20,7 +20,7 @@
   const g0=go;go=()=>{g0();if(QS.get('house')&&!QS.get('town')){const v=proj((HX+13)*16,16,172);cam.mode='free';cam.x.p=cam.ax=v[0]-vw/2;cam.y.p=cam.ay=v[1]-vh/2;cam.x.v=cam.y.v=0;}
     const b=document.createElement('button');b.id='tHome';b.title='Back to the everyday view';document.querySelector('.tilt').appendChild(b);artBtn(b,'eye');
     /* it is only there when you have moved the camera */
-    const away=()=>{b.style.display=mode==='play'&&(Math.abs(wrap(yaw.t-HOME.yaw))>.03||Math.abs(tilt.t-HOME.tilt)>.02||!ROOM&&(cam.mode==='free'||zoomAt()!==ZOOM0))?'':'none';};setInterval(away,400);
+    const away=()=>{b.style.display=mode==='play'&&!CUT&&(Math.abs(wrap(yaw.t-HOME.yaw))>.03||Math.abs(tilt.t-HOME.tilt)>.02||!ROOM&&(cam.mode==='free'||zoomAt()!==ZOOM0))?'':'none';};setInterval(away,250);
     const st=document.createElement('style');st.textContent='.building #tHome{display:none}#c{cursor:grab}#c:active{cursor:grabbing}.building #c{cursor:default}';document.head.appendChild(st);
     b.onclick=()=>{audio();sfx('turn');camBack();if(ROOM)fitRoom();else if(zoomAt()!==ZOOM0)setZoom(ZOOM0-zoomAt());cam.mode='follow';};};
 })();}

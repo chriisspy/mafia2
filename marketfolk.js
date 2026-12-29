@@ -159,7 +159,7 @@
   function pick(p) { const w = p.w, n = +lsG('m2_mf_n_' + w.id) || 0; lsS('m2_mf_n_' + w.id, String(n + 1)); if (!n) return w.first; if (p.hm) { const H = HOMESAY[w.id]; if (H) return H[Math.floor(Math.random() * H.length)]; }
     const c = w.life.map((L, i) => ({L, i})).filter(o => !p.said.includes(o.i)), o = (c.length ? c : w.life.map((L, i) => ({L, i})))[Math.floor(Math.random() * (c.length || w.life.length))];
     p.said.push(o.i); if (p.said.length > w.life.length - 1) p.said.shift(); return o.L; }
-  function line() { const K = T.talk; try { sfx('pip'); } catch (e) {} sayLine(K.L[K.i]); }
+  function line() { const K = T.talk; try { sfx('pip'); } catch (e) {} sayLine(K.L[K.i], K.p.w.id); }
   function talk(p) { const m = WL.me; if (T.talk || performance.now() < T.cool || typeof sayLine !== 'function' || !inMk() || m.ko || m.car || m.ab) return;
     m.path = []; m.todo = null; m.walk = false; m.dir = dirFrom(p.x - m.x, p.y - m.y); try { netMove(); } catch (e) {}
     p.hold = performance.now() + 6e5; p.back = null; T.want = null; T.talk = {p, L: pick(p), i: 0}; line(); }

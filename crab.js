@@ -417,7 +417,7 @@ function crabRise(K, m, dt) {
   else if (K.sub === 4) { I.vT -= dt; if (I.vT <= 0) { I.vT = 1.1; sfx('crab_voice'); } }                          // (his voice, under the words)
   else if (K.sub === 5) { if (K.t > 1.1) crabIntroEnd(); }                                                         // a last roar, and at you
 }
-function crabSay(i) { const I = KC.intro; I.line = i; I.vT = 1.1; sfx('crab_growl'); sfx('crab_voice'); sayLine(C_SAYS[i]); KC.shake = Math.max(KC.shake, .18); }
+function crabSay(i) { const I = KC.intro; I.line = i; I.vT = 1.1; sfx('crab_growl'); sfx('crab_voice'); sayLine(C_SAYS[i], 'crabrot'); KC.shake = Math.max(KC.shake, .18); }
 function crabIntroTap() { const I = KC.intro, K = KC.K; if (KC.ph !== 'intro' || !I) return;
   if (I.seen) { crabIntroEnd(); return; }                                                                         // (seen it before: a tap skips it)
   if (K.sub !== 4) return; if (sayTyping()) { sayFinish(); return; }

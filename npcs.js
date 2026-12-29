@@ -265,16 +265,41 @@
         const r = ds.call(this, people, occ, img, objs); for (const p of N) p.hit = null; if (mine && r) for (const o of mine) o.p.hit = r.get(o) || null; return r; }
       return ds.call(this, people, occ, img, objs); }; }
 
+  /* ---------- PARKVILLE (29 Dec 2026) ----------
+     Chris: "I want more references to Parkville in the town. Once you've spoken to the real estate agent, that should trigger the Parkville references from the NPCs."
+     The agent has been met (agentTalk in island/park.js leaves the mark): the first talk with each of them after that is about it, and later about one in four. dog: Gus's dog came home (island/parkfun.js). mad: you have seen the wall in the last house on the trail, and you tell them (island/parkmad.js) */
+  const PKT = {
+    mabel: {first: ["You've been to Parkville, haven't you. You've got that look.", 'The one in the green jacket. Did you get the smile?'], more: [['They asked me to open a bakery out in Parkville.', 'I said does it have my oven. It does not.'], ['I took the bus out there once, for the fountain.', 'I threw in a coin and wished for new knees.', "Don't bother."], ['The houses all have lawns, you know. LAWNS.', 'Who has time for a lawn?'], ["There's a phone box out there that rings.", "I don't answer phones I don't know."]],
+      mad: [["There's a picture of me on a wall?", '...', 'Was it a nice one?']]},
+    gus: {first: ['Parkville, was it.', 'I cut the wood for half those houses.', 'The half that creaks.'], more: [['They planted cherry trees out there. In rows.', "Trees don't stand in rows."], ['Went out to Parkville looking for my dog, years back.', 'Put up some posters. Nobody rang.'], ["There's a hill in Parkville with a road through it.", 'I carried the props for that tunnel. My back remembers.'], ["Some old stones out there in the woods.", "I was asked to clear them. I said no.", "The axe didn't like it."]],
+      mad: [["He's got my face up? Circled?", '...', 'Which side.']]},
+    wren: {first: ['You went to PARKVILLE? On the BUS?', "I'm not allowed on the bus.", "I've been on the bus."], more: [["There's a maze in Parkville and there's something in the middle.", "I'm not telling you what.", "It's a gnome."], ['One of the gnomes in Parkville moves.', 'Nobody believes me about that either.'], ['The drive-in shows a monster film EVERY night.', "I watch it from behind the hedge. It's free behind the hedge."], ['There is a duck in the Parkville pond at midnight.', 'A really, REALLY big one.'], ['I got a basket from the middle of the court once.', 'Nobody saw. It still counts.']],
+      mad: [['I dug a hole once. A really deep one.', 'I hit something flat.', "Mum said it was a rock. It was PAINTED."]]},
+    otis: {first: ['Ah, you have been to our charming suburb.', 'I founded it. I was asleep at the time, but I signed something.'], more: [['Parkville is technically in my care.', 'I visit whenever there is a ribbon.'], ['Twenty fine houses for sale out there.', "I'd buy one myself, but then who would govern this lamp post?"], ['I am told a Parkville house costs thirty five thousand coins.', 'I am also told I do not have thirty five thousand coins.'], ['The people of Parkville live in caravans by the river.', 'They sold their houses to the estate agent. Very smooth, that one.']],
+      mad: [['My portrait. On a wall. Circled in red.', 'I suppose that is a kind of award.']]},
+    nell: {first: ['You smell of cut grass. Parkville, then.', "They've a community garden out there. I gave them the seeds."], more: [['The sunflowers in Parkville all face the same way.', "It isn't always the sun."], ['I like the river out past Parkville.', 'Nobody stops you to sell you a house there.'], ["There's a ring of old stones in the Parkville woods.", 'Nothing I plant near it will come up.', 'I stopped trying.']],
+      mad: [['I have never once been rained on in Parkville.', 'I always thought I was lucky.']]},
+    barnaby: {first: ['Parkville! They built a lighthouse on a lake.', 'A lighthouse. On a lake.'], more: [['There is good fishing off the long jetty in Parkville.', "Don't tell Joe. He'll put the prices up."], ['That lighthouse in Parkville. I offered to run it.', 'They said it runs itself. Nothing runs itself.'], ['Things wash up on that beach in Parkville.', 'From where? It is a lake.', 'Exactly.'], ["Somebody buried a chest out by the lighthouse shore.", "I'd know Pete's digging anywhere. Shallow."]],
+      mad: [['I dropped an anchor in that lake once.', 'It bounced.']]}};
+  const DOGS = ["He's asleep by my stove. Biscuit. Right now.", "Eleven years. I'd stopped putting his bowl out.", "I'm not crying. It's sap."], dogs2 = [["Biscuit's back at work.", 'He carries one stick. Very slowly.'], ['The dog snores.', 'Best sound in the world.']];
+  const wal = () => (typeof WALLET !== 'undefined' && WALLET.raw) || {};
+  function parkTalk(p, n) { const id = p.w.id, K = PKT[id], W = wal(); if (!K) return null; const once = (k, L) => { if (lsG(k + id)) return null; lsS(k + id, '1'); return L; };
+    if (id === 'gus' && W.pf && W.pf.dog) { const L = once('m2_npc_dog_', DOGS); if (L) return L; if (Math.random() < .2) return dogs2[Math.floor(Math.random() * dogs2.length)]; }
+    if (lsG('m2_pk_agent') !== '1' && !W.pk) return null; const L = once('m2_npc_pk_', K.first); if (L) return L;
+    if ((W.mad | 0) >= 2) { const e = once('m2_npc_mad_', K.mad[0]); if (e && Math.random() < .7) return e; }
+    if (Math.random() > .26) return null; const c = K.more.map((q, i) => ({q, k: 'pk' + i})).filter(o => !p.said.includes(o.k)); if (!c.length) return null; const o = c[Math.floor(Math.random() * c.length)]; p.said.push(o.k); if (p.said.length > 9) p.said.shift(); return o.q; }
+
   /* ---------- talking: their own life first; a hint only now and then ---------- */
   function pick(p) { const w = p.w, id = w.id, n = +lsG('m2_npc_n_' + id) || 0; lsS('m2_npc_n_' + id, String(n + 1));
     if (!n) return w.first;
+    { const L = parkTalk(p, n); if (L) return L; }
     if (p.hm) { const H = HOMESAY[id] || []; if (H.length) return H[Math.floor(Math.random() * H.length)]; }   /* on the way home for the night */
     const fresh = (pool, tag) => { const c = pool.map((L, i) => ({L, k: tag + i})).filter(o => !p.said.includes(o.k)); if (!c.length) return null; const o = c[Math.floor(Math.random() * c.length)]; p.said.push(o.k); if (p.said.length > 9) p.said.shift(); return o.L; };
     const since = n - (+lsG('m2_npc_h_' + id) || 0);
     if (n >= HINT.after && since >= HINT.gap && Math.random() < HINT.odds) { const L = fresh(w.hint, 'h'); if (L) { lsS('m2_npc_h_' + id, String(n)); return L; } }
     const tag = p.stop && p.stop.tag, here = tag && w.at[tag], hr = w.hour[hour()], r = Math.random();
     return (here && r < .4 && fresh(here, 'a' + tag)) || (hr && r > .82 && fresh(hr, 't' + hour())) || fresh(w.life.concat(w.folk), 'l') || w.life[Math.floor(Math.random() * w.life.length)]; }
-  function line() { const K = T.talk; try { sfx('pip'); } catch (e) {} sayLine(K.L[K.i]); }
+  function line() { const K = T.talk; try { sfx('pip'); } catch (e) {} sayLine(K.L[K.i], K.p.w.id); }
   function talk(p) { const m = WL.me; if (T.talk || performance.now() < T.cool || typeof sayLine !== 'function' || !inTown() || m.ko || m.car || m.ab) return;
     m.path = []; m.todo = null; m.walk = false; m.dir = dirFrom(p.x - m.x, p.y - m.y); try { netMove(); } catch (e) {}
     const L = pick(p); p.hold = performance.now() + 6e5; p.back = null; T.want = null; T.talk = {p, L, i: 0}; line(); }
@@ -305,7 +330,7 @@
   { const fr = scenes.town.frame; scenes.town.frame = function (dt, t) { const r = fr.call(this, dt, t); try { tick(); } catch (e) {} return r; }; }
   setInterval(() => { if (scene !== scenes.town) { if (btn.classList.contains('on')) btn.classList.remove('on'); if (T.talk) end(); } }, 400);
   /* the lab: npcLab() lists them now; npcLab(s) jumps the town's day to second s (0-300) so you can look at any part of it */
-  window.npcDbg = {BENCH, T};
+  window.npcDbg = {BENCH, T, N, pick};
   window.npcLab = at => { if (at != null) { const now = typeof serverNow === 'function' ? serverNow() : Date.now(); T.skew = at * 1000 - (now % (DAY * 1000)); for (const p of N) { p.hold = 0; p.back = null; } }
     return N.map(p => ({id: p.w.id, ok: p.ok, x: Math.round(p.x), y: Math.round(p.y), dir: p.dir, walk: p.walk, mode: p.mode, tag: p.stop && p.stop.tag, hold: !!p.hold, back: !!p.back, plan: p.plan && p.plan.map(s => [Math.round(s.arr), Math.round(s.dep), s.s.tag || s.s.do || ''].join(' '))})); };
 })();

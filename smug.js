@@ -157,9 +157,9 @@ function smTalk(k) { const m = WL.me, now = performance.now(); if (SMG.talk || n
     else if (!smArmed()) L = pick(ISLA_NOGUNS); else { L = pick(ISLA_AGAIN); SMG.askNo = false; } }   // (you came back to her yourself: her wager is asked again)
   else if (k === 'barkeep') { L = pick(SM_LINES.barkeep); end = smShopOpen; }
   else L = pick(SM_LINES[k]);
-  SMG.talk = {L, i: 0, who: k, end}; sfx('pip'); sayLine(L[0]); }
+  SMG.talk = {L, i: 0, who: k, end}; sfx('pip'); sayLine(L[0], 'sm_' + k); }
 try { SMG.met = localStorage.getItem('m2_sm_met') === '1'; } catch (e) {}
-function smTalkNext() { const T = SMG.talk; if (!T) return; if (sayTyping()) { sayFinish(); return; } if (++T.i < T.L.length) { sfx('pip'); sayLine(T.L[T.i]); return; } const e = T.end; smHush(); if (e) e(); }
+function smTalkNext() { const T = SMG.talk; if (!T) return; if (sayTyping()) { sayFinish(); return; } if (++T.i < T.L.length) { sfx('pip'); sayLine(T.L[T.i], 'sm_' + T.who); return; } const e = T.end; smHush(); if (e) e(); }
 function smHush() { SMG.talk = null; SMG.coolT = performance.now() + 700; sayOff(); }
 function smWalkUp(m, J) { if (!SMG.ok || SMG.talk || performance.now() < (SMG.lostT || 0) || OC.sail || seaBusy() || SMG.duel || SMG.scene || smS() < 11 || !J || !smOn(m)) return false; const jl = Math.hypot(J.x, J.y); if (jl < .3) return false;
   for (const k of SM_PPL) { const P = smWho(k), dx = P[0] - m.x, dy = P[1] - m.y, d = Math.hypot(dx, dy); if (d < 22 && d > 0 && (J.x * dx + J.y * dy) / (jl * d) > .55) { smTalk(k); return !!SMG.talk; } }
@@ -212,7 +212,7 @@ function smFight() { const D = SMG.duel; D.ph = 'fight'; D.t = 0; hallBars(false
 function smBossBar(k) { if (window.bossFx && bossFx.bar) { const e = $('#smBoss'); if (e) e.classList.remove('on'); bossFx.bar({name: SM_ISLA.name, theme: 'isla', icon: 'ship'}); bossFx.barSet(k); return; }   // (3 Dec: the shared boss bar, bossfx.js)
   const u = $('#smBoss u'), w = 'scaleX(' + Math.max(0, Math.round(k * 100)) / 100 + ')'; if (u && u.style.transform !== w) u.style.transform = w; }
 function smDuelTick(m, dt, t) { const D = SMG.duel; if (!D) return; if (D.ph === 'intro' && sm3() && SM3.wait()) return; D.t += dt;
-  if (D.ph === 'intro') { const B = PQ.ship; if (B) { B.v = 0; B.av = 0; } if (D.t > 1.5 && !D.said) { D.said = true; sayLine(SM_DUEL_GO); SMG.flapT = 0; } if (D.t > SMN.intro) smFight(); return; }
+  if (D.ph === 'intro') { const B = PQ.ship; if (B) { B.v = 0; B.av = 0; } if (D.t > 1.5 && !D.said) { D.said = true; sayLine(SM_DUEL_GO, 'sm_isla'); SMG.flapT = 0; } if (D.t > SMN.intro) smFight(); return; }
   if (D.ph === 'fight') { const H = D.H; if (!H) return; smBossBar(H.hp / H.hp0); if (sm3()) { OC.alArm = false; OC.alNo = performance.now() + 300; }   // (no landing by itself in the fight, sea.js seaAutoLand3: a turn close to a shore put you on the beach, and the duel was over without a word. A tap on the land still takes you there)
     if (!NV.foes.includes(H) && !H.strike) { smDuelEnd(); return; }   // (gone: she sailed off when you ran, or you were sunk and woke)
     if (H.strike) { H.strike.t += dt; if (H.strike.t > SMN.strike && !D.out) { D.out = true; smWinScene(); } } } }
@@ -228,7 +228,7 @@ function smWinScene() { const m = WL.me, xf = $('#xfade'); xf.classList.add('on'
     const p = smAt('win'); m.x = p[0]; m.y = p[1]; m.dir = 'left'; m.path = []; m.todo = null; m.walk = false; OC.camOk = false; netMove(); if (sm3()) SM3.snap();
     if (SMG.won && SMG.won.err) { smFadeUp(90); wlSay(SMG.won.err, 'bad'); SMG.won = null; return; }
     SMG.scene = {k: 'win', t: 0}; hallBars(true); $('#phone').classList.add('smCut'); smFadeUp(120);
-    const t0 = performance.now(), say = () => { if (!SMG.scene) return; if (sm3() && SM3.wait() && performance.now() - t0 < 8000) { setTimeout(say, 300); return; } SMG.talk = {L: ISLA_WIN, i: 0, who: 'isla', end: smGive}; sfx('pip'); sayLine(ISLA_WIN[0]); }; setTimeout(say, 900); }, 320); }
+    const t0 = performance.now(), say = () => { if (!SMG.scene) return; if (sm3() && SM3.wait() && performance.now() - t0 < 8000) { setTimeout(say, 300); return; } SMG.talk = {L: ISLA_WIN, i: 0, who: 'isla', end: smGive}; sfx('pip'); sayLine(ISLA_WIN[0], 'sm_isla'); }; setTimeout(say, 900); }, 320); }
 function smGive() { hallBars(false); $('#phone').classList.remove('smCut'); SMG.scene = null; sfx('sm_win');
   const go = () => itemGot('THE FOG CHART', SM_ICON.chart, '255,220,150', smChartShow);
   if (SMG.won && SMG.won.got != null) { go(); SMG.won = null; return; }
@@ -245,7 +245,7 @@ function smNavWrap() { if (smNavWrap.done || typeof nvFoeTick !== 'function') re
   { const wk = nvWake; nvWake = function (m, S) { const duel = SMG.duel && SMG.duel.ph === 'fight'; const r = wk.apply(this, arguments); if (duel) try { smLost(m); } catch (e) { console.error(e); } return r; }; } }
 function smLost(m) { smDuelEnd(); if (m.loc !== SEA || !SMG.I) return; OC.sail = false; OC.boat = OC.mine; if (PQ.ship && SMG.big >= 0) { PQ.ship.lock = false; seaMoorBoat(SMG.big, PQ.ship); }
   const p = smAt('wake'); m.x = p[0]; m.y = p[1]; m.dir = 'front'; m.path = []; m.todo = null; m.walk = false; OC.camOk = false; isleArt(SMG.I); netMove(); if (sm3()) SM3.snap(); SMG.lostT = performance.now() + 1500;
-  SMG.laugh = performance.now() + 30000; SMG.lAt = sm3() ? SM3.beside(p) : [p[0] - 22, p[1] + 4]; setTimeout(() => { sfx('sm_laugh'); SMG.talk = {L: ISLA_LOST, i: 0, who: 'isla', end: null}; sayLine(ISLA_LOST[0]); }, 1400); }
+  SMG.laugh = performance.now() + 30000; SMG.lAt = sm3() ? SM3.beside(p) : [p[0] - 22, p[1] + 4]; setTimeout(() => { sfx('sm_laugh'); SMG.talk = {L: ISLA_LOST, i: 0, who: 'isla', end: null}; sayLine(ISLA_LOST[0], 'sm_isla'); }, 1400); }
 // DOUBLE POWDER: when a fight begins (a hunter or her), one keg is spent and every ball you land hits twice as hard until it ends
 function smPowderTick() { if (typeof NV === 'undefined') return; const fight = NV.foes.length > 0; if (fight && !SMG.inFight) { SMG.inFight = true; SMG.powOn = false;
     if ((SMG.sm.pow | 0) > 0 && OC.sail && typeof nvSailHer === 'function' && nvSailHer()) smOp('smPowder').then(r => { smTake(r); SMG.powOn = true; headSay(WL.me, `${smIconImg('powder', 2)} <b>x2</b>`, {t: 2.4, cls: 'res'}); sfx('nv_load'); }, () => {}); }

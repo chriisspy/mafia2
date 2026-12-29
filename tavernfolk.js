@@ -104,7 +104,7 @@
     const c = w.life.map((L, i) => ({L, i})).filter(o => !p.said.includes(o.i)), o = (c.length ? c : w.life.map((L, i) => ({L, i})))[Math.floor(Math.random() * (c.length || w.life.length))];
     p.said.push(o.i); if (p.said.length > w.life.length - 1) p.said.shift(); return o.L; }
   const can = p => p.ok && (p.w.keep || p.st === 'in');
-  function line() { const K = T.talk; try { sfx('pip'); } catch (e) {} sayLine(K.L[K.i]); }
+  function line() { const K = T.talk; try { sfx('pip'); } catch (e) {} sayLine(K.L[K.i], K.p.w.id); }
   function talk(p) { const m = WL.me; if (T.talk || performance.now() < T.cool || typeof sayLine !== 'function' || !inTav() || m.ko || !can(p)) return;
     m.path = []; m.todo = null; m.walk = false; if (!m.seat) { m.dir = dirFrom(p.x - m.x, p.y - m.y); try { netMove(); } catch (e) {} }
     p.hold = performance.now() + 6e5; T.want = null; T.talk = {p, L: pick(p), i: 0}; line(); }

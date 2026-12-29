@@ -226,7 +226,7 @@ function amSurvTalk() { if (AM.talk || performance.now() < AM.coolT || AM.surv) 
 
 /* ---------- talking: the night films' subtitles (mine.js sayLine), a tap or the yellow button for the next line ---------- */
 function amSay(L, end, who) { const m = WL.me; m.path = []; m.todo = null; m.walk = false; AM.talk = {L, i: 0, end, who}; amLine(); }
-function amLine() { const T = AM.talk, l = T.L[T.i]; sfx('pip'); sayLine(typeof l === 'string' ? l : l[1]); }
+function amLine() { const T = AM.talk, l = T.L[T.i]; sfx('pip'); sayLine(typeof l === 'string' ? l : l[1], T.who === 'surv' ? 'pqs' + (l[0] + 1) : T.who); }
 function amNext() { const T = AM.talk; if (!T) return; if (sayTyping()) { sayFinish(); return; } if (++T.i < T.L.length) { amLine(); return; } const end = T.end; amHush(); if (end) end(); }
 function amHush() { AM.talk = null; AM.coolT = performance.now() + 700; sayOff(); }
 

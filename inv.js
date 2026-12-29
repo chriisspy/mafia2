@@ -184,7 +184,7 @@
     try { if (typeof PQ !== 'undefined' && typeof PQ_ITEMS !== 'undefined' && PQ.s >= 1) { const s = PQ.s | 0;
         for (const [k, ok] of [['note', true], ['stone', s >= 5], ['skull', s >= 7], ['chart', true], ['lantern', true], ['ghost', true], ['harpoon', true]]) { if (!ok) continue; let it = null; try { it = PQ_ITEMS[k](); } catch (e) {} if (it) out.push(it); } } } catch (e) {}
     try { if (typeof QUEST !== 'undefined' && QUEST.s >= 1) { const s = QUEST.s | 0, G = v => { try { return v(); } catch (e) { return null; } };
-        const L = [[s >= 2, 'Moon Snips', () => SNIPS_ICON], [s >= 3, 'Moonmoss', () => MOSS_ICON], [s >= 4, 'Torn map', () => MAP_ICON], [s >= 4, 'Glow Bait', () => BAIT_ICON],
+        const L = [[s >= 2, 'Moon Snips', () => SNIPS_ICON], [s >= 3, 'Moonmoss', () => MOSS_ICON], [s >= 4 && s < 7, 'Torn map', () => MAP_ICON], [s >= 4, 'Glow Bait', () => BAIT_ICON],
           [QUEST.moon, 'Moon Keystone', () => ksImg('moon')], [QUEST.fang, 'Fang Keystone', () => ksImg('fang')], [QUEST.hearth, 'Hearth Keystone', () => ksImg('hearth')], [QUEST.ember, 'Ember Keystone', () => ksImg('ember')]];
         for (const [ok, name, ic] of L) { if (!ok) continue; const cv = G(ic); out.push({name, cv: cv && cv.width ? cv : null}); } } } catch (e) {}
     /* (24 Dec 2026) what the deep mine gives: the ores for the pickaxes, the pieces of the Hoarder's crown, his ring */

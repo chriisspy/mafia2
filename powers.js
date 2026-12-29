@@ -225,7 +225,7 @@
      game's own copy is fetched FIRST, and the cabin exists (window.pwCabin) only once it is in. */
   { const art = () => (typeof XMAS !== 'undefined' && XMAS ? 'assets/cabins/crystal-x.png' : 'assets/cabins/crystal.png');
     load('cab/crystal', art()).then(() => { CABIN_THEMES.crystal = {name: 'Crystal Cabin', rarity: 'secret', art}; window.pwCabin = true; cabRefresh(); }).catch(() => {}); }
-  window.pwChanged = () => { cabRefresh(); };   // cx.js: something was switched on or off
+  window.pwChanged = () => { cabRefresh(); try { netProfile(); } catch (e) {} };   // cx.js: something was switched on or off
 
   /* ---------- the shop's pictures (cx.js calls this for every card, many times a second) ---------- */
   const ICON = {e_bolt: BOLT, e_beam: BEAM, e_fall: FALL};

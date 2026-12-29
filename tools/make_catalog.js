@@ -39,7 +39,8 @@ const out = {
   fishOddsDeep: ev(lit(fish, 'FISH_ODDS_DEEP')), fishDeepLuck: num(fish, 'FISH_DEEP_LUCK'), fishShark: num(fish, 'FISH_SHARK'),   // the Deep Seas: its odds by distance, the luck taken off a rod out there, one cast in this many is the shark
   fishJunk: ev(lit(fish, 'FISH_JUNK')), fishKoi: ev(lit(fish, 'FISH_KOI')), fishNight: ev(fish.match(/\bFISH_NIGHT=(\[[0-9, ]+\])/)[1]),   // junk a cast, the Glimmer Koi a Glimmer cast (by distance), the hours of night in Sydney
   fishOld: 26,   // the fish there were before 26 Nov 2026 (boot ... sword): the only ones a phone's old fish book may hand over (fbook)
-  fishOdds: ev(lit(fish, 'FISH_ODDS')), fishBag: num(fish, 'FISH_BAG'), baitPack: num(fish, 'BAIT_PACK'), baitPrice: num(fish, 'BAIT_PRICE'),
+  fishOdds: ev(lit(fish, 'FISH_ODDS')), fishBag: num(fish, 'FISH_BAG'), fishPond: 70,   // (cm) the longest fish a small pond holds: functions/index.js, 24 Dec 2026
+  baitPack: num(fish, 'BAIT_PACK'), baitPrice: num(fish, 'BAIT_PRICE'),
   slots: ev(lit(cas, 'SLOT_SYM')).map(s => ({ w: s.w, p: s.p })),
   decor: JSON.parse(fs.readFileSync('assets/decor/decor.json', 'utf8')).map(d => d.quest ? { id: d.id, price: d.price, quest: 1 } : { id: d.id, price: d.price }),   // quest: given by the hunt, never sold
 };

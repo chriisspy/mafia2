@@ -1,5 +1,5 @@
 {
- "made": "2026-12-23T04:33:49.692Z",
+ "made": "2026-12-29T07:27:19.722Z",
  "skins": [
   {
    "id": "brownhair",
@@ -83,6 +83,10 @@
   },
   {
    "id": "postman",
+   "rar": "secret"
+  },
+  {
+   "id": "santa",
    "rar": "secret"
   }
  ],
@@ -994,7 +998,8 @@
    "legendary": 3
   }
  ],
- "fishBag": 12, "fishPond": 70,
+ "fishBag": 12,
+ "fishPond": 70,
  "baitPack": 10,
  "baitPrice": 30,
  "slots": [

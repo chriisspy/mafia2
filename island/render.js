@@ -31,7 +31,9 @@ function rayHit(x,y,z,dx,dy,dz){let t=0,r=0;for(let n=0;n<900;n++){const X=x+dx*
   return r;}
 
 /* ---------- step 1: what is at each pixel (colour, which way it faces, where it is in the world) ---------- */
-const gC=new Uint8Array(BW*BH),gN=new Uint8Array(BW*BH),gF=new Uint8Array(BW*BH),gY=new Int16Array(BW*BH),gZ=new Int16Array(BW*BH),gT=new Uint8Array(BW*BH),gD=new Uint8Array(BW*BH).fill(255);
+/* only a phone that cannot draw in 3D needs this picture of the whole place: flatRoom() makes the room for it then (it was 66 MB in Parkville that nobody looked at, 29 Dec 2026) */
+let gC=new Uint8Array(0),gN=gC,gF=gC,gY=new Int16Array(0),gZ=gY,gT=gC,gD=gC;
+function flatRoom(){const n=BW*BH,u=()=>new Uint8Array(n);gC=u();gN=u();gF=u();gY=new Int16Array(n);gZ=new Int16Array(n);gT=u();gD=u().fill(255);lit=new Uint8ClampedArray(n*4);back=new Uint8ClampedArray(n*4);}
 function gRect(x0,y0,x1,y1){x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(BW,x1);y1=Math.min(BH,y1);
   for(let sy=y0;sy<y1;sy++){const c=sy-MY;for(let sx=x0;sx<x1;sx++){const p=sy*BW+sx;let y,z,f,hc=0,hn=0;
     if(MZ-1-c<=MY-1){y=MZ-1-c;z=MZ-1;f=1;}else{y=MY-1;z=MY+c;f=0;}
@@ -43,7 +45,7 @@ function gRect(x0,y0,x1,y1){x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(BW,x
     if(hc){gC[p]=hc;gN[p]=hn;gF[p]=f;gY[p]=y;gZ[p]=z;}else{gC[p]=0;gN[p]=0;gF[p]=0;gY[p]=SEA-1;gZ[p]=c+SEA;}}}}
 
 /* ---------- step 2: light it ---------- */
-const lit=new Uint8ClampedArray(BW*BH*4),back=new Uint8ClampedArray(BW*BH*4);
+let lit=new Uint8ClampedArray(0),back=lit;
 const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>v/16-.47);
 let LIGHTS=[],SMOKERS=[],FIRES=[];
 /* every lamp, and every chimney top and flame (they give off smoke and sparks) */

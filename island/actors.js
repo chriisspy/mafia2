@@ -54,7 +54,7 @@ PAINTS.forEach(p=>{const row=ACOL.slice();p.forEach((h,i)=>row[BODYC[i]]=[h>>16,
 
 /* ---------- bumping into things ---------- */
 const locOf=(v,x,z)=>{const c=Math.cos(v.a),s=Math.sin(v.a),dx=x-v.x,dz=z-v.z;return[dx*c-dz*s,dx*s+dz*c];},wldOf=(v,x,z)=>{const c=Math.cos(v.a),s=Math.sin(v.a);return[v.x+x*c+z*s,v.z-x*s+z*c];};
-const inVeh=(v,x,z,r)=>{const l=locOf(v,x,z),m=VMOD[v.m];return Math.abs(l[0])<m.hw+r&&Math.abs(l[1])<m.hd+r;};
+const inVeh=(v,x,z,r)=>{const m=VMOD[v.m],R=m.hw+m.hd+r+r;if(Math.abs(v.x-x)>R||Math.abs(v.z-z)>R)return false;const l=locOf(v,x,z);return Math.abs(l[0])<m.hw+r&&Math.abs(l[1])<m.hd+r;};
 /* a person cannot walk into a car (but can always walk out of one) */
 function vehSolid(x,z,y){for(const v of VEH)if(!v.ghost&&Math.abs(v.y-y)<30&&inVeh(v,x,z,4)&&!inVeh(v,me.x,me.z,3.5))return true;return false;}
 /* is the line of sight from a spot on a person to the camera cut by a car? */
@@ -73,7 +73,7 @@ const newCar=(x,z,a,pal)=>{const v={m:V_CAR,x,z,y:16,a,pal:pal|0,sp:0,ph:0,pit:0
 const along=a=>{const q=Math.PI/2,b=Math.round(a/q)*q,d=a-b,m=Math.abs(d);return b+Math.sign(d)*(m<.52?0:(m-.52)/(q/2-.52)*q/2);};
 let driveStep=()=>{};   /* wreck.js */
 /* tarmac, paving, a drive: anywhere that is not a garden */
-const SMOOTH=new Set();function roadAt(x,z){if(!SMOOTH.size)for(const n of['Road','Road line','Crossing','Kerb','Paving','Concrete','Brick path']){const it=IT(n);for(const a of[it.ids,it.vars,it.all&&typeof it.all!=='function'?it.all:0])if(a)for(const i of a)SMOOTH.add(baseOf(i));}const id=at(x>>4,0,z>>4);return!!id&&SMOOTH.has(baseOf(id));}
+const SMOOTH=new Set();function roadAt(x,z){if(!SMOOTH.size)for(const n of['Road','Road line','Crossing','Kerb','Paving','Concrete','Brick path']){const it=IT(n);for(const a of[it.ids,it.vars,it.all&&typeof it.all!=='function'?it.all:0])if(a)for(const i of a)SMOOTH.add(baseOf(i));}const id=at(x>>4,0,z>>4);return!!id&&(SMOOTH.has(baseOf(id))||!!M[id].rd);}
 function honk(big){if(!AC)return;try{for(const[t,d]of big?[[0,.32]]:[[0,.09],[.14,.16]])for(const f of big?[233,294]:[392,494]){const o=AC.createOscillator(),g=AC.createGain(),q=AC.createBiquadFilter(),n=AC.currentTime+t;o.type='sawtooth';o.frequency.value=f;q.type='lowpass';q.frequency.value=1500;g.gain.setValueAtTime(.0001,n);g.gain.linearRampToValueAtTime(.075,n+.015);g.gain.setValueAtTime(.075,n+d);g.gain.linearRampToValueAtTime(.0001,n+d+.05);o.connect(q);q.connect(g);g.connect(master);o.start(n);o.stop(n+d+.08);}}catch(e){}}
 /* a motor: one low note through a soft filter, higher the faster it goes */
 let carDoor=()=>{},busDoors=()=>{},busAir=()=>{};   /* sound.js */
@@ -96,7 +96,10 @@ function sheet(url,then){fetch('island/'+url+'.json?v='+VER_).then(r=>r.json()).
 function person(url,x,z){const p={x,y:16,z,hx:0,hz:1,dir:'front',walk:0,off:true,spr:null,cv:document.createElement('canvas')};p.cv.style.cssText='position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;pointer-events:none';view.insertBefore(p.cv,pc);p.cx=p.cv.getContext('2d');
   sheet(url,(S,w,h)=>{p.cv.width=w+(w&1);p.cv.height=h+1;p.im=p.cx.createImageData(p.cv.width,p.cv.height);p.spr=S;p.off=!!(p.out||p.away);p.k='';});BODY.push(p);return p;}
 /* the way from one spot to another, round whatever is in the way: along the paths rather than the road */
-let WK=null,WKV=-1;function walkMap(){if(WK&&WKV===V3.ver)return WK;WKV=V3.ver;WK=new Uint8Array(GX*GZ);for(let z=1;z<GZ-1;z++)for(let x=1;x<GX-1;x++){const X=x*16+8,Z=z*16+8,g=groundAt(X,Z,18);let ok=g>SEA&&Math.abs(g-16)<6&&!isDoor(at(x,1,z));if(ok)for(const h of[3,9,16,24])for(const a of[-5,0,5])if(solidW(X+a,g+h,Z)||solidW(X,g+h,Z+a)){ok=false;break;}if(ok){const id=at(x,0,z),r=id&&(baseOf(id)===ID.Road||IT('Road line').ids.includes(baseOf(id)));WK[x+GX*z]=r?6:roadAt(X,Z)?2:3;}}return WK;}
+/* (29 Dec 2026) Parkville is big now: when something there changed (a fence got knocked over) the map is gone over a few rows a frame (walkSome), not all at once, which made the car hitch */
+let WK=null,WKV=-1,WKR=1;const walkSome=()=>{if(WK&&WKR<GZ-1){walkRows(WKR,Math.min(GZ-1,WKR+8));WKR+=8;}};
+function walkMap(){if(WK&&WKV===V3.ver)return WK;WKV=V3.ver;if(PARK&&WK){WKR=1;return WK;}WK=new Uint8Array(GX*GZ);walkRows(1,GZ-1);WKR=GZ;return WK;}
+function walkRows(z0,z1){for(let z=z0;z<z1;z++)for(let x=1;x<GX-1;x++){const X=x*16+8,Z=z*16+8,g=groundAt(X,Z,18);let ok=g>SEA&&Math.abs(g-16)<6&&!isDoor(at(x,1,z));if(ok)for(const h of[3,9,16,24])for(const a of[-5,0,5])if(solidW(X+a,g+h,Z)||solidW(X,g+h,Z+a)){ok=false;break;}if(ok){const id=at(x,0,z),r=id&&(M[id].rd===1||baseOf(id)===ID.Road||IT('Road line').ids.includes(baseOf(id)));WK[x+GX*z]=r?6:roadAt(X,Z)?2:3;}else WK[x+GX*z]=0;}}
 const WD=new Float32Array(GX*GZ),WP=new Int32Array(GX*GZ);
 function wayTo(ax,az,bx,bz){const M_=walkMap(),s=(ax>>4)+GX*(az>>4),e=(bx>>4)+GX*(bz>>4);if(s===e)return[[bx,bz]];const D=WD.fill(1e9),P=WP.fill(-1),K=[0],V=[s],ex=bx>>4,ez=bz>>4;D[s]=0;let best=s,bd=1e9;
   const push=(k,c)=>{let i=K.length;K.push(k);V.push(c);while(i>0){const p=i-1>>1;if(K[p]<=k)break;K[i]=K[p];V[i]=V[p];i=p;}K[i]=k;V[i]=c;},pop=()=>{const c=V[0],k=K.pop(),v=V.pop(),n=K.length;if(n){let i=0;for(;;){let a=2*i+1;if(a>=n)break;if(a+1<n&&K[a+1]<K[a])a++;if(K[a]>=k)break;K[i]=K[a];V[i]=V[a];i=a;}K[i]=k;V[i]=v;}return c;},H=new Uint8Array(GX*GZ);
@@ -109,23 +112,25 @@ const lookAt=(p,q)=>{const l=Math.hypot(q.x-p.x,q.z-p.z)||1;p.hx=(q.x-p.x)/l;p.h
 /* ---------- the bus ----------
    It comes at the start of every hour on the clock, waits, and goes. Where it is comes from the clock alone, so everybody sees the same bus */
 const HOUR=2880/24,B_WAIT=20,B_V=120;   /* one hour of the game's day = 120 real seconds */
-let BUS=null;
-function busInit(x,z){BUS={m:V_BUS,x:0,z,y:16,a:-Math.PI/2,pal:0,sp:0,ph:0,pit:0,rol:0,lamp:1,stop:x,ghost:true,s:0,k:1,door:0};BODY.length;}
+/* IN PARKVILLE IT STAYS (29 Dec 2026, Chris: "make the bus stay there so people can come back to the town and not have to wait an hour for the next bus"): it waits in a bay beside the road with its
+   door open (lane: the road it pulls in from) until you get on. In the town it still comes on the hour */
+let BUS=null;const busHeld=b=>PARK&&!b.shut;
+function busInit(x,z,lane){BUS={m:V_BUS,x:0,z,bz:z,lane:lane||z,y:16,a:-Math.PI/2,pal:0,sp:0,ph:0,pit:0,rol:0,lamp:1,stop:x,ghost:true,s:PARK?8:0,k:1,door:0};}
 const busNow=()=>{const s=(T*24%1)*HOUR;return s>HOUR/2?s-HOUR:s;};
 const busAt=s=>{const f=(t,b)=>{const t1=B_V/b;return t<t1?b*t*t/2:B_V*t1/2+(t-t1)*B_V;};return s<0?f(-s,60):s>B_WAIT?-f(s-B_WAIT,45):0;};
 const busDoor=()=>wldOf(BUS,30,94-VMOD[V_BUS].d/2);
 function busStep(dt){const b=BUS;if(!b)return;const now=busNow();
   /* somebody moved the clock: the bus is wherever the clock says */
-  if(!b.ride&&(auto||Math.abs(wrap((now-(b.was??now))/HOUR*Math.PI*2))>.12)){b.s=now;b.k=1;}b.was=now;
+  if(!PARK&&!b.ride&&(auto||Math.abs(wrap((now-(b.was??now))/HOUR*Math.PI*2))>.12)){b.s=now;b.k=1;}b.was=now;
   let hold=false;if(!b.ghost&&(b.s<0||b.s>B_WAIT)){const reach=b.s<0&&b.s>-1?14:34;for(const p of BODY)if(!p.off&&ahead(b,p.x,p.z,6,reach))hold=true;for(const v of VEH)if(v!==b)for(const[a,c]of[[-12,-23],[12,-23],[-12,23],[12,23],[0,0]]){const q=wldOf(v,a,c);if(ahead(b,q[0],q[1],2,reach+10))hold=true;}}
   b.heldT=hold?(b.heldT||0)+dt:0;if(b.heldT>1.3&&performance.now()-(b.hk||0)>4500){b.hk=performance.now();honk(1,b);}b.k+=clamp((hold?0:1)-b.k,-dt*5,dt*1.4);
   /* out of sight it falls back in step with the clock */
-  if(b.ghost&&!b.ride)b.s=now;else b.s+=dt*b.k;
+  if(busHeld(b))b.s=Math.min(8,b.s+dt*b.k);else if(b.ghost&&!b.ride)b.s=now;else b.s+=dt*b.k;
   const x=b.stop+busAt(b.s),gone=x>MX+330||x<-330;if(gone!==b.ghost){b.ghost=gone;const i=VEH.indexOf(b);if(gone&&i>=0)VEH.splice(i,1);else if(!gone&&i<0)VEH.push(b);}
-  const ox=b.x;b.x=x;const v=gone?0:(ox-x)/Math.max(dt,.004);b.sp=v>400?0:v;b.ph+=b.sp*dt/8;b.pit+=((b.s>-2&&b.s<0?-.012:b.s>B_WAIT&&b.s<B_WAIT+2.6?.01:0)-b.pit)*Math.min(1,dt*6);b.brake=b.s>-2.6&&b.s<B_WAIT;
+  const ox=b.x;b.x=x;if(b.lane!==b.bz){/* the street it comes along may bend (Parkville): lane is a number, or where the lane is at each x */const f=typeof b.lane==='function'?u=>{let n=0;for(let i=-3;i<=3;i++)n+=b.lane(u+i*16);return n/7;}:()=>b.lane,L=f(x),q=clamp((Math.abs(x-b.stop)-14)/150,0,1),k=q*q*(3-2*q),z=b.bz+(L-b.bz)*k,sl=(L-b.bz)*6*q*(1-q)/150*(x>b.stop?1:-1)+(f(x+16)-f(x-16))/32*k;b.z=z;b.a=Math.atan2(-1,-sl);}const v=gone?0:(ox-x)/Math.max(dt,.004);b.sp=v>400?0:v;b.ph+=b.sp*dt/8;b.pit+=((b.s>-2&&b.s<0?-.012:b.s>B_WAIT&&b.s<B_WAIT+2.6?.01:0)-b.pit)*Math.min(1,dt*6);b.brake=b.s>-2.6&&b.s<B_WAIT;
   const open=b.s>.5&&b.s<B_WAIT-1&&!b.shut;if(open!==!!b.open){b.open=open;b.m=open?V_BUSO:V_BUS;if(!gone)busDoors(b,open);}
   if(b.s>-.15&&!b.psh&&b.s<1){b.psh=1;if(!gone)busAir(b);}if(b.s<-1||b.s>2)b.psh=0;
-  if(AC)try{const d=Math.hypot(b.x-me.x,b.z-me.z),lo=gone?0:Math.max(0,1-d/520);if(!BENG&&lo>0)BENG=motor();if(BENG)setMotor(BENG,36+Math.abs(b.sp)*.2,lo*lo*(.03+Math.min(.04,Math.abs(b.sp)*.0003)),170+Math.abs(b.sp)*1.4);}catch(e){}
+  if(AC)try{const d=Math.hypot(b.x-me.x,b.z-me.z),lo=gone||busHeld(b)&&b.s>3?0:Math.max(0,1-d/520);if(!BENG&&lo>0)BENG=motor();if(BENG)setMotor(BENG,36+Math.abs(b.sp)*.2,lo*lo*(.03+Math.min(.04,Math.abs(b.sp)*.0003)),170+Math.abs(b.sp)*1.4);}catch(e){}
   /* it never runs you over: you are nudged to the side */
   if(!gone&&!me.off&&inVeh(b,me.x,me.z,3)){const l=locOf(b,me.x,me.z),sd=l[0]>0?1:-1,p=wldOf(b,sd*(VMOD[b.m].hw+4.5),l[1]);me.x=p[0];me.z=p[1];}
   if(!gone&&b.sp>30&&(b.pf=(b.pf||0)-dt)<0){b.pf=.12;const p=wldOf(b,-14,-56);parts.push({x:p[0],y:20,z:p[1],vx:10,vy:8,vz:0,drag:2,l:.9,L:.9,f:.7,c:[210,210,222],s:2,grow:2,soft:1,mix:.4,bias:20});}}
@@ -136,7 +141,12 @@ const ahead=(b,x,z,r,far)=>{const l=locOf(b,x,z),m=VMOD[b.m];return Math.abs(l[0
    The same plate as the subtitles in the game. A tap anywhere says the rest of the line, or goes to the next one */
 let TALK=null;const talkEl=document.createElement('div');talkEl.id='talkCap';
 function say(who,L,end){audio();TALK={who,L,i:0,end,n:0,t:0};me.walk=false;joy.on=0;joy.x=joy.y=0;nub.style.transform='';sayDraw();}
-function sayDraw(){const K=TALK;talkEl.textContent='';if(!K)return;const s=document.createElement('span'),a=document.createTextNode(K.L[K.i].slice(0,K.n)),b=document.createElement('i');b.textContent=K.L[K.i].slice(K.n);s.append(a,b);talkEl.appendChild(s);}
+/* whose face and colour go on the box (talkface.js). You: cut from the outfit you have on. Nobody (a sign, a letter): the plain box */
+const sprPic=S=>{const c=document.createElement('canvas');c.width=S.w;c.height=S.h;c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(S.d),S.w,S.h),0,0);return c;};
+function whoSays(p){if(!p)return null;const n=p===me?'me':p===AG?'agent':p.name==='pip'?'pipw':p.name;if(TALKF.keys.includes(n))return n;const S=p.spr&&p.spr.front;try{return S?{key:n||'?',img:sprPic(S)}:null;}catch(e){return null;}}
+function sayDraw(){const K=TALK;document.body.classList.toggle('talking',!!K);if(!K){talkEl.textContent='';return;}
+  if(!K.w||!K.w.isConnected||(K.di!==K.i&&!K.f)){K.di=K.i;K.w=TALKF.make(talkEl,whoSays(K.who),K.L[K.i]);K.f=!!K.w;if(!K.w){talkEl.textContent='';K.w=document.createElement('span');talkEl.appendChild(K.w);}}
+  const s=K.w,a=document.createTextNode(K.L[K.i].slice(0,K.n)),b=document.createElement('i');b.textContent=K.L[K.i].slice(K.n);s.textContent='';s.append(a,b);}
 function sayStep(dt){const K=TALK;if(!K)return;const l=K.L[K.i];if(K.n<l.length){K.t+=dt;while(K.t>.03&&K.n<l.length){K.t-=.03;K.n++;if(K.n%2===0&&l[K.n-1]!==' ')talkTick();}sayDraw();}}
 function sayNext(){const K=TALK;if(!K)return;if(K.n<K.L[K.i].length){K.n=K.L[K.i].length;sayDraw();return;}if(++K.i<K.L.length){K.n=0;K.t=0;sayDraw();return;}TALK=null;K.who&&(K.who.done=performance.now());sayDraw();if(K.end)K.end();}
 addEventListener('pointerdown',e=>{if(!TALK||e.target.closest&&e.target.closest('.top,#deal'))return;e.stopPropagation();e.preventDefault();audio();sayNext();},true);
