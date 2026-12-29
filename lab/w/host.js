@@ -92,6 +92,10 @@ const HOST=!window.HOSTQ?null:(()=>{
   /* behind the loader the whole picture is made at once, so the first steps in a place are not slow */
   H.hurry=n=>{V3.hurry=n;};H.drop=()=>V3.drop();
   H.cam=(k,y,t,z,snap)=>{if(k==='orig')ORIG=true;HOME.k=k;[HOME.yaw,HOME.tilt]=k==='day'?[D_YAW,D_TILT]:k==='orig'?[0,O_TILT]:[y,t];HOME.z=z||0;ZOOM0=ZB+HOME.z;camBack();if(zoomAt()!==ZOOM0)setZoom(ZOOM0-zoomAt());if(snap&&G3){if(cam.zt){zoomTo(cam.zt);cam.zt=0;}cam.zs=1;yaw.p=yaw.t=HOME.yaw;tilt.p=tilt.t=HOME.tilt;yaw.v=tilt.v=0;setView(yaw.p,tilt.p);camSnap();}};
+  /* WHICH CABIN STANDS OUTSIDE (Chris, 29 Dec 2026: "I'm trying to change my hut, the exterior, and it's not changing. And also make sure other players can see it too"). The town drew the ten plain ones whatever anybody had picked.
+     L = for each of the ten: null, or which special one (SPN in cabins3d.js). w3d.js says it again whenever somebody's pick changes */
+  {let run=0;H.huts=L=>{if(HERE!=='1'||typeof SPC==='undefined'||!SPC)return Promise.resolve();const n=++run;return Promise.all([...new Set(Array.from(L).filter(k=>SPN.includes(k)))].map(spLoad)).then(()=>{if(n!==run)return;let any=false;
+    for(const C of HUTS){const s=L[C.i]||null;if((C.sp||null)===s||s&&!SPV[s])continue;C.sp=s;hutDraw(C);any=true;}if(any){findLights();V3.touch(false);}});};}
   /* the door to another place: where it is, how far in you go, and a way to open it. hut = one of the ten cabins */
   /* every doorway of this place, for the game: where you stand, its own plane, which way in (w3d.js: nobody walks round inside a building's shell any more, 24 Dec 2026) */
   H.doors=()=>[...DOR.L.filter(D=>!D.hut).map(D=>({to:D.to,x:D.x,at:D.at,z0:D.z0,s:D.dz||-1,ex:D.ex,end:D.end,w:D.hw||(D.x0!==undefined?(D.x1-D.x0)/2+3:14)})),...(HERE==='1'?HUTS.map(C=>({to:'',hut:C.i,x:C.wx,at:C.wz+7,z0:C.wz-1,s:-1,w:10})):[])];

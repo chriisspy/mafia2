@@ -54,7 +54,7 @@ PAINTS.forEach(p=>{const row=ACOL.slice();p.forEach((h,i)=>row[BODYC[i]]=[h>>16,
 
 /* ---------- bumping into things ---------- */
 const locOf=(v,x,z)=>{const c=Math.cos(v.a),s=Math.sin(v.a),dx=x-v.x,dz=z-v.z;return[dx*c-dz*s,dx*s+dz*c];},wldOf=(v,x,z)=>{const c=Math.cos(v.a),s=Math.sin(v.a);return[v.x+x*c+z*s,v.z-x*s+z*c];};
-const inVeh=(v,x,z,r)=>{const l=locOf(v,x,z),m=VMOD[v.m];return Math.abs(l[0])<m.hw+r&&Math.abs(l[1])<m.hd+r;};
+const inVeh=(v,x,z,r)=>{const m=VMOD[v.m],R=m.hw+m.hd+r+r;if(Math.abs(v.x-x)>R||Math.abs(v.z-z)>R)return false;const l=locOf(v,x,z);return Math.abs(l[0])<m.hw+r&&Math.abs(l[1])<m.hd+r;};
 /* a person cannot walk into a car (but can always walk out of one) */
 function vehSolid(x,z,y){for(const v of VEH)if(!v.ghost&&Math.abs(v.y-y)<30&&inVeh(v,x,z,4)&&!inVeh(v,me.x,me.z,3.5))return true;return false;}
 /* is the line of sight from a spot on a person to the camera cut by a car? */
@@ -109,23 +109,25 @@ const lookAt=(p,q)=>{const l=Math.hypot(q.x-p.x,q.z-p.z)||1;p.hx=(q.x-p.x)/l;p.h
 /* ---------- the bus ----------
    It comes at the start of every hour on the clock, waits, and goes. Where it is comes from the clock alone, so everybody sees the same bus */
 const HOUR=2880/24,B_WAIT=20,B_V=120;   /* one hour of the game's day = 120 real seconds */
-let BUS=null;
-function busInit(x,z){BUS={m:V_BUS,x:0,z,y:16,a:-Math.PI/2,pal:0,sp:0,ph:0,pit:0,rol:0,lamp:1,stop:x,ghost:true,s:0,k:1,door:0};BODY.length;}
+/* IN PARKVILLE IT STAYS (29 Dec 2026, Chris: "make the bus stay there so people can come back to the town and not have to wait an hour for the next bus"): it waits in a bay beside the road with its
+   door open (lane: the road it pulls in from) until you get on. In the town it still comes on the hour */
+let BUS=null;const busHeld=b=>PARK&&!b.shut;
+function busInit(x,z,lane){BUS={m:V_BUS,x:0,z,bz:z,lane:lane||z,y:16,a:-Math.PI/2,pal:0,sp:0,ph:0,pit:0,rol:0,lamp:1,stop:x,ghost:true,s:PARK?8:0,k:1,door:0};}
 const busNow=()=>{const s=(T*24%1)*HOUR;return s>HOUR/2?s-HOUR:s;};
 const busAt=s=>{const f=(t,b)=>{const t1=B_V/b;return t<t1?b*t*t/2:B_V*t1/2+(t-t1)*B_V;};return s<0?f(-s,60):s>B_WAIT?-f(s-B_WAIT,45):0;};
 const busDoor=()=>wldOf(BUS,30,94-VMOD[V_BUS].d/2);
 function busStep(dt){const b=BUS;if(!b)return;const now=busNow();
   /* somebody moved the clock: the bus is wherever the clock says */
-  if(!b.ride&&(auto||Math.abs(wrap((now-(b.was??now))/HOUR*Math.PI*2))>.12)){b.s=now;b.k=1;}b.was=now;
+  if(!PARK&&!b.ride&&(auto||Math.abs(wrap((now-(b.was??now))/HOUR*Math.PI*2))>.12)){b.s=now;b.k=1;}b.was=now;
   let hold=false;if(!b.ghost&&(b.s<0||b.s>B_WAIT)){const reach=b.s<0&&b.s>-1?14:34;for(const p of BODY)if(!p.off&&ahead(b,p.x,p.z,6,reach))hold=true;for(const v of VEH)if(v!==b)for(const[a,c]of[[-12,-23],[12,-23],[-12,23],[12,23],[0,0]]){const q=wldOf(v,a,c);if(ahead(b,q[0],q[1],2,reach+10))hold=true;}}
   b.heldT=hold?(b.heldT||0)+dt:0;if(b.heldT>1.3&&performance.now()-(b.hk||0)>4500){b.hk=performance.now();honk(1,b);}b.k+=clamp((hold?0:1)-b.k,-dt*5,dt*1.4);
   /* out of sight it falls back in step with the clock */
-  if(b.ghost&&!b.ride)b.s=now;else b.s+=dt*b.k;
+  if(busHeld(b))b.s=Math.min(8,b.s+dt*b.k);else if(b.ghost&&!b.ride)b.s=now;else b.s+=dt*b.k;
   const x=b.stop+busAt(b.s),gone=x>MX+330||x<-330;if(gone!==b.ghost){b.ghost=gone;const i=VEH.indexOf(b);if(gone&&i>=0)VEH.splice(i,1);else if(!gone&&i<0)VEH.push(b);}
-  const ox=b.x;b.x=x;const v=gone?0:(ox-x)/Math.max(dt,.004);b.sp=v>400?0:v;b.ph+=b.sp*dt/8;b.pit+=((b.s>-2&&b.s<0?-.012:b.s>B_WAIT&&b.s<B_WAIT+2.6?.01:0)-b.pit)*Math.min(1,dt*6);b.brake=b.s>-2.6&&b.s<B_WAIT;
+  const ox=b.x;b.x=x;if(b.lane!==b.bz){const q=clamp((Math.abs(x-b.stop)-14)/150,0,1),k=q*q*(3-2*q),z=b.bz+(b.lane-b.bz)*k,sl=(b.lane-b.bz)*6*q*(1-q)/150*(x>b.stop?1:-1);b.z=z;b.a=Math.atan2(-1,-sl);}const v=gone?0:(ox-x)/Math.max(dt,.004);b.sp=v>400?0:v;b.ph+=b.sp*dt/8;b.pit+=((b.s>-2&&b.s<0?-.012:b.s>B_WAIT&&b.s<B_WAIT+2.6?.01:0)-b.pit)*Math.min(1,dt*6);b.brake=b.s>-2.6&&b.s<B_WAIT;
   const open=b.s>.5&&b.s<B_WAIT-1&&!b.shut;if(open!==!!b.open){b.open=open;b.m=open?V_BUSO:V_BUS;if(!gone)busDoors(b,open);}
   if(b.s>-.15&&!b.psh&&b.s<1){b.psh=1;if(!gone)busAir(b);}if(b.s<-1||b.s>2)b.psh=0;
-  if(AC)try{const d=Math.hypot(b.x-me.x,b.z-me.z),lo=gone?0:Math.max(0,1-d/520);if(!BENG&&lo>0)BENG=motor();if(BENG)setMotor(BENG,36+Math.abs(b.sp)*.2,lo*lo*(.03+Math.min(.04,Math.abs(b.sp)*.0003)),170+Math.abs(b.sp)*1.4);}catch(e){}
+  if(AC)try{const d=Math.hypot(b.x-me.x,b.z-me.z),lo=gone||busHeld(b)&&b.s>3?0:Math.max(0,1-d/520);if(!BENG&&lo>0)BENG=motor();if(BENG)setMotor(BENG,36+Math.abs(b.sp)*.2,lo*lo*(.03+Math.min(.04,Math.abs(b.sp)*.0003)),170+Math.abs(b.sp)*1.4);}catch(e){}
   /* it never runs you over: you are nudged to the side */
   if(!gone&&!me.off&&inVeh(b,me.x,me.z,3)){const l=locOf(b,me.x,me.z),sd=l[0]>0?1:-1,p=wldOf(b,sd*(VMOD[b.m].hw+4.5),l[1]);me.x=p[0];me.z=p[1];}
   if(!gone&&b.sp>30&&(b.pf=(b.pf||0)-dt)<0){b.pf=.12;const p=wldOf(b,-14,-56);parts.push({x:p[0],y:20,z:p[1],vx:10,vy:8,vz:0,drag:2,l:.9,L:.9,f:.7,c:[210,210,222],s:2,grow:2,soft:1,mix:.4,bias:20});}}

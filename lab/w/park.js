@@ -3,40 +3,74 @@
    Inside the game (INGAME, w3bus.js) the coins and who owns the land are the server's (functions/park.js); on the test page alone they are pretend.
    What your block looks like is kept on this phone, ?fresh=1 forgets it. */
 
-/* ---------- the map: a ring of road, two rows of three blocks of land ---------- */
-const PRICE=typeof PARKSHOP==='undefined'?35000:PARKSHOP.LOT,PURSE=150000,LOTS=[{ox:8,oz:4},{ox:31,oz:4},{ox:54,oz:4},{ox:8,oz:31},{ox:31,oz:31,show:1},{ox:54,oz:31}];for(let r=0;r<ROWS;r++)for(const ox of[8,31,54])LOTS.push({ox,oz:64+27*r});/* 64: a strip of grass between the bus stop and the first of them, or their roofs hide whoever gets off */   /* which ones are for sale: lotsSet (estate.js) */
+/* ---------- the map ----------
+   29 Dec 2026, Chris: "let's make the streets laid out a lot nicer ... make Parkville look way nicer and lively, maybe more trees on the streets ... feel like more of a suburb rather than just one street".
+   Three streets and an avenue. The avenue runs down the middle with blossom trees between its two lanes, from a little square with a fountain to the bottom street. The top street is quiet: it ends in a
+   turning circle on both sides, and a footpath behind each one leads to the main street. The main street is the bus's, which has a bay of its own to wait in. Trees stand in the grass by every kerb.
+   A block keeps its number for ever (functions/park.js, and every saved house), so only where it lies has changed. All of them are there from the start, however many of you live here. */
+const PRICE=typeof PARKSHOP==='undefined'?35000:PARKSHOP.LOT,PURSE=150000,LOTS=[{ox:34,oz:4},{ox:94,oz:34},{ox:71,oz:4},{ox:34,oz:34},{ox:71,oz:34,show:1},{ox:11,oz:34},{ox:11,oz:4},{ox:94,oz:4},{ox:34,oz:67},{ox:71,oz:67},{ox:11,oz:67},{ox:94,oz:67}];   /* 3 is the park, 4 the show home. Which ones are for sale: lotsSet (estate.js) */
 const inLot=(l,x,z,m=0)=>x>=l.ox+3-m&&x<=l.ox+24+m&&z>=l.oz+1-m&&z<=l.oz+17+m;
 let LOT=null,COINS=PURSE,DISP=[];
 const PKEY=QS.get('live')?'m2_parkville_g1':'m2_parkville_v1';
-const roadCell=(x,z)=>(z>=51&&z<=55)||(x>=3&&x<=86&&z>=24&&z<=55+(ROWS?27*ROWS+6:0)&&(z<=28||x<=7||x>=82||z>=84&&z<=88||z>=111&&z<=115));
-function buildPark(){const K=kit(0,0),{S,put,V}=K,nb=(x,z,f)=>{for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++)if(f(x+a,z+b))return true;return false;},kerb=(x,z)=>!roadCell(x,z)&&nb(x,z,roadCell);
-  for(let z=0;z<GZ;z++)for(let x=0;x<GX;x++){if(roadCell(x,z)){const mid=(z===53&&x!==51&&x!==52)||(z===26&&x>=5&&x<=84)||((x===5||x===84)&&z>=26&&(z<=48||z>=58&&z<=59+27*ROWS))||((z===86||z===113)&&x>=5&&x<=84);V((x===51||x===52)&&z>50&&z<56?'Crossing':mid?'Road line':'Road',x,0,z);}
-    else if(kerb(x,z)){const r=roadCell(x,z+1)?0:roadCell(x,z-1)?2:roadCell(x+1,z)?3:roadCell(x-1,z)?1:roadCell(x+1,z+1)||roadCell(x-1,z+1)?0:2;V('Kerb',x,0,z,r);}
-    else V(nb(x,z,kerb)?'Paving':'Grass',x,0,z);}
+/* the turning circles, the middle of the avenue, and where the bus waits */
+const ENDS=[[7,27],[125,27]],AVE=66,BUSBAY={x:97*16+8,z:987,lane:936};
+/* every street is five wide: room for two cars and for you to swing one about. The avenue has two lanes of two */
+const roadCell=(x,z)=>{for(const[a,b]of ENDS){const d=Math.hypot(x-a,z-b);if(d<4.9)return d>1.5;}
+  if(z>=55&&z<=59)return true;if(z>=25&&z<=29)return x>7&&x<125;if(z>=88&&z<=92)return x>=5&&x<=127;
+  if(z>59&&z<88&&(x>=5&&x<=9||x>=123&&x<=127))return true;if(z>29&&z<88&&x>=63&&x<=69&&(x<65||x>67))return true;
+  return z===60&&x>=88&&x<=106||z===61&&x>=90&&x<=104||z===62&&x>=92&&x<=102;};
+/* who lives in the houses nobody has bought. They all look different */
+const NPCS={0:[1,{base:'Red brick',wall:'Cream render',roof:'Tiles',tree:'Autumn tree',tree2:'Tree',plain:1,path:'Paving'},1],2:[0,{base:'Stone',wall:'Sage boards',roof:'Slate',tree:'Blossom tree',tree2:'Tree',beds:'Sunflowers',empty:1,old:1},2],
+  7:[1,{base:'Stone',wall:'Pink boards',roof:'Plum tiles',tree:'Blossom tree',tree2:'Blossom tree',path:'Paving'},4],8:[0,{base:'Sandstone',wall:'Plaster and timber',roof:'Green tiles',tree:'Tree',tree2:'Autumn tree',beds:'Sunflowers'},0],
+  9:[1,{base:'Night brick',wall:'White boards',roof:'Slate',tree:'Pine',tree2:'Tree',nocar:1},1],10:[0,{base:'Red brick',wall:'White boards',roof:'Tiles',tree:'Autumn tree',tree2:'Autumn tree',plain:1,path:'Paving'},3],
+  11:[1,{base:'Red brick',wall:'Blue boards',roof:'Charcoal shingle',tree:'Tree',tree2:'Blossom tree',beds:'Sunflowers'},4],1:[0,{base:'Stone',wall:'Cream render',roof:'Plum tiles',tree:'Tree',tree2:'Blossom tree'},2],5:[1,{base:'Sandstone',wall:'Sage boards',roof:'Tiles',tree:'Tree',tree2:'Tree',nocar:1},0],6:[0,{base:'Night brick',wall:'Pink boards',roof:'Slate',tree:'Blossom tree',tree2:'Tree',path:'Paving'},1]};
+const npcHouse=l=>{const n=NPCS[l.i];(n[0]?tallOn:houseOn)(l.ox,l.oz,n[1]);};
+function buildPark(){const K=kit(0,0),{S,put,V}=K,far=new Uint8Array(GX*GZ).fill(9),D=(x,z)=>x<0||z<0||x>=GX||z>=GZ?9:far[x+GX*z];
+  /* how many blocks from the road everything is: 1 the kerb, 2 grass with the trees and lamps in it, 3 the footpath */
+  for(let z=-4;z<GZ+4;z++)for(let x=0;x<GX;x++)if(roadCell(x,z))for(let b=-3;b<=3;b++)for(let a=-3;a<=3;a++){const X=x+a,Z=z+b,d=Math.max(Math.abs(a),Math.abs(b));if(X>=0&&Z>=0&&X<GX&&Z<GZ&&d<far[X+GX*Z])far[X+GX*Z]=d;}
+  const isl=(x,z)=>x>=65&&x<=67&&z>29&&z<88||ENDS.some(e=>Math.hypot(x-e[0],z-e[1])<=1.5),bay=(x,z)=>z>60&&z<66&&x>=89&&x<=105,cross=(x,z)=>z>54&&z<60&&(x===59||x===60||x===72||x===73);
+  const mid=(x,z)=>z===27&&(x>12&&x<63||x>69&&x<120||x>63&&x<69)||z===57&&!(x>4&&x<10||x>122&&x<128||x>62&&x<70)||z===90&&x>=7&&x<=125||(x===7||x===125)&&z>59&&z<90;
+  for(let z=0;z<GZ;z++)for(let x=0;x<GX;x++){const d=D(x,z);if(!d)V(cross(x,z)?'Crossing':mid(x,z)?'Road line':'Road',x,0,z);
+    else if(d===1){const r=roadCell(x,z+1)?0:roadCell(x,z-1)?2:roadCell(x+1,z)?3:roadCell(x-1,z)?1:roadCell(x+1,z+1)||roadCell(x-1,z+1)?0:2;V('Kerb',x,0,z,r);}
+    else V(d===3&&x>1&&x<GX-2||d===2&&bay(x,z)?'Paving':'Grass',x,0,z);}
   /* who lives here */
-  lotsSet();if(LOTS[0].npc)tallOn(8,4,{base:'Red brick',wall:'Cream render',roof:'Tiles',tree:'Autumn tree',tree2:'Tree',plain:1,path:'Paving'});
-  if(LOTS[2].npc)houseOn(54,4,{base:'Stone',wall:'Sage boards',roof:'Slate',tree:'Blossom tree',tree2:'Tree',beds:'Sunflowers',empty:1,old:1});
-  houseOn(31,31,{});
-  /* the drives run out over the path to the road */
-  const drive=(l)=>{const z0=l.oz+18;for(let x=18;x<=20;x++)for(const z of[z0,z0+1])V('Concrete',l.ox+x,0,z);};LOTS.forEach((l,i)=>{if(i!==3)drive(l);});
+  lotsSet();for(const l of LOTS)if(l.npc)npcHouse(l);houseOn(LOTS[4].ox,LOTS[4].oz,{});
+  /* the drives run out over the path to the road, and a slab over the grass to every front gate */
+  LOTS.forEach((l,i)=>{if(i===3)return;for(let x=18;x<=20;x++)for(const z of[18,19])V('Concrete',l.ox+x,0,l.oz+z);V('Paving',l.ox+13,0,l.oz+19);});
   /* the empty blocks: long grass, a sign. A friend's or your own starts as one of those too, and the house goes on it */
   for(const l of LOTS)if(l.sale||l.who||l.me)emptyLot(l);const FC=[];for(const l of LOTS)if(l.who)FC.push([l,layFriend(l)]);
-  /* the park: a pond, a playground, benches, the name of the place out the front */
-  for(let z=31;z<=48;z++)if(!W[ci(10,1,z)])V('Iron fence',10,1,z);for(let x=10;x<33;x++)V('Iron fence',x,1,31);for(let x=10;x<33;x++)if(x<18||x>21)V('Iron fence',x,1,48);
+  const GI=ITEMS.indexOf(IT('Grass')),free=(x,z)=>{const g=at(x,0,z);return!!g&&ITEM_OF[baseOf(g)]===GI;},bare=(x,z)=>free(x,z)&&!at(x,1,z);
+  /* the park: a pond, a playground, benches, the name of the place out the front, a gate to each street */
+  {const k=kit(26,3),{S,put,V}=k,E=33;for(let z=31;z<=48;z++){if(!W[ci(36,1,z+3)])V('Iron fence',10,1,z);if(z<39||z>41)V('Iron fence',E,1,z);}for(let x=10;x<=E;x++){V('Iron fence',x,1,31);if(x<18||x>21)V('Iron fence',x,1,48);}
   for(let z=33;z<46;z++)for(let x=11;x<27;x++){const d=Math.hypot((x-16.5)/4.7,(z-37)/3.4)+(hs(x,z,93)-.5)*.1;if(d<1)S(x,0,z,0);else if(d<1.32)V('Sand',x,0,z);}
-  for(let z=41;z<=48;z++)for(const x of[19,20])V('Path',x,0,z);for(let x=19;x<31;x++)V('Path',x,0,41);for(let z=33;z<41;z++)V('Path',23,0,z);
+  for(let z=41;z<=49;z++)for(const x of[19,20])V('Path',x,0,z);for(let x=19;x<=E;x++)V('Path',x,0,40);for(let x=19;x<23;x++)V('Path',x,0,41);V('Path',E+1,0,40);for(let z=33;z<41;z++)V('Path',23,0,z);
   for(const[x,z]of[[11,35],[12,34],[21,40],[12,40],[20,34]])put('Reeds',x,1,z);for(const[x,z]of[[11,39],[21,35],[17,33]])put('Boulder',x,1,z);put('Bench',14,1,42,2);put('Bench',22,1,36,1);put('Bench',26,1,42);
-  put('Slide',30,1,36);put('Swings',27,1,45);put('Blossom tree',12,1,45);put('Tree',25,1,33);put('Pine',31,1,33);put('Lamp post',18,1,44);put('Lamp post',24,1,40);put('Bin',22,1,42);put('Parkville sign',14,1,47);
-  for(let z=32;z<48;z++)for(let x=11;x<33;x++)if(hs(x,z,94)>.94&&at(x,0,z)&&!at(x,1,z)&&ITEM_OF[baseOf(at(x,0,z))]===ITEMS.indexOf(IT('Grass')))put(hs(x,z,95)>.5?'Flowers':'Bush',x,1,z);
-  /* along the streets */
-  for(let r=0;r<ROWS;r++){for(const x of[13,24,36,47,62,74])put('Lamp post',x,1,82+27*r);for(const x of[12,40,60,76])put('Lamp post',x,1,90+27*r);for(const z of[62,75])for(const x of[1,88])put('Lamp post',x,1,z+27*r);}
-  for(const x of[13,24,36,47,62,74])put('Lamp post',x,1,22);for(const x of[12,40,60,76])put('Lamp post',x,1,30);for(const x of[36,48,64,75])put('Lamp post',x,1,49);for(const x of[8,30,56,70,86])put('Lamp post',x,1,57);for(const z of[33,43])for(const x of[1,88])put('Lamp post',x,1,z);
-  put('Bin',35,1,49);put('Bus stop',41,1,57);put('Bench',38,1,57);put('Bin',36,1,57);
+  put('Slide',30,1,36);put('Swings',27,1,45);put('Blossom tree',12,1,45);put('Tree',25,1,33);put('Pine',32,1,33);put('Lamp post',18,1,44);put('Lamp post',24,1,39);put('Bin',22,1,42);put('Parkville sign',14,1,47);put('Autumn tree',31,1,43);
+  for(let z=32;z<48;z++)for(let x=11;x<E;x++)if(hs(x,z,94)>.93&&bare(x+26,z+3))put(hs(x,z,95)>.5?'Flowers':'Bush',x,1,z);}
+  /* the square at the top of the avenue: a fountain, seats all round it, blossom in the corners */
+  for(let z=3;z<=22;z++)for(let x=AVE-5;x<=AVE+5;x++){const r=Math.max(Math.abs(x-AVE),Math.abs(z-10));if(r<4||z>13&&Math.abs(x-AVE)<2)V('Brick path',x,0,z);}
+  put('Fountain',AVE,1,10);for(const s of[-1,1]){put('Bench',AVE+4*s,1,10,s<0?3:1);put('Flower pot',AVE+4*s,1,8);put('Flower pot',AVE+4*s,1,12);put('Lamp post',AVE+2*s,1,15);put('Blossom tree',AVE+4*s,1,4);put('Blossom tree',AVE+4*s,1,17);for(let z=15;z<=20;z++)if(z!==17)put(z&1?'Flowers':'Bush',AVE+3*s,1,z);for(let z=2;z<21;z++)if(bare(AVE+6*s,z))V('Hedge',AVE+6*s,1,z);}
+  put('Bench',AVE-2,1,5);put('Bench',AVE+2,1,5);put('Bin',AVE+3,1,13);for(let x=AVE-4;x<=AVE+4;x++)if(bare(x,2))V('Hedge',x,1,2);
+  /* the avenue: blossom down the middle, flowers between */
+  for(const[a,b]of[[31,53],[61,86]])for(let z=a;z<=b;z++){const k=(z-a)%6;if(k===2)put('Blossom tree',AVE,1,z);else if(k===5)put('Lamp post',AVE,1,z);else put(k&1?'Flowers':'Bush',AVE,1,z);}
+  /* the bits of green behind the turning circles: a path through the trees, somewhere to sit */
+  for(const[m,a]of[[0,1],[1,-1]]){const X=x=>m?GX-1-x:x;for(let z=31;z<=52;z++)if(free(X(6),z)||free(X(7),z)){const w=z>38&&z<47?5:6;V('Path',X(w),0,z);V('Path',X(w+1),0,z);}
+    for(const[n,x,z]of[['Tree',10,37],['Pine',3,36],['Blossom tree',10,43],['Autumn tree',2,43],['Tree',10,49],['Tree',3,50],['Pine',2,18],['Tree',9,17],['Blossom tree',4,12],['Tree',10,10],['Autumn tree',4,5]])put(n,X(x),1,z);
+    put('Bench',X(8),1,40,m?3:1);put('Lamp post',X(4),1,40);put('Table',X(2),1,47);put('Chair',X(1),1,47,m?1:3);put('Chair',X(3),1,47,m?3:1);put('Bin',X(8),1,46);
+    put('Blossom tree',ENDS[m][0],1,ENDS[m][1]);}
+  /* THE STREET TREES AND LAMPS, in the grass by the kerb. Not in front of a drive, a gate, the crossing or the bus */
+  const gate=(x,z)=>LOTS.some((l,i)=>i!==3&&z>l.oz+17&&z<l.oz+20&&(x>=l.ox+16&&x<=l.ox+22||Math.abs(x-l.ox-13)<2))||z>52&&z<63&&(x>56&&x<63||x>69&&x<76)||z<25&&x>62&&x<70||z===53&&x>43&&x<49||z>59&&z<67&&x>84&&x<109||z>38&&z<47&&x>59&&x<63;
+  const grown=[],row=(L,kinds,step,at0,lamp)=>{let n=0,last=-9;for(const[x,z]of L){n++;if(gate(x,z)||D(x,z)!==2||!bare(x,z))continue;if(((n+at0)%step===0||last>0&&n-last>step+3)&&!grown.some(q=>Math.hypot(q[0]-x,q[1]-z)<4.5)){put(kinds[hs(x,z,96)*kinds.length|0],x,1,z);last=n;grown.push([x,z]);}else if(lamp&&(n+at0)%step===(step>>1))put('Lamp post',x,1,z);}};
+  const H=(z,a=14,b=118)=>Array.from({length:b-a+1},(_,i)=>[a+i,z]),U=(x,a,b)=>Array.from({length:b-a+1},(_,i)=>[x,a+i]),PK_='Blossom tree',GR='Tree',OR='Autumn tree';
+  row(H(23),[PK_,PK_,GR],7,2,1);row(H(31),[PK_,GR],9,5);row(H(53,0,132),[GR,GR,OR],7,4,1);row(H(61,0,132),[GR],9,1);row(H(86,11,121),[OR,OR,GR],7,2,1);row(H(94,2,130),[OR,GR],9,6);
+  row(U(61,32,52),[GR],8,3);row(U(71,32,52),[GR],8,3);row(U(61,62,85),[OR],8,2);row(U(71,62,85),[OR],8,2);row(U(3,60,88),[GR,'Pine'],8,4,1);row(U(11,62,85),[GR,OR],8,1);row(U(129,60,88),[GR,'Pine'],8,4,1);row(U(121,62,85),[GR,OR],8,1);
+  /* the bus: its stop, a seat, a bin, a lamp */
+  put('Bus stop',91,1,64);put('Bench',88,1,65);put('Bin',90,1,65);put('Lamp post',102,1,65);for(let x=73;x<=119;x++)if(bare(x,66))V('Hedge',x,1,66);for(let x=13;x<=59;x++)if(bare(x,64)&&x%9>1)V('Hedge',x,1,64);for(let x=18;x<=59;x+=9)put(x%2?GR:PK_,x,1,64);
   /* round the edges */
-  for(let x=1;x<GX;x+=4)put(['Pine','Tree','Pine','Autumn tree','Blossom tree','Tree'][hs(x,1,96)*6|0],x+(hs(x,2,96)*2|0),1,1+(hs(x,3,96)*2|0));for(let z=26;z<48+27*ROWS;z+=6)if(z<48||z>57)put(hs(z,1,97)>.5?'Tree':'Pine',89,1,z);
-  for(let x=1;x<GX;x++)for(let z=59+(ROWS?27*ROWS+6:0);z<GZ;z++){const h=hs(x,z,98);if(h>.95)put('Bush',x,1,z);else if(h<.07)put('Flowers',x,1,z);}
-  reshapeAll();loadPark();const moved=wakeCars();const car=(l,p)=>{for(const v of VEH)if(v.car&&inLot(l,v.x>>4,v.z>>4))v.pal=p;};car(LOTS[0],1);car(LOTS[2],2);car(LOTS[4],3);for(const[l,s]of FC){car(l,l.i%PAINTS.length);lotCars(l,s);}if(LOT){car(LOT,0);for(const v of VEH)if(v.car&&inLot(LOT,v.x>>4,v.z>>4))v.mine=1;}if(moved.length)reshapeAll();
-  me.x=48*16+8;me.z=57*16+6;me.y=16;busInit(44*16+8+38,880);}
+  for(let x=14;x<119;x+=4)if(x<59||x>72)put(['Pine',GR,'Pine',OR,PK_,GR][hs(x,1,96)*6|0],x+(hs(x,2,96)*2|0),1,1+(hs(x,3,96)*2|0));for(let x=2;x<GX-2;x+=5)put([GR,'Pine',OR,PK_][hs(x,4,96)*4|0],x+(hs(x,5,96)*2|0),1,97+(hs(x,6,96)*2|0));
+  for(let z=0;z<GZ;z++)for(let x=0;x<GX;x++){if(!bare(x,z)||LOTS.some(l=>inLot(l,x,z,1))||isl(x,z)&&x>64&&x<68)continue;const h=hs(x,z,98),v=D(x,z)===2;if(h>(v?.95:.93))put('Bush',x,1,z);else if(h<(v?.12:.09))put(hs(x,z,99)>.2?'Flowers':'Tall grass',x,1,z);}
+  reshapeAll();loadPark();const moved=wakeCars();const car=(l,p)=>{for(const v of VEH)if(v.car&&inLot(l,v.x>>4,v.z>>4))v.pal=p;};for(const l of LOTS)if(l.npc)car(l,NPCS[l.i][2]);car(LOTS[4],3);for(const[l,s]of FC){car(l,l.i%PAINTS.length);lotCars(l,s);}if(LOT){car(LOT,0);for(const v of VEH)if(v.car&&inLot(LOT,v.x>>4,v.z>>4))v.mine=1;}if(moved.length)reshapeAll();
+  me.x=94*16+8;me.z=65*16;me.y=16;busInit(BUSBAY.x,BUSBAY.z,BUSBAY.lane);}
 
 /* ---------- your land ---------- */
 function savePark(){if(!LOT||LOT.tmp||HIN||QS.get('test'))return;mend(0,1);const l=LOT,cells=[],cov=[];for(let y=0;y<GY;y++)for(let z=0;z<=17;z++)for(let x=2;x<=25;x++){const i=ci(l.ox+x,y,l.oz+z);if(W[i])cells.push([x,y,z,KEY[W[i]],OBJ[i]]);const c=COV.get(i);if(c)cov.push([x,y,z,...c.map(s=>s?SK[s].n:0)]);}
@@ -95,7 +129,7 @@ function agentLines(){const n=AG.talks=(AG.talks||0)+1,l=LOTS.find(q=>q.sale&&!L
   if(TOWN){if(n===1)return[["Hey! Got a sec? I sell houses over in Parkville.","Lovely little suburb. Quiet street, big yards, a park with a pond.","The bus goes at the start of every hour, just down there by the road.","Hop on, have a look around. No pressure!"]];
     return[here()?["That's our bus! Come on."]:[["Bus is about "+mins()+" minutes away. Good time to stretch the legs.","You'd get a front yard, you know. With a letterbox and everything."][n&1]]];}
   if(LOT)return[[["How's the new place?","Neighbours are saying nice things about you already."][n&1]]];
-  if(!AG.met){AG.met=1;AG.post=[46*16+8,49*16+8];return[["Welcome to Parkville! Good trip?","The blue one over the road's our show home. Door's open, have a poke around.","And if you like the look of an empty block, walk over to it. I'll come to you."]];}
+  if(!AG.met){AG.met=1;AG.post=[86*16+8,52*16+8];return[["Welcome to Parkville! Good trip?","The blue one over the road's our show home. Door's open, have a poke around.","And if you like the look of an empty block, walk over to it. I'll come to you."]];}
   if(l)return[["Ah, good pick. Nice and sunny.","The house comes with it. You can change the lot once you're in."],()=>dealShow(l)];
   return[[["Been inside the show home yet? Go on, nobody's in the bath.",(n=>(n===1?'One block':['','','Two','Three','Four','Five'][n]?['','','Two','Three','Four','Five'][n]+' blocks':'A few blocks')+" left. "+(n===1?"It won't":"They won't")+' hang around.')(LOTS.filter(q=>q.sale).length)][n&1]]];}
 function agentTalk(){const[L,end]=agentLines();AG.way=[];AG.walk=0;lookAt(AG,me);lookAt(me,AG);me.walk=false;say(AG,L,end);}
@@ -119,6 +153,8 @@ function arrive(){me.off=true;const b=BUS;b.ride=1;b.ghost=false;b.s=-2.4;b.k=1;
   CUT={t:0,look:1,step(dt){this.t+=dt;iris(clamp(this.t/.5,0,1));if(!this.out){me.x=b.x-20;me.z=b.z+20;me.vx=-b.sp;me.vz=0;if(b.s>.75){this.out=this.t;this.look=0;const D=busDoor();me.off=false;me.x=D[0];me.z=D[1]+2;me.y=groundAt(me.x,me.z,18);me.way=[[D[0]-34,D[1]+20]];thunk();}return;}
     walkBody(me,dt,78);if(this.t-this.out>.4&&!this.ag){this.ag=1;if(PARK&&AG){const D=busDoor();AG.x=D[0];AG.z=D[1]+2;AG.y=16;AG.off=!AG.spr;AG.way=[];}}
     if(!me.way.length&&this.t-this.out>.45||this.t-this.out>2){me.way=[];me.walk=0;me.hx=1;me.hz=0;me.x=Math.round(me.x);me.z=Math.round(me.z);b.ride=0;CUT=null;}}};}
+/* (29 Dec 2026) in Parkville you can also just walk in, as in the town */
+const walkOn=()=>{if(!BUS||!BUS.open||BUS.ride||CUT||TALK||DRV||me.off||mode!=='play'||!joy.on||joy.y>-.35)return;const D=busDoor();if(Math.abs(me.x-D[0])<9&&me.z>BUS.z&&me.z-D[1]<8)board();};
 ACTS.push(()=>{if(!BUS||!BUS.open||BUS.ride||BUS.s>B_WAIT-2)return null;const D=busDoor();return Math.hypot(me.x-D[0],me.z-D[1])<30&&me.z>BUS.z?{ic:'bus',go:board}:null;},
   ()=>AG&&!AG.off&&!AG.fly&&!AG.walk&&Math.hypot(AG.x-me.x,AG.z-me.z)<27?{ic:'talk',go:agentTalk}:null);
 
@@ -128,10 +164,10 @@ const PK={on:false};
 const INGAME=PARK&&QS.get('ingame')&&parent!==window&&parent.PARKBUS||null;
 function parkStep(dt){if(CUT&&CUT.step){const c=CUT;c.step(dt);
     /* a scene that never ends gives you back all the same */
-    if(CUT===c&&c.step&&(c.held=(c.held||0)+dt)>10&&!PK.gone&&!c.gone){CUT=null;me.way=[];me.off=false;me.walk=false;if(BUS)BUS.ride=0;iris(1);me.y=groundAt(me.x,me.z,18);if(wedged())freeMe();}}
-  riseStep(dt);agentStep(dt);if(PARK)estStep(dt);if(PARK&&(PK.t=(PK.t||0)-dt)<0){PK.t=.2;document.body.classList.toggle('nobuild',!(mode==='build'||(LOT&&!CUT&&!DRV&&(ROOM?mine([...ROOM.plan][0]%GX,[...ROOM.plan][0]/GX|0):inLot(LOT,me.x>>4,me.z>>4,1)))));}}
+    if(CUT===c&&c.step&&(c.held=(c.held||0)+dt)>10&&!PK.gone&&!c.gone){CUT=null;me.way=[];me.off=false;me.walk=false;if(BUS){BUS.ride=0;if(PARK){BUS.shut=0;BUS.s=8;}}iris(1);me.y=groundAt(me.x,me.z,18);if(wedged())freeMe();}}
+  riseStep(dt);agentStep(dt);if(PARK){walkOn();estStep(dt);}if(PARK&&(PK.t=(PK.t||0)-dt)<0){PK.t=.2;document.body.classList.toggle('nobuild',!(mode==='build'||(LOT&&!CUT&&!DRV&&(ROOM?mine([...ROOM.plan][0]%GX,[...ROOM.plan][0]/GX|0):inLot(LOT,me.x>>4,me.z>>4,1)))));}}
 {const g1=go;go=()=>{if(INGAME){document.querySelector('.top.panel').style.display='none';try{audio();}catch(e){}const ml=setInterval(()=>{if(!sprReady)return;clearInterval(ml);PARKIN.look();},50);}if(RUN){const t=parseFloat(QS.get('at'));T=isFinite(t)?t%1:PARK?.40:.4085;if(DARK){REAL.t=T;T=.95;}timeEl.value=Math.round(T*1000);Ucur=uni(T);}g1();document.getElementById('act').style.setProperty('--pb',document.getElementById('goBuild').style.getPropertyValue('--pb'));PK.on=true;
-  if(PARK){document.body.classList.add('nobuild');AG=person('agent',44*16,57*16+8);AG.met=LOT?1:0;AG.post=[46*16+8,49*16+8];if(LOT){me.x=(LOT.ox+13)*16+8;me.z=(LOT.oz+18)*16+8;camSnap();}}
+  if(PARK){document.body.classList.add('nobuild');AG=person('agent',95*16,65*16);AG.met=LOT?1:0;AG.post=[86*16+8,52*16+8];if(LOT){me.x=(LOT.ox+13)*16+8;me.z=(LOT.oz+18)*16+8;camSnap();}}
   if(TOWN&&!FAR){busInit(30*16+8+38,71*16);AG=person('agent',29*16,46*16);AG.post=[32*16,73*16+6];}
   if(LAND&&!PARK){const c=wakeCars();VEH.forEach(v=>v.pal=0);if(c.length)refresh(c,1);}
   if(QS.get('by')==='foot'&&AG)AG.hush=1;if(QS.get('by')==='bus'&&TOWN&&AG){AG.hush=1;AG.talks=1;}

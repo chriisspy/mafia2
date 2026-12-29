@@ -1665,7 +1665,7 @@ const hidden=s=>s.rar==='secret'&&!OWNED.has(s.id);   /* a secret thing is not l
 const OWNED=new Set(SKINS.filter(s=>s.rar==='common').map(s=>s.id).concat('r_classic')); // what this player has unlocked: the common outfits to start, the rest come from the Mafia case
 const ROLE_SPR={mafia:'mafia',doctor:'doctor',jester:'jester',detective:'detective'};
 const IMG={};
-const BUILD='12291131'; // changes every push, so phones never show an old picture from their cache
+const BUILD='12291333'; // changes every push, so phones never show an old picture from their cache
 document.getElementById('buildTag').textContent='v'+BUILD;
 const JSV=/^(localhost|127\.)/.test(location.hostname)?'l'+Date.now():BUILD;   /* the game's own code: on his own computer it is always the newest, never an old copy the browser kept */
 /* (27 Nov 2026, his report: "sometimes when i join a world it goes black") whatever breaks is written, small, after the version number, so a screenshot of the corner says what it was */
@@ -2521,12 +2521,12 @@ function cabinTheme(ci){const p=CABIN_OF.indexOf(ci);if(p<0||!PEOPLE[p])return'c
    ever yours to see. Now your player node says 'postman' or 'postevil' (hutNet: which ending's hut you really have ON), and every phone draws it from
    its own copy of that picture (posthut.js: the themes pmhelp and pmevil). users/{uid} still keeps the plain pick, to bring it back on a new phone. */
 let myHut='';try{myHut=LABSTORE.getItem('m2_hut')||'';}catch(e){}
-const HUT_NET={classic:1,temple:1,captain:1,postman:'pmhelp',postevil:'pmevil'},HUT_IDS=['classic','temple','captain','crystal','postman'];
+const HUT_NET={classic:1,temple:1,captain:1,crystal:1,postman:'pmhelp',postevil:'pmevil'},HUT_IDS=['classic','temple','captain','crystal','postman'];
 const hutOwned=id=>id==='classic'||(id==='crystal'?!!(window.cxOwn&&cxOwn('c_crystal')):id==='postman'?!!(window.PH&&PH.any()):OWNED.has('r_'+id));
 function hutNow(){if(myHut)return hutOwned(myHut)&&(myHut!=='crystal'||cxSel('cab')==='crystal')?myHut:'classic';
   if(hutOwned('postman'))return'postman';if(window.cxSel&&cxSel('cab')==='crystal')return'crystal';const R=ROOM_BY[myRoom];return R&&R.hut||'classic';}
 function hutDraw(){if(IMG.townBase)loadCabins().then(buildTown);}
-function hutNet(){return hutNow()==='postman'?(window.PH&&PH.evil()?'postevil':'postman'):myHut==='postman'?null:(myHut||null);}   /* what the others are told */
+function hutNet(){return hutNow()==='postman'?(window.PH&&PH.evil()?'postevil':'postman'):myHut==='postman'?null:hutNow()==='crystal'?'crystal':(myHut||null);}   /* what the others are told */
 function setHut(id){if(!HUT_IDS.includes(id)||!hutOwned(id))return;myHut=id;if(window.cxWear)cxWear('c',id==='crystal'?'crystal':null);sfx('door');saveInv();hutDraw();}
 window.hutFromShop=on=>{if(on)myHut='crystal';else if(hutNow()==='crystal'||myHut==='crystal')myHut='classic';saveInv();};
 /* a hut that stands taller than the frame (10 Dec 2026, the Postman's Hut, his call): CABIN_THEMES[..].up = the extra rows on top */

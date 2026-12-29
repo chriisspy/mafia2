@@ -18,12 +18,12 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
 
   const give = (k, n) => async () => { if (!window.LABBANK) throw new Error('Not loaded yet. Try again.'); await LABBANK.give(k, n); };   // (24 Dec 2026, his ask) labsrv.js: the lab's own bank
 
-  /* (24 Dec 2026, his ask: "make friends visible in Parkville") the lab has no other players, so here are two pretend ones: Mia walks about by the bus stop, Leo drives up and down the second
+  /* (24 Dec 2026, his ask: "make friends visible in Parkville") the lab has no other players, so here are two pretend ones: Mia walks up and down in front of her house, Leo drives along the bottom
      street. Their houses, their steps and the numbers sent about them are the same as a real friend's (w3bus.js PRK, island/estate.js) */
   const pals = async () => { if (!window.PRK_) throw new Error('Not loaded yet. Try again.'); const H = await (await fetch('island/labfriends.json')).json(), ID = {mia: 'ponytail', leo: 'curly'}, E = {}, t0 = performance.now(), L = [['mia', 5], ['leo', 7]], N = {mia: 'Mia', leo: 'Leo'}, hs = {mia: {on: 1, o: H[0]}, leo: {on: 1, o: H[1]}}; for (const u in ID) E[u] = {uid: u, n: N[u], skin: ID[u], i: 0, loc: 125};
     const at = u => { const t = (performance.now() - t0) / 1000;
-      if (u === 'mia') { const k = t % 22, X0 = 38 * 16, X1 = 57 * 16, z = 58 * 16 + 14, r = k < 9 ? [X0 + (X1 - X0) * k / 9, 1, 1] : k < 11 ? [X1, 0, 0] : k < 20 ? [X1 - (X1 - X0) * (k - 11) / 9, -1, 1] : [X0, 0, 0]; return {x: Math.round(r[0]), y: 16, z, h: r[1] ? Math.round(157 * r[1]) : 0, w: r[2], f: null, r: '', o: 0, c: null}; }
-      const A = 150, B = 1290, R = 18, V = 78, S1 = B - A, arc = Math.PI * R, all = 2 * S1 + 2 * arc; let d = t * V % all, x, z, a; const C = 1384;
+      if (u === 'mia') { const k = t % 22, X0 = 16 * 16, X1 = 32 * 16, z = 52 * 16 + 8, r = k < 9 ? [X0 + (X1 - X0) * k / 9, 1, 1] : k < 11 ? [X1, 0, 0] : k < 20 ? [X1 - (X1 - X0) * (k - 11) / 9, -1, 1] : [X0, 0, 0]; return {x: Math.round(r[0]), y: 16, z, h: r[1] ? Math.round(157 * r[1]) : 0, w: r[2], f: null, r: '', o: 0, c: null}; }
+      const A = 150, B = 1970, R = 18, V = 78, S1 = B - A, arc = Math.PI * R, all = 2 * S1 + 2 * arc; let d = t * V % all, x, z, a; const C = 1448;
       if (d < S1) { x = A + d; z = C + R; a = Math.PI / 2; } else if ((d -= S1) < arc) { const q = d / R; x = B + Math.sin(q) * R; z = C + Math.cos(q) * R; a = Math.PI / 2 + q; } else if ((d -= arc) < S1) { x = B - d; z = C - R; a = Math.PI * 1.5; } else { const q = (d - S1) / R; x = A - Math.sin(q) * R; z = C - Math.cos(q) * R; a = Math.PI * 1.5 + q; }
       return {x: Math.round(x), y: 16, z: Math.round(z), h: 0, w: 0, f: null, r: '', o: 1, c: {k: 'x_leo', x, z, a: Math.round(a * 100), p: 2, d: 1}}; };
     let n = 0; const P = {}; PRK_.fake = {lots: () => L.filter(l => !WALLET.pk || l[1] !== WALLET.pk.l), house: u => hs[u] || null, inside: () => null, ent: u => E[u], friends: () => { const s = Math.floor((performance.now() - t0) / 250); return Object.keys(E).map(u => { if (!P[u] || P[u].s !== s) P[u] = {uid: u, name: N[u], pv: at(u), s, sk: ID[u]}; return P[u]; }); }}; await door('parkville')(); };

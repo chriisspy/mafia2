@@ -26,8 +26,6 @@ if (window.W3D) (() => {
     mine() { const u = WALLET.uid, r = PRK.h.get(u); if (r) return; const q = {wait: 1}; PRK.h.set(u, q); NET.db.ref('parkhome/' + u).get().then(s => { q.v = s.val(); q.wait = 0; }, () => { setTimeout(() => PRK.h.delete(u), 5000); }); },
     others() { if (LABLOCAL) return PRK.fake ? PRK.fake.lots() : []; const M = PRK.map || {}, W_ = typeof WORLD !== 'undefined' && WORLD.wid === PRK.wid ? WORLD.members || {} : {}; return Object.keys(M).filter(u => u !== WALLET.uid && W_[u] && PRK.order.includes(M[u])).map(u => [u, M[u]]); },
     lots() { const L = PRK.others(), used = new Set(L.map(q => q[1])), pk = WALLET.pk; let me = null; if (pk) { const m = PRK.map && PRK.map[WALLET.uid]; me = m != null && !used.has(m) ? m : PRK.order.includes(pk.l) && !used.has(pk.l) ? pk.l : PRK.order.find(l => !used.has(l)); } return {me, L}; },
-    /* how many streets more than the first: enough for everybody's house and one that is for sale */
-    rows() { const q = PRK.lots(), T_ = new Set(q.L.map(l => l[1])); if (q.me != null) T_.add(q.me); const m = Math.max(0, ...T_); let r = m > 8 ? 2 : m > 5 ? 1 : 0; while (r < 2 && [1, 5, ...Array.from({length: 3 * r}, (_, i) => 6 + i)].every(l => T_.has(l))) r++; return r; },
     house(uid) { if (LABLOCAL) return uid ? PRK.fake && PRK.fake.house(uid) : undefined; const r = PRK.h.get(uid || WALLET.uid); return !r || r.wait ? undefined : uid ? r : r.v; },
     go() { PRK.watch(); if (!PRK.on) return; for (const [u] of PRK.others()) PRK.see(u); },
     see(u) { if (PRK.h.has(u)) return; const r = {on: 0, o: null, wait: 1}; r.ref = NET.db.ref('parkhome/' + u + '/o'); PRK.h.set(u, r); r.ref.on('value', s => { r.o = s.val(); r.on++; r.wait = 0; }, () => { r.wait = 0; }); },
@@ -38,6 +36,7 @@ if (window.W3D) (() => {
     flush() { clearTimeout(PRK.pt); const P_ = PRK.pend, u = WALLET.uid, d = {}; PRK.pend = {}; for (const k in P_) d[k] = P_[k][0]; if (!Object.keys(d).length || !PRK.on) return;
       srvAsk('pkSave', d).then(r => { let U = null; try { U = JSON.parse(LABSTORE.getItem('m2_pk_up') || 'null'); } catch (e) {} if (!U || U.u !== u) U = {u}; const own = PRK.h.get(u); for (const k in P_) { U[k] = [r.at, P_[k][1]]; if (own && !own.wait) { own.v = own.v || {}; own.v[k] = P_[k][0]; own.v[k + 'a'] = r.at; } } try { LABSTORE.setItem('m2_pk_up', JSON.stringify(U)); } catch (e) {} },
         e => { console.warn('house', e && e.message); for (const k in P_) if (!PRK.pend[k]) PRK.pend[k] = P_[k]; if (el) PRK.pt = setTimeout(PRK.flush, 15000); }); },
+    nameOf(u) { if (LABLOCAL) { const f = PRK.friends().find(q => q.uid === u); return f ? f.name : 'Friend'; } const e = NET.ents.get(u), m = typeof WORLD !== 'undefined' && (WORLD.members || {})[u]; return e ? wlName(e) : typeof plName === 'function' ? plName(u, m && m.n) : m && m.n || 'Friend'; },
     ent: uid => LABLOCAL && PRK.fake ? PRK.fake.ent(uid) : NET.ents.get(uid),
     friends() { if (LABLOCAL) return PRK.fake ? PRK.fake.friends() : []; const L = []; for (const [uid, e] of NET.ents) if (e.loc === PKV && e.pv && typeof e.pv === 'object') L.push({uid, name: wlName(e), pv: e.pv, s: e.ms, sk: (e.skin || '') + '|' + (PEOPLE[e.i] ? PEOPLE[e.i].skin : '')}); if (el) for (const [u] of PRK.others()) PRK.see(u); return L; },
     end() { PRK.flush(); PRK.out = null; for (const [u, r] of PRK.h) if (r.ref) { r.ref.off(); PRK.h.delete(u); } }};
@@ -63,7 +62,7 @@ if (window.W3D) (() => {
   W3.shut = () => { if (el && WL.me && WL.me.loc === PKV) close(); }; setInterval(() => { const m = WL.me; if (m && m.loc === PKV && !el && !WL.fading && scene === scenes.town) wlDoor(-1); }, 2700);
   window.PARKBUS = {loc: PKV, board, get state() { return R && R.k; }, home() { const m = WL.me; if (!m || m.loc !== PKV) { close(); return; } WL.fading = false; wlDoor(-1); }, look: uid => uid ? look(PRK.ent(uid)) : look(WL.me),
     /* who lives there and who is there (island/estate.js) */
-    uid: () => LABLOCAL ? 'lab' : WALLET.uid, wallet: () => WALLET.raw || {}, rows: () => PRK.rows(), lots: () => PRK.lots(), house: uid => PRK.house(uid), inside: uid => PRK.inside(uid), save: (k, s, h) => PRK.save(k, s, h), friends: () => PRK.friends(), send: o => { PRK.out = o; netMove(); },
+    uid: () => LABLOCAL ? 'lab' : WALLET.uid, wallet: () => WALLET.raw || {}, lots: () => PRK.lots(), house: uid => PRK.house(uid), inside: uid => PRK.inside(uid), save: (k, s, h) => PRK.save(k, s, h), friends: () => PRK.friends(), nameOf: u => String(PRK.nameOf(u) || 'Friend').slice(0, 24), send: o => { PRK.out = o; netMove(); },
     /* what Parkville asks the game (island/park.js, INGAME) */
     /* fishing there is the lake's: your rod, your bait, your bag, your book */
     fish: (op, d) => fop(op, d), fishLog: i => { const L = FISH.log[FISHES[i].id]; return L ? {n: L.n, best: L.best} : {n: 0, best: 0}; },

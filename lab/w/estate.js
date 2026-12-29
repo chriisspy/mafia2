@@ -41,8 +41,8 @@ const esKnown=()=>!INGAME||INGAME.lab||INGAME.house()!==undefined;
 /* ---------- whose block is whose ---------- */
 const ORDER_=[1,5,6,7,8,9,10,11,0,2];
 function lotsSet(){const N=INGAME?INGAME.lots():{L:[]},me_=LOT?LOTS.indexOf(LOT):INGAME&&INGAME.own()&&N.me!=null?N.me:-1,who=new Map(N.L.map(([u,l])=>[l,u]));LOTS.forEach((l,i)=>{l.i=i;l.who=i!==me_&&who.get(i)||null;l.me=i===me_;});
-  /* the two neighbours only move out when every other block in three streets has gone */
-  const full=LOTS.length>11&&ORDER_.slice(0,8).every(i=>LOTS[i].who||LOTS[i].me);LOTS.forEach((l,i)=>{l.sale=i!==3&&i!==4&&!l.who&&!l.me&&(i!==0&&i!==2||full)?1:0;l.npc=(i===0||i===2)&&!l.who&&!l.me&&!l.sale;});}
+  /* the first three that are free are for sale. Somebody lives in all the others (NPCS in park.js) until it is their turn, so it is a whole suburb from the first day (29 Dec 2026) */
+  let n=3;LOTS.forEach(l=>{l.sale=0;l.npc=0;});for(const i of ORDER_){const l=LOTS[i];if(l.who||l.me)continue;if(n-->0)l.sale=1;else l.npc=1;}}
 /* long grass, a fence and a sign */
 function emptyLot(l){const K=kit(0,0),{S,put,V}=K;for(let x=2;x<=25;x++)V('Tall fence',l.ox+x,1,l.oz);for(let z=1;z<=9;z++)V('Tall fence',l.ox+25,1,l.oz+z);for(let z=10;z<=17;z++)V('Fence',l.ox+25,1,l.oz+z);
   for(let z=1;z<17;z++)for(let x=3;x<25;x++){const h=hs(l.ox+x,l.oz+z,91);if(h>.93)put('Tall grass',l.ox+x,1,l.oz+z);else if(h<.035)put('Flowers',l.ox+x,1,l.oz+z);}for(const[x,z]of[[12,16],[13,16],[14,16],[11,16]])S(l.ox+x,1,l.oz+z,0);put('For sale sign',l.ox+13,1,l.oz+16);}
@@ -63,7 +63,8 @@ function estStep(dt){if(!INGAME||(EST.t-=dt)>0)return;EST.t=.25;const w=INGAME.w
   if(!EST.got&&esKnown()&&(LOT||INGAME.own())){EST.got=1;const a=esPull('o',PKEY,lotOpen),b=esPull('i',HMKEY,homeOpen);if(b){HMS=null;hmLoad();}if(a||!LOT||LOT.tmp){if(LOT)carsOff(LOT);loadPark();lotsSet();if(LOT){LOT.tmp=0;const n=VEH.length,c=wakeCars();for(let i=n;i<VEH.length;i++){VEH[i].pal=0;VEH[i].mine=1;}reshapeAll();findLights();V3.touch(false);if(wedged())freeMe();}return;}}
   const was=LOTS.map(l=>[l.who,l.sale]);lotsSet();for(const l of LOTS){const[wh,sl]=was[l.i];if(l.me)continue;
     if(l.who){if(l.who!==wh){reLay(l,()=>{const s=layFriend(l);lotCars(l,s);});return;}const h=INGAME.house(l.who);if(h&&h.on!==l.at){reLay(l,()=>{const s=layFriend(l);lotCars(l,s);});return;}}
-    else if(l.sale&&(!sl||wh)){reLay(l,()=>{wipeLot(l);emptyLot(l);});return;}}}
+    else if(l.sale&&(!sl||wh)){
+      /* nobody sees a neighbour's house go */if(!wh&&seen((l.ox+13)*16,(l.oz+9)*16,260)){l.sale=0;l.npc=1;continue;}reLay(l,()=>{wipeLot(l);emptyLot(l);});return;}}}
 
 /* ---------- what a thing costs ---------- */
 const lockOf=it=>it&&INGAME&&PARK&&!EST.own.has(it.n)?PARKSHOP.lock(INGAME.wallet(),it.n):null;
@@ -118,6 +119,11 @@ function palsStep(){if(!INGAME)return;const n=performance.now(),L=INGAME.friends
   if(PK.on&&n-(EST.ts||0)>200){EST.ts=n;const o=meOut(),s=JSON.stringify(o);if(s!==EST.sig){EST.sig=s;INGAME.send(o);}}}
 /* over whose head what they say goes: on the screen, for the game (w3bus.js) */
 const headAt=(p,up)=>{const q=proj(p.x,p.y,p.z);return[offX+Math.round((q[0]-cam.rx)*SC)/dpr,offY+Math.round((q[1]-up-cam.ry)*SC)/dpr];};
-function palTags(){for(const p of PALS.values()){if(!p.tag)continue;const on=p.here&&mode==='play'&&!(CUT&&CUT.paint);if(p.tag.on!==on){p.tag.on=on;p.tag.style.display=on?'':'none';}if(!on)continue;const h=p.hd=headAt(p,p.up||40);p.tag.style.transform=`translate3d(${h[0]-p.tag.width/dpr/2}px,${h[1]-18}px,0)`;}}
+/* whose house it is, over the front gate, when you are near it (29 Dec 2026, Chris: "I want to make sure that everyone can see each other's houses") */
+const GATES=new Map();
+function gateTags(){const L=INGAME&&!ROOM&&mode==='play'&&!(CUT&&CUT.paint)?LOTS.filter(l=>l.who&&Math.abs(me.x-(l.ox+13)*16)<230&&me.z>(l.oz+6)*16&&me.z<(l.oz+29)*16):[];
+  for(const l of L){let t=GATES.get(l.i);if(!t){t=document.createElement('canvas');t.className='palTag';view.append(t);GATES.set(l.i,t);}const n=INGAME.nameOf(l.who);if(t.nm!==n+dpr){t.nm=n+dpr;nameCv(t,n+(/s$/i.test(n)?"' house":"'s house"),'#ffe9b0');}const h=headAt({x:(l.ox+13)*16+8,y:16,z:(l.oz+17)*16+8},30);t.style.display='';t.style.transform=`translate3d(${h[0]-t.width/dpr/2}px,${h[1]-18}px,0)`;}
+  for(const[i,t]of GATES)if(!L.some(l=>l.i===i))t.style.display='none';}
+function palTags(){gateTags();for(const p of PALS.values()){if(!p.tag)continue;const on=p.here&&mode==='play'&&!(CUT&&CUT.paint);if(p.tag.on!==on){p.tag.on=on;p.tag.style.display=on?'':'none';}if(!on)continue;const h=p.hd=headAt(p,p.up||40);p.tag.style.transform=`translate3d(${h[0]-p.tag.width/dpr/2}px,${h[1]-18}px,0)`;}}
 {const st=document.createElement('style');st.textContent=`.palTag{position:absolute;left:0;top:0;pointer-events:none;z-index:3;will-change:transform}.it.lk>canvas{opacity:.62}.it{position:relative}.lkt{position:absolute;left:0;right:0;bottom:1px;display:flex;gap:2px;justify-content:center;align-items:center;font:700 13px/1 'Pixelify Sans';color:#ffd25e;text-shadow:1px 0 #0f0b1e,-1px 0 #0f0b1e,0 1px #0f0b1e,0 -1px #0f0b1e,1px 1px #0f0b1e,-1px 1px #0f0b1e,0 2px #0f0b1e;pointer-events:none}.lkt em{font-style:normal}
 #deal .pic.shop{display:grid;place-items:center;background:#2b3a72}#deal .pic.shop canvas{image-rendering:pixelated}#deal small.qn{font-size:19px;color:#ffd25e;font-weight:700;margin:4px 0 16px;padding:0 10px}`;document.head.append(st);}
