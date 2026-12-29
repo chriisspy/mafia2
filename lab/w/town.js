@@ -34,7 +34,7 @@ const TK1=[TRK,TRK2],TK2=[TIM2,TIM],TF4=TF;
 /* [model, how many blocks wide, deep, how often] big ones first */
 /* (made the first time somebody asks: at sea, down the mine and in every room nobody does, and it takes a quarter of a second) */
 const lazy_=(n,f)=>{let v=null;Object.defineProperty(window,n,{get:()=>v||(v=f())});};
-lazy_('WILD',()=>!TOWN?[]:[
+lazy_('WILD',()=>!TOWN&&!PARK?[]:[
   [wildTree(64,96,64,31,32,44,4.2,[[31,62,32,20],[18,55,29,14],[45,56,34,14],[31,78,30,13],[27,54,46,12],[40,56,18,12]],TF4,TK2,3,0),4,4,.3],
   [wildTree(64,80,64,33,31,36,3.8,[[33,52,31,18],[20,47,36,13],[46,48,28,13],[35,66,30,12],[38,47,46,11]],DEEPG,TK1,11,0),4,4,.3],
   [wildTree(48,80,48,22,25,38,3,[[23,56,24,15],[13,49,27,10],[34,51,21,11],[24,68,23,10],[27,50,36,10]],LIME,TK1,23,0),3,3,.5],
@@ -45,7 +45,7 @@ lazy_('WILD',()=>!TOWN?[]:[
   [wildTree(32,48,32,16,15,20,2,[[16,30,15,12.5],[11,26,20,8],[20,38,14,8]],TF4,TK1,53,BERRY),2,2,.6],
   [wildTree(32,64,32,17,16,26,2.1,[[16,38,16,13],[20,50,15,9]],DEEPG,TK2,61,0),2,2,.5],
   [wildPine(32,64,8,14,4,PIN),2,2,.7],[wildPine(32,80,10,14.5,9,DEEPG),2,2,.5]]);
-lazy_('WILDB',()=>!TOWN?[]:[
+lazy_('WILDB',()=>!TOWN&&!PARK?[]:[
   [wildBush(48,32,[[15,9,16,13],[32,8,15,12.5],[24,15,14,11]],TF4,5,0),3,2],
   [wildBush(32,48,[[15,9,15,12.5],[16,8,32,13],[17,15,23,10.5]],DEEPG,15,PETL[1],.05),2,3],
   [wildBush(32,32,[[15,9,16,13],[17,16,14,10]],LIME,25,0),2,2],

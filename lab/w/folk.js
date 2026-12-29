@@ -21,20 +21,20 @@ const LINES={gardener:[["Don't mind me, just giving these a drink."],["The ones 
 const OUCH=[["You ran me over!"],["Oi! There's a whole road just there!"],["My back. My good back."]];
 
 /* where people like to be */
-const cel=(x,z)=>[x*16+8,z*16+8],PLACES=[cel(46,47),cel(49,44),cel(54,43),cel(92,65),cel(99,65),cel(60,42),cel(72,42),cel(84,52),cel(66,15),cel(63,12),cel(69,8),cel(47,22),cel(86,22),cel(110,22),cel(24,22),cel(22,52),cel(110,52),cel(60,74),cel(72,76),cel(32,85),cel(90,85),cel(6,42),cel(126,42),cel(42,62)];
-/* the jogger's lap: past the park, up the avenue, along the top street, through the trees behind the turning circle and home along the main street */
-const RUNS=[cel(60,52),cel(60,38),cel(60,22),cel(42,22),cel(22,22),cel(12,32),cel(6,35),cel(6,50),cel(22,52),cel(38,52)];
-/* and the other one's: round the bottom streets */
-const RUNS2=[cel(60,85),cel(42,85),cel(22,85),cel(12,83),cel(12,68),cel(22,62),cel(46,62),cel(60,66)];
-const HOMES={gardener:[47,13],dad:[47,13],grandpa:[84,13],jogger:[84,13],worker:[84,13],student:[47,13],nora:[47,13],omar:[84,13],kim:[84,13],ava:[47,13]},step0=h=>h.st||cel(h[0],h[1]+1),in0=h=>h.d||cel(...h);   /* the front door each of them goes in at */
+const cel=(x,z)=>[x*16+8,z*16+8],PLACES=[[97,109],[106,102],[111,109],[101,99],[94,99],[72,72],[82,75],[66,64],[78,65],[72,79],[77,100],[87,110],[77,124],[87,130],[80,145],[84,147],[66,146],[54,147],[104,147],[118,146],[122,73],[125,78],[48,97],[58,97],[36,97],[60,104],[36,57],[66,57],[92,45],[112,48],[129,76],[36,95],[36,130],[62,132],[104,132],[128,130],[36,20],[64,20],[92,19],[120,20],[141,40],[141,58],[150,94],[170,95],[172,83],[164,33],[174,42]].map(q=>cel(...q));
+/* the jogger's lap: past the park, round the crescent and home along the main street */
+const RUNS=[[80,88],[60,87],[59,72],[59,58],[76,55],[92,55],[110,58],[126,60],[129,74],[128,84],[112,87],[96,88]].map(q=>cel(...q));
+/* and the other one's: down the avenue, along the lake road, up past the oval */
+const RUNS2=[[77,102],[77,118],[76,132],[58,132],[40,130],[22,130],[21,114],[21,97],[40,95],[60,97]].map(q=>cel(...q));
+const DOOR0_=[LOTS[0].ox+13,LOTS[0].oz+9],DOOR2_=[LOTS[2].ox+13,LOTS[2].oz+9],HOMES=TOWN?{}:{gardener:DOOR0_,dad:DOOR0_,grandpa:DOOR2_,jogger:DOOR2_,worker:DOOR2_,student:DOOR0_,nora:DOOR0_,omar:DOOR2_,kim:DOOR2_,ava:DOOR0_},step0=h=>h.st||cel(h[0],h[1]+1),in0=h=>h.d||cel(...h);   /* the front door each of them goes in at */
 let STOP_=null;
 function addFolk(n,x,z,job){const p=person(n,x,z);p.name=n;p.job=job;p.way=[];p.idle=Math.random()*2;p.said=0;FOLK.push(p);return p;}
 function folkInit(){
   /* the bus waits here all day now, so nobody has to wait for it: the two from the stop are out for a walk like everybody else */
-  addFolk('worker',...cel(82,52),'stroll').sp=48;addFolk('student',...cel(66,15),'stroll').sp=46;
-  addFolk('gardener',...cel(81,48),'water');addFolk('jogger',...cel(60,46),'run').sp=80;addFolk('dad',...cel(54,47),'stroll').sp=42;addFolk('grandpa',...cel(49,45),'stroll').sp=30;
-  addFolk('nora',...cel(72,47),'stroll').sp=44;addFolk('omar',...cel(86,85),'stroll').sp=44;addFolk('kim',...cel(68,14),'stroll').sp=46;{const a=addFolk('ava',...cel(60,76),'run');a.sp=76;a.lap=0;a.runs=RUNS2;}
-  TRAF.push(lane(0,1,2900),lane(1,2,900),lane(2,3,700),lane(0,4,500),lane(2,1,3300));TRAF.forEach((v,i)=>{v.hrs=CARS_OUT[i];if(!upNow(v.hrs))gone(v);});
+  addFolk('worker',...cel(96,88),'stroll').sp=48;addFolk('student',...cel(84,147),'stroll').sp=46;
+  addFolk('gardener',...cel(100,87),'water');addFolk('jogger',...cel(80,88),'run').sp=80;addFolk('dad',...cel(78,79),'stroll').sp=42;addFolk('grandpa',...cel(66,64),'stroll').sp=30;
+  addFolk('nora',...cel(97,109),'stroll').sp=44;addFolk('omar',...cel(104,132),'stroll').sp=44;addFolk('kim',...cel(92,55),'stroll').sp=46;{const a=addFolk('ava',...cel(77,104),'run');a.sp=76;a.lap=0;a.runs=RUNS2;}
+  TRAF.push(lane(0,1,1400),lane(1,2,900),lane(2,3,1000),lane(3,4,500),lane(2,1,2600));TRAF.forEach((v,i)=>{v.hrs=CARS_OUT[i];if(!upNow(v.hrs))gone(v);});
   for(const p of FOLK)if(!isUp(p)){p.off=true;if(HOMES[p.name])p.out=1;else{p.away=1;p.wants=0;}}}
 function gone(v){v.inn=1;const i=VEH.indexOf(v);if(i>=0)VEH.splice(i,1);}
 
@@ -73,17 +73,21 @@ function kerbWait(p){if(!p.way.length)return false;const x=p.x+p.hx*15,z=p.z+p.h
 /* a car bearing down on you: jump out of its way */
 function dodge(p,dt){if(p.leap>0){p.leap-=dt;const x=p.x+p.lx*120*dt,z=p.z+p.lz*120*dt;if(standOk(x,z)){p.x=x;p.z=z;}p.walk=1;p.hx=p.lx;p.hz=p.lz;p.y=groundAt(p.x,p.z,18)+Math.sin(Math.max(0,p.leap)/.34*Math.PI)*5;if(p.leap<=0){p.y=groundAt(p.x,p.z,18);p.way=[];p.idle=1;}return true;}
   const v=DRV;if(!v||Math.abs(v.sp)<70)return false;const a=v.tv+(v.sp<0?Math.PI:0),bx=Math.sin(a),bz=Math.cos(a),dx=p.x-v.x,dz=p.z-v.z,f=dx*bx+dz*bz,l=dx*bz-dz*bx;if(f<16||f>Math.abs(v.sp)*.42+20||Math.abs(l)>19)return false;if(p.guess!==v.hitN){p.guess=v.hitN;p.quick=Math.random()<.8;}if(!p.quick)return false;const s=l>=0?1:-1;p.lx=bz*s;p.lz=-bx*s;p.leap=.34;return true;}
-function folkStep(dt){thought=false;FT+=dt;if(!FOLK.length)return;for(const p of FOLK){if(!p.spr||p.fly)continue;if(p.off&&!p.away&&!p.out){continue;}p.walk=0;if(!p.off){if(TALK&&TALK.who===p){lookAt(p,me);continue;}if(p.sore>0){p.hurt=1;if(!me.off||DRV)lookAt(p,DRV||me);continue;}if(dodge(p,dt))continue;if(kerbWait(p)){p.hold=(p.hold||0)+dt;if(p.hold<9)continue;}else p.hold=0;}
+function folkStep(dt){walkSome();thought=false;FT+=dt;if(!FOLK.length)return;for(const p of FOLK){if(!p.spr||p.fly)continue;if(p.off&&!p.away&&!p.out){continue;}p.walk=0;if(!p.off){if(TALK&&TALK.who===p){lookAt(p,me);continue;}if(p.sore>0){p.hurt=1;if(!me.off||DRV)lookAt(p,DRV||me);continue;}if(dodge(p,dt))continue;if(kerbWait(p)){p.hold=(p.hold||0)+dt;if(p.hold<9)continue;}else p.hold=0;}
     JOBS[p.job](p,dt);if(p.wait>1.6){p.wait=0;p.way=[];p.idle=.5;}
     if(p.walk&&seen(p.x,p.z)&&(p.ft=(p.ft||0)-dt)<0){p.ft=(p.sp>70)?.28:.42;foot(p,.5);}}
   doorsStep(dt);for(const v of TRAF)laneStep(v,dt);hum();}
 ACTS.push(()=>{let b=null,bd=26;for(const p of FOLK){if(p.off||p.fly||p.sore>0||p.leap>0)continue;const d=Math.hypot(p.x-me.x,p.z-me.z);if(d-(p.post||p.desk?10:0)<bd){bd=d-(p.post||p.desk?10:0);b=p;}}return b?{ic:'talk',go:()=>{const L=!isUp(b)&&NIGHT[b.name]||LINES[b.name];lookAt(me,b);const l=b.hurt?OUCH[Math.random()*OUCH.length|0]:L[b.said++%L.length];b.hurt=0;b.way=[];b.pour=0;b.idle=1.5;say(b,l);}}:null;});
 
 /* ---------- traffic ----------
-   Five cars, on the left: two loops round the bottom streets, one each way, and one up the avenue and along the top street, round both of its turning circles. They slow for corners, wait for whatever
+   Five cars, on the left: round by the oval and the lake, one each way, and round the crescent, both ways too. They slow for corners, wait for whatever
    is in front of them, go round a car that has been left in the road, and if you knock one off its line it finds its own way back to it */
-const RING=(()=>{const c=[ENDS[0][0]*16+8,ENDS[1][0]*16+8],r=50,e=r*.71,z=ENDS[0][1]*16+8;return[[[136,936],[136,1432],[1992,1432],[1992,936]],[[2024,904],[2024,1464],[104,1464],[104,904]],
-  [[1104,936],[1024,936],[1024,456],[c[0]+88,456],[c[0]+e,z+e],[c[0],z+r],[c[0]-e,z+e],[c[0]-r,z],[c[0]-e,z-e],[c[0],z-r],[c[0]+e,z-e],[c[0]+88,424],[c[1]-88,424],[c[1]-e,z-e],[c[1],z-r],[c[1]+e,z-e],[c[1]+r,z],[c[1]+e,z+e],[c[1],z+r],[c[1]-e,z+e],[c[1]-88,456],[1104,456]]];})();
+const RING=(()=>{if(TOWN)return[];const f=(g,x)=>{let n=0;for(let i=-3;i<=3;i++)n+=g(Math.round(x/16-.5)+i);return n/7*16+8;},at_=v=>v*16+8,
+  /* along a street from x a to x b, s to the side of its middle; the corners at both ends are the crossings with the next street */
+  go_=(g,a,b,s)=>{const L=[[a,f(g,a)+s]],d=Math.sign(b-a);for(let x=a+d*80;(b-x)*d>70;x+=d*64)L.push([x,f(g,x)+s]);L.push([b,f(g,b)+s]);return L;},
+  bow=(r,up)=>{const L=[];for(let k=1;k<8;k++){const a=(up?8-k:k)/8*Math.PI/2;L.push([at_(124)+Math.sin(a)*r,at_(63)-Math.cos(a)*r]);}return L;},low=(r,up)=>{const L=[];for(let k=0;k<=8;k++){const a=(up?8-k:k)/8*Math.PI/2;L.push([at_(26)-Math.sin(a)*r,at_(125)+Math.cos(a)*r]);}return L;},av=at_(AVE),sw=at_(SW_),cw=at_(CW_),ce=at_(CE_);
+  return[[...go_(MAIN_,sw-16,av+40,-16),...go_(LAKE_,av+40,at_(26),16).slice(0,-1),...low(176,0)],[...go_(MAIN_,av-40,sw+16,16),...low(144,1),...go_(LAKE_,at_(26),av-40,-16).slice(1)],
+    [...go_(CRES_,cw-16,at_(124),-16),...bow(176,0),...go_(MAIN_,ce+16,cw-16,16)],[...go_(MAIN_,cw+16,ce-16,-16),...bow(144,1),...go_(CRES_,at_(124),cw+16,16)]];})();
 /* corner to corner, every corner rounded as far as there is room for it */
 function track(C){const P_=[],n=C.length,un=(a,b)=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return[(b[0]-a[0])/l,(b[1]-a[1])/l,l];},RR=C.map((b,i)=>Math.min(30,un(C[(i+n-1)%n],b)[2]*.45,un(b,C[(i+1)%n])[2]*.45));for(let i=0;i<n;i++){const a=C[(i+n-1)%n],b=C[i],c=C[(i+1)%n],u=un(a,b),w=un(b,c),R=RR[i],m=R>20?12:4,s=[b[0]-u[0]*R,b[1]-u[1]*R],e=[b[0]+w[0]*R,b[1]+w[1]*R];for(let k=0;k<=m;k++){const t=k/m,q=1-t;P_.push([q*q*s[0]+2*q*t*b[0]+t*t*e[0],q*q*s[1]+2*q*t*b[1]+t*t*e[1]]);}
     const L=w[2]-R-RR[(i+1)%n];for(let k=8;k<L-4;k+=8)P_.push([e[0]+w[0]*k,e[1]+w[1]*k]);}
