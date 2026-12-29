@@ -31,6 +31,10 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
   /* ---------- the list ---------- */
   const mineLv = n => [String(n), () => QLAB.mine(n, false)];
   const crown = (s, at) => async () => { if (!window.LABBANK) throw new Error('Not loaded yet. Try again.'); if (s) await LABBANK.give('hq', s); else await LABBANK.give('chest'); if (at === 'smith') QLAB.smith(); else QLAB.mine(at || 20, false, at ? null : () => window.HOARD && HOARD.C() ? [HOARD.C()[0], HOARD.C()[1] + 26, 'back'] : null); };
+  /* the stone from Parkville's beach (island/parkeye.js): as far as step s, standing at a block, and then something at once */
+  const eye = (s, at, then) => async () => { if (!window.LABBANK) throw new Error('Not loaded yet. Try again.'); await LABBANK.edit(w => { if (s) w.eye = s; else delete w.eye; }); if (window.PRK_) PRK_.fake = null; await door('parkville')();
+    const f = () => { const e = document.getElementById('parkFrame'), w = e && e.contentWindow; try { return w && w.TEST && w.TEST.EYE && w.TEST.me ? w.TEST : null; } catch (x) { return null; } }; let ok = 0; await until(() => { const T = f(); ok = T && !T.CUT && !T.me.off ? ok + 1 : 0; return ok > 12; });   // (the walk off the bus is over)
+    const T = f(); T.EYE.s = s; T.eyeN(0); T.me.x = at[0] * 16 + 8; T.me.z = at[1] * 16 + 8; T.me.way = []; T.hushAg(); T.camSnap(); if (then) { await nap(500); then(T.EYE, T); } };
   const GROUPS = [
     ['PLACES', [
       ['Town', () => QLAB.to(-1, [280, 436, 'front'], null, true)], ['The South', door('south')], ['Tavern', door('tavern')], ['Casino', door('casino')], ['Blacksmith', door('smithy')], ['Race Track', door('race')], ['Fishing Lake', door('lake')], ['My Cabin', async () => { try { await hutLab('off'); } catch (e) {} return QLAB.to(CABIN_OF[0], null, null, true); }],
@@ -38,6 +42,7 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
       ['Island builder', () => page('lab-world.html')]]],
     ['MINE', [...Array.from({length: 20}, (_, i) => mineLv(i + 1)), ['Elevator', () => QLAB.lift(), 2], ["Pip's den", () => QLAB.den(), 2], ['Camp (level 15)', async () => { if (window.LABBANK) await LABBANK.give('camp'); await door('camp')(); }, 2], ['Gold chest', crown(0), 2]], 5],
     /* (24 Dec 2026) the Gold Hoarder's crown, step by step */
+    ['STONE QUEST', [['On the beach', eye(0, [71, 146])], ['They stare', eye(1, [97, 95], (E, T) => { T.bring('worker', 94, 90); E.t = 1; })], ['One speaks', eye(1, [97, 95], (E, T) => { E.n = 3; T.speakScene(T.bring('worker', 99, 90)); })], ['Night shadow', eye(2, [104, 94], (E, T) => { const q = [1672, 1368]; E.saw = 1; E.w = {x: q[0], z: q[1], t: 0, f: 1}; T.watchScene(); })], ['All of them', eye(2, [104, 101], (E, T) => T.allScene())], ['The old stones', eye(3, [173, 28])], ['After', eye(4, [173, 28])]]],
     ['CROWN QUEST', [['Chest shut', crown(0)], ['Find 3 pieces', crown(1)], ['Worm piece (17)', crown(1, 17)], ['Cart piece (18)', crown(1, 18)], ['Stone man (19)', crown(1, 19)], ['Mend it', crown(2, 'smith')], ['Bring it back', crown(3)], ['After', crown(4)]]],
     ['ISLANDS', [
       ['Ride out to sea', sea('seaLab', 'cut')], ['The big ship', sea('seaLab')], ['Your small boat', sea('seaLab', 'sail')], ['Coconut Cay', sea('seaLab', 'cay')], ['Gull Rock', sea('seaLab', 'rock')], ['Dead Calm Cove', sea('pirateLab', 'patched')], ['Amethyst Cay', sea('amethystLab', 'jetty')],
@@ -89,7 +94,7 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
       await until(() => window.QLAB && window.YNLAB && window.W3D !== undefined && typeof seaRough !== 'undefined');
       if (quiet(rough)) { try { if (window.DGB && DGB.on && DGB.stop) DGB.stop(); } catch (e) {} go('home'); await nap(650); }
       if (I.group !== 'MAFIA GAME') { if (scene !== scenes.town || !WL.me) go('town'); await until(inTown); await nap(120); }
-      { const q = {'PIRATE QUEST': 'pq', 'GRAVE QUEST': 'yn', 'PIP QUEST': 'pip', 'CROWN QUEST': 'hq'}[I.group]; if (q && window.qPickLab) qPickLab(q);
+      { const q = {'PIRATE QUEST': 'pq', 'GRAVE QUEST': 'yn', 'PIP QUEST': 'pip', 'CROWN QUEST': 'hq', 'STONE QUEST': 'eye'}[I.group]; if (q && window.qPickLab) qPickLab(q);
         if (q === 'pq' && parseInt(I0[0]) <= 11) quiet(() => { PQ.cove = 0; NVL.h = NVL.i = NVL.g = 0; nvSave(); NV.st = {h: 0, i: 0, g: 0}; if (NV.baked) NV.baked.ship = null; }); }   // (before the refit: her ship has not been upgraded yet, however far you were a moment ago)
       QLAB.hush(); try { sayOff(); } catch (e) {} try { DN.noteOff(); } catch (e) {} { const c = $('#camCard'); if (c) c.classList.remove('on'); } await I0[1](); await nap(150); await settle(LATE.test(I.id) ? 1150 : 250);
       if (quiet(rough)) $('#townHud .title.banner').classList.remove('place'); }

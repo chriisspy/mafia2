@@ -39,15 +39,12 @@ function esPull(k,KEY,open){if(!INGAME||INGAME.lab)return false;try{const u=INGA
 const esKnown=()=>!INGAME||INGAME.lab||INGAME.house()!==undefined;
 
 /* ---------- whose block is whose ---------- */
-const ORDER_=[1,5,6,7,8,9,10,11,0,2];
+const ORDER_=[1,5,6,7,8,9,10,11,0,2,12,13,14,15,16,17,18,19,20,21];
 function lotsSet(){const N=INGAME?INGAME.lots():{L:[]},me_=LOT?LOTS.indexOf(LOT):INGAME&&INGAME.own()&&N.me!=null?N.me:-1,who=new Map(N.L.map(([u,l])=>[l,u]));LOTS.forEach((l,i)=>{l.i=i;l.who=i!==me_&&who.get(i)||null;l.me=i===me_;});
-  /* the first three that are free are for sale. Somebody lives in all the others (NPCS in park.js) until it is their turn, so it is a whole suburb from the first day (29 Dec 2026) */
-  let n=3;LOTS.forEach(l=>{l.sale=0;l.npc=0;});for(const i of ORDER_){const l=LOTS[i];if(l.who||l.me)continue;if(n-->0)l.sale=1;else l.npc=1;}}
-/* long grass, a fence and a sign */
-function emptyLot(l){const K=kit(0,0),{S,put,V}=K;for(let x=2;x<=25;x++)V('Tall fence',l.ox+x,1,l.oz);for(let z=1;z<=9;z++)V('Tall fence',l.ox+25,1,l.oz+z);for(let z=10;z<=17;z++)V('Fence',l.ox+25,1,l.oz+z);
-  for(let z=1;z<17;z++)for(let x=3;x<25;x++){const h=hs(l.ox+x,l.oz+z,91);if(h>.93)put('Tall grass',l.ox+x,1,l.oz+z);else if(h<.035)put('Flowers',l.ox+x,1,l.oz+z);}for(const[x,z]of[[12,16],[13,16],[14,16],[11,16]])S(l.ox+x,1,l.oz+z,0);put('For sale sign',l.ox+13,1,l.oz+16);}
+  /* every house nobody lives in is for sale (29 Dec 2026, his word: "Let's just keep the show home") */
+  LOTS.forEach(l=>{l.sale=0;l.npc=0;});for(const i of ORDER_){const l=LOTS[i];if(!l.who&&!l.me)l.sale=1;}}
 /* a kept house on a block of land. s: null = the one it is sold with */
-function layLot(l,s){wipeLot(l);if(!s){houseOn(l.ox,l.oz,{wall:'White boards',base:'Red brick'});return;}
+function layLot(l,s){wipeLot(l);if(!s){npcHouse(l,1);return;}
   const up=objN;let hi=0;for(const[x,y,z,k,o]of s.cells){const id=BYKEY.get(k);if(!id||!inG(l.ox+x,y,l.oz+z))continue;const i=ci(l.ox+x,y,l.oz+z);W[i]=need(id);OBJ[i]=o?o+up:0;hi=Math.max(hi,o|0);}objN=up+hi+1;
   for(const[x,y,z,...c]of s.cov||[]){const v=c.map(n=>n?SKN.get(n)|0:0);if(v.some(Boolean)&&inG(l.ox+x,y,l.oz+z))COV.set(ci(l.ox+x,y,l.oz+z),v);}}
 const lotCars=(l,s,mine_)=>{for(const[x,z,p]of(s&&(s.cars||(s.car?[[19*16+8,14*16+8,0]]:[])))||[]){const v=newCar(l.ox*16+x,l.oz*16+z,0,p);v.home=[v.x,v.z,0];if(mine_)v.mine=1;}};
@@ -63,8 +60,7 @@ function estStep(dt){if(!INGAME||(EST.t-=dt)>0)return;EST.t=.25;const w=INGAME.w
   if(!EST.got&&esKnown()&&(LOT||INGAME.own())){EST.got=1;const a=esPull('o',PKEY,lotOpen),b=esPull('i',HMKEY,homeOpen);if(b){HMS=null;hmLoad();}if(a||!LOT||LOT.tmp){if(LOT)carsOff(LOT);loadPark();lotsSet();if(LOT){LOT.tmp=0;const n=VEH.length,c=wakeCars();for(let i=n;i<VEH.length;i++){VEH[i].pal=0;VEH[i].mine=1;}reshapeAll();findLights();V3.touch(false);if(wedged())freeMe();}return;}}
   const was=LOTS.map(l=>[l.who,l.sale]);lotsSet();for(const l of LOTS){const[wh,sl]=was[l.i];if(l.me)continue;
     if(l.who){if(l.who!==wh){reLay(l,()=>{const s=layFriend(l);lotCars(l,s);});return;}const h=INGAME.house(l.who);if(h&&h.on!==l.at){reLay(l,()=>{const s=layFriend(l);lotCars(l,s);});return;}}
-    else if(l.sale&&(!sl||wh)){
-      /* nobody sees a neighbour's house go */if(!wh&&seen((l.ox+13)*16,(l.oz+9)*16,260)){l.sale=0;l.npc=1;continue;}reLay(l,()=>{wipeLot(l);emptyLot(l);});return;}}}
+    else if(l.sale&&(!sl||wh)){reLay(l,()=>{wipeLot(l);saleHouse(l);});return;}}}
 
 /* ---------- what a thing costs ---------- */
 const lockOf=it=>it&&INGAME&&PARK&&!EST.own.has(it.n)?PARKSHOP.lock(INGAME.wallet(),it.n):null;

@@ -100,7 +100,7 @@ function hmRoom(d,dx,dz,own,look,who){return{f:0,plan:null,home:1,
 
 /* ---------- which doors lead to it ---------- */
 /* where the house stands that the place started with: x0 x1 z0 z1, and whose it is */
-const hmHouses=()=>PARK?[...(LOT?[[LOT.ox+6,LOT.ox+16,LOT.oz+3,LOT.oz+12,1]]:[]),[LOTS[4].ox+6,LOTS[4].ox+16,LOTS[4].oz+3,LOTS[4].oz+12,0],...LOTS.filter(l=>l.who).map(l=>[l.ox+6,l.ox+16,l.oz+3,l.oz+12,0,l.who])]:LAND?[[HX+6,HX+16,3,12,1]]:[[13,17,8,12,1]];
+const hmHouses=()=>PARK?[...(LOT?[[LOT.ox+6,LOT.ox+16,LOT.oz+3,LOT.oz+12,1]]:[]),[LOTS[4].ox+6,LOTS[4].ox+16,LOTS[4].oz+3,LOTS[4].oz+12,0],...LOTS.filter(l=>l.who||l.sale).map(l=>[l.ox+6,l.ox+16,l.oz+3,l.oz+12,0,l.who||0])]:LAND?[[HX+6,HX+16,3,12,1]]:[[13,17,8,12,1]];
 const hmDoorIn=q=>{for(let z=q[2];z<=q[3];z++)for(let x=q[0];x<=q[1];x++)for(let y=0;y<GY-1;y++)if(isDoor(at(x,y,z)))return true;return false;};
 /* 0: an ordinary door. Otherwise the house it is the door of. If the house has gone, the next house you walk into is your home, so what is in it is never lost */
 let HMALT=null;

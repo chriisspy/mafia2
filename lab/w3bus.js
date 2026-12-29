@@ -17,7 +17,7 @@ if (window.W3D) (() => {
      worlds/{wid}/park = {uid: block} is listened to for as long as you are in that world (it is a few words). The houses, parkhome/{uid}, only while you are in Parkville; yours once, before that.
      Only the server writes either (functions/park.js) */
   const PRK = {wid: null, ref: null, map: null, h: new Map(), out: null, pend: {}, pt: 0, ask: 0, fake: null,
-    order: [1, 5, 6, 7, 8, 9, 10, 11, 0, 2],
+    order: [1, 5, 6, 7, 8, 9, 10, 11, 0, 2, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
     get on() { return !LABLOCAL && NET.on && !!NET.db && !!WALLET.uid; },
     watch() { if (LABLOCAL) return; const w = NET.on && NET.world || null; if (PRK.wid !== w) { if (PRK.ref) PRK.ref.off(); PRK.ref = null; PRK.wid = w; PRK.map = null; PRK.ask = 0; if (w) { PRK.ref = NET.db.ref('worlds/' + w + '/park'); PRK.ref.on('value', s => { if (PRK.wid === w) PRK.map = s.val() || {}; }, () => {}); } }
       if (!PRK.on || !WALLET.ok || !WALLET.pk) return; PRK.mine();

@@ -2147,9 +2147,12 @@ module.exports.NAV = NAV; module.exports.FIX = FIX; module.exports.LOOT = LOOT;
 //   pkRoom {k, f}     one more room: k = the side, 0 to 8, f = the floor, 0 or 1. One that is already paid for costs nothing
 //   pkBuy  {n}        a thing for the house, for ever (functions/parkshop.js has the prices). What a quest gives cannot be bought
 //   pkSave {o, i}     keep the house: either or both
+//   pkFind {k}        something hidden in Parkville was found (island/parkfun.js): w.pf[k] = 1 and a few coins, once ever. Needs no house
+//   pkEye  {s}        the stone from the beach (island/parkeye.js): w.eye = how far that story has gone, 0 to 4, one step at a time and never back
 const SHOP = require('./parkshop.js');
-// the order in which blocks are given out: the two that are empty from the start, the streets that are added when they are needed, and last the two neighbours'
-const PR = { lot: SHOP.LOT, room: SHOP.ROOM, lots: [1, 5, 6, 7, 8, 9, 10, 11, 0, 2], max: 60000 };
+// the order in which blocks are given out. Any that nobody lives on can be bought; 12 to 21 are past the tunnel (29 Dec 2026)
+const PR = { lot: SHOP.LOT, room: SHOP.ROOM, lots: [1, 5, 6, 7, 8, 9, 10, 11, 0, 2, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21], max: 60000 };
+const FIND = { dog: 500, chest: 250, hoops: 100, phone: 50, gnome: 50, duck: 50 }, EYE = 4;
 module.exports = ({ tx, bad, spend, db }) => {
   const world = async (uid, wid) => { wid = String(wid || ''); if (!/^[-\w]{5,40}$/.test(wid)) bad('Bad world.');
     const m = (await db.ref('worlds/' + wid + '/members').get()).val() || {}; if (!m[uid]) bad('You are not in that world.'); return m; };
@@ -2174,6 +2177,14 @@ module.exports = ({ tx, bad, spend, db }) => {
     pkBuy: (uid, d) => tx(uid, w => {
       const n = String(d.n || ''); if (!w.pk) bad('You need a house first.'); const L = SHOP.lock(w, n); if (!L) return { again: 1 }; if (!L.p) bad('You cannot buy that one.');
       spend(w, L.p); (w.pk.u = w.pk.u || {})[n] = 1; return { n };
+    }),
+    pkFind: (uid, d) => tx(uid, w => {
+      const k = String(d.k || ''); if (!Object.prototype.hasOwnProperty.call(FIND, k)) bad('Nothing there.'); const f = w.pf = w.pf || {}; if (f[k]) return { again: 1 };
+      f[k] = 1; w.c = (w.c | 0) + FIND[k]; return { got: FIND[k] };
+    }),
+    pkEye: (uid, d) => tx(uid, w => {
+      const s = d.s, was = w.eye | 0; if (!Number.isInteger(s) || s < 1 || s > EYE) bad('Not yet.'); if (s <= was) return { s: was, again: 1 }; if (s !== was + 1) bad('Not yet.');
+      w.eye = s; return { s };
     }),
     async pkSave(uid, d) { const up = {}, now = Date.now(); for (const k of ['o', 'i']) { const s = d[k]; if (s == null) continue; if (typeof s !== 'string' || s.length > PR.max || !/^[\x20-\x7e]+$/.test(s)) bad('That house is too big to keep.'); up[k] = s; up[k + 'a'] = now; }
       if (!Object.keys(up).length) bad('Nothing to keep.'); if (!(await pkOf(uid))) bad('You need a house first.'); await db.ref('parkhome/' + uid).update(up); return { at: now }; },
