@@ -6,7 +6,10 @@
    South's ground with its buildings on top (southObjs). Nothing here is saved and nothing talks to the server.
    The Forgotten Forest and the Hidden Temple are secrets: they are never on the map.
    (24 Dec 2026, his ask: "make the map show the whole map of the deep seas with areas that havent been discovered foggy and dark") At sea, on an island or in a cave of one it is the sea's own map:
-   assets/ui/map-sea.webp (mafia2-art/seamap) under a dark drifting fog. Clear are: round the big ship, every island you have found (the server knows them), and the water you have sailed (kept on this phone). */
+   assets/ui/map-sea.webp (mafia2-art/seamap) under a dark drifting fog. Clear are: round the big ship, every island you have found (the server knows them), and the water you have sailed (kept on this phone).
+   (30 Dec 2026, his ask: "show the parkville town on the map and show the deep seas map when pressing the map button") Four maps now, with a row of tabs: Town, South, Parkville, Deep Seas. It opens on the one you are on.
+   An island you have not been to is a dark shape in the fog with ??? over it (assets/ui/map-sea-shapes.png, mafia2-art/seamap/make_shapes.py), also when you have sailed past; land on it and its fog goes, with its name.
+   Parkville's photo: mafia2-art/parkmap. It is long, so it is shown larger than the window and slides. */
 (() => {
   const esc2 = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const pic = (src, w) => `<img src="${src}" alt="" style="width:${w || 32}px;height:${w || 32}px;object-fit:contain;image-rendering:pixelated;flex:none">`;
@@ -38,8 +41,17 @@
       const sb = HALLS[SOUTH - 100].back;
       out.push({k: 'south', n: 'THE SOUTH', box: [sb[0] - 44, sb[1] - 34, sb[0] + 44, sb[1] + 14],
         d: 'Walk down this road to the South: the market, the Blacksmith, the gold mine and the race track.', items: []});
+      if (window.PARKBUS) out.push({k: 'bus', n: 'BUS TO\nPARKVILLE', box: [338, 1060, 398, 1110], d: 'The yellow bus stops here. Get on to ride to Parkville.', items: []});
       return out;
     },
+    /* where things are on the photo (1800 x 740) */
+    parkville: () => { const out = [['square', 'BUS', [470, 392, 612, 470], 'The bus back to town waits here.'], ['park', 'PARK', [306, 244, 464, 362], 'A pond, swings and a slide.'], ['oval', 'OVAL', [130, 412, 360, 462], 'A big green field with goals at both ends.'],
+        ['jetty', 'JETTY', [394, 602, 462, 698], 'Walk to the end to fish in the lake.'], ['farm', 'FARM', [840, 402, 960, 520], 'Sunflowers, pumpkins and greens.'], ['vans', 'CARAVANS', [840, 148, 952, 210], 'Some of the neighbours live here.'],
+        ['court', 'BALL COURT', [1408, 268, 1520, 338], 'Shoot some hoops.'], ['maze', 'MAZE', [1138, 396, 1350, 452], 'A hedge maze. Find the middle.'], ['film', 'DRIVE-IN', [1400, 430, 1532, 530], 'A film plays here when it is dark.'], ['light', 'LIGHTHOUSE', [1526, 634, 1584, 694], 'At the end of the plank walk.']]
+        .map(([k, n, box, d]) => ({k, n, box, d, items: []}));
+      try { const H = PRK_.lots(), at = (l, k, n, d) => { const q = LOTS_[l]; if (q) out.push({k, n, box: [(q[0] + 2) * 5.1724, (q[1] - 2) * 4.2045, (q[0] + 25) * 5.1724, (q[1] + 18) * 4.2045], d, items: [], home: k === 'home'}); };
+        for (const [u, l] of H.L || []) at(l, 'h' + u, String(PRK_.nameOf(u) || 'Friend').slice(0, 12).toUpperCase(), 'Their house.'); if (H.me != null && WALLET.pk) at(H.me, 'home', 'YOUR HOUSE', 'This block is yours.'); } catch (e) {}
+      return out; },
     south: () => {
       const out = [], b = IMG['bld/blacksmith'], mi = IMG['s/mine'];
       if (b) out.push({k: 'smithy', n: 'BLACKSMITH', box: [S_BLD.x, S_BLD.y, S_BLD.x + b.width, S_BLD.y + b.height], you: S_BLD.door, loc: SMITHY,
@@ -58,6 +70,8 @@
     },
     sea: () => Object.entries(SEAM.at).filter(([k]) => seaFound(k)).map(([k, q]) => ({k, n: q.n, box: [q.x - q.w / 2, q.y - q.h / 2, q.x + q.w / 2, q.y + q.h / 2], d: q.d, items: OC.J && OC.J.isles[k] && OC.J.isles[k].chest ? [[ic('giftbig', 2), OC.ch[k] ? 'Buried chest: you have it' : 'A chest is buried here', '']] : []}))};
 
+  /* the corner of every block in Parkville, in its own squares (island/park.js, LOTS: keep the two the same) */
+  const LOTS_ = [[22, 29], [90, 114], [100, 30], [59, 62], [88, 70], [74, 27], [22, 67], [48, 29], [50, 114], [117, 112], [158, 65], [22, 112], [218, 21], [244, 19], [270, 22], [296, 20], [218, 65], [244, 65], [296, 62], [218, 109], [244, 112], [296, 111]];
   /* ---------- THE SEA ---------- x, y, w, h: where each island is on the picture (1000 x 786); W: its middle on the game's sea. The islands are drawn about twice as large as they are, so a spot
      on or near one is moved out from its middle by as much (seaPt), and little by little less, until 550 from it nothing is moved */
   const SEAM = {w: 1000, h: 786, X0: 330, Y0: 100, K: 1000 / 6360, at: {
@@ -89,11 +103,19 @@
   function fogMask() { const c = mk(FG.w, FG.h), x = c.getContext('2d'), k = FG.w / SEAM.w, hole = (a, b, r) => { const g = x.createRadialGradient(a * k, b * k, r * k * .45, a * k, b * k, r * k); g.addColorStop(0, '#fff'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(0, 0, FG.w, FG.h); };
     for (const i of trail()) { const [a, b] = seaPt((i % TR.n + .5) * 160, ((i / TR.n | 0) + .5) * 160, 1); hole(a, b, 84); }
     for (const q in SEAM.at) if (seaFound(q)) { const o = SEAM.at[q]; hole(o.x, o.y, Math.max(o.w, o.h) * 1.2 + 12); }
+    /* round an island you have not been to the fog stays, wherever you have sailed; what you have found stays clear of it */
+    x.globalCompositeOperation = 'destination-out'; for (const q in SEAM.at) if (!seaFound(q)) { const o = SEAM.at[q], r = (Math.max(o.w, o.h) / 2 + 34) * k, g = x.createRadialGradient(o.x * k, o.y * k, r * .8, o.x * k, o.y * k, r); g.addColorStop(0, '#fff'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(0, 0, FG.w, FG.h); }
+    x.globalCompositeOperation = 'source-over'; for (const q in SEAM.at) if (seaFound(q)) { const o = SEAM.at[q]; hole(o.x, o.y, Math.max(o.w, o.h) * .72); } shapes();
     const d = x.getImageData(0, 0, FG.w, FG.h).data; FG.seen = new Float32Array(FG.w * FG.h); for (let i = 0; i < FG.seen.length; i++) FG.seen[i] = d[i * 4 + 3] / 255; }
+  /* the shapes of the islands you have not been to: FG.sh 1 inside, 2 at the edge */
+  const SHC = [[62, 55, 116], [78, 69, 142], [96, 86, 168], [142, 130, 214]];
+  function shapes() { const im = FG.si; FG.sh = null; if (!im) { const src = 'assets/ui/map-sea-shapes.png', i = FG.si = new Image(); i.onload = () => { if (FG.iv) fogMask(); }; i.onerror = () => { FG.si = null; }; i.src = src + '?v=' + (typeof av === 'function' ? av(src) : BUILD); return; } if (!im.complete || !im.width) return;
+    const c = mk(FG.w, FG.h), x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(im, 0, 0); const D = x.getImageData(0, 0, FG.w, FG.h).data, K = Object.keys(SEAM.at).slice(1).map(k => !seaFound(k)), S = FG.sh = new Uint8Array(FG.w * FG.h), on = i => { const n = Math.round(D[i * 4] / 20); return n > 0 && K[n - 1]; };
+    for (let i = FG.w; i < S.length - FG.w; i++) if (on(i)) S[i] = on(i - 1) && on(i + 1) && on(i - FG.w) && on(i + FG.w) ? 1 : 2; }
   const FOGC = [[10, 9, 26], [16, 14, 40], [25, 21, 58], [37, 31, 80], [55, 47, 108], [84, 74, 142]], BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v / 16 - .47);
   function fogDraw() { const c = $('#tmapFog'); if (!c) return; if (c.width !== FG.w) { c.width = FG.w; c.height = FG.h; FG.im = null; } const x = c.getContext('2d'), im = FG.im || (FG.im = x.createImageData(FG.w, FG.h)), D = im.data, [A, B] = FG.N || (FG.N = [clouds(5, 11), clouds(9, 77)]), t = performance.now() / 1000, ax = t * 3.1 | 0, ay = t * .9 | 0, bx = 9999 - (t * 2.3 | 0), by = t * 1.4 | 0;
-    for (let j = 0, i = 0; j < FG.h; j++) for (let q = 0; q < FG.w; q++, i++) { const s = FG.seen[i], o = i * 4; if (s >= .995) { D[o + 3] = 0; continue; }
-      const n = A[(j + ay & 255) << 8 | q + ax & 255] * .62 + B[(j + by & 255) << 8 | q + bx & 255] * .5, by_ = BAY[(j & 3) << 2 | q & 3], a = (1 - s) * 2.3 + (n - .55) * 1.5 - .75, e = a * 3 + by_; if (e < .5) { D[o + 3] = 0; continue; }
+    for (let j = 0, i = 0; j < FG.h; j++) for (let q = 0; q < FG.w; q++, i++) { const s = FG.seen[i], o = i * 4, h = FG.sh ? FG.sh[i] : 0; if (!h && s >= .995) { D[o + 3] = 0; continue; }
+      const n = A[(j + ay & 255) << 8 | q + ax & 255] * .62 + B[(j + by & 255) << 8 | q + bx & 255] * .5, by_ = BAY[(j & 3) << 2 | q & 3]; if (h) { const C = SHC[h === 2 ? 3 : Math.max(0, Math.min(2, Math.round((n - .42) * 7 + by_ * .9)))]; D[o] = C[0]; D[o + 1] = C[1]; D[o + 2] = C[2]; D[o + 3] = 255; continue; } const a = (1 - s) * 2.3 + (n - .55) * 1.5 - .75, e = a * 3 + by_; if (e < .5) { D[o + 3] = 0; continue; }
       const k = Math.max(0, Math.min(5, Math.round((n - .36) * 11 + (a < 1.3 ? 1.6 : 0) + by_ * .8))), C = FOGC[k]; D[o] = C[0]; D[o + 1] = C[1]; D[o + 2] = C[2]; D[o + 3] = e < 1.5 ? 110 : e < 2.5 ? 190 : 255; }
     x.putImageData(im, 0, 0); }
   function fogOn(on) { clearInterval(FG.iv); FG.iv = 0; const c = $('#tmapFog'); c.style.display = on ? 'block' : 'none'; if (on) { fogMask(); fogDraw(); FG.iv = setInterval(() => { if (d.classList.contains('on')) fogDraw(); else fogOn(false); }, 125); } }
@@ -103,7 +125,10 @@
 /* (23 Dec 2026, his notes: "it can just be a pop-up of the map ... make sure the map is updated ... make the tags a bit less, it looks too chunky") a window like the others, the names are plain small words on the picture */
 #tmapModal{max-height:88%!important}#tmapModal.on{display:flex;flex-direction:column}
 #tmapClock{font:700 16px 'Pixelify Sans';color:#fff}#tmapClock.night{color:#9fb4ff}
-#tmapIn{position:relative;flex:none;border:2px solid #0f0b1e;overflow:hidden}#tmapCv{display:block;width:100%;height:auto}#tmapFog{display:none;position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none}
+#tmapIn{position:relative;flex:none;border:2px solid #0f0b1e;overflow:hidden}#tmapW{position:relative}
+#tmapModal.long #tmapIn{width:0;min-width:100%;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;scrollbar-width:none;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}#tmapModal.long #tmapIn::-webkit-scrollbar{display:none}#tmapModal.long #tmapW{width:232%}
+#tmapTabs{display:flex;gap:5px;margin-bottom:8px;flex:none}#phone#phone #tmapTabs .btn{flex:1 1 auto;min-width:0;padding-left:4px;padding-right:4px;font-size:14px;white-space:nowrap}
+.tmN.unk{color:#a99ee0}#tmapCv{display:block;width:100%;height:auto}#tmapFog{display:none;position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none}
 .tmQ{position:absolute;transform:translate(-50%,-60%);width:22px;height:20px;object-fit:contain;image-rendering:pixelated;pointer-events:none;animation:tmBob 1s steps(2) infinite}
 .tmP{position:absolute;background:none;border:0;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .tmN{position:absolute;transform:translate(-50%,-100%);font:700 12px/1 'Pixelify Sans';letter-spacing:.5px;color:#fff;text-shadow:1px 0 #0f0b1e,-1px 0 #0f0b1e,0 1px #0f0b1e,0 -1px #0f0b1e,1px 1px #0f0b1e,-1px 1px #0f0b1e,1px -1px #0f0b1e,-1px -1px #0f0b1e,0 2px #0f0b1e,1px 2px #0f0b1e,-1px 2px #0f0b1e;white-space:pre;text-align:center;pointer-events:none}
@@ -116,23 +141,24 @@
 .tmI{display:flex;align-items:center;gap:8px;font:600 14px 'Pixelify Sans';padding:3px 0;border-top:2px solid #1b1532}
 .tmI span.t{flex:1;min-width:0}.tmC{display:inline-flex;align-items:center;gap:3px;color:#ffd25e;white-space:nowrap}
 /* a phone on its side: the whole map by its height (its width follows, so the names sit on their houses), in the middle; what you tapped comes up beside it */
-#phone.land #tmapModal.on{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:10px;max-height:calc(100% - 12px)!important}#phone.land #tmapModal.pk{grid-template-columns:auto minmax(0,1fr);width:min(600px,calc(100% - 28px - var(--sl) - var(--sr)))!important}#phone.land #tmapModal .mhead{grid-column:1/-1}
-#phone.land #tmapIn{justify-self:center}#phone.land #tmapCv{height:calc(100cqh - 122px);width:auto}#phone.land #tmapInfo{margin-top:0}`;
+#phone.land #tmapModal.on{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);column-gap:10px;max-height:calc(100% - 12px)!important}#phone.land #tmapModal.pk{grid-template-columns:auto minmax(0,1fr);width:min(600px,calc(100% - 28px - var(--sl) - var(--sr)))!important}#phone.land #tmapModal .mhead,#phone.land #tmapTabs{grid-column:1/-1}
+#phone.land #tmapIn{justify-self:center;max-width:100%}#phone.land #tmapModal.long.on{width:min(600px,calc(100% - 28px - var(--sl) - var(--sr)))!important}#phone.land #tmapModal.on #tmapW{width:max-content}#phone.land #tmapCv{height:calc(100cqh - 172px);width:auto}#phone.land #tmapInfo{margin-top:0}
+#phone#phone.land #tmapModal.long #tmapIn{width:auto;min-width:0}#phone#phone.land #tmapModal.long.pk{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}`;
   document.head.appendChild(st);
 
   const ref = $('#beerModal'), d = document.createElement('div'); d.className = 'modal panel'; d.id = 'tmapModal';
   d.innerHTML = `<div class="mhead"><b id="tmapT">MAP</b><span class="wal" id="tmapClock"></span><button class="btn dark" id="tmapX">${ic('cross', 2, 'solo')}</button></div>
-<div id="tmapIn"><canvas id="tmapCv" width="8" height="8"></canvas><canvas id="tmapFog"></canvas></div><div id="tmapInfo"></div>`;
+<div class="subtabs" id="tmapTabs"></div><div id="tmapIn"><div id="tmapW"><canvas id="tmapCv" width="8" height="8"></canvas><canvas id="tmapFog"></canvas></div></div><div id="tmapInfo"></div>`;
   ref.parentNode.insertBefore(d, ref);
   const TM = {which: 'town', W: 1, H: 1, ox: 0, list: [], sel: null};
 
   /* THE 3D WORLD FROM ABOVE: a photo of each place as it is now (mafia2-art/town3d/MAP-PHOTO.md says how it was taken). k = from the 3D world's spots to the photo's; box = where each thing is on the photo */
   const PHOTO = {town: {w: 1000, h: 1180, cut: 0, loc: -1, box: {tavern: [107, 682, 315, 868], casino: [670, 675, 878, 868], wheel: [450, 318, 553, 415], lake: [826, 236, 1000, 480], south: [440, 1092, 560, 1180]}},
-    sea: {w: SEAM.w, h: SEAM.h, sea: 1},
+    sea: {w: SEAM.w, h: SEAM.h, sea: 1}, parkville: {w: 1800, h: 740, park: 1},
     south: {w: 1000, h: 820, cut: 130, loc: 'south', box: {smithy: [128, 77, 371, 250], mine: [86, 500, 310, 784], market: [335, 291, 650, 538], race: [671, 384, 1000, 498], town: [470, 0, 530, 90]}}};
   window.mapPhoto = k => { if (!window.W3D || W3D.dead || !W3D.places || !PHOTO[k]) return null; const P = PHOTO[k], src = 'assets/ui/map-' + k + '.webp', im = P.im || (P.im = new Image()); if (!im.src) im.src = src + '?v=' + (typeof av === 'function' ? av(src) : BUILD);
     const q = () => W3D.places[P.loc === 'south' ? SOUTH : P.loc]; return {P, im, at: (x, y) => spot(P, x, y), from: (px, py) => q().from((px - 30.618) / 1.17345, (py + P.cut + 37.067) / .95451)}; };   /* (deliver.js) */
-  const photo = () => TM.which === 'sea' ? PHOTO.sea : window.W3D && !W3D.dead && W3D.places ? PHOTO[TM.which] : null, spot = (P, wx, wy) => { if (P.sea) return seaPt(wx, wy, TM.far); const q = W3D.places[P.loc === 'south' ? SOUTH : P.loc]; const [X, Z] = q.to(wx, wy); return [30.618 + X * 1.17345, -37.067 + Z * .95451 - P.cut]; };
+  const photo = () => TM.which === 'sea' || TM.which === 'parkville' ? PHOTO[TM.which] : window.W3D && !W3D.dead && W3D.places ? PHOTO[TM.which] : null, spot = (P, wx, wy) => { if (P.sea) return seaPt(wx, wy, TM.far); if (P.park) return [wx * 1800 / 5568, wy * 740 / 2816]; const q = W3D.places[P.loc === 'south' ? SOUTH : P.loc]; const [X, Z] = q.to(wx, wy); return [30.618 + X * 1.17345, -37.067 + Z * .95451 - P.cut]; };
   function paint() {
     const cv = $('#tmapCv'), x = cv.getContext('2d'), P = photo(); cv.style.imageRendering = P ? 'auto' : '';
     if (P) { TM.W = cv.width = P.w; TM.H = cv.height = P.h; TM.ox = 0; x.fillStyle = P.sea ? '#1a4a86' : '#3f8f35'; x.fillRect(0, 0, P.w, P.h); const w = TM.which, src = 'assets/ui/map-' + w + '.webp', im = P.im || (P.im = new Image()); if (!im.src) im.src = src + '?v=' + (typeof av === 'function' ? av(src) : BUILD);
@@ -143,31 +169,37 @@
       try { const w = wheelObj(); if (w && w.img) x.drawImage(w.img, w.x + TM.ox, w.y); } catch (e) {} }
   }
   const pct = (wx, wy) => { const P = photo(); if (P) { const [a, b] = spot(P, wx, wy); return [a / P.w * 100, b / P.h * 100]; } return flat2(wx, wy); }, flat2 = (wx, wy) => [(wx + TM.ox) / TM.W * 100, wy / TM.H * 100];
-  function youAt() { const m = WL.me; if (!m) return null; if (TM.which === 'sea') { const k = seaOf(m.loc); TM.far = !!k; return k ? SEAM.at[k].W : [m.x, m.y]; } const here = TM.which === 'south' ? SOUTH : -1; if (m.loc === here) return [m.x, m.y];
+  function youAt() { const m = WL.me; if (!m) return null; if (TM.which === 'sea') { const k = seaOf(m.loc); TM.far = !!k; return k ? SEAM.at[k].W : k === '' ? [m.x, m.y] : null; }
+    if (TM.which === 'parkville') { const o = window.PARKBUS && m.loc === PARKBUS.loc && window.parkOut && parkOut(); if (!o) return null; if (!o.r) return [o.x, o.z]; const H = PRK_.lots(), f = (H.L || []).find(q => q[0] === o.r), l = o.r === 'show' ? 4 : f ? f[1] : H.me, q = LOTS_[l]; return q ? [(q[0] + 13) * 16, (q[1] + 12) * 16] : null; }   // indoors: on that house const here = TM.which === 'south' ? SOUTH : -1; if (m.loc === here) return [m.x, m.y];
     const p = TM.list.find(q => q.loc === m.loc && q.you); if (p) return p.you;
     if (TM.which === 'town' && m.loc >= 0 && m.loc < 100 && TOWN.cabins[m.loc]) { const c = TOWN.cabins[m.loc]; return [c.cx, c.top + 40]; }   // inside a cabin
-    if (window.PARKBUS && m.loc === PARKBUS.loc && TM.which === 'town') return [368, 1100];   // in Parkville: the stop its bus goes from
     return null; }
   function layout() {
-    const box = $('#tmapIn'); box.querySelectorAll('.tmP,.tmN,.tmQ,#tmapYou').forEach(e => e.remove());
+    const box = $('#tmapW'); box.querySelectorAll('.tmP,.tmN,.tmQ,#tmapYou').forEach(e => e.remove());
     const P = photo(); for (const p of TM.list) { let [x0, y0] = pct(p.box[0], p.box[1]), [x1, y1] = pct(p.box[2], p.box[3]);
-      if (P) { let b = P.sea ? p.box : P.box[p.k]; if (!b) { const [a, c] = spot(P, (p.box[0] + p.box[2]) / 2, p.box[3]); b = [a - 58, c - 140, a + 58, c + 8]; } [x0, y0, x1, y1] = [b[0] / P.w * 100, b[1] / P.h * 100, b[2] / P.w * 100, b[3] / P.h * 100]; }
+      if (P) { let b = P.sea || P.park ? p.box : P.box[p.k]; if (!b) { const [a, c] = spot(P, (p.box[0] + p.box[2]) / 2, p.box[3]); b = [a - 58, c - 140, a + 58, c + 8]; } [x0, y0, x1, y1] = [b[0] / P.w * 100, b[1] / P.h * 100, b[2] / P.w * 100, b[3] / P.h * 100]; }
       const b = document.createElement('button'); b.className = 'tmP'; b.dataset.k = p.k; b.style.cssText = `left:${x0}%;top:${y0}%;width:${x1 - x0}%;height:${y1 - y0}%`; b.onclick = () => pick(p.k); box.appendChild(b);
-      const n = document.createElement('div'); n.className = 'tmN' + (p.below ? ' below' : ''); n.dataset.k = p.k; n.textContent = p.n; n.style.cssText = `left:${clamp((x0 + x1) / 2, 12, 88)}%;top:${p.below ? y1 : y0}%`; box.appendChild(n); }
+      const n = document.createElement('div'); n.className = 'tmN' + (p.below ? ' below' : ''); n.dataset.k = p.k; n.textContent = p.n; n.style.cssText = `left:${clamp((x0 + x1) / 2, P && P.park ? 5 : 12, P && P.park ? 95 : 88)}%;top:${p.below ? y1 : y0}%`; box.appendChild(n); }
+    if (TM.which === 'sea') for (const k in SEAM.at) if (!seaFound(k)) { const q = SEAM.at[k], n = document.createElement('div'); n.className = 'tmN unk'; n.textContent = '???'; n.style.cssText = `left:${q.x / SEAM.w * 100}%;top:${(q.y - q.h / 2) / SEAM.h * 100}%`; box.appendChild(n); }
     if (TM.which === 'sea' && window.seaMarkExtra) try { for (const q of seaMarkExtra()) { const [a, b] = pct(q[0], q[1]), im = document.createElement('img'); im.className = 'tmQ'; im.alt = ''; im.src = q[2].toDataURL(); im.style.left = clamp(a, 4, 96) + '%'; im.style.top = clamp(b, 5, 96) + '%'; box.appendChild(im); } } catch (e) {}
-    const at = youAt(), src = at && face(looksLike(0));
+    const at = youAt(), src = at && face(looksLike(0)), I = $('#tmapIn'); if (P && P.park) { const [ux] = at ? pct(at[0], at[1]) : [(TM.list.find(p => p.home) || {box: [540, 0, 540]}).box.reduce((a, v, i) => i % 2 ? a : a + v / 2, 0) / 18]; I.scrollLeft = box.offsetWidth * ux / 100 - I.clientWidth / 2; } else I.scrollLeft = 0;
     if (at && src) { const [ux, uy] = pct(at[0], at[1]), im = document.createElement('img'); im.id = 'tmapYou'; im.src = src; im.alt = ''; im.style.left = clamp(ux, 4, 96) + '%'; im.style.top = clamp(uy, 5, 100) + '%'; box.appendChild(im); }
   }
   function pick(k) { const p = TM.list.find(q => q.k === k), el = $('#tmapInfo'); TM.sel = k; d.classList.add('pk'); sfx('click');
     $('#tmapIn').querySelectorAll('.tmP,.tmN').forEach(e => e.classList.toggle('sel', e.dataset.k === k));
     el.innerHTML = `<h4>${esc2(p.n.replace('\n', ' '))}</h4><p>${esc2(p.d)}</p>` + p.items.filter(i => i).map(([im, t, r]) => `<div class="tmI">${im || ''}<span class="t">${esc2(t)}</span>${r || ''}</div>`).join('');
-    el.classList.add('on'); el.scrollTop = 0; }
-  window.tmapOpen = () => { const m = WL.me; if (!m) return;
-    TM.which = typeof OC !== 'undefined' && OC.J && seaOf(m.loc) !== undefined ? 'sea' : (typeof SOUTH !== 'undefined' && (m.loc === SOUTH || (typeof SMITHY !== 'undefined' && (m.loc === SMITHY || m.loc === MINE)))) && IMG['hall/south'] ? 'south' : 'town';
+    el.classList.add('on'); el.scrollTop = 0;
+    const I = $('#tmapIn'), b = d.classList.contains('long') && I.querySelector('.tmP.sel'); if (b && (b.offsetLeft < I.scrollLeft || b.offsetLeft + b.offsetWidth > I.scrollLeft + I.clientWidth)) I.scrollLeft = b.offsetLeft + b.offsetWidth / 2 - I.clientWidth / 2; }
+  const TABS = {town: ['Town', 'THE TOWN'], south: ['South', 'THE SOUTH'], parkville: ['Parkville', 'PARKVILLE'], sea: ['Deep Seas', 'THE DEEP SEAS']}, can = k => k === 'south' ? !!IMG['hall/south'] || !!(window.W3D && !W3D.dead && W3D.places) : k !== 'parkville' || !!window.PARKBUS;
+  function show(w) { TM.which = w; $('#tmapT').textContent = TABS[w][1]; TM.sel = null; d.classList.remove('pk'); d.classList.toggle('long', w === 'parkville'); $('#tmapInfo').classList.remove('on'); $('#tmapInfo').innerHTML = '';
+    $('#tmapTabs').innerHTML = ''; for (const k in TABS) if (can(k)) { const b = document.createElement('button'); b.className = 'btn' + (k === w ? ' sel' : ''); b.dataset.k = k; b.textContent = TABS[k][0]; b.onclick = () => { if (TM.which !== k) { sfx('click'); show(k); } }; $('#tmapTabs').appendChild(b); }
+    try { paint(); TM.list = PLACES[w](); } catch (e) { console.error(e); TM.list = []; }
+    d.style.setProperty('--pc', w === 'sea' ? '#2a62a8' : ''); d.classList.add('on'); layout(); fogOn(w === 'sea'); }
+  window.tmapOpen = () => { const m = WL.me; if (!m) return; const L = m.loc;
     document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on'));
-    $('#tmapT').textContent = TM.which === 'sea' ? 'THE DEEP SEAS' : TM.which === 'south' ? 'THE SOUTH' : 'THE TOWN'; TM.sel = null; d.classList.remove('pk'); $('#tmapInfo').classList.remove('on'); $('#tmapInfo').innerHTML = '';
-    try { paint(); TM.list = PLACES[TM.which](); } catch (e) { console.error(e); TM.list = []; }
-    d.style.setProperty('--pc', TM.which === 'sea' ? '#2a62a8' : ''); d.classList.add('on'); layout(); fogOn(TM.which === 'sea'); sfx('click'); tick(); };
+    show(seaOf(L) !== undefined ? 'sea' : window.PARKBUS && L === PARKBUS.loc ? 'parkville' : typeof SOUTH !== 'undefined' && (L === SOUTH || typeof SMITHY !== 'undefined' && (L === SMITHY || L === MINE)) && can('south') ? 'south' : 'town'); sfx('click'); tick(); };
+  /* the long map with a mouse: hold and pull (a finger slides it by itself) */
+  { const I = $('#tmapIn'); let g = null; I.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && d.classList.contains('long')) g = {x: e.clientX, s: I.scrollLeft, mv: 0}; }); window.addEventListener('pointermove', e => { if (!g) return; const v = e.clientX - g.x; if (Math.abs(v) > 5) g.mv = 1; if (g.mv) I.scrollLeft = g.s - v; }); window.addEventListener('pointerup', () => { if (g) { const q = g; setTimeout(() => { if (g === q) g = null; }, 0); } }); I.addEventListener('click', e => { if (g && g.mv) { e.stopPropagation(); e.preventDefault(); } }, true); }
   /* (9 Dec) THE TIME ON THE MAP (his ask: "allow players to see the time when they open the map"): the game clock, daynight.js */
   function tick() { const el = $('#tmapClock'); if (!el || !window.gameClock) return; const c = gameClock(); el.textContent = c.text; el.classList.toggle('night', c.night); }
   setInterval(() => { if (d.classList.contains('on')) tick(); }, 500);
