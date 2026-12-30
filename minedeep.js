@@ -6,11 +6,11 @@
      steam   grates in the floor: they spit first, then blow. The two ways through a wall blow in turn
      pits    you fall in, lose a heart and are back where you last stood. Loose slabs hold you for a moment, drop, and come back
      crawler sleeps till you are near. From far off it crouches (the ring shows where it will land) and jumps, almost across the screen; close up it rears and bites (a small ring, much quicker). After either it
-             needs a breath: hit it then. Two swings. (29 Dec 2026, Chris: "make the spiders in the mines attack a bit more, they have a long range jump and a short range hit")
-     worm    a hump in the ground that comes after you. It stops, the ring shows, it comes up, and stays up a while: hit it then. Three swings. It cannot dig under boards
-     guard   a stone man who looks like part of the cave. Slow. Lifts both arms (the ring), slams, then rests. Six swings, and it reels at every second one
+             needs a breath: hit it then. Three swings. (29 Dec 2026, Chris: "make the spiders in the mines attack a bit more, they have a long range jump and a short range hit")
+     worm    a hump in the ground that comes after you. It stops, the ring shows, it comes up, and stays up a while: hit it then. Five swings, so mostly twice. It cannot dig under boards
+     guard   a stone man who looks like part of the cave. Slow. Lifts both arms (the ring), slams, then rests. Nine swings (the King's Golem 13), and it reels at every second one
    THE RULES OF ALL OF IT: nothing in the first seconds; nothing ever within a square of the ladder, the lift or the way down (and creatures lose interest while you stand there); a red ring always means
-   "it lands here"; after every attack comes a rest. A creature breaks into dust and is worth nothing (the server only ever pays for rock), and comes back after a minute if you are far away.
+   "it lands here"; after every attack comes a rest. A creature dies in its own way (dying, below), leaves nothing and is worth nothing (the server only ever pays for rock), and comes back after a minute if you are far away.
    mine.js calls: clear, lay, bake, tick, objs, fx, glow, hit, tap, hot, falls, busy. The still things (rails, grates, boards, pits) are blocks: island/place-mine.js, told by w3more.js. */
 window.MDEEP = (() => {
   const LV = {   // what is on each level, and how hard it goes
@@ -45,12 +45,13 @@ window.MDEEP = (() => {
     const N = G.nests.slice(), Q = G.guards.slice(), add = (k, i) => { if (i != null) D.cr.push(mk1(k, i)); };
     const own1 = MN.lv < 19 ? Q.length < 2 ? N.pop() : Q.shift() : null;   /* 17 and 18: a spot of his own */ for (let n = 0; n < (C.guard | 0); n++) add('guard', own1 != null ? own1 : Q.shift()); for (let n = 0; n < (C.worm | 0); n++) add('worm', Q.shift()); for (let n = 0; n < (C.crawl | 0); n++) add('crawl', N.shift());
   }
-  const HP = {crawl: 2, worm: 3, guard: 6};
+  const HP = {crawl: 3, worm: 5, guard: 9, king: 13};   // (30 Dec 2026, Chris: "a bit harder to kill": was 2, 3, 6, 9)
+  const hpOf = k => Math.max(1, HP[k] - Math.max(0, GOLD.pick - mNeed(MN.lv)) * (k === 'guard' ? 1 : .5));
   /* THE KING'S GOLEM (24 Dec 2026, his ask: "a rare variant that is the same green rock as the big rock guy but he drops kingstones"): on 17 and 18 the stone man is sometimes this one, green, with Kingstone growing
      out of his back. When and where is worked out from the level's own dice and the clock (functions/minegen.js golemAt), so the server knows it too: it hands out the stones (op mgolem) */
   const kingNow = () => !!(MR.golem && MN.st && window.MG && MG.golemAt(MR, MN.gs, MN.lv, Date.now() + (MN.off || 0), MN.st));
-  const crown1 = c => { c.king = c.k === 'guard' && kingNow(); if (c.king) c.hp = 9; return c; };
-  function mk1(k, i) { const [x, y] = S0(i); return crown1({k, i, x, y, a: Math.random() * TAU, st: k === 'worm' ? 'under' : 'sleep', t: 0, cd: k === 'worm' ? 3 : 0, hp: Math.max(1, HP[k] - Math.max(0, GOLD.pick - mNeed(MN.lv)) * (k === 'guard' ? 1 : .5)), h: 0, fl: 0, w: 0, id: ++D.n}); }
+  const crown1 = c => { c.king = c.k === 'guard' && kingNow(); if (c.king) c.hp = HP.king; return c; };
+  function mk1(k, i) { const [x, y] = S0(i); return crown1({k, i, x, y, a: Math.random() * TAU, st: k === 'worm' ? 'under' : 'sleep', t: 0, cd: k === 'worm' ? 3 : 0, hp: hpOf(k), h: 0, fl: 0, w: 0, id: ++D.n}); }
 
   /* ---------- who may stand where ---------- */
   const calm = (x, y) => nearLadder(x, y), cellAt = (x, y) => mci(Math.floor(x / CS), Math.floor(y / CS));
@@ -96,7 +97,7 @@ window.MDEEP = (() => {
       else if (L.ph === 1) { L.hum -= dt; if (L.hum <= 0 && near) { L.hum = .42; sfx('drail'); } if (L.t >= C[1]) { L.ph = 2; L.t = 0; L.p = 0; L.hum = 0; if (near) sfx('dcart'); } }
       else { L.p += C[0] * dt; L.hum -= dt; if (L.hum <= 0 && near && Math.abs(al - L.p) < 110) { L.hum = .13; sfx('dclack'); if (Math.abs(al - L.p) < 60) MN.shake = Math.max(MN.shake, .08); }
         if (Math.abs(al - L.p) < 13 && la < 8.5 && L.p > 8 && L.p < L.L - 4) mineHurt(L.a[0] + L.ux * L.p, L.a[1] + L.uy * L.p, 'cart');
-        for (const c of D.cr) if (c.st !== 'gone' && c.st !== 'under' && c.st !== 'away') { const x = c.x - L.a[0], y = c.y - L.a[1]; if (Math.abs(x * L.ux + y * L.uy - L.p) < 12 && Math.abs(x * L.uy - y * L.ux) < 10) { if (!c.king) smash(c); else if (D.t > (c.ct || 0)) { c.ct = D.t + 1.5; c.hp -= 3; c.fl = .12; hear('dhit', c.x, c.y); if (c.hp <= 0) smash(c); else { c.st = 'reel'; c.t = 0; } } } }
+        for (const c of D.cr) if (!OUT.test(c.st) && c.st !== 'under' && c.st !== 'away') { const x = c.x - L.a[0], y = c.y - L.a[1]; if (Math.abs(x * L.ux + y * L.uy - L.p) < 12 && Math.abs(x * L.uy - y * L.ux) < 10) { if (!c.king) smash(c); else if (D.t > (c.ct || 0)) { c.ct = D.t + 1.5; c.hp -= 3; c.fl = .12; hear('dhit', c.x, c.y); if (c.hp <= 0) smash(c); else { c.st = 'reel'; c.t = 0; } } } }
         if (L.p >= L.L) { L.ph = 0; L.t = 0; L.gap = null; } } }
   }
   /* 0 quiet, 1 spitting (the warning), 2 blowing */
@@ -106,6 +107,7 @@ window.MDEEP = (() => {
   function live(c, dt, f, calmNow) {
     c.t += dt; if (c.cd > 0) c.cd -= dt; if (c.fl > 0) c.fl -= dt; const d = dist(c.x, c.y), go = s => { c.st = s; c.t = 0; }, face = k => turn(c, Math.atan2(f[0] - c.x, f[1] - c.y), k), up = MN.lv - 16;
     if (c.kx) { const nx = c.x + c.kx * dt, ny = c.y + c.ky * dt; if (free1(c.k, Math.floor(nx / CS), Math.floor(ny / CS))) { c.x = nx; c.y = ny; } c.kx *= 1 - dt * 9; c.ky *= 1 - dt * 9; if (Math.abs(c.kx) + Math.abs(c.ky) < 8) c.kx = 0; }
+    if (c.st === 'die') { dying(c); return; }
     if (c.st === 'gone') { if (c.t > 60 && Math.hypot(S0(c.i)[0] - f[0], S0(c.i)[1] - f[1]) > 130) Object.assign(c, mk1(c.k, c.i), {id: c.id}); return; }
     const tired = calmNow && D.calm > .5;   // you stand at a ladder or the lift: they let you be
     if (c.k === 'crawl') {
@@ -130,7 +132,7 @@ window.MDEEP = (() => {
       else if (c.st === 'burst') { if (c.t > .16) go('up'); } else if (c.st === 'up') { face(dt * 3); if (c.t > 1.9) go('dive'); } else if (c.st === 'reel') { if (c.t > .5) go('dive'); }
       else if (c.st === 'dive') { if (c.t > .3) { go('away'); } } else if (c.st === 'away') { c.mv = walk(c, 26, dt, true); if (c.t > 2.6) { c.cd = .3; go('under'); } }
     } else {
-      if (c.st === 'sleep' && (D.t < 1 || d > 150) && !!c.king !== kingNow()) { c.hp = 6; crown1(c); }   // (his turn came or went while you were far away)
+      if (c.st === 'sleep' && (D.t < 1 || d > 150) && !!c.king !== kingNow()) { c.hp = hpOf('guard'); crown1(c); }   // (his turn came or went while you were far away)
       if (c.st === 'sleep') { if (D.t > 2.5 && !tired && d < 66 && field('guard')[mci(Math.floor(c.x / CS), Math.floor(c.y / CS))] >= 0) { go('wake'); hear('dgrind', c.x, c.y); } }
       else if (c.st === 'wake') { if (c.t > 1) go('walk'); }
       else if (c.st === 'walk') { if (tired) return; if (c.cd <= 0 && d < 25 && clearLine('guard', c.x, c.y, f[0], f[1])) { go('wind'); const a = Math.atan2(f[0] - c.x, f[1] - c.y), n = Math.min(14, d); c.to = [c.x + Math.sin(a) * n, c.y + Math.cos(a) * n]; c.a = a; hear('dgrind', c.x, c.y); return; } const w = c.w; walk(c, 23 + up, dt); if (Math.floor(c.w / 13) !== Math.floor(w / 13)) hear('dstep', c.x, c.y, 90); }
@@ -145,18 +147,34 @@ window.MDEEP = (() => {
   function stones(c) { const lv = MN.lv, X = c.x, Y = c.y, n0 = MG.golemAt(MR, MN.gs, lv, Date.now() + (MN.off || 0), MN.st); if (MN.st) MN.st.kg = n0 || MN.st.kg; c.king = false; sfx('rare'); MN.shake = .4;
     for (let i = 0; i < 14; i++) MN.fx.push({k: 'chip', x: X + rnd(-6, 6), y: Y + 2, z: 10 + Math.random() * 14, vx: rnd(-60, 60), vy: rnd(-34, 34), vz: rnd(60, 150), col: ['#2fe07a', '#a5ffcb', '#1a8f50'][i % 3], sz: 1 + i % 3, t: 0, l: .9});
     mop('mgolem').then(q => { const im = IMG['mitem/king'], m = me(); if (!q || !q.got) return; sfx('rare'); if (im) for (let i = 0; i < q.got; i++) MN.fx.push({k: 'fly', img: im, x: X, y: Y, t: -.35 - i * .25, l: .9}); headSay(m, `${oreImg('king', 2)} <b>+${q.got}</b>`, {t: 3.4, cls: 'res'}); }, e => wlSay(e.message, 'bad')); }
-  const hat = c => !!window.HOARD && HOARD.wants('guard') && D.cr.find(q => q.k === 'guard' && !q.king && (q.st !== 'gone' || q === c)) === c;   // the stone man on 19 who wears a piece of the Gold Hoarder's crown
-  function smash(c) { if (c.king) stones(c); if (window.HOARD && (c.k === 'worm' || c.k === 'guard' && hat(c))) HOARD.broke(c.k, c.x, c.y); c.st = 'gone'; c.t = 0; c.h = 0; hear('dbreak', c.x, c.y); if (MN.fx.length < 90) { lumps3(c.x, c.y, 's', c.k === 'guard' ? 18 : 10); for (let i = 0; i < 6; i++) chip(c.x, c.y, i); } puffAt(c.x, c.y, 9); }
+  const hat = c => !!window.HOARD && HOARD.wants('guard') && D.cr.find(q => q.k === 'guard' && !q.king && (!OUT.test(q.st) || q === c)) === c;   // the stone man on 19 who wears a piece of the Gold Hoarder's crown
+  /* THE END OF ONE OF THEM (30 Dec 2026, Chris: "add a death animation to the enemies"). What it gives is handed over at once (smash), then it goes, and cannot hurt or be hit any more:
+     crawler   thrown up, lands on its back, its legs curl in and twitch
+     worm      thrashes, topples over backwards, goes limp and slides back down its hole
+     guard     shakes, then comes apart stone by stone into a heap (the King's Golem too)
+     and at last what is left sinks into the floor in a bit of dust. DIE: how long; when it hits the floor; when it starts to sink */
+  const OUT = /^(gone|die)$/, DIE = {crawl: [1.3, .32, 1.05], worm: [1.6, .62, 1.2], guard: [1.95, .78, 1.6]};
+  function smash(c) { c.dk = c.king ? 'king' : c.k; if (c.king) stones(c); if (window.HOARD && (c.k === 'worm' || c.k === 'guard' && hat(c))) HOARD.broke(c.k, c.x, c.y); c.st = 'die'; c.t = 0; c.h = 0; c.fl = .12; c.dn = 0; hear('dhit', c.x, c.y); hear('ddie_' + c.k, c.x, c.y);
+    if (c.k === 'crawl') { const f = feet(), dx = c.x - f[0], dy = c.y - f[1], L = Math.hypot(dx, dy) || 1; c.kx = dx / L * 105; c.ky = dy / L * 105; } else c.kx = 0; for (let i = 0; i < 6; i++) chip(c.x, c.y, i); }
+  function dying(c) { const [end, hit, sink] = DIE[c.k], g = c.k === 'guard';
+    if (c.k === 'crawl') c.h = c.t < hit ? Math.sin(c.t / hit * Math.PI) * 15 : c.t < hit + .14 ? Math.sin((c.t - hit) / .14 * Math.PI) * 2.5 : 0;
+    if (g && c.t < .4 && Math.random() < .35) chip(c.x + rnd(-8, 8), c.y, Math.random() * 4 | 0);
+    if (c.dn < 1 && c.t >= hit) { c.dn = 1; const bx = c.k === 'worm' ? -Math.sin(c.a) * 12 : 0, by = c.k === 'worm' ? -Math.cos(c.a) * 12 : 0; hear(g ? 'dcrash' : 'dthud', c.x, c.y); if (dist(c.x, c.y) < 90) MN.shake = Math.max(MN.shake, g ? .3 : c.k === 'worm' ? .14 : .05); if (g && MN.fx.length < 90) lumps3(c.x, c.y, 's', 12); for (let i = 0; i < (g ? 10 : 5); i++) chip(c.x + bx, c.y + by, i); puffAt(c.x + bx, c.y + by, g ? 12 : 5); }
+    if (c.t > sink && Math.random() < .3) chip(c.x + rnd(-7, 7), c.y + rnd(-4, 4), Math.random() * 4 | 0);
+    if (c.t >= end) { c.st = 'gone'; c.t = 0; c.h = 0; puffAt(c.x, c.y, 5); } }
+  /* which picture of its end: the number of the model (crawlx, wormx, guardx, kingx) */
+  const last = (T, t) => { let f = T[0][1]; for (const [a, b] of T) if (t >= a) f = b; return f; };
+  const END = {crawl: [[0, 0], [.15, 1], [.4, 2], [.5, 3], [.64, 4], [.71, 3], [.82, 4], [.89, 3], [1.05, 5], [1.13, 6], [1.21, 7]], worm: [[0, 0], [.44, 1], [.52, 2], [.6, 3], [.72, 4], [1.05, 5], [1.2, 6], [1.33, 7], [1.46, 8]], guard: [[.4, 0], [.46, 1], [.52, 2], [.58, 3], [.64, 4], [.7, 5], [.76, 6], [.83, 7], [1.6, 8], [1.71, 9], [1.82, 10]]};
   /* the pickaxe lands: is one of them in front of it? */
   const REACH = {crawl: 15, worm: 15, guard: 17};
-  function inFront(m) { const v = {right: [1, 0], left: [-1, 0], back: [0, -1], front: [0, 1]}[m.dir] || [0, 1], x = m.x + v[0] * 11, y = m.y - 3 + v[1] * 10; let b = null, bd = 1e9; for (const c of D.cr) { if (c.st === 'gone' || c.k === 'worm' && !/burst|up|reel/.test(c.st)) continue; const d = Math.hypot(c.x - x, c.y - y); if (d < REACH[c.k] && d < bd) { bd = d; b = c; } } return b; }
+  function inFront(m) { const v = {right: [1, 0], left: [-1, 0], back: [0, -1], front: [0, 1]}[m.dir] || [0, 1], x = m.x + v[0] * 11, y = m.y - 3 + v[1] * 10; let b = null, bd = 1e9; for (const c of D.cr) { if (OUT.test(c.st) || c.k === 'worm' && !/burst|up|reel/.test(c.st)) continue; const d = Math.hypot(c.x - x, c.y - y); if (d < REACH[c.k] && d < bd) { bd = d; b = c; } } return b; }
   /* (24 Dec 2026) the Gold Hoarder's crown: a cart that carries a piece can be knocked to bits as it goes by */
   function cartHit(m) { if (!window.HOARD || !HOARD.wants('cart')) return false; const v = {right: [1, 0], left: [-1, 0], back: [0, -1], front: [0, 1]}[m.dir] || [0, 1], fx = m.x + v[0] * 13, fy = m.y - 3 + v[1] * 13;
     for (const q of D.lanes) { if (q.ph !== 2) continue; const x = q.a[0] + q.ux * q.p, y = q.a[1] + q.uy * q.p; if (Math.hypot(x - fx, y - fy) > 25) continue; sfx('dhit'); hear('dbreak', x, y); MN.shake = .3; for (let i = 0; i < 14; i++) { chip(x, y, i); MN.fx.push({k: 'chip', x, y, z: 8, vx: rnd(-70, 70), vy: rnd(-40, 40), vz: rnd(50, 140), col: ['#8c4830', '#ab6440', '#8f99b0', '#ffd25e'][i % 4], sz: 1 + i % 3, t: 0, l: .9}); } q.ph = 0; q.t = -6; q.p = 0; HOARD.broke('cart', x, y); return true; } return false; }
   function hit(m) { if (cartHit(m)) return true; const c = inFront(m); if (!c) return false; c.hp -= 1; c.fl = .12; sfx('dhit'); MN.shake = .1; for (let i = 0; i < 5; i++) chip(c.x, c.y - 4, i); if (c.hp <= 0) { smash(c); return true; }
     const dx = c.x - m.x, dy = c.y - m.y, L = Math.hypot(dx, dy) || 1;
     if (c.k === 'crawl') { c.st = 'reel'; c.t = 0; c.h = 0; c.kx = dx / L * 120; c.ky = dy / L * 120; } else if (c.k === 'guard') { if (c.st === 'sleep') { c.st = 'wake'; c.t = 0; } else if (Math.ceil(c.hp) % 2 === 0) { c.st = 'reel'; c.t = 0; } } return true; }
-  function tap(m, x, y) { for (const c of D.cr) { if (c.st === 'gone' || c.k === 'worm' && !/burst|up|reel/.test(c.st)) continue; if (Math.abs(c.x - x) > 12 || y > c.y + 8 || y < c.y - 20) continue; const dx = c.x - m.x, dy = c.y - m.y + 3; if (Math.hypot(dx, dy) > 30) return false; m.dir = Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 'right' : 'left' : dy > 0 ? 'front' : 'back'; m.path = []; m.walk = false; pickSwing(); return true; } return false; }
+  function tap(m, x, y) { for (const c of D.cr) { if (OUT.test(c.st) || c.k === 'worm' && !/burst|up|reel/.test(c.st)) continue; if (Math.abs(c.x - x) > 12 || y > c.y + 8 || y < c.y - 20) continue; const dx = c.x - m.x, dy = c.y - m.y + 3; if (Math.hypot(dx, dy) > 30) return false; m.dir = Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 'right' : 'left' : dy > 0 ? 'front' : 'back'; m.path = []; m.walk = false; pickSwing(); return true; } return false; }
 
   /* ================= WHAT IT LOOKS LIKE: little figures made of cubes, seen from the game's own camera =================
      A figure is a box of cubes (fig). shot() looks at it from where the camera is, turned the way the creature faces, and keeps the picture: a handful of milliseconds the first time, nothing after that. */
@@ -178,9 +196,9 @@ window.MDEEP = (() => {
     return (x, y, z) => { let a = 9e9, b = 9e9, w = 0, t = 0; const X = Math.floor(x / g), Y = Math.floor(y / g), Z = Math.floor(z / g); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) { const P0 = at(X + i, Y + j, Z + k), d = (P0[0] - x) ** 2 + (P0[1] - y) ** 2 + (P0[2] - z) ** 2; if (d < a) { b = a; a = d; w = P0[3]; t = y - P0[1]; } else if (d < b) b = d; }
       return AT[pal] + (Math.sqrt(b) - Math.sqrt(a) < .8 ? 1 : 2 + Math.min(2, w * 2.6 | 0) + (t > g * .28 ? 1 : 0)); }; };   // (lighter along its top)
   const FIG = {};
-  const NF = {crawl: 8, worm: 6, guard: 8, king: 8, hat: 8, cart: 2, hump: 2, rim: 1, slab: 2};
+  const NF = {crawl: 8, worm: 6, guard: 8, king: 8, hat: 8, crawlx: 8, wormx: 9, guardx: 11, kingx: 11, cart: 2, hump: 2, rim: 1, slab: 2};
   /* the models of this level, made a piece at a time: behind the loader (w3more.js: warm(10) = for ten milliseconds, true = all there), or else in the quiet first seconds. Never in the middle of a fight */
-  function warm(ms) { const C = cfg(), end = performance.now() + ms; for (const [k, on] of [['cart', C.cart], ['slab', C.slab], ['crawl', C.crawl], ['worm', C.worm], ['hump', C.worm], ['rim', C.worm], ['guard', C.guard && !D.cr.some(c => c.king && C.guard < 2)], ['king', D.cr.some(c => c.king)], ['hat', D.cr.some(hat)]]) if (on) for (let f = 0; f < NF[k]; f++) { const F = FIG[k + f] || (FIG[k + f] = MAKE[k](f)); while (F.it) { if (performance.now() >= end) return false; if (F.it.next().done) F.it = null; } if (performance.now() >= end) return false; } return true; }
+  function warm(ms) { const C = cfg(), end = performance.now() + ms; for (const [k, on] of [['cart', C.cart], ['slab', C.slab], ['crawl', C.crawl], ['worm', C.worm], ['hump', C.worm], ['rim', C.worm], ['guard', C.guard && !D.cr.some(c => c.king && C.guard < 2)], ['king', D.cr.some(c => c.king)], ['hat', D.cr.some(hat)], ['crawlx', C.crawl], ['wormx', C.worm], ['guardx', C.guard && !D.cr.some(c => c.king && C.guard < 2)], ['kingx', D.cr.some(c => c.king)]]) if (on) for (let f = 0; f < NF[k]; f++) { const F = FIG[k + f] || (FIG[k + f] = MAKE[k](f)); while (F.it) { if (performance.now() >= end) return false; if (F.it.next().done) F.it = null; } if (performance.now() >= end) return false; } return true; }
   const figOf = (k, f) => { const F = FIG[k + f] || (FIG[k + f] = MAKE[k](f)); while (F.it) if (F.it.next().done) F.it = null; return F; };
       /* the Kingstones on his back: tall cut stones, bright on one side, that stand up over his shoulders */
       const spears = (set, x0, y0, z0, L) => { for (const [dx, dz, lx, lz, len, w] of L) for (let q = 0; q < len; q++) { const k = q / len, R = Math.max(.6, w * (k > .6 ? (1 - k) / .4 : 1)); for (let a = -4; a <= 4; a++) for (let c = -4; c <= 4; c++) if (Math.abs(a) + Math.abs(c) * .8 <= R * 1.25) set(x0 + dx + lx * q + a, y0 + q, z0 + dz + lz * q + c, a + c * .4 < -.9 ? AT.kh + 2 : a > 1.1 ? AT.kh : AT.kh + 1); } };
@@ -203,7 +221,34 @@ window.MDEEP = (() => {
         else { rk(X(15, 8), 19 + b, -5 + l2 + w * .4, X(15, 8) + 8, 35 + b, 5 + l2 + w * .4); rk(X(15, 10), 5 + b, -4 + l2 + w, X(15, 10) + 10, 21 + b, 8 + l2 + w, 3); }   // hanging, swinging the other way than his legs
         if (f !== 5) blob(s * 17, 33 + b + dn, l2, 6.5, 5, 7.5, core); yield; }
       const n = w * d, lo = AT[G] + 2, hi = AT[G] + 5; for (let i = n * 16; i < n * (h - 2) - n; i++) { const c = v[i]; if (c < lo || c > hi || v[i + n] || v[i + n * 2]) continue; for (const q of [1, -1, w, -w]) if (!v[i + q] && !v[i + q - n]) { v[i] = AT[G] + 6; break; } } });   // (its last line: a pale edge on everything that looks up)
+  /* ---------- how they end (DIE, END above) ---------- */
+  /* the same figure, dn cubes down in the floor */
+  const sunk = (F, dn) => { const n = F.w * F.d; return fig(F.w, F.h, F.d, ({v}) => { v.set(F.v.subarray(n * dn)); }); };
+  /* the figure turned over sideways by a, round a point y0 up; what ends up under the floor is not there */
+  const rolled = (F, a, y0, y1) => { const cs = Math.cos(a), sn = Math.sin(a); return fig(44, 34, F.d, ({v, w, h, d}) => { const cx = w >> 1; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const p = x - cx, q = y - y1, X = Math.round(p * cs + q * sn) + F.cx, Y = Math.round(-p * sn + q * cs + y0); if (X < 0 || Y < 0 || X >= F.w || Y >= F.h) continue; for (let z = 0; z < d; z++) v[x + w * (z + d * y)] = F.v[X + F.w * (z + d * Y)]; } }); };
+  /* a crawler with its legs c drawn in (0 spread, 1 shut), as it stands: rolled() lays it on its back. o: is there still light in it */
+  const spent = (c, o) => fig(40, 34, 38, ({set, blob, rod}) => { const Y = 8, S = lump('sh', 5, 3), m = (a, b) => a + (b - a) * c;
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const z = [-6, -2, 2, 6][i], j = (n3(s, i, 2) - .5) * 3 * (1 - c * .5), hip = [s * 4, 6 + Y, z * .8], kn = [s * m(11, 9) + j, m(8, 5) + j, z * m(1.6, 1.1)], ft = [s * m(16, 2.5) + j, m(1, 2) + j, z * m(2.1, .7)]; rod(hip, kn, 2, (k, q) => AT.sh + (q ? 4 : 2)); rod(kn, ft, 2, k => AT.sh + (k > .8 ? 1 : k > .4 ? 2 : 3)); }
+    blob(0, 8.5 + Y, -5, 7.4, 6.2, 7.6, (x, y, z) => S(x, y, z)); blob(0, 7 + Y, 5, 4.8, 4.2, 4.8, (x, y, z) => y < 5 + Y ? AT.sh + 4 : AT.sh + 3);
+    for (const [x, z, h] of [[-3, -7, 4], [3, -4, 4], [0, -9, 5]]) rod([x, 13 + Y, z], [x * 1.3, 13 + Y + h, z - 1.5], 1, k => k > .5 && o ? AT.hot : AT.sh + 5);
+    for (const s of [-1, 1]) { rod([s * 2, 4 + Y, 9], [s * 1.2, 2 + Y, 11.5], 1, AT.bone + 2); for (const [x, y] of [[1.6, 8], [3.4, 9]]) for (const q of [9.4, 8.4]) set(s * x, y + Y, q - (y - 8) * .8, o ? HOT + 1 : AT.sh + 1); } });
+  /* a stone man coming down: he is cut in rough stones, every one falls on its own, a little later the higher it was, and rolls outwards. k: 0 whole, 1 a heap */
+  const fallen = (F, k, G) => fig(76, 64, 76, ({set}) => { const s = 11, M = new Map(), n = F.w * F.d;
+    for (let y = 0, i = 0; y < F.h; y++) for (let z = 0; z < F.d; z++) for (let x = 0; x < F.w; x++, i++) { let c = F.v[i]; if (!c) continue; const X = x - F.cx, Z = z - F.cz, a = Math.round((X + n3(y >> 3, z >> 3, 3) * 3) / s), b = Math.floor((y + n3(x >> 3, z >> 3, 5) * 3) / s), e = Math.round((Z + n3(x >> 3, y >> 3, 7) * 3) / s), id = a + 50 + 100 * (b + 100 * (e + 50)); let m = M.get(id);
+      if (!m) { const r = n3(a, b, e), q = n3(e, a, b), t = Math.max(0, k * 1.25 - b * .05 - r * .1), L = Math.hypot(a, e) || 1, an = q * TAU, out = Math.min(1, t * 1.15) * (2 + r * 9 + b * 1.1), rest = Math.max(0, (1.7 - L * .55) * 5 * (.35 + q * .9)), dy = Math.max(Math.min(0, rest - b * s), -78 * t * t); m = [(a || e ? a / L : Math.cos(an)) * out, dy, (a || e ? e / L : Math.sin(an)) * out]; M.set(id, m); }
+      if (c >= HOT && c < AT.kh && k > .45) c = AT[G] + 1; set(X + m[0], y + m[1], Z + m[2], c); } });
+  /* the worm bent over backwards by B, r1 as thick as it was. o: is there still fire in its mouth */
+  const bent = (B, len, r1, o) => fig(40, 50, 104, function* ({blob, set}) { const n = 46, st = len / n; let y = 0, z = 0, th = 0; const RG = []; for (let i = 0; i <= n; i++) { if (i % 6 === 5) yield; const k = i / n, r = (8.2 - k * 1.4) * r1; th = B * Math.min(1, k * 2.4) * (1 + .12 * Math.sin(k * 9)); y = Math.max(i < 6 ? 0 : r * .72, y + Math.cos(th) * st); z -= Math.sin(th) * st; const Y0 = y, Z0 = z; if (i % 6 === 2 && i > 5) RG.push([y, z, th, r]); blob(0, Y0, Z0, r, r * (B > .6 ? .92 : .5), r, (x, Y, Z) => AT.wm + (Y > Y0 + r * .42 || Z > Z0 + r * .5 ? 4 : 2 + (n3(x >> 1, i >> 1, Z >> 1) > .7 ? 1 : 0))); }
+    for (const [a, b, q, r] of RG) for (let k = 0; k < 150; k++) { const e = k / 150 * TAU, c = Math.cos(e) * (r + .9), f = Math.sin(e) * (r + .9); for (const o of [0, 1]) set(c, a + f * Math.sin(q) + o * Math.cos(q), b + f * Math.cos(q) - o * Math.sin(q), AT.wm + (f > r * .3 ? 2 : 1)); }   // its rings
+    const D = [Math.cos(th), -Math.sin(th)], U = [Math.sin(th), Math.cos(th)], q = 7.2 * r1; yield; blob(0, y + D[0] * 1.5, z + D[1] * 1.5, q, q, q, (x, Y, Z) => { const a = Y - y - D[0] * 1.5, b = Z - z - D[1] * 1.5, f = a * D[0] + b * D[1], e = Math.hypot(x, a * U[0] + b * U[1]); return f < 1 || e > q * .84 ? AT.wm + (a > q * .4 ? 4 : 3) : e > q * .64 ? AT.wm + 1 : f > q * .5 ? 0 : o ? e > q * .28 ? HOT : HOT + 1 : AT.wm; });
+    for (let a = 0; a < 10; a++) { const c = Math.cos(a * .628), e = Math.sin(a * .628); for (let j = 0; j < 4; j++) { const R = q * .82 - j * .7, f = q * .45 + 1 + j; set(c * R, y + D[0] * f + U[0] * e * R, z + D[1] * f + U[1] * e * R, AT.bone + (j > 1 ? 2 : 1)); } } });
   const MAKE = {
+    /* f: 0 thrown over, 1 on its back, 2-4 the legs come in and twitch, 5-7 sinking */
+    crawlx: f => f > 4 ? sunk(figOf('crawlx', 3), (f - 4) * 5) : rolled(spent([0, 0, .45, 1, .72][f], f < 2), f ? Math.PI : 1.9, f ? 22 : 16, f ? 0 : 13),
+    /* f: 0 stretched, 1-3 going over, 4 lying, 5 limp, 6-8 back down */
+    wormx: f => f > 5 ? sunk(figOf('wormx', 5), (f - 5) * 4) : bent(...[[.12, 40, 1, 1], [.55, 40, 1, 1], [1.1, 39, 1, 1], [1.62, 38, 1, 0], [1.56, 37, .95, 0], [1.6, 35, .82, 0]][f]),
+    /* f: 0-7 coming apart, 8-10 sinking */
+    guardx: f => f > 7 ? sunk(figOf('guardx', 7), (f - 7) * 6) : fallen(figOf('guard', 7), (f + 1) / 8, 'gd'), kingx: f => f > 7 ? sunk(figOf('kingx', 7), (f - 7) * 6) : fallen(figOf('king', 7), (f + 1) / 8, 'kg'),
     /* f: 0-3 walking, 4 asleep, 5 crouched, 6 in the air, 7 out of breath */
     crawl: f => fig(38, 24, 38, function* ({set, blob, rod}) { const Y = f === 4 ? -3 : f === 5 ? -2.5 : f === 6 ? 3 : f === 7 ? -2 : f % 2 ? .6 : 0, S = lump('sh', 5, 3), out = f === 4 ? .62 : f === 5 ? 1.08 : f === 6 ? .9 : f === 7 ? 1.12 : 1;
       for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const z = [-6, -2, 2, 6][i], g = f < 4 ? (i + (s > 0 ? 1 : 0)) % 2 : 0, w = f < 4 ? [1, 0, -1, 0][f] * (g ? 1 : -1) * 3 : 0, li = f < 4 && f % 2 && (f === 1) === !!g ? 3 : 0, bk = f === 6 ? -5 : 0;
@@ -308,6 +353,7 @@ window.MDEEP = (() => {
       if (q.ph === 2 && q.p > 4 && q.p < q.L - 4) { const x = q.a[0] + q.ux * q.p, y = q.a[1] + q.uy * q.p; if (near(x, y)) { const a = Math.atan2(q.ux, q.uy); if (q3) { cart3(q, n, x, y, a); return; } const r = shot('cart', Math.floor(q.p / 5) % 2, dir16(a)), b = Math.floor(q.p / 7) % 3 === 0 ? 1 : 0; flat(L, 'cs' + n, shade(17), x, y, 1, true); put(L, 'cart' + n, r, x, y, b); } } });
     for (const j of D.jets) { const st = jetSt(j); if (!st) continue; j.c.forEach((i, n) => { const [x, y] = S0(i); if (!near(x, y)) return; if (q3) { steam3(x, y, st, n, t); return; } const c = st === 1 ? steam(Math.floor(s * 9 + n) % 3, n) : steam(3 + Math.floor(s * 13 + n * 2) % 6, n); L.push({img: pic(c), w3k: 'stm' + i, x: x - 22, y: y - 59, base: y + 5, glow: st === 2}); }); }
     for (const c of D.cr) { if (c.st === 'gone' || !near(c.x, c.y)) continue; const h = dir16(c.a), id = 'cr' + c.id, wh = c.fl > .05;
+      if (c.st === 'die') { end3(L, c, id, h, wh, s, q3); continue; }
       if (c.k === 'crawl') { const f = {sleep: 4, wake: c.t > .3 ? 0 : 4, hunt: Math.floor(c.w / 4.5) % 4, crouch: 5, leap: 6, rest: 7, reel: 7, rear: 5, bite: c.t < .16 ? 6 : 7}[c.st], jit = c.st === 'crouch' ? Math.sin(s * 60) * .7 : 0, lu = c.st === 'rear' ? -3.5 * Math.min(1, c.t / .25) : c.st === 'bite' ? 8 * Math.max(0, 1 - Math.abs(c.t - .07) / .16) : 0, lx_ = Math.sin(c.a) * lu, ly_ = Math.cos(c.a) * lu; if (q3) P3.mark('shade', c.x, c.y, c.h > 3 ? 11 : 14, {a: .8}); else flat(L, id + 's', shade(c.h > 3 ? 9 : 12), c.x, c.y, 1, true); put(L, id, look(id, 'crawl', f, h), c.x + jit + lx_, c.y + ly_, c.st === 'rear' ? 2 : c.h, wh); if (c.st === 'rear') L.push(ring(id, c.to[0], c.to[1], 7, clamp(c.t / .4, 0, 1))); if (c.st === 'crouch' && c.to) L.push(ring(id, c.to[0], c.to[1], 9.5, clamp(c.t / .7, 0, 1))); if (c.st === 'leap') L.push(ring(id, c.to[0], c.to[1], 9.5, 1)); }
       else if (c.k === 'worm') { if (/under|away/.test(c.st)) { if (c.st === 'under' || c.t > .2) if (q3) hump3(c, id, 0); else put(L, id, look(id, 'hump', c.mv ? Math.floor(c.w / 5) % 2 : 0, h), c.x, c.y, 0); }
         else if (c.st === 'warn') { if (q3) hump3(c, id, 1); else put(L, id, look(id, 'hump', Math.floor(s * 14) % 2, h), c.x + Math.sin(s * 70) * .8, c.y, 0); L.push(ring(id, c.x, c.y, 11.5, clamp(c.t, 0, 1))); }
@@ -315,6 +361,11 @@ window.MDEEP = (() => {
       else { const f = {sleep: 4, wake: c.t < .3 ? 4 : c.t < .65 ? 7 : 0, walk: Math.floor(c.w / 6.5) % 4, wind: 5, slam: c.t < .9 ? 6 : 0, reel: 7}[c.st], jit = c.st === 'wake' ? Math.sin(s * 60) : c.st === 'wind' ? Math.sin(s * 50) * .5 : 0; if (q3) P3.mark('shade', c.x, c.y, 21, {a: .85}); else flat(L, id + 's', shade(19), c.x, c.y, 1, true); if (q3 && hat(c)) hat3(c); if (c.king && q3) { P3.light(c.x, c.y, 34, 60, 4, .55 + .15 * Math.sin(s * 2.2)); if (Math.random() < .16) P3.part(c.x + rnd(-9, 9), c.y - 3, 34 + Math.random() * 14, {vy: 12, vx: rnd(-4, 4), l: 1.3, em: 1, s: 1, c: Math.random() < .5 ? [61, 240, 143] : [201, 255, 223]}); }
         put(L, id, look(id + (c.king ? 'k' : hat(c) ? 'c' : ''), c.king ? 'king' : hat(c) ? 'hat' : 'guard', f, h), c.x + jit, c.y, 0, wh); if (c.st === 'wind') L.push(ring(id, c.to[0], c.to[1], 19, clamp(c.t / 1.1, 0, 1))); } }
   }
+  function end3(L, c, id, h, wh, s, q3) { const g = c.k === 'guard', w = c.k === 'worm', sk = DIE[c.k][2], f = last(END[c.k], c.t), al = c.t < sk ? 1 : Math.max(0, 1 - (c.t - sk) / (DIE[c.k][0] - sk));
+    if (w) { if (q3) rim3(c, id); else put(L, id + 'r', look(id + 'r', 'rim', 0, 0), c.x, c.y - .3, 0); } else { const r = g ? 21 : c.h > 4 ? 10 : 13; if (q3) P3.mark('shade', c.x, c.y, r, {a: .8 * al}); else flat(L, id + 's', shade(r - 2), c.x, c.y, Math.round(al * 5) / 5, true); }
+    if (c.dk === 'king' && q3) P3.light(c.x, c.y, 24, 60, 4, .6 * al);
+    if (g && c.t < .4) { put(L, id, look(id, c.dk, 7, h), c.x + Math.sin(s * 62) * (.5 + c.t * 3), c.y, 0, wh); return; }
+    const a = w && c.t < .44 ? dir16(c.a + Math.sin(c.t * 24) * .75) : h; put(L, id, look(id, c.dk + 'x', f, a), c.x, c.y, c.h, wh); }
   function laneGlow(hor) { const C = camNow(), k = 'ln' + hor + C.k; if (FLT[k]) return FLT[k]; const c = mk(72, 72), x = c.getContext('2d'); x.fillStyle = '#ff4a34'; const u = C.three ? 1 : .5; for (const o of [-7, -6, -5, 5, 6, 7]) for (let a = -16; a < 16; a += .5) { const wx = hor ? a : o, wz = hor ? o : a; x.fillRect(Math.floor(36 + (C.A[0] * wx + C.A[2] * wz) * 1), Math.floor(36 + C.B[0] * wx + C.B[2] * wz), 1, 1); } return FLT[k] = c; }
   /* every frame, after the picture: only the falling */
   function fx(dt) { if (D.fall) falling(Math.min(dt, .05)); }
@@ -340,6 +391,8 @@ window.MDEEP = (() => {
     dburst: () => { hiss(.3, {vol: .11, lp: 1300}); tone(110, .22, {type: 'triangle', vol: .11, to: 240}); },
     dgrind: () => { hiss(.6, {vol: .06, bp: 420}); tone(92, .5, {type: 'triangle', vol: .06, to: 74}); }, dstep: () => { tone(72, .1, {type: 'triangle', vol: .08, to: 48}); hiss(.05, {vol: .03, lp: 500}); },
     dslam: () => { tone(84, .3, {type: 'triangle', vol: .17, to: 36}); hiss(.35, {vol: .13, lp: 900}); }, dhit: () => { tone(520, .05, {type: 'square', vol: .045, to: 260}); hiss(.06, {vol: .07, bp: 1900}); tone(150, .08, {type: 'triangle', vol: .09, to: 80}); },
+    ddie_crawl: () => { for (let i = 0; i < 6; i++) tone(1300 - i * 130 + i % 2 * 180, .035, {type: 'square', vol: .02, at: i * .05, to: 700 - i * 60}); }, ddie_worm: () => { tone(210, .6, {type: 'triangle', vol: .08, to: 62}); hiss(.5, {vol: .06, lp: 700}); }, ddie_guard: () => { hiss(.45, {vol: .06, bp: 420}); tone(104, .42, {type: 'triangle', vol: .07, to: 60}); },
+    dthud: () => { tone(120, .12, {type: 'triangle', vol: .08, to: 50}); hiss(.1, {vol: .05, lp: 700}); }, dcrash: () => { tone(96, .32, {type: 'triangle', vol: .13, to: 38}); hiss(.4, {vol: .11, lp: 1000}); for (let i = 0; i < 5; i++) hiss(.05, {vol: .045, bp: 900 + i % 3 * 350, at: .1 + i * .08}); },
     dbreak: () => { hiss(.3, {vol: .1, lp: 1500}); tone(200, .22, {type: 'triangle', vol: .1, to: 60}); for (let i = 0; i < 3; i++) hiss(.04, {vol: .04, bp: 1400 + i * 300, at: .12 + i * .06}); }});
 
   /* what island/place-mine.js builds of it (asked by w3more.js) */
