@@ -182,6 +182,10 @@ vec3 sea_(ivec4 g,ivec2 q0,int e0,vec3 L,out vec3 W,out vec3 w){bool shal=e0>127
 `:'';
   const VS=`#version 300 es
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
+  /* a kept picture's two halves, copied as they are (over_) */
+  const FCG=`#version 300 es
+precision highp float;precision highp int;precision highp isampler2D;uniform isampler2D uG;uniform ivec2 uD;layout(location=0) out ivec4 G;void main(){G=texelFetch(uG,ivec2(gl_FragCoord.xy)+uD,0);}`,FCL=`#version 300 es
+precision highp float;precision highp int;precision highp sampler2D;uniform sampler2D uC;uniform ivec2 uD;out vec4 C;void main(){C=texelFetch(uC,ivec2(gl_FragCoord.xy)+uD,0);}`;
   /* pass 1: what is at each art pixel: where in the world, and its colour, side, slope and texture mark. Falling blocks count as real */
   const F1=HEAD+`layout(location=0) out ivec4 G;uniform int uN;uniform vec4 uO[${MAXO}];
 void main(){ivec2 px=ivec2(gl_FragCoord.xy);vec2 b=vec2(px+uCam)+.5;vec2 w=frV(vec2(PV.x+(b.x-PV.x)/SX,PV.y+(b.y-PV.y+16.-MYf+uE.y*(MYf-16.))/uE.x));vec3 o=vec3(w.x,MYf,w.y),d=fix(vec3(uR.y*uE.z,-1.,-uR.x*uE.z));float ts=MYf-SEA,t0=0.;
@@ -354,13 +358,13 @@ ${PLC.sea?`  /* on the waves: its shade, and its picture upside down */
   const prog=(v,f)=>{let q=WM&&WM.m.get(f);if(WM)WM.m.delete(f);if(!q||WM.G!==gl||!gl.isProgram(q.p))q=make(gl,v,f);const p=q.p;if(!gl.getProgramParameter(p,gl.LINK_STATUS)){for(const h of q.H)if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw new Error('shader: '+gl.getShaderInfoLog(h));throw new Error('link: '+gl.getProgramInfoLog(p));}
     const u={},n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const k=gl.getActiveUniform(p,i).name.replace('[0]','');u[k]=gl.getUniformLocation(p,k);}return{p,u};};
   const tex=(unit)=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);for(const k of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST);for(const k of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);return t;};
-  let tM=null,PV_=null,tQ=null,P1,PH,P2,P3,PP,vao,pvao,pbuf,tW,tA,tP,tF,tX,tH,fH,hw=0,hh=0,live=null,front=null,backC=null,err='';const PD=new Float32Array(1300*10),WD=new Uint16Array(GX*GZ*GY*2),AB=new Uint8Array(256*16*2);
+  let tM=null,PV_=null,tQ=null,P1,PH,P2,P3,PP,PCG,PCL,vao,pvao,pbuf,tW,tA,tP,tF,tX,tH,fH,hw=0,hh=0,live=null,front=null,backC=null,err='';const PD=new Float32Array(1300*10),WD=new Uint16Array(GX*GZ*GY*2),AB=new Uint8Array(256*16*2);
   /* a kept picture: G = what is at each pixel, L = how it looks */
   function mk(w,h){const c={w,h,ox:0,oy:0,key:'',U:null};c.G=tex(4);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA16I,w,h);c.L=tex(7);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h);
     for(const k of['G','L']){const f=c['f'+k]=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,c[k],0);}return c;}
   const kill=c=>{if(!c)return;gl.deleteTexture(c.G);gl.deleteTexture(c.L);gl.deleteFramebuffer(c.fG);gl.deleteFramebuffer(c.fL);};
   function setup(){if(!gl)gl=cv.getContext('webgl2',GLO);if(!gl)throw new Error('no webgl2');
-      P1=prog(VS,F1);PH=prog(VS,FH);P2=prog(VS,F2);P3=prog(VS,F3);PP=prog(VP,FP);vao=gl.createVertexArray();gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);SLOT.fill(0);nsl=1;dirty=fieldDirty=true;live=front=backC=side=nil=tM2=tF2=null;PC=scr=atl=top_=null;jobC=null;tH=null;hw=hh=0;PV_=QA_=QB_=null;MT.length=0;
+      P1=prog(VS,F1);PH=prog(VS,FH);P2=prog(VS,F2);P3=prog(VS,F3);PP=prog(VP,FP);PCG=prog(VS,FCG);PCL=prog(VS,FCL);vao=gl.createVertexArray();gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);SLOT.fill(0);nsl=1;dirty=fieldDirty=true;live=front=backC=side=nil=tM2=tF2=null;PC=scr=atl=top_=null;jobC=null;tH=null;hw=hh=0;PV_=QA_=QB_=null;MT.length=0;
       tW=tex(0);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RG16UI,GX,(GZ+PZ)*GY);AR=MAXS/PER*16;tA=tex(1);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RG8UI,PER*256,AR);
       if(PLC.sea){tex(14);const n=new Uint8Array(16384);let s=20261;for(let i=0;i<16384;i++){s=Math.imul(s^s>>>15,1|s);s^=s+Math.imul(s^s>>>7,61|s);s=(s+0x6D2B79F5)|0;n[i]=(s^s>>>14)>>>24;}gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,128,128,0,gl.RED,gl.UNSIGNED_BYTE,n);for(const k of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);for(const k of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.REPEAT);}
       tP=tex(2);palIn();if(TOWN){tM=tex(11);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,MX,MZ+PZ*16,0,gl.RGBA,gl.UNSIGNED_BYTE,TMAP?new Uint8Array(TMAP.buffer):new Uint8Array(MX*(MZ+PZ*16)*4).fill(120));}
@@ -390,6 +394,9 @@ ${PLC.sea?`  /* on the waves: its shade, and its picture upside down */
   const use=(p,cx_,cy_,w,h)=>{gl.useProgram(p.p);for(const k in T_U)if(p.u[k])gl.uniform1i(p.u[k],T_U[k]);gl.uniform2f(p.u.uR,yaw.c,yaw.s);gl.uniform3f(p.u.uE,tilt.a,tilt.b,tilt.k);gl.uniform1f(p.u.uWd,tilt.s);gl.uniform2i(p.u.uCam,cx_,cy_);gl.uniform2i(p.u.uSize,w,h);if(p.u.uIn)gl.uniform1f(p.u.uIn,ROOM?1:0);const lc=ROOM&&ROOM.lamp||LAMP3;if(p.u.uLa)gl.uniform3f(p.u.uLa,lc[0],lc[1],lc[2]);if(p.u.uLb)gl.uniform3f(p.u.uLb,lc[3],lc[4],lc[5]);};
   const bind=(u,t)=>{gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(gl.TEXTURE_2D,t);};
   const list=(p,L)=>{const O=new Float32Array(MAXO*4);L.forEach((o,i)=>{O.set(o.slice(0,3),i*4);O[i*4+3]=up(o[3]);});gl.uniform1i(p.u.uN,L.length);gl.uniform4fv(p.u.uO,O);};
+  /* copies part of one kept picture to another by drawing it, not with blitFramebuffer: on iPhone old pieces stayed where that copy should have been (29 Dec 2026) */
+  function over_(a,b,part,x0,y0,x1,y1,dx,dy){const p=part?PCL:PCG;gl.bindVertexArray(vao);gl.disable(gl.BLEND);bind(4,part?null:a.G);bind(7,part?a.L:null);bind(5,null);gl.bindFramebuffer(gl.FRAMEBUFFER,part?b.fL:b.fG);gl.viewport(0,0,b.w,b.h);gl.enable(gl.SCISSOR_TEST);gl.scissor(x0-dx,y0-dy,x1-x0,y1-y0);
+    gl.useProgram(p.p);gl.uniform1i(part?p.u.uC:p.u.uG,part?7:4);gl.uniform2i(p.u.uD,dx,dy);gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.SCISSOR_TEST);bind(4,null);bind(7,null);}
   /* draw a piece of a kept picture. part 0: what is there. part 1: paint and light */
   function piece(c,part,x,y,w,h,U,L){gl.bindVertexArray(vao);gl.disable(gl.BLEND);gl.enable(gl.SCISSOR_TEST);gl.scissor(x,y,w,h);gl.viewport(0,0,c.w,c.h);bind(4,part?c.G:null);bind(7,null);bind(5,null);gl.bindFramebuffer(gl.FRAMEBUFFER,part?c.fL:c.fG);
     if(!part){use(P1,c.ox,c.oy,c.w,c.h);list(P1,L);}
@@ -415,14 +422,14 @@ ${PLC.sea?`  /* on the waves: its shade, and its picture upside down */
       for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){const X=x*TL_+dx,Y=y*TL_+dy,in_=f&&X>=0&&Y>=0&&X+TL_<=w&&Y+TL_<=h;if(in_)any=true;else L[0].push([x,y]);
         /* (a tile that was the last one on its side did not know what lay next to it: painted once more) */
         if(!in_||!same||dx<0&&X===0||dx>0&&X+TL_===w||dy<0&&Y===0||dy>0&&Y+TL_===h)L[1].push([x,y]);}
-      if(any){const x0=Math.max(0,dx),y0=Math.max(0,dy),x1=Math.min(w,w+dx),y1=Math.min(h,h+dy);gl.disable(gl.SCISSOR_TEST);for(const k of same?['fG','fL']:['fG']){gl.bindFramebuffer(gl.READ_FRAMEBUFFER,f[k]);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,b[k]);gl.blitFramebuffer(x0,y0,x1,y1,x0-dx,y0-dy,x1-dx,y1-dy,gl.COLOR_BUFFER_BIT,gl.NEAREST);}gl.bindFramebuffer(gl.FRAMEBUFFER,null);}
+      if(any){const x0=Math.max(0,dx),y0=Math.max(0,dy),x1=Math.min(w,w+dx),y1=Math.min(h,h+dy);for(const k of same?[0,1]:[0])over_(f,b,k,x0,y0,x1,y1,dx,dy);}
       jobC={want,w,h,U,i:0,L:L[0].map(q=>[0,q]).concat(L[1].map(q=>[1,q]))};}
     const j=jobC;while(n-->0&&j.i<j.L.length){const[k,q]=j.L[j.i++];piece(backC,k,q[0]*TL_,q[1]*TL_,TL_,TL_,j.U,[]);}
     if(j.i>=j.L.length){backC.key=want;backC.Uo=j.U;backC.U=lk(j.U);backC.T=j.U.T;const f=front,late=j.late;front=backC;backC=f;jobC=null;if(late)for(const b of late)patch(front,b,1);}}
   function whole(want,U,n){if(winOn())return near_(want,U,n);const E=PLC.sea?isleBox():camEdge(),w=PLC.sea?E[1]-E[0]:Math.ceil(Math.max(E[1]-E[0]+VW,VW))+8,h=PLC.sea?E[3]-E[2]:Math.ceil(Math.max(E[3]-E[2]+VH,VH))+8;
     if(!jobC||jobC.want!==want||jobC.w!==w||jobC.h!==h){if(!backC||backC.w!==w||backC.h!==h){kill(backC);backC=mk(w,h);}backC.key='';backC.ox=Math.floor(E[0])-4;backC.oy=Math.floor(E[2])-4;jobC={want,w,h,U,i:0,nx:Math.ceil(w/TL_),ny:Math.ceil(h/TL_)};
       /* only the light is another one (the clock went on): what is there has not moved, so that half is taken over in one go (Chris, 23 Dec 2026, the lag) */
-      if(front&&front.key===want&&front.w===w&&front.h===h&&front.ox===backC.ox&&front.oy===backC.oy){gl.disable(gl.SCISSOR_TEST);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,front.fG);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,backC.fG);gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);jobC.i=jobC.nx*jobC.ny;}}
+      if(front&&front.key===want&&front.w===w&&front.h===h&&front.ox===backC.ox&&front.oy===backC.oy){over_(front,backC,0,0,0,w,h,0,0);jobC.i=jobC.nx*jobC.ny;}}
     const j=jobC,N=j.nx*j.ny;while(n-->0&&j.i<N*2){const k=j.i%N,x=k%j.nx*TL_,y=(k/j.nx|0)*TL_;piece(backC,j.i<N?0:1,x,y,Math.min(TL_,w-x),Math.min(TL_,h-y),j.U,[]);j.i++;}
     if(j.i>=N*2){backC.key=want;backC.Uo=j.U;backC.U=lk(j.U);backC.T=j.U.T;const f=front,late=j.late;front=backC;backC=f;jobC=null;if(late)for(const b of late)patch(front,b,1);}}
 
