@@ -17,17 +17,20 @@
 (() => {
   const R = window.INV_RULES = {START: 16, STEP: 8, UPG: [3000, 8000, 15000, 30000, 50000], STACK: {gold: 500, stone: 32, wood: 32, iron: 32}, FISH: 16};   /* (4 Dec, his call) gold chunks 500 a slot */   // = functions/inv.js
   const MATS = Object.keys(R.STACK), NAMES = {gold: 'Gold chunks', stone: 'Stone', wood: 'Wood', iron: 'Iron plates'};
+  /* (31 Dec 2026) creature parts (wildparts.js): each kind is a material of its own, 'pt_' + id, 32 a slot. PT = the wallet's kit.pt = {id: how many} */
+  let PT = {}; const PRC = {}; window.invPt = v => v ? (PT = v) : PT;
+  window.invMore = (k, name, many, rar, rc) => { R.STACK[k] = 32; MATS.push(k); NAMES[k] = ONE[k] = name; MANY[k] = many; PRC[k] = [rar, rc]; };
   const isLab = () => typeof LABLOCAL !== 'undefined' && LABLOCAL;
   let LABI = {}; try { LABI = JSON.parse(LABSTORE.getItem('m2lab_inv') || 'null') || {}; } catch (e) {}
   const labSave = () => { try { LABSTORE.setItem('m2lab_inv', JSON.stringify(LABI)); } catch (e) {} };
   const I = {iu: 0, tab: 'bag', badges: [], ang: 0, to: null, drag: null, raf: 0, sig: '', pop: null};
   if (isLab() && LABI.iu != null) I.iu = LABI.iu | 0;
   window.invLabIu = v => { if (isLab() && v != null && v !== I.iu) { I.iu = LABI.iu = v; labSave(); I.sig = ''; } return I.iu; };   // (labsrv.js: how big the lab's backpack is, asked or set)
-  { const wa = walletApply; walletApply = function (w) { wa(w); const was = I.iu; if (!(isLab() && LABI.iu != null)) I.iu = Math.max(0, Math.min(R.UPG.length, ((w && w.kit && w.kit.iu) | 0))); I.sig = '';
+  { const wa = walletApply; walletApply = function (w) { wa(w); const was = I.iu; if (!(isLab() && LABI.iu != null)) I.iu = Math.max(0, Math.min(R.UPG.length, ((w && w.kit && w.kit.iu) | 0))); PT = Object.assign({}, w && w.kit && w.kit.pt); I.sig = '';
       if (I.iu > was && I.seen && typeof fresh === 'function') fresh(R.START + R.STEP * was); I.seen = 1; }; }   /* (7 Dec) the upgrade landed (even if the answer was lost on the way): the new slots light up */
 
   /* ---------- the slot math (the same as functions/inv.js) ---------- */
-  const have = () => ({gold: typeof GOLD !== 'undefined' ? GOLD.n | 0 : 0, stone: window.matHave ? matHave().stone | 0 : 0, wood: window.matHave ? matHave().wood | 0 : 0,
+  const have = () => ({...Object.fromEntries(Object.keys(PT).map(k => ['pt_' + k, PT[k] | 0])), gold: typeof GOLD !== 'undefined' ? GOLD.n | 0 : 0, stone: window.matHave ? matHave().stone | 0 : 0, wood: window.matHave ? matHave().wood | 0 : 0,
     iron: typeof NV !== 'undefined' ? NV.iron | 0 : 0, bag: typeof KIT !== 'undefined' && Array.isArray(KIT.bag) ? KIT.bag : []});
   function count(add, H) { H = H || have(); add = add || {}; const m = {}, f = {};
     for (const k of MATS) m[k] = Math.max(0, (H[k] | 0) + (add[k] | 0));
@@ -143,7 +146,7 @@
 <div id="invRight"><div id="invGrid"></div><button class="btn go" id="invUp"></button></div>
 <div id="invPop"></div><div id="invPick"><div class="invCard"><div class="ih"><b style="flex:1">OUTFITS</b><button class="btn" id="invPickX">${ic('cross', 2, 'solo')}</button></div><div class="ogrid" id="invPickG"></div></div></div></div>`);
   // the Owned tab: rods, pets and decorations join what the Collection listed (all of it only what you own)
-  ($('#ckGrid') || head).insertAdjacentHTML('afterend', '<div id="invOwnPets"></div><div id="invOwnRods"></div><div id="invOwnDec"></div>');
+  ($('#ckGrid') || head).insertAdjacentHTML('afterend', '<div id="invOwnPets"></div><div id="invOwnRods"></div><div id="invOwnArms"></div><div id="invOwnDec"></div>');
   /* (8 Dec 2026) the window's parts: title row (+ the tabs), #invBag (Backpack), #invOwn (Owned: everything the Collection listed, and whatever another
      file adds to the window later), the two pop-ups over all of it */
   head.appendChild($('#invTabs'));
@@ -190,10 +193,12 @@
     /* (24 Dec 2026) what the deep mine gives: the ores for the pickaxes, the pieces of the Hoarder's crown, his ring */
     try { const K = GOLD.kit, pic = k => IMG['mitem/' + k]; for (const [k, q] of Object.entries(ORE_IT)) { const n = (K.or && K.or[k]) | 0; if (n) out.push({name: `${q[1]} x${n}`, cv: pic(k)}); }
       const h = window.HOARD ? HOARD.stage() : 0; if (h === 1 || h === 2) [1, 2, 4].forEach((b, i) => { if (HOARD.bits() & b) out.push({name: 'Crown piece', cv: pic('crown' + (i + 1))}); }); if (h === 3) out.push({name: 'The Crown', cv: pic('crown')}); if (K.ring) out.push({name: 'Hoarder\'s Ring', cv: pic('hoardring')}); } catch (e) {}
+    try { if (window.lakeItems) out.push(...lakeItems()); } catch (e) {}   /* (31 Dec 2026) the lake in Parkville: next.js */
     for (const id of QH) if (QD[id]) out.push(QD[id]);
     return out; }
   function qstPaint() { QST.innerHTML = ''; const g = document.createElement('div'); g.className = 'qgrid'; QST.appendChild(g);
-    for (const it of qstList()) { const b = document.createElement(it.view ? 'button' : 'div'); b.className = (it.view ? 'btn dark ' : '') + 'qit'; const src = it.cv || it.img;
+    const QL = qstList(); if (!QL.length) for (let i = 0; i < 6; i++) { const e = document.createElement('div'); e.className = 'qit qe'; g.appendChild(e); }   /* nothing yet: empty places, not an empty page */
+    for (const it of QL) { const b = document.createElement(it.view ? 'button' : 'div'); b.className = (it.view ? 'btn dark ' : '') + 'qit'; const src = it.cv || it.img;
       if (src && src.width) { const c = document.createElement('canvas'), sc = it.sc || (Math.max(src.width, src.height) <= 32 ? 2 : 1); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); c.style.width = src.width * sc + 'px'; c.style.height = src.height * sc + 'px'; b.appendChild(c); }
       else if (typeof src === 'string') { const im = new Image(); im.onload = () => { im.style.width = im.naturalWidth * 2 + 'px'; im.style.height = im.naturalHeight * 2 + 'px'; }; im.src = src; b.appendChild(im); }
       const t = document.createElement('span'); t.textContent = it.name; b.appendChild(t);
@@ -237,7 +242,7 @@
     let h = ''; for (let i = 0; i < n; i++) { const s = L[i], over = i >= S ? ' over' : '';
       if (!s) { h += `<div class="invS${over}"></div>`; continue; }
       if (s.k === 'fish') h += `<button class="invS f fish${over}" data-i="${i}" style="--rc:${(typeof FISH_RC !== 'undefined' && FISH_RC[fishRar(s.f)]) || '#7bc96f'}"><canvas width="48" height="32" data-f="${s.f}"></canvas><b>${s.n}</b></button>`;
-      else h += `<button class="invS f${over}" data-i="${i}">${matPic(s.k)}<b>${s.n}</b></button>`; }
+      else h += `<button class="invS f${PRC[s.k] ? ' fish' : ''}${over}" data-i="${i}"${PRC[s.k] ? ` style="--rc:${PRC[s.k][1]}"` : ''}>${matPic(s.k)}<b>${s.n}</b></button>`; }
     $('#invGrid').innerHTML = h;
     if (F) [...$('#invGrid').children].slice(F.from, S).forEach((e, k) => { e.classList.add('nw'); e.style.setProperty('--d', k * 40 + 'ms'); });   // (7 Dec) the slots you just bought pop in, one after another
     document.querySelectorAll('#invGrid canvas[data-f]').forEach(c => { if (typeof fishPic === 'function' && IMG['fish/sheet']) fishPic(c, +c.dataset.f, 1); });
@@ -266,7 +271,7 @@
       body = `<div class="ih"><span class="ip"><canvas width="48" height="32" data-f="${s.f}"></canvas></span><div><b>${fishName(s.f)}</b><small style="color:${rc}">${rar.toUpperCase()}</small><div class="small">${all.length} in your backpack</div></div></div>
 <div class="il">${all.slice().sort((a, b) => b[0][2] - a[0][2]).map(([b, j]) => `<button class="invFi" data-bi="${j}">${b[1]} cm<em style="font-style:normal">${ic('coin', 2)} ${pay(b[2] | 0)}</em></button>`).join('')}</div>
 <div class="it">Joe pays ${ic('coin', 2)} ${tot.toLocaleString('en-AU')}</div>`; }
-    else { const tot = have()[s.k] | 0; A.max = tot; body = `<div class="ih"><span class="ip">${matPic(s.k)}</span><div><b>${NAMES[s.k]}</b><div class="small">${tot.toLocaleString('en-AU')} in your backpack</div></div></div>`; }
+    else { const tot = have()[s.k] | 0; A.max = tot; body = `<div class="ih"><span class="ip">${matPic(s.k)}</span><div><b>${NAMES[s.k]}</b>${PRC[s.k] ? `<small style="color:${PRC[s.k][1]}">${PRC[s.k][0].toUpperCase()}</small>` : ''}<div class="small">${tot.toLocaleString('en-AU')} in your backpack</div></div></div>`; }
     A.n = Math.min(A.n, A.max);
     const drop = typeof window.dropCan === 'function' && dropCan();
     const act = A.max >= 1 ? `<div class="invAmt"><button class="btn" data-a="-1">-</button><input type="range" id="invAmtR" min="1" max="${A.max}" step="1" value="${A.n}"><button class="btn" data-a="1">+</button><b id="invAmtN"></b></div>
@@ -395,6 +400,8 @@
     $('#invOwnPets').innerHTML = pets.length ? `<div class="small invOwnH"><b>PETS</b></div><div class="ogrid">${pets.map(p => `<div class="invRod${p.out ? ' on' : ''}"><canvas width="33" height="42" data-pet="${p.id}" style="width:66px;height:84px"></canvas>${p.name}<button class="btn ${p.out ? 'dark' : 'go'}" data-pet="${p.id}">${p.out ? 'Following' : 'Follow'}</button></div>`).join('')}</div>` : '';
     const rods = typeof RODS !== 'undefined' && typeof KIT !== 'undefined' ? RODS.filter(r => KIT.rods.includes(r.id)) : [];
     $('#invOwnRods').innerHTML = rods.length ? `<div class="small invOwnH"><b>RODS</b></div><div class="ogrid">${rods.map(r => `<div class="invRod${KIT.rod === r.id ? ' on' : ''}"><img src="assets/fishing/rod-${r.id}.png?v=${BUILD}" alt="">${r.name}${KIT.rod === r.id ? '<em>IN USE</em>' : ''}</div>`).join('')}</div>` : '';
+    const arms = window.ARMS ? ARMS.list() : [], held = arms.length ? ARMS.hand() : '';   // (31 Dec) the sword, the bow and the armour (arms.js)
+    $('#invOwnArms').innerHTML = arms.length ? `<div class="small invOwnH"><b>WEAPONS AND ARMOUR</b></div><div class="ogrid">${arms.map(q => `<div class="invRod${q.hand === held ? ' on' : ''}"><img src="${q.src}" alt="" style="width:48px;height:48px">${q.name}${q.hand === held ? '<em>IN USE</em>' : ''}</div>`).join('')}</div>` : '';
     const dec = typeof WALLET !== 'undefined' ? Object.entries(WALLET.dec || {}).filter(([k, n]) => n > 0 && k[0] !== '@' && typeof DECOR !== 'undefined' && DECOR.by && DECOR.by[k]) : [];
     $('#invOwnDec').innerHTML = dec.length ? `<div class="small invOwnH"><b>DECORATIONS</b></div><div class="ogrid">${dec.map(([k, n]) => `<div class="invRod invDec"><img src="${typeof decorSrc === 'function' ? decorSrc(k) : ''}" alt="">${esc(DECOR.by[k].name)}${n > 1 ? `<b class="n">x${n}</b>` : ''}</div>`).join('')}</div>` : '';
     petTick(); }
@@ -403,6 +410,7 @@
     clearTimeout(I.pt); I.pt = setTimeout(petTick, 90); }
   $('#invOwnPets').addEventListener('click', async e => { const b = e.target.closest('button[data-pet]'); if (!b || !window.petFollow) return; const id = b.dataset.pet, on = b.textContent !== 'Following', done = btnBusy(b);
     try { await petFollow(on ? id : null); sfx('click'); } catch (er) { toast(er.message); } done(); ownPaint(); });
+  addEventListener('m2arms', () => { if (I.tab === 'own' && MD.classList.contains('on')) ownPaint(); });
   addEventListener('m2pets', () => { if (I.tab === 'own' && MD.classList.contains('on')) ownPaint(); });
 
   /* ---------- THE LAB ---------- */
@@ -421,7 +429,7 @@
       if (H.wood != null && window.matLab) matLab(true, H.stone | 0, H.wood | 0);
       if (H.iron != null && typeof NVL !== 'undefined') { NVL.iron = NV.iron = H.iron; if (typeof nvSave === 'function') nvSave(); }
       if (H.bag && typeof LABF !== 'undefined') { LABF.bag = H.bag; KIT.bag = H.bag.map(b => [...b]); try { LABSTORE.setItem('m2lab_fish', JSON.stringify(LABF)); } catch (e) {} } };
-      set(H); } I.sig = ''; };
+      set(H); for (const k in H) if (k.startsWith('pt_') && ((H[k] | 0) || k.slice(3) in PT)) PT[k.slice(3)] = H[k] | 0; } I.sig = ''; };
   if (typeof LAB !== 'undefined' && LAB) { const add = () => { const gl = document.querySelector('#seaLabModal .slg'); if (!gl) return false;
       for (const [k, n] of [['big', 'Backpack: huge old wallet'], ['full', 'Backpack: almost full'], ['empty', 'Backpack: empty'], ['reset', 'Backpack: 16 slots again']]) {
         const b = document.createElement('button'); b.className = 'btn'; b.textContent = n; b.onclick = () => { invLab(k); toast(n); }; gl.appendChild(b); } return true; };

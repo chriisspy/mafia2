@@ -178,9 +178,9 @@ setInterval(() => { const m = typeof WL !== 'undefined' && WL.me; if (swBtnEl.cl
 function swBtn(m) { let on = false; if (swS() >= 14 && !OC.sail && !seaBusy() && typeof krPeteAt === 'function' && typeof krKey === 'function' && krKey()) { const p = krPeteAt(); on = Math.hypot(m.x - p[0], m.y - p[1]) < 70; }
   if (on !== swBtnEl.classList.contains('on')) rndShow(swBtnEl, on); }   // (23 Dec 2026: rndShow gives her the round disc too: she was an anchor with nothing behind it)
 (() => { const ref = $('#beerModal'), d = document.createElement('div'); d.className = 'modal panel'; d.id = 'swPick';
-  d.innerHTML = `<div class="swh"><button class="btn dark" id="swPickX">${typeof ic === 'function' ? ic('cross', 2, 'solo') : 'X'}</button></div><div id="swCards"></div>`;
+  d.innerHTML = `<div class="mhead"><b>SHIPS</b><button class="btn" id="swPickX">${typeof ic === 'function' ? ic('cross', 2, 'solo') : 'X'}</button></div><div id="swCards"></div>`;
   ref.parentNode.insertBefore(d, ref); d.querySelector('#swPickX').onclick = () => { d.classList.remove('on'); sfx('close'); };
-  const st = document.createElement('style'); st.textContent = '#swPick{z-index:12}#swPick .swh{display:flex;justify-content:flex-end;margin-bottom:6px}#swCards{display:flex;gap:4px}'
+  const st = document.createElement('style'); st.textContent = '#swPick{z-index:12}#swCards{display:flex;gap:4px}'
     + '#swCards button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;padding:8px 0 10px;border:3px solid #1a1430;background:#2c2747;color:#fff;font:inherit;font-size:13px;letter-spacing:1px;cursor:pointer}'
     + '#swCards button.on{background:#4a3f78;box-shadow:inset 0 0 0 2px #ffd25e}#swCards canvas{width:100%;height:auto;image-rendering:pixelated}';
   document.head.appendChild(st); })();

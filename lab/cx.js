@@ -100,7 +100,7 @@
 .cxC .cxB.poor{background-color:#3a4467;color:#c9c2e6}.cxC .cxB.poor img{opacity:.6}.cxC .cxB:disabled{opacity:1}
 #phone.land #shopTabs{margin-bottom:6px}#phone.land #shopTabs .btn{padding:3px 4px 6px}#phone.land .cxBal{margin-bottom:6px}#phone.land .cxW{font-size:17px;padding:2px 10px 3px}#phone.land .cxBal .btn{padding:3px 10px 6px}#phone.land .cxCats{margin-bottom:4px}#phone.land .cxCats .btn{padding:3px 2px 6px}`;   /* landscape: less height to spare */
   document.head.appendChild(st);
-  $('#shopModal .mhead').insertAdjacentHTML('afterend', `<div id="shopTabs"><button class="btn" data-m="cases">${typeof ic === 'function' ? ic('coin', 2, 'solo') : ''}Cases</button><button class="btn" data-m="cry"><span class="cxTI"></span>Crystal shop</button></div><div id="cxShop"></div>`);
+  $('#shopModal .mhead').insertAdjacentHTML('afterend', `<div id="shopTabs"><button class="btn" data-m="cases">${typeof ic === 'function' ? ic('coin', 2, 'solo') : ''}Cases</button><button class="btn" data-m="cry"><span class="cxTI">${typeof ic === 'function' ? ic('crystal', 2, 'solo') : ''}</span>Crystal shop</button></div><div id="cxShop"></div>`);
   function mode(m) { CX.mode = m === 'cry' ? 'cry' : 'cases'; $('#shopModal').classList.toggle('cxOn', CX.mode === 'cry'); document.querySelectorAll('#shopTabs .btn').forEach(b => b.classList.toggle('sel', b.dataset.m === CX.mode));
     const ti = $('#shopTabs .cxTI'); if (ti && !ti.firstChild && typeof CRY_ICON !== 'undefined') ti.innerHTML = cryIc(); if (CX.mode === 'cry') paint(); }
   const cryN = n => `<span class="cxP">${n}</span>` + cryIc();   // the price, a size up: the font's digits are small

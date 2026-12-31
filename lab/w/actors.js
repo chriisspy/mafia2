@@ -140,14 +140,15 @@ const ahead=(b,x,z,r,far)=>{const l=locOf(b,x,z),m=VMOD[b.m];return Math.abs(l[0
 /* ---------- talking ----------
    The same plate as the subtitles in the game. A tap anywhere says the rest of the line, or goes to the next one */
 let TALK=null;const talkEl=document.createElement('div');talkEl.id='talkCap';
-function say(who,L,end){audio();TALK={who,L,i:0,end,n:0,t:0};me.walk=false;joy.on=0;joy.x=joy.y=0;nub.style.transform='';sayDraw();}
+function say(who,L,end){audio();const M=TALKF.read?L.map(TALKF.read):null;   /* moods and heavy words: talkbox.js */if(M)L=M.map(q=>q.t);else L=L.map(q=>q.replace(/^\s*\{\w+\}\s*/,'').replace(/\*/g,''));TALK={who,L,M,i:0,end,n:0,t:0};me.walk=false;joy.on=0;joy.x=joy.y=0;nub.style.transform='';sayDraw();}
 /* whose face and colour go on the box (talkface.js). You: cut from the outfit you have on. Nobody (a sign, a letter): the plain box */
 const sprPic=S=>{const c=document.createElement('canvas');c.width=S.w;c.height=S.h;c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(S.d),S.w,S.h),0,0);return c;};
 function whoSays(p){if(!p)return null;const n=p===me?'me':p===AG?'agent':p.name==='pip'?'pipw':p.name;if(TALKF.keys.includes(n))return n;const S=p.spr&&p.spr.front;try{return S?{key:n||'?',img:sprPic(S)}:null;}catch(e){return null;}}
 function sayDraw(){const K=TALK;document.body.classList.toggle('talking',!!K);if(!K){talkEl.textContent='';return;}
-  if(!K.w||!K.w.isConnected||(K.di!==K.i&&!K.f)){K.di=K.i;K.w=TALKF.make(talkEl,whoSays(K.who),K.L[K.i]);K.f=!!K.w;if(!K.w){talkEl.textContent='';K.w=document.createElement('span');talkEl.appendChild(K.w);}}
+  if(!K.w||!K.w.isConnected||(K.di!==K.i&&!K.f)){K.di=K.i;K.w=TALKF.make(talkEl,whoSays(K.who),K.M?K.M[K.i]:K.L[K.i]);K.f=!!K.w;if(!K.w){talkEl.textContent='';K.w=document.createElement('span');talkEl.appendChild(K.w);}}
+  if(K.M&&K.w.className==='tkw'){TALKF.put(K.w,K.M[K.i],K.n);return;}
   const s=K.w,a=document.createTextNode(K.L[K.i].slice(0,K.n)),b=document.createElement('i');b.textContent=K.L[K.i].slice(K.n);s.textContent='';s.append(a,b);}
-function sayStep(dt){const K=TALK;if(!K)return;const l=K.L[K.i];if(K.n<l.length){K.t+=dt;while(K.t>.03&&K.n<l.length){K.t-=.03;K.n++;if(K.n%2===0&&l[K.n-1]!==' ')talkTick();}sayDraw();}}
+function sayStep(dt){const K=TALK;if(!K)return;const l=K.L[K.i];if(K.n<l.length){K.t+=dt;let p=0;while(K.t>(p=K.M?TALKF.pace(K.M[K.i],K.n):.03)&&K.n<l.length){K.t-=p;K.n++;if(K.n%2===0&&l[K.n-1]!==' ')talkTick();}sayDraw();}}
 function sayNext(){const K=TALK;if(!K)return;if(K.n<K.L[K.i].length){K.n=K.L[K.i].length;sayDraw();return;}if(++K.i<K.L.length){K.n=0;K.t=0;sayDraw();return;}TALK=null;K.who&&(K.who.done=performance.now());sayDraw();if(K.end)K.end();}
 addEventListener('pointerdown',e=>{if(!TALK||e.target.closest&&e.target.closest('.top,#deal'))return;e.stopPropagation();e.preventDefault();audio();sayNext();},true);
 addEventListener('keydown',e=>{if(TALK&&(e.key==='Enter'||e.key===' '||e.key==='e')&&!e.repeat){e.stopImmediatePropagation();e.preventDefault();sayNext();}else if(!TALK&&e.key==='e'&&!e.repeat&&ACT_)ACT_.go();},true);

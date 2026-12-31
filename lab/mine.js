@@ -39,7 +39,7 @@ const MR = {
   bait: {n: 5, price: 150, max: 20},                                          // (26 Nov) GLIMMER BAIT, sold by Pip once he is mended: this many for this many coins, and the most you can carry (op gbuy)
   crackHits: 5,                                                               // (25 Nov) the cracked wall on level 12 (THE GLIMMERKIN, further down): this many swings with any pickaxe
   hearts: 3, fallLoss: .2,                                                    // (25 Nov) 3 hearts in the mine; passing out costs this share of the gold chunks you carry
-  dayGold: Infinity, dayCry: Infinity,   /* (26 Nov, his call) NO limit and no reset any more: the same as functions/mine.js */ cryGold: 1000, smeltIn: 20, smeltOut: 25, smeltMin: 100, smeltMs: 300000, smeltPer: 36735, smeltMax: 21600000,   /* (4 Dec, his calls) pays 1.25x (was 10 -> 15 = 1.5x); 5 min for the first 20 chunks, +36.7 s per 20 more: 1000 chunks = 35 min, and it keeps growing past that (2000 ~66 min), only a 6 h safety cap. Was 5 min +1 min per 10, max 30 */ smeltCool: 600000, swingMs: 520};   // smeltMs: he takes 5 minutes over 10 chunks, smeltPer more for every 10 after that, never over smeltMax; smeltCool: his rest after a job is done (26 Nov, his asks)
+  dayGold: Infinity, dayCry: Infinity,   /* (26 Nov, his call) NO limit and no reset any more: the same as functions/mine.js */ cryGold: 1000, smeltIn: 20, smeltOut: 25, smeltMin: 100, smeltMs: 300000, smeltPer: 36735, smeltMax: 21600000,   /* (4 Dec, his calls) pays 1.25x (was 10 -> 15 = 1.5x); 5 min for the first 20 chunks, +36.7 s per 20 more: 1000 chunks = 35 min, and it keeps growing past that (2000 ~66 min), only a 6 h safety cap. Was 5 min +1 min per 10, max 30 */ smeltCool: 600000, swing: [680, 650, 620, 590, 550, 520, 490, 460, 430, 400]   /* (31 Dec 2026, his ask: "as you upgrade your pickaxe, it also can hit faster ... the lower end a bit slower") how long one swing takes, pickaxe by pickaxe; everybody was 520 */};   // smeltMs: he takes 5 minutes over 10 chunks, smeltPer more for every 10 after that, never over smeltMax; smeltCool: his rest after a job is done (26 Nov, his asks)
 const mHits = (k, lv, pick) => k === 'c' ? MR.crackHits : Math.max(1, Math.ceil(MR.hp[k] * ('eud'.includes(k) ? MR.cryHard[lv - 1] : MR.lvmul[lv - 1]) / MR.picks[pick].pow));
 const isCry = k => 'eud'.includes(k), isOre = k => k === 'o' || k === 'l' || k === 'm';   // (24 Dec 2026) obsidian, lava rock, moonmoss: MR.ores
 const mNeed = lv => (lv - 1) >> 1;   // the pickaxe a level asks for: wood 1-2, stone 3-4, iron 5-6, steel 7-8, gold 9-10, diamond 11-12, obsidian 13-14, ember 15-16, moonsteel 17-18, kingstone 19-20
@@ -59,7 +59,7 @@ function mineLoad() {
     ...MR.picks.map(p => p.id).flatMap(k => [L('pick/' + k, `assets/mine/picks/${k}.png`), L('pick/' + k + '-swing', `assets/mine/picks/${k}-swing.png`)])]).then(mineMasks);
 }
 function mineMasks() {
-  const sm = IMG['hall/smithy']; if (sm) IMG['hallw/smithy'] = maskCanvas(sm.width, sm.height, [[14, 82, 296, 214], [146, 212, 165, 226]], [...SMITHY_OBJS.filter(o => o.solid).map(o => o.solid), ...SM_PROPS.filter(q => q.solid !== false).map(propFoot).filter(Boolean)], (SM_D.walk && IMG.smwalk) || undefined);   // (27 Nov 2026) the floor is his painted mask once the map builder has saved one; the feet of his props are solid
+  const sm = IMG['hall/smithy']; if (sm) IMG['hallw/smithy'] = maskCanvas(sm.width, sm.height, [[14, 82, 518, 228], [225, 226, 244, 241]], [...SMITHY_OBJS.filter(o => o.solid).map(o => o.solid), ...SM_PROPS.filter(q => q.solid !== false).map(propFoot).filter(Boolean)], (SM_D.walk && IMG.smwalk) || undefined);   // (27 Nov 2026) the floor is his painted mask once the map builder has saved one; the feet of his props are solid
   HALLS[SMITHY - 100].g = null; mineGeo(1); mineFill('');   // a first cave, so the place always has a floor to stand on
 }
 
@@ -68,11 +68,12 @@ const GOLD = {n: 0, cry: 0, pick: 0, gb: 0, job: null, local: false, kit: {or: {
 const pxIcon = (rows, C) => { const c = mk(rows[0].length, rows.length), x = c.getContext('2d'); rows.forEach((r, y) => [...r].forEach((ch, i) => { if (C[ch]) { x.fillStyle = C[ch]; x.fillRect(i, y, 1, 1); } })); return c; };
 const GOLD_ICON = pxIcon(['..KKKK...', '.KYYWYK..', 'KYYYYYgK.', 'KYGYYYgK.', 'KGGYYggK.', '.KgggggK.', '..KKKKK..'], {K: '#1a1430', Y: '#ffd25e', W: '#fff6cf', G: '#e8b13a', g: '#b9781f'});
 const CRY_ICON = pxIcon(['...KKK...', '..KWCCK..', '.KWCCCDK.', 'KWCCCCDDK', 'KCCCCDDDK', '.KCCDDDK.', '..KCDDK..', '...KDK...', '....K....'], {K: '#1a1430', W: '#ffffff', C: '#8fe6ff', D: '#3d9fe0'});
+if (window.ICO2 && ICO2.has('crystal')) for (const [c, k] of [[GOLD_ICON, 'gold'], [CRY_ICON, 'crystal']]) { const s = ICO2.canvas(k, 'small'); c.width = s.width; c.height = s.height; c.getContext('2d').drawImage(s, 0, 0); }   // (31 Dec 2026) the icon set's own chunk and crystal, wherever these two are drawn
 const iconImg = (ic, sc) => { const M = iconImg.m || (iconImg.m = new Map()); let k = M.get(ic); if (!k) M.set(ic, k = {}); return k[sc] || (k[sc] = iconImg1(ic, sc)); };   // (23 Dec 2026) made once: a canvas into a picture's address is slow, and the hearts asked for three of them at the very moment you are hit
 const iconImg1 = (ic, sc) => { const c = mk(ic.width * sc, ic.height * sc), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(ic, 0, 0, c.width, c.height); return `<img src="${c.toDataURL()}" style="width:${c.width}px;height:${c.height}px;image-rendering:pixelated;vertical-align:-2px" alt="">`; };
-const goldImg = sc => iconImg(GOLD_ICON, sc), cryImg = sc => iconImg(CRY_ICON, sc);
-const kitTake = k => { if (!k) return; const o = v => v && typeof v === 'object' ? v : null; Object.assign(GOLD.kit, {or: {...o(k.or)}, cg: {...o(k.cg)}, arm: k.arm | 0, lk: +k.lk || 0, ch20: k.ch20 | 0, hq: o(k.hq) && {s: k.hq.s | 0, p: k.hq.p | 0}, ring: k.ring | 0}); if (window.MGEAR && MGEAR.took) MGEAR.took(); };
-{ const _wa = walletApply; walletApply = function (w) { _wa(w); kitTake(w && w.kit); if (!GOLD.local) { const k = (w && w.kit) || {}; GOLD.n = k.gold | 0; GOLD.cry = k.cry | 0; GOLD.pick = clamp(k.pick | 0, 0, MR.picks.length - 1); GOLD.gb = Math.max(0, k.gb | 0); GOLD.job = k.sm && k.sm.t ? {c: k.sm.c | 0, t: +k.sm.t, d: +k.sm.d || 0} : null; GOLD.smd = +k.smd || 0; } goldChip(); if ($('#baitModal') && $('#baitModal').classList.contains('on')) baitUI(); if ($('#smithModal').classList.contains('on')) smithUI(); if ($('#pickModal').classList.contains('on')) pickUI(); }; }
+const setImg = (k, c) => sc => window.ICO2 && ICO2.has(k) ? (sc > 2 ? `<img class="ic solo" src="${ICO2.url(k)}" width="${16 * Math.max(2, Math.round(sc * 9 / 16))}" height="${16 * Math.max(2, Math.round(sc * 9 / 16))}" alt="">` : ic(k, 2, 'mat').replace('<img', '<img style="margin:0"')) : iconImg(c, sc), goldImg = setImg('gold', GOLD_ICON), cryImg = setImg('crystal', CRY_ICON);
+const kitTake = k => { if (!k) return; const o = v => v && typeof v === 'object' ? v : null; Object.assign(GOLD.kit, {or: {...o(k.or)}, cg: {...o(k.cg)}, arm: k.arm | 0, lk: +k.lk || 0, ch20: k.ch20 | 0, hq: o(k.hq) && {s: k.hq.s | 0, p: k.hq.p | 0}, ring: k.ring | 0, sw: k.sw | 0, bw: k.bw | 0, hd: String(k.hd || '')}); if (window.MGEAR && MGEAR.took) MGEAR.took(); };
+{ const _wa = walletApply; walletApply = function (w) { _wa(w); kitTake(w && w.kit); if (!GOLD.local) { const k = (w && w.kit) || {}; GOLD.n = k.gold | 0; GOLD.cry = k.cry | 0; GOLD.pick = clamp(k.pick | 0, 0, MR.picks.length - 1); GOLD.gb = Math.max(0, k.gb | 0); GOLD.job = k.sm && k.sm.t ? {c: k.sm.c | 0, t: +k.sm.t, d: +k.sm.d || 0} : null; GOLD.smd = +k.smd || 0; } goldChip(); if ($('#baitModal') && $('#baitModal').classList.contains('on')) baitUI(); if ($('#smithModal').classList.contains('on')) smithUI(); }; }
 function goldChip() {   // gold and crystals beside the coins, in the Blacksmith and the Mine
   const row = $('#hallBar .lrow'); if (!row) return; let c = $('#goldChip'), d = $('#cryChip');
   if (!c) { c = document.createElement('span'); c.className = 'lchip'; c.id = 'goldChip'; row.appendChild(c); d = document.createElement('span'); d.className = 'lchip'; d.id = 'cryChip'; row.appendChild(d); }
@@ -167,14 +168,14 @@ const labMR = () => typeof LABLOCAL !== 'undefined' && LABLOCAL ? Object.assign(
 function mineWarp(ms) { LABM.warp = (LABM.warp | 0) + (ms | 0); try { LABSTORE.setItem('m2lab_mine', JSON.stringify(LABM)); } catch (e) {} if (MN.off != null) MN.off += ms | 0; mineSync(0, true); return LABM.warp; }
 
 /* ---------- THE BLACKSMITH'S, inside ---------- */
-const SMITH_AT = [240, 119];   // where he stands, behind his counter
-const PICKWALL = {x: 98, y: 25, w: 94, h: 50};   // (25 Nov) taller: the six new pickaxes hang in two rows of three   // the pickaxe wall (round 2: where the sword shelf was): all five, and where you buy the next one
+const SMITH_AT = [380, 119];   // where he stands, behind his counter. (31 Dec 2026) THE ARMORY: his bay is the right one of three; mafia2-art/town3d/make_int_armory.py makes the room, these pictures of his things and the floor to walk on
+const PICKWALL = {x: 364, y: 18, w: 94, h: 50};   // (25 Nov) taller: the six new pickaxes hang in two rows of three   // the pickaxe wall (round 2: where the sword shelf was): all five, and where you buy the next one
 const SMITHY_OBJS = [
-  {k: 'pickwall', x: PICKWALL.x, y: PICKWALL.y, wall: true}, {k: 'toolrack', x: 212, y: 30, wall: true},   // his hammers and pliers hang behind him now (his note)
-  {k: 'forge', x: 18, y: 6, solid: [20, 80, 94, 122]},
-  {k: 'barrel', x: 22, y: 150, solid: [24, 182, 55, 198]}, {k: 'anvil', x: 98, y: 158, solid: [110, 171, 137, 184]},   // (26 Nov, his note) only the anvil now, no log under it: it stands on the floor
-  {k: 'coal', x: 62, y: 158, solid: [64, 186, 95, 201]}, {k: 'counter', x: 190, y: 92, solid: [190, 120, 290, 148], smith: true},
-  {k: 'grindstone', x: 248, y: 150, solid: [252, 186, 296, 205]}];
+  {k: 'pickwall', x: PICKWALL.x, y: PICKWALL.y, wall: true},
+  {k: 'forge', x: 398, y: 14, solid: [441, 80, 524, 127]},
+  {k: 'barrel', x: 490, y: 137, solid: [488, 166, 521, 196]}, {k: 'anvil', x: 421, y: 151, solid: [429, 171, 463, 189]},   // (26 Nov, his note) only the anvil now, no log under it: it stands on the floor
+  {k: 'coal', x: 489, y: 173, solid: [486, 197, 521, 226]}, {k: 'counter', x: 331, y: 102, solid: [329, 129, 421, 153], smith: true},
+  {k: 'grindstone', x: 336, y: 153, solid: [333, 190, 387, 220]}];
 const SMH = HALLS[SMITHY - 100];
 /* HIS BREATHING (round 2, his note: "its extending his gloves as well"): the game stretches everybody at a line three quarters of the
    way down, which runs through his big gloves. His own frames stretch at row 28, under the gloves and the apron: only his legs give. */
@@ -217,8 +218,8 @@ function pickWallAfter(t) {   // the next one to buy: yellow corners blinking ro
    whatever they are up to". So where he is and what he does comes ONLY from your own job's start time (GOLD.job.t): nothing is sent
    between phones. No job = he stands behind his counter. His frames are PixelLab's (tools/make_smith.py work -> assets/final/smith/work.png). */
 const SMW = {rows: null, cell: 64, fr: {}};   // 64 px cells, his feet on row 52
-const SM_AT = {forge: [57, 127], barrel: [40, 148], anvil: [94, 166]};
-const SM_P1 = [SMITH_AT, [176, 114], [70, 128], SM_AT.forge], SM_P2 = [SM_AT.forge, SM_AT.barrel], SM_P3 = [SM_AT.barrel, [84, 152], SM_AT.anvil], SM_P4 = [SM_AT.anvil, [100, 150], [176, 150], [176, 114], SMITH_AT];   // back round behind the anvil, not through it
+const SM_AT = {forge: [483, 129], barrel: [497, 157], anvil: [422, 171]};
+const SM_P1 = [SMITH_AT, [431, 117], [433, 134], SM_AT.forge], SM_P2 = [SM_AT.forge, SM_AT.barrel], SM_P3 = [SM_AT.barrel, [422, 155], SM_AT.anvil], SM_P4 = [SM_AT.anvil, [422, 155], [431, 146], [431, 117], SMITH_AT];   // back round behind the anvil, not through it
 // the five minutes, in seconds: walk to the forge, melt, carry to the water, quench, walk to the anvil, hammer, walk back
 const SM_T = {forge: 7, carry: 100, barrel: 102, toAnvil: 170, anvil: 173, home: 292, done: 300};
 function pathAt(P, f) { const L = []; let tot = 0; for (let i = 1; i < P.length; i++) { const d = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); L.push(d); tot += d; }
@@ -253,15 +254,15 @@ const P1 = (col, x, y, w, h) => { lx.fillStyle = col; lx.fillRect(X(x), Y(y), w 
 function crucible(x, y) { P1('#01032e', x - 3, y - 1, 7, 5); P1('#4a4658', x - 2, y, 5, 3); P1('#ffb24a', x - 2, y - 1, 5, 1); P1('#fff0a0', x - 1, y - 1, 2, 1); }
 function smithProps(S, t) {   // the little things round him, drawn in code: the gold going in, the crucible, the pour, the steam, the sparks
   const q = Math.floor(t / 90);
-  if (S.st === 'forge') { if (S.anim === 'pour' && S.k > .35 && S.k < .8) { const f = (S.k - .35) / .45; for (let i = 0; i < 3; i++) { const g = clamp(f * 1.4 - i * .2, 0, 1); if (g > 0 && g < 1) P1(i % 2 ? '#ffd25e' : '#e8b13a', 54 + i * 3, 104 - g * 26 - Math.sin(g * 3.14) * 6, 2, 2); } }
-    if (S.se > 3) for (let i = 0; i < 3; i++) P1(i % 2 ? '#fff0a0' : '#ffb24a', 50 + ((q * 3 + i * 5) % 14), 70 - ((q + i * 4) % 7)); }   // the gold glowing in the fire
+  if (S.st === 'forge') { if (S.anim === 'pour' && S.k > .35 && S.k < .8) { const f = (S.k - .35) / .45; for (let i = 0; i < 3; i++) { const g = clamp(f * 1.4 - i * .2, 0, 1); if (g > 0 && g < 1) P1(i % 2 ? '#ffd25e' : '#e8b13a', 480 + i * 3, 104 - g * 26 - Math.sin(g * 3.14) * 6, 2, 2); } }
+    if (S.se > 3) for (let i = 0; i < 3; i++) P1(i % 2 ? '#fff0a0' : '#ffb24a', 476 + ((q * 3 + i * 5) % 14), 70 - ((q + i * 4) % 7)); }   // the gold glowing in the fire
   if (S.st === 'carry') crucible(S.x, S.y - 13);
   if (S.st === 'barrel') { if (S.anim === 'pour') { crucible(S.x, S.y - 11); if (S.k > .3 && S.k < .85) { for (let y = S.y - 7; y < S.y + 9; y++) P1((y + q) % 3 ? '#ffb24a' : '#fff0a0', S.x, y); } }
     const a = S.se < 26 ? 1 : clamp(1 - (S.se - 26) / 20, 0, 1); if (a > 0) for (let i = 0; i < 5; i++) { const ph = ((t / 900 + i * .21) % 1); lx.globalAlpha = (1 - ph) * .8 * a; P1('#e8f0ff', S.x - 6 + i * 3 + Math.round(Math.sin(ph * 5 + i) * 2), S.y + 8 - ph * 22, 2, 2); } lx.globalAlpha = 1; }   // steam off the water
   if (S.st === 'bar') { P1('#01032e', S.x + 3, S.y - 13, 7, 4); P1('#ffb24a', S.x + 4, S.y - 12, 5, 2); }
 }
 /* (25 Nov, his note) THE GOLD ON THE ANVIL rests ON its flat top, drawn right after the anvil so the anvil never covers it */
-const ANVIL_TOP = [112, 161]; let ANVIL_BASE = 158 + 26 - 2;   // the anvil's flat top, where his hammer lands; ANVIL_BASE = its feet on the floor
+const ANVIL_TOP = [434, 163]; let ANVIL_BASE = 151 + 37 - 2;   // the anvil's flat top, where his hammer lands; ANVIL_BASE = its feet on the floor
 function anvilGold(t) { const S = smithNow(); if (S.home || S.st !== 'anvil') return;
   const q = Math.floor(t / 90), coinsK = clamp((S.se - 30) / 80, 0, 1), bx = ANVIL_TOP[0], by = ANVIL_TOP[1];   // a glowing bar that turns, blow by blow, into coins
   if (coinsK < 1) { P1('#01032e', bx, by - 1, 9, 4); P1(S.se < 40 ? '#ffb24a' : '#e8b13a', bx + 1, by, 7, 2); P1('#fff0a0', bx + 2, by, 3, 1); }
@@ -274,7 +275,7 @@ function smithObj(t) {   // him, out on the floor at work
   return {img: PX1, x: S.x, y: S.y, base: S.y, after: () => { smithSet(); if (SP.smith) drawChar({name: 'smith', dir: 'front', x: S.x, y: S.y, t: performance.now(), phase: 400, walk: S.anim === 'walk'}); smithProps(S, t); }};
 }
 const PX1 = mk(1, 1);
-const COIN_PILE = [212, 121];   // the pile's bottom middle, on the counter's flat top
+const COIN_PILE = [366, 121];   // the pile's bottom middle, on the counter's flat top
 function smithSound(S) {   // only while you are in his shop: the hammer rings, the water hisses
   const m = WL.me; if (!m || m.loc !== SMITHY || S.home) { smithSound.h = 0; return; }
   if (S.st === 'anvil' && S.anim === 'hammer') { const hit = S.k > .55; if (hit && !smithSound.h) sfx('anvil'); smithSound.h = hit; } else smithSound.h = 0;
@@ -291,9 +292,9 @@ SMH.objs = (t, dt) => SMITHY_OBJS.map(o => {
   if (o.k === 'anvil') r.after = () => anvilGold(t);
   return r; }).filter(Boolean).concat(smithObj(t) || [], typeof propObjs === 'function' ? propObjs(SM_PROPS, WL.me, dt || 0) : []);   // his own props (27 Nov 2026, the map builder; temple.js propObjs)
 function forgeFire(t) {   // a few solid embers hopping in the forge's mouth
-  const k = Math.floor(t / 110); for (let i = 0; i < 5; i++) { const ph = (k + i * 7) % 9; lx.fillStyle = ph % 3 ? '#ffb24a' : '#ffe9a8'; lx.fillRect(X(46 + smD('forge')[0] + ((i * 7 + k) % 22)), Y(72 + smD('forge')[1] - ph), 1, 1); }
+  const k = Math.floor(t / 110); for (let i = 0; i < 5; i++) { const ph = (k + i * 7) % 9; lx.fillStyle = ph % 3 ? '#ffb24a' : '#ffe9a8'; lx.fillRect(X(472 + smD('forge')[0] + ((i * 7 + k) % 22)), Y(72 + smD('forge')[1] - ph), 1, 1); }
 }
-SMH.lights = (fl) => { const S = smithNow(), L = [[57 + smD('forge')[0], 66 + smD('forge')[1], 58, '255,140,60', .24 + .14 * fl + (S.st === 'forge' ? .1 : 0), 1], [240 + smD('counter')[0], 104 + smD('counter')[1], 30, '255,210,140', .08, 2], [70, 18, 16, '255,214,130', .12, 3], [240, 18, 16, '255,214,130', .12, 4]];
+SMH.lights = (fl) => { const S = smithNow(), L = [[483 + smD('forge')[0], 66 + smD('forge')[1], 58, '255,140,60', .24 + .14 * fl + (S.st === 'forge' ? .1 : 0), 1], [380 + smD('counter')[0], 104 + smD('counter')[1], 30, '255,210,140', .08, 2], [157, 85, 40, '255,214,130', .12, 3], [310, 85, 40, '255,214,130', .12, 4], [120, 96, 60, '255,214,130', .1, 5], [234, 116, 60, '255,214,130', .1, 6]];
   if (S.st === 'anvil' && S.se < 60) L.push([ANVIL_TOP[0] + 4, ANVIL_TOP[1], 14, '255,170,70', .25, 5]); if (S.st === 'carry' || (S.st === 'barrel' && S.anim === 'pour')) L.push([S.x, S.y - 12, 12, '255,170,70', .25, 6]); return L; };
 SMH.enter = () => { goldChip.sig = ''; goldChip(); $('#hallLine').textContent = ''; };
 /* (27 Nov 2026, his ask) THE MAP BUILDER ("Inside: The Blacksmith") moves the furniture: assets/smithy/layout.json overrides SMITHY_OBJS at load (forge, barrel,
@@ -309,8 +310,8 @@ function smithyLayout(L) {
   if (ok(L.spawn)) SMH.spawn = [L.spawn[0] | 0, L.spawn[1] | 0]; if (ok(L.door)) SMH.door = [L.door[0] | 0, L.door[1] | 0];
   SM_PROPS.splice(0, SM_PROPS.length, ...(Array.isArray(L.props) ? L.props : [])); SM_D.walk = !!L.walk;
 }
-SMH.spots = [{k: 'smith', hit: [196, 78, 290, 148], stand: [240, 156], dir: 'back', use: () => smithOpen()},
-  {k: 'picks', hit: [PICKWALL.x, PICKWALL.y - 4, PICKWALL.x + PICKWALL.w, PICKWALL.y + PICKWALL.h + 6], stand: [PICKWALL.x + PICKWALL.w / 2, 88], dir: 'back', use: () => pickOpen()}];
+SMH.spots = [{k: 'smith', hit: [332, 78, 420, 152], stand: [380, 160], dir: 'back', use: () => smithOpen()},
+  {k: 'picks', hit: [PICKWALL.x, PICKWALL.y - 4, PICKWALL.x + PICKWALL.w, PICKWALL.y + PICKWALL.h + 6], stand: [386, 98], dir: 'back', use: () => pickOpen()}];
 SMH.ambT = 0;
 SMH.joy = (m, J) => { if (J.y > .5 && m.y >= SMH.door[1] - 1 && Math.abs(m.x - SMH.door[0]) < 10) { wlDoor(SOUTH); return true; } return false; };
 SMH.tap = (e, m, x, y) => { if (y > SMH.door[1] - 6 && Math.abs(x - SMH.door[0]) < 18) { wlGo(m, SMH.door[0], SMH.door[1] + 4, () => wlDoor(SOUTH)); return true; } return false; };
@@ -318,27 +319,24 @@ SMH.tap = (e, m, x, y) => { if (y > SMH.door[1] - 6 && Math.abs(x - SMH.door[0])
 /* HIS COUNTER: hand him your gold (10 chunks -> 15 coins, his numbers; ready in 5 minutes), collect the coins, swap crystals for gold.
    THE PICKAXE WALL: buy the next pickaxe. The server does all of it. */
 const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+/* (31 Dec 2026) one window with two pages now, painted by the same shop builder as the Bowyer and the Armorer (arms.js): the pickaxes, and the gold. smithUI is the gold page; keep.js, build.js, naval.js, keystones.js and hoarder.js hang their own keys on it */
 function smithUI() {
-  const minL = Math.ceil(MR.smeltMin / MR.smeltIn), n = GOLD.n, max0 = Math.floor(n / MR.smeltIn), max = max0 >= minL ? max0 : 0, b = $('#smeltYes'), J = GOLD.job, left = J ? J.t + jobDur(J) - Date.now() : 0, cool = coolLeft();
-  if (GOLD.lots == null || GOLD.lotsMax !== max) GOLD.lots = max; GOLD.lotsMax = max; const lots = GOLD.lots = clamp(GOLD.lots | 0, max ? minL : 0, max);   // how many lots of 10 you hand him: all of it until you pick less
+  const minL = Math.ceil(MR.smeltMin / MR.smeltIn), n = GOLD.n, max0 = Math.floor(n / MR.smeltIn), max = max0 >= minL ? max0 : 0, b = $('#smeltYes'), J = GOLD.job, left = J ? J.t + jobDur(J) - Date.now() : 0, cool = coolLeft(), put = (e, h) => { if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; } };
+  if (GOLD.lots == null || GOLD.lotsMax !== max) GOLD.lots = max; GOLD.lotsMax = max; const lots = GOLD.lots = clamp(GOLD.lots | 0, max ? minL : 0, max);   // how many lots of 20 you hand him: all of it until you pick less
   const pick = $('#smeltPick'), show = !J && !cool && max > minL; pick.style.display = show ? '' : 'none';
   if (show) { const r = $('#smeltN'); if (+r.max !== max) r.max = max; if (+r.min !== minL) r.min = minL; if (+r.value !== lots) r.value = lots; $('#smeltLess').disabled = lots <= minL; $('#smeltMore').disabled = lots >= max; }
-  $('#smithGold').innerHTML = goldImg(2) + ' ' + n; $('#smithCry').innerHTML = cryImg(2) + ' ' + GOLD.cry;
-  const html = J ? (left > 0 ? `Ready in ${mmss(left)}` : `Collect ${ic('coin', 2)} ${nf(J.c)}`) : cool ? `Next smelt in ${mmss(cool)}` : lots ? `Smelt ${nf(lots * MR.smeltIn)} ${goldImg(2)} for ${ic('coin', 2)} ${nf(lots * MR.smeltOut)} <span class="smT">${mmss(smeltDur(lots))}</span>` : `Need ${nf(MR.smeltMin)} gold chunks`;
-  b.disabled = J ? left > 0 : cool > 0 || lots < 1; if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; }
-  const c = $('#cryYes'), ch = GOLD.cry ? `Trade ${GOLD.cry} ${cryImg(2)} for ${goldImg(2)} ${nf(GOLD.cry * MR.cryGold)}` : `1 ${cryImg(2)} = ${goldImg(2)} ${nf(MR.cryGold)}`; c.disabled = GOLD.cry < 1; if (c.dataset.h !== ch) { c.dataset.h = ch; c.innerHTML = ch; }
+  put($('#smithGold'), goldImg(2) + nf(n)); put($('#smithCry'), cryImg(2) + nf(GOLD.cry)); { const e = $('#smithSteel'), k = oreN('steel'); e.style.display = k ? '' : 'none'; put(e, oreImg('steel', 2) + k); }
+  if (window.ARMS && ARMS.smelt) ARMS.smelt(J ? {in: Math.round(J.c / MR.smeltOut * MR.smeltIn), out: J.c, k: left > 0 ? 1 - left / jobDur(J) : 1, t: left > 0 ? mmss(left) : ''} : {in: (lots || minL) * MR.smeltIn, out: (lots || minL) * MR.smeltOut, k: -1, t: lots && !cool ? mmss(smeltDur(lots)) : ''});
+  put(b, J ? left > 0 ? 'Smelting' : `Collect ${ic('coin', 2)} ${nf(J.c)}` : cool ? `Next smelt in ${mmss(cool)}` : lots ? 'Smelt' : `Need ${nf(MR.smeltMin)} ${goldImg(2)}`); b.disabled = J ? left > 0 : cool > 0 || lots < 1;
+  const c = $('#cryYes'), q = Math.max(1, GOLD.cry); c.disabled = GOLD.cry < 1; c.classList.toggle('long', q > 99); put(c, swapHtml(`${q} ${cryImg(2)}`, `${nf(q * MR.cryGold)} ${goldImg(2)}`));
+  const s = $('#steelYes'); s.disabled = coins < MR.steel.price || !(window.matHave && matHave().stone >= MR.steel.stone); put(s, swapHtml(`${MR.steel.stone} ${ic('stone', 2)}<u></u>${MR.steel.price} ${ic('coin', 2)}`, oreImg('steel', 2)));
 }
+/* what he makes of one thing: this, an arrow, that */
+const swapHtml = (a, b) => `<span>${a}</span>${ic('right', 2, 'smAr')}<span>${b}</span>`;
 const oreN = o => GOLD.kit.or[o] | 0;
-{ const st = document.createElement('style'); st.textContent = '#pickPicks .jneed{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 2px}#pickPicks .jneed span{display:inline-flex;align-items:center;gap:6px;opacity:.85}#pickPicks .jneed i{font-style:normal;font-size:12px;line-height:1.15}#pickPicks .jneed .ok{opacity:1;color:#8df0a0}#steelGo{margin-top:6px;font-size:12px;padding:5px 9px 7px;line-height:1.2}'; document.head.append(st); }
-function pickUI() {
-  $('#pickPicks').innerHTML = MR.picks.map((p, t) => { const own = GOLD.pick >= t, on = GOLD.pick === t, next = t === GOLD.pick + 1;
-    return `<div class="jrod${on ? ' on' : ''}"><img class="jimg" src="${pickIcon(t)}" alt=""${own || next ? '' : ' style="filter:brightness(.35)"'}><div class="jt"><b>${p.name}</b><div class="small">${'Levels ' + (t * 2 + 1) + '-' + (t * 2 + 2) + (p.cry || p.need ? '. Crafted.' : t === 4 ? '. Breaks crystal.' : '')}</div>${p.need && !own ? `<div class="jneed">${Object.entries(p.need).map(([o, n]) => `<span class="${oreN(o) >= n ? 'ok' : ''}">${oreImg(o, 2)}<i>${ORE_IT[o][1]}<br>${Math.min(n, oreN(o))}/${n}</i></span>`).join('')}</div>${next && p.need.steel ? `<button class="btn" id="steelGo"${coins < MR.steel.price || !(window.matHave && matHave().stone >= MR.steel.stone) ? ' disabled' : ''}>Make a steel bar<br>${MR.steel.stone} stone + ${ic('coin', 2)} ${MR.steel.price}</button>` : ''}` : ''}</div>` +
-      `<button class="btn${own ? '' : ' go'}" data-p="${p.id}"${own || !next || coins < p.price || (p.cry && GOLD.cry < p.cry) || (p.need && Object.keys(p.need).some(o => oreN(o) < p.need[o])) ? ' disabled' : ''}>${on ? 'Yours' : own ? 'Owned' : ic('coin', 2) + ' ' + nf(p.price) + (p.cry ? '<br>' + cryImg(2) + ' ' + p.cry : '')}</button></div>`; }).join('');
-  for (const q of $('#pickPicks').querySelectorAll('button[data-p]')) q.onclick = () => pickBuy(q.dataset.p);
-  const sg = $('#steelGo'); if (sg) sg.onclick = async () => { if (sg.disabled) return; sg.disabled = true; try { await mop('msteel'); sfx('rare'); } catch (e) { wlSay(e.message, 'bad'); } pickUI(); };
-}
-function smithOpen() { sfx('click'); document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); paintCoins(); smithUI(); $('#smithModal').classList.add('on'); }
-function pickOpen() { sfx('click'); document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); paintCoins(); pickUI(); $('#pickModal').classList.add('on'); }
+function smithOpen() { ARMS.open('smith', 'gold'); }
+function pickOpen() { ARMS.open('smith', 'pk'); }
+async function steelGo(b) { if (b.disabled) return; b.disabled = true; try { await mop('msteel'); sfx('rare'); } catch (e) { wlSay(e.message, 'bad'); } ARMS.paint(); }
 async function smeltGo() {
   const b = $('#smeltYes'); if (b.disabled) return; b.disabled = true;
   try { if (GOLD.job) { const r = await mop('smeltGet'); GOLD.job = null; if (r.smd) GOLD.smd = +r.smd; sfx('coin'); wlSay(`The Blacksmith paid you ${nf(r.coins)} coins.`, 'good'); }
@@ -346,16 +344,12 @@ async function smeltGo() {
   catch (e) { wlSay(e.message, 'bad'); }
   smithUI();
 }
-async function pickBuy(id) {
-  try { await mop('mpick', {id}); sfx('rare'); } catch (e) { wlSay(e.message, 'bad'); }
-  pickUI();
-}
 async function cryGo() {
   const b = $('#cryYes'); if (b.disabled) return; b.disabled = true;
   try { await mop('mcry', {n: GOLD.cry}); sfx('coin'); } catch (e) { wlSay(e.message, 'bad'); }
   smithUI();
 }
-function forgeBurst() { if (WL.fx) for (let i = 0; i < 4; i++) WL.fx.push({k: 'spark', x: 46 + Math.random() * 24, y: 64 + Math.random() * 10, t: i * -.12, loc: SMITHY}); }
+function forgeBurst() { if (WL.fx) for (let i = 0; i < 4; i++) WL.fx.push({k: 'spark', x: 472 + Math.random() * 24, y: 64 + Math.random() * 10, t: i * -.12, loc: SMITHY}); }
 
 /* ================= THE MINE ================= */
 const MGW = 22, MGH = 17, CS = 16;                       // the cave: 22 x 17 cells of 16 px
@@ -649,7 +643,8 @@ MNH.tap = (e, m, x, y) => {
   if (MN.busy) return true; if (MN.dirty) mineBake();
   const gx = Math.floor(x / CS); let T = null;
   if (PIP.talk) { pipNext(); return true; }   // Pip is talking: a tap anywhere is the next line
-  if (MN.deep && window.MDEEP && MDEEP.tap(m, x, y)) return true;   // a creature: turn to it and swing
+  if (window.ARMS && ARMS.tap(m, x, y)) return true;   // (31 Dec) a creature, with a sword or a bow in the hand
+  if (MN.deep && window.MDEEP && !(window.ARMS && ARMS.on()) && MDEEP.tap(m, x, y)) return true;   // a creature: turn to it and swing
   if (MN.lift && Math.abs(x - (MN.lift[0] * CS + 8)) < 17 && y > MN.lift[1] * CS - 50 && y < MN.lift[1] * CS + 19) { const [a, b] = MN.lift; DIG.on = null; wlGo(m, a * CS + 8, (b + 1) * CS + 6, liftOpen); return true; }   // the elevator
   if (window.HOARD && HOARD.tap(m, x, y)) return true;
   if (window.MGEAR && MGEAR.tap(m, x, y)) return true;   // the camp's doorway
@@ -661,7 +656,7 @@ MNH.tap = (e, m, x, y) => {
   const r = MN.rocks.find(r => Math.abs(x - (r.gx * CS + 8)) < 11 && y > r.gy * CS - 12 && y < r.gy * CS + 17); if (r) T = {r, gx: r.gx, gy: r.gy};
   if (!T) for (let gy = Math.min(MGH - 1, Math.floor(y / CS) + (in3() ? 0 : 2)); gy >= Math.floor(y / CS); gy--) if (gx >= 0 && gx < MGW && MN.cell[mci(gx, gy)] && y >= gy * CS - (wallH(gx, gy) - 1)) { if (mineable(gx, gy)) T = {w: mci(gx, gy), gx, gy}; break; }   // the wall block drawn over that spot
   if (!T) { DIG.on = null; return false; }
-  DIG.on = null; mineWalk(m, tgtStands(T), () => digStart(T)); return true;
+  DIG.on = null; mineWalk(m, tgtStands(T), () => { if (window.ARMS) ARMS.take('pick'); digStart(T); }); return true;   /* (31 Dec) rock wants the pickaxe: it comes back into your hand */
 };
 function mineWalk(m, spots, todo) {   // the nearest of these you can walk to
   let best = null, bl = 1e9; for (const s of spots) { if (!hallOk(MINE, s[0], s[1])) continue; const p = hallPath(MINE, m.x, m.y, s[0], s[1]); if (p && p.length < bl) { bl = p.length; best = s; } }
@@ -680,13 +675,13 @@ MNH.joy = (m, J) => {
   if (MN.crack && MN.crack.open && dy < 0 && gx === MN.crack.gx && gy === MN.crack.gy && !m.walk) { denGo(); return true; }   // into the hole in level 12's wall
   if (DIG.on) { if (m.walk && !PICK.held && !DIG.on.air) DIG.on = null; return true; }
   const T = !m.walk && Math.max(Math.abs(J.x), Math.abs(J.y)) > .6 ? tgtOf(gx, gy) : null;   // pushing into a rock or a wall: dig it
-  if (!T) { MN.pushT = now; return true; }
+  if (!T || window.ARMS && ARMS.on()) { MN.pushT = now; return true; }   // (31 Dec) with a sword or a bow in the hand a push into rock is only a push
   if (now - MN.pushT > 160) digStart(T);
   return true;
 };
 
 /* ---------- THE DIG: swing, hit, break ---------- */
-const SW = MR.swingMs / 1000, HIT_AT = .6;
+const SW = () => (MR.swing[GOLD.pick] || 520) / 1000, HIT_AT = .6;   // (31 Dec 2026) one swing with the pickaxe you have: a better one is quicker
 function digStart(T) {
   const m = WL.me; if (!m || m.loc !== MINE || DIG.ask || MN.busy) return; const inf = tgtInfo(T);
   if (T.r && !MN.rocks.includes(T.r)) return; if (T.w != null && !MN.cell[T.w]) return;
@@ -706,9 +701,9 @@ function digTick(dt) {
   const free = PICK.held || d.air;   // (25 Nov, his ask) a held or button swing may walk; a tap or a push into a rock stops if you move off
   if (m.loc !== MINE || (!free && (Math.hypot(m.x - d.x, m.y - d.y) > 2 || (m.path && m.path.length))) || document.querySelector('.modal.on')) { DIG.on = null; return; }
   d.t += dt;
-  if (!d.hit && d.t >= SW * HIT_AT) { d.hit = true; if (free && MN.deep && window.MDEEP && MDEEP.hit(m)) d.T = null; else { if (free) d.T = pickAim(m);   // whatever is in front of you at the moment the pick lands
+  if (!d.hit && d.t >= SW() * HIT_AT) { d.hit = true; if (free && (MN.deep && window.MDEEP && MDEEP.hit(m) || window.ARMS && ARMS.pick(m))) d.T = null; else { if (free) d.T = pickAim(m);   // whatever is in front of you at the moment the pick lands
     if (d.T) digHit(d.T); else { sfx('swish'); puffAt(airPt(m)[0], airPt(m)[1] + 4, 2); } } }
-  if (d.t >= SW) { if (!DIG.on) return; d.t = 0; d.hit = false; d.n++; if (free && !PICK.held) DIG.on = null; }   // one press = one swing; holding keeps swinging
+  if (d.t >= SW()) { if (!DIG.on) return; d.t = 0; d.hit = false; d.n++; if (free && !PICK.held) DIG.on = null; }   // one press = one swing; holding keeps swinging
 }
 function digHit(T) {
   const inf = tgtInfo(T), o = inf.o, [tx, ty] = tgtPt(T); o.hp--; o.shake = .2; if (T.r) T.r.flash = .07; MN.shake = .1;
@@ -807,7 +802,7 @@ function pickIcon(tier) { const k = 'pi' + tier; if (MN.cache[k]) return MN.cach
   const A = IMG['pick/' + PICK_ART[tier]]; if (A) { const c = mk(48, 48), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(A, 0, 0, 48, 48); return MN.cache[k] = c.toDataURL(); } const s = pickSprite(tier, 56), c = mk(64, 64), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(s, 15, 3, 21, 21, 0, 0, 63, 63); return MN.cache[k] = c.toDataURL(); }
 /* one swing, k = 0..1: the pick goes up and back, comes down hard, bounces off, settles. Returns how the body moves and where the pick is. */
 function swingPose(m, d) {
-  const [tx, ty] = d.T ? tgtPt(d.T) : airPt(m), k = d.t / SW, side = tx >= m.x ? 1 : -1, hx = m.x + side * 6, hy0 = m.y - 11;
+  const [tx, ty] = d.T ? tgtPt(d.T) : airPt(m), k = d.t / SW(), side = tx >= m.x ? 1 : -1, hx = m.x + side * 6, hy0 = m.y - 11;
   const a1 = Math.atan2(ty - hy0, (tx - hx) * side), up = Math.min(a1 - 2.2, -1.95), rest = a1 - .9, eo = q => 1 - (1 - q) * (1 - q), ei = q => q * q * q;
   let a, lift = 0, lunge = 0;
   if (k < .46) { const q = eo(k / .46); a = rest + (up - rest) * q; lift = 2 * q; lunge = -1 * q; }
@@ -831,13 +826,14 @@ MNH.frame = (m, people, dt, t, H, img) => {
   const swingStep = k => k < .46 ? (k < .23 ? 1 : 2) : k < HIT_AT ? 3 : k < .74 ? (k < (HIT_AT + .74) / 2 ? 4 : 5) : Math.min(8, 6 + Math.floor((k - .74) / .26 * 3));
   let own = false;
   const mine = people.filter(p => p.e === m).map(p => { if (CLB.on) return {...p, x: m.x, y: m.y, dir: m.dir, walk: m.walk}; if (!sw) return p; const S0 = SP[p.name], has = d => S0 && S0.poses && S0.poses[`mine${GOLD.pick}_${d}_0`], sd = has(sw.face) ? sw.face : sw.side > 0 ? 'right' : 'left';
+    if (window.ANIM && ANIM.sync(m, 'pick', sw.k, {tier: GOLD.pick, ms: SW() * 1000})) { own = true; return {...p, dir: sw.face}; }   // (31 Dec 2026) anim.js: your own body swings it, all four ways
     if (has(sd)) { own = true; return {...p, dir: sd, pose: 'mine', tier: GOLD.pick, step: swingStep(sw.k), walk: false}; }
     return {...p, x: p.x + sw.ox, y: p.y + sw.oy, lift: (p.lift || 0) + sw.lift, walk: false}; });   // every level is your own cave: only you are in it
   const objs = M.wobj.map(o => { const dm = o.i != null && M.wdmg.get(o.i); return dm && dm.shake > 0 ? {...o, x: o.x + Math.round(Math.sin(dm.shake * 70) * 1.2)} : o; });
   for (const r of M.rocks) { const im = rockSprite(rockRow(r), r.a, r.flash > 0); if (!im) continue; const cx = r.gx * CS + 8, cy = r.gy * CS + 11, sx = r.shake > 0 ? Math.round(Math.sin(r.shake * 70) * 1.4) : 0, up = r.born > 0 ? Math.round(r.born * 12) : 0;
     objs.push({img: im, x: cx - im.width / 2 + sx, y: cy - im.gy + up, base: r.gy * CS + 13, after: isCry(r.k) ? () => gemTwinkle(cx, cy, t, r) : null}); }
   crackObjs(objs, t); if (M.den) denObjs(objs, t); mineHazObjs(objs, t); if (M.deep && window.MDEEP) MDEEP.objs(objs, t); if (M.camp && window.MGEAR) MGEAR.door(objs, t); if (window.HOARD) HOARD.draw(objs, t); liftObjs(objs, dt);
-  const hits = drawScene((LIFT.ride || (M.inv > 0 && Math.floor(t / 80) % 2) ? [] : mine).concat(M.den ? denPeople(m, t) : []), null, M.bg, objs); if (M.den || PIP.talk) pipBubble(hits);   // just hurt: you blink
+  const hits = drawScene((LIFT.ride || (M.inv > 0 && Math.floor(t / 80) % 2 && !(window.ANIM && ANIM.busy(m, 'hurt'))) ? [] : mine).concat(M.den ? denPeople(m, t) : []), null, M.bg, objs); if (M.den || PIP.talk) pipBubble(hits);   // just hurt: you blink
   const sf = sw && !own && swingFrame(GOLD.pick, sw.k, sw.aim, sw.side < 0); if (own) {} else if (sf) lx.drawImage(sf, X(sw.hx) - 32, Y(sw.hy) - 32);
   else if (sw) { const st = ((Math.round(sw.a / (Math.PI * 2) * 64) % 64) + 64) % 64, im = pickRot(GOLD.pick, st, sw.side < 0) || pickSprite(GOLD.pick, st); lx.drawImage(im, X(sw.hx) - 20, Y(sw.hy) - 20);
     if (sw.k > .5 && sw.k < HIT_AT + .04) { lx.fillStyle = 'rgba(255,255,255,.7)'; for (let i = 1; i <= 3; i++) { const a = sw.a - sw.side * i * .22; lx.fillRect(X(sw.hx + Math.cos(a) * 14), Y(sw.hy + Math.sin(a) * 14), 1, 1); } } }   // a streak behind the head on the way down
@@ -1035,7 +1031,7 @@ function mineHurt(hx, hy, kind) {
   let dx, dy; if (!off && M.safe) { dx = M.safe[0] - m.x; dy = M.safe[1] - m.y; } else { dx = m.x - hx; dy = m.y - 3 - hy; }   // back the way you came; a falling rock throws you off it
   let L = Math.hypot(dx, dy); if (L < .5) { dx = 0; dy = 1; L = 1; } const far = off ? 12 : clamp(L + 3, 8, 22);
   m.nudge = {t: 0, vx: dx / L * far * 10, vy: dy / L * far * 10};   // wlStep slides you (never through a wall)
-  mineHearts(); if (M.hp <= 0) minePassOut();
+  mineHearts(); if (window.ANIM) ANIM.play(m, 'hurt'); if (M.hp <= 0) minePassOut();
 }
 function minePassOut() {   // out cold: the server takes its fifth, you wake up outside
   const M = MN; M.out = true; M.busy = true; sfx('mfall'); $('#xfade').classList.add('on');
@@ -1247,9 +1243,9 @@ function sayEl() { if (SAY.el) return SAY.el; const d = document.createElement('
   const st = document.createElement('style'); st.textContent = '#townHud #talkCap{bottom:calc(20% + 34px);z-index:9}#phone.land #townHud #talkCap{bottom:calc(var(--lb) + 14px)}'; document.head.appendChild(st); return SAY.el = d; }   // clear of the joystick and the bottom bar
 /* who: the name of whoever says it (talkface.js): their face and their own colour go on the box. 'me' = you. Nobody = the plain box */
 function sayMeFace() { try { const n = (WL.me && WL.me.skin) || PEOPLE[0].skin, d = SP[n] && SP[n].front; return d && d.frames ? {key: 'me', img: d.frames[0][0]} : null; } catch (e) { return null; } }
-function sayLine(txt, who) { SAY.txt = txt; SAY.free = false; SAY.end = performance.now() + txt.length * 34 + 60; caption(sayEl(), txt, '', who === 'me' ? sayMeFace() : who); }
+function sayLine(txt, who) { if (window.TALKF && TALKF.read) { const r = TALKF.read(txt); SAY.mood = r; txt = r.t; } SAY.txt = txt; SAY.free = false; SAY.end = performance.now() + (SAY.mood && TALKF.pace ? [...txt].reduce((q, c, i) => q + TALKF.pace(SAY.mood, i) * 1000, 60) : txt.length * 34 + 60); caption(sayEl(), txt, '', who === 'me' ? sayMeFace() : who); }
 const sayTyping = () => !!SAY.txt && performance.now() < SAY.end;
-function sayFinish() { clearInterval(capTimer); SAY.end = 0; const sp = SAY.el && (SAY.el.querySelector('.tkw') || SAY.el.firstChild); if (sp) sp.textContent = SAY.txt; }   // the whole sentence at once
+function sayFinish() { clearInterval(capTimer); SAY.end = 0; const sp = SAY.el && (SAY.el.querySelector('.tkw') || SAY.el.firstChild); if (sp && SAY.mood && sp.className === 'tkw') TALKF.put(sp, SAY.mood, 1e9); else if (sp) sp.textContent = SAY.txt; }   // the whole sentence at once
 function sayOff() { if (!SAY.txt) return; SAY.txt = ''; SAY.end = 0; clearInterval(capTimer); if (SAY.el) SAY.el.textContent = ''; }
 function denTick() {   // the pickaxe button also turns his page (for thumbs on the joystick); walking off ends the talk
   const m = WL.me; if (!m || m.loc !== MINE || !MN.den) { if (PIP.talk) pipHush(); return; }
@@ -1294,20 +1290,16 @@ SFX.quench = () => { hiss(.9, {vol: .1, hp: 2500}); hiss(.4, {vol: .08, bp: 1200
 /* ---------- the pop-ups: the Blacksmith's counter, and the pickaxe wall ---------- */
 (() => {
   const ref = $('#beerModal'), d = document.createElement('div'); d.className = 'modal big panel'; d.id = 'smithModal';
-  d.innerHTML = `<div class="mhead"><b>BLACKSMITH</b><span class="wal">${ic('coin', 2, 'solo')}<span class="coinN">0</span></span><span class="wal" id="smithGold"></span><span class="wal" id="smithCry"></span><button class="btn" id="smithX">${ic('cross', 2, 'solo')}</button></div>
-    <div class="small"><b>SMELT</b> · ${MR.smeltIn} gold chunks make ${MR.smeltOut} coins.</div>
-    <div id="smeltPick"><button class="btn" id="smeltLess">-</button><input type="range" id="smeltN" min="1" max="1" step="1" value="1"><button class="btn" id="smeltMore">+</button></div><button class="btn go wide" id="smeltYes"></button>
-    <div class="small" style="margin-top:14px"><b>CRYSTALS</b> · he pays in gold chunks.</div><button class="btn go wide" id="cryYes"></button>`;
+  d.innerHTML = `<div class="mhead"><b>BLACKSMITH</b><span class="wal">${ic('coin', 2, 'solo')}<span class="coinN">0</span></span><button class="btn" id="smithX">${ic('cross', 2, 'solo')}</button></div>
+    <div id="smTabs"></div><div id="smPages"><div id="smPick" class="agrid"><div class="abds"></div><div class="adet"></div></div>
+    <div id="smGold"><div id="smForge"><div id="smBoard"></div><div id="smeltPick"><button class="btn" id="smeltLess">-</button><input type="range" id="smeltN" min="1" max="1" step="1" value="1"><button class="btn" id="smeltMore">+</button></div><button class="btn go wide" id="smeltYes"></button></div>
+    <div id="smSide"><div id="smMend"></div><div id="smStock"><span id="smithGold"></span><span id="smithCry"></span><span id="smithSteel"></span></div><div id="smTrade"><button class="btn" id="cryYes"></button><button class="btn" id="steelYes"></button></div></div></div></div>`;
   ref.parentNode.insertBefore(d, ref);
-  const p = document.createElement('div'); p.className = 'modal big panel'; p.id = 'pickModal';
-  p.innerHTML = `<div class="mhead"><b>PICKAXES</b><span class="wal">${ic('coin', 2, 'solo')}<span class="coinN">0</span></span><button class="btn" id="pickX">${ic('cross', 2, 'solo')}</button></div>
-    <div class="small">A better one breaks rock faster and digs deeper.</div><div id="pickPicks"></div>`;
-  ref.parentNode.insertBefore(p, ref);
-  const st = document.createElement('style'); st.textContent = '#smithModal .btn.wide{display:flex;width:100%;justify-content:center;align-items:center;gap:6px;font-size:17px;padding:8px 8px 11px;margin-top:6px}#smithModal .mhead{gap:8px}#smithModal .mhead b{font-size:19px}#smithModal .mhead .wal{font-size:15px}#pickModal .jimg{width:48px;height:48px;margin:0}#smithModal,#pickModal{bottom:auto}#phone:not(.land) #pickModal{max-height:calc(100% - 154px)}'   /* (23 Dec 2026) ten of them now: the panel stops above the bottom bar and scrolls */
-    + '#smeltPick{display:flex;align-items:center;gap:8px;margin-top:8px}#smeltPick .btn{flex:none;width:40px;font-size:20px;line-height:1;padding:5px 0 8px}#smeltYes .smT{font-size:13px;opacity:.75;margin-left:4px}'
+  const st = document.createElement('style'); st.textContent = '#smithModal .btn.wide{display:flex;width:100%;justify-content:center;align-items:center;gap:6px}#smithModal{bottom:auto}'
+    + '#smeltPick{display:flex;align-items:center;gap:8px;margin-top:8px}#smeltPick .btn{flex:none;width:40px;font-size:20px;line-height:1;padding:5px 0 8px}'
     + '#smeltN{flex:1;min-width:0;height:28px;margin:0;background:none;-webkit-appearance:none;appearance:none;touch-action:none}#smeltN::-webkit-slider-runnable-track{height:8px;background:#1a1430;border-radius:0;box-shadow:inset 0 0 0 2px #1a1430,inset 0 3px 0 #3a3052}#smeltN::-moz-range-track{height:8px;background:#1a1430}'
     + '#smeltN::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:24px;margin-top:-8px;background:#ffd25e;border:3px solid #1a1430;border-radius:2px}#smeltN::-moz-range-thumb{width:12px;height:18px;background:#ffd25e;border:3px solid #1a1430;border-radius:2px}'; document.head.appendChild(st);
-  $('#smeltYes').onclick = smeltGo; $('#smeltN').oninput = e => { GOLD.lots = +e.target.value | 0; smithUI(); }; $('#smeltLess').onclick = () => { GOLD.lots--; sfx('click'); smithUI(); }; $('#smeltMore').onclick = () => { GOLD.lots++; sfx('click'); smithUI(); }; $('#cryYes').onclick = cryGo; $('#smithX').onclick = () => $('#smithModal').classList.remove('on'); $('#pickX').onclick = () => $('#pickModal').classList.remove('on');
+  $('#smeltYes').onclick = smeltGo; $('#smeltN').oninput = e => { GOLD.lots = +e.target.value | 0; smithUI(); }; $('#smeltLess').onclick = () => { GOLD.lots--; sfx('click'); smithUI(); }; $('#smeltMore').onclick = () => { GOLD.lots++; sfx('click'); smithUI(); }; $('#cryYes').onclick = cryGo; $('#steelYes').onclick = e => steelGo(e.currentTarget); $('#smithX').onclick = () => $('#smithModal').classList.remove('on');
 })();
 
 /* ---------- THE PICKAXE BUTTON (24 Nov 2026, his ask): "a button exactly like the fishing button across from the joystick that is a
@@ -1340,8 +1332,8 @@ const PICK_ICON = pxIcon([
     + '#pickBtn:disabled{cursor:default}#pickBtn:disabled::before{filter:grayscale(1);opacity:.45}#pickBtn:disabled img{filter:grayscale(1);opacity:.4}'
     + '#phone.land #pickBtn{right:var(--abR,calc(22px + var(--sr)));bottom:var(--abB,calc(var(--lb) + 14px))!important}';
   document.head.appendChild(st);
-  const up = () => { PICK.held = false; };
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (_) {} PICK.held = true; if (!DIG.on) pickSwing(); });
+  const up = () => { PICK.held = false; if (window.ARMS) ARMS.up(); };
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (_) {} if (window.ARMS && ARMS.on()) { ARMS.down(); return; } PICK.held = true; if (!DIG.on) pickSwing(); });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, up);
   b.addEventListener('contextmenu', e => e.preventDefault());
 })();
@@ -1356,7 +1348,7 @@ function pickBtnTick() {
   const show = !!m && m.loc === MINE && scene === scenes.town && $('#joy').classList.contains('on') && !document.querySelector('.modal.on');
   if (show) { if (!b.style.getPropertyValue('--pb')) { const v = $('#punchBtn').style.getPropertyValue('--pb'); if (v) b.style.setProperty('--pb', v); }
     b.style.bottom = (parseFloat($('#joy').style.bottom) + 23) + 'px';   // level with the joystick, like the fishing rod button
-    const t = Math.max(0, Math.min(PICK_ART.length - 1, GOLD.pick | 0)); if (b.dataset.t !== String(t)) { b.dataset.t = t; b.firstElementChild.src = pickIcon(t); }
+    const t = Math.max(0, Math.min(PICK_ART.length - 1, GOLD.pick | 0)); const w = window.ARMS && ARMS.icon(), wk = w ? w.length + w.slice(-60) : String(t); if (b.dataset.t !== wk) { b.dataset.t = wk; b.firstElementChild.src = w || pickIcon(t); }   /* (31 Dec) or the sword or bow you carry (arms.js) */
     if (b.disabled) b.disabled = false; }   /* (25 Nov) always pressable: it swings at nothing when nothing is in front */
   if (b.classList.contains('on') !== show) b.classList.toggle('on', show);
 }

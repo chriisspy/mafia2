@@ -220,7 +220,7 @@
   function hurt(fx, fy, big) { const m = me(); if (G.inv > 0 || G.hp <= 0 || !m || G.lock || G.ph !== 'fight') return false;
     if (!(typeof schnUsed === 'function' && schnUsed())) G.hp--;
     G.inv = N.inv; G.red = .3; G.shake = Math.max(G.shake, big ? .5 : .3); G.stop = .06; if (window.bossFx && bossFx.on) bossFx.hit(big ? 'big' : 'small', m.x, m.y, {fire: false});
-    say('mhurt'); m.act = null; m.path = []; m.todo = null; m.walk = false; G.swing = null; if (G.root > 0) unroot();
+    say('mhurt'); if (window.ANIM) ANIM.play(m, 'hurt'); m.act = null; m.path = []; m.todo = null; m.walk = false; G.swing = null; if (G.root > 0) unroot();
     let dx = m.x - fx, dy = m.y - fy, L = Math.hypot(dx, dy); if (L < .5) { dx = 0; dy = 1; L = 1; } const v = big ? 260 : 170; m.nudge = {t: 0, vx: dx / L * v, vy: dy / L * v};
     if (G.hp <= 0) { G.lost = {t: 0, sub: 0}; G.ph = 'lost'; m.nudge = null; m.ko = {t: 0, vx: dx / L * 100, vy: dy / L * 100}; say('mfall'); music(null); }
     return true; }
@@ -581,7 +581,7 @@
     const sh = G.shake > 0 ? G.shake * 6 : 0;
     view(img, G.cam[0] + Math.round(Math.sin(t * .09) * sh), G.cam[1] + Math.round(Math.cos(t * .12) * sh * .7), 196, {hi: true, s: S, bars: true, void: '#000', novig: true});
     if (on3()) ground3(t); else if (in3()) W3Q.floor(() => ground(t)); else ground(t);
-    for (const p of people) if (p.e === m) { if (G.hideMe || lying(m)) p.alpha = 0; else if (G.inv > 0 && ph === 'fight' && G.hp > 0 && Math.floor(t / 70) % 2) p.alpha = .45; if (G.carry > 0) p.lift = G.carry; }
+    for (const p of people) if (p.e === m) { if (G.hideMe || lying(m)) p.alpha = 0; else if (G.inv > 0 && ph === 'fight' && G.hp > 0 && !(window.ANIM && ANIM.busy(m, 'hurt')) && Math.floor(t / 70) % 2) p.alpha = .45; if (G.carry > 0) p.lift = G.carry; }
     bfxTick();
     const hits = drawScene(people, null, img, objs(m, t));
     wlFx(dt, m.loc); drawPuffs(dt);

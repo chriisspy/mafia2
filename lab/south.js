@@ -12,14 +12,14 @@ const SOUTH = 100 + HALLS.length;
 HALLS.push({k: 'south', name: 'The South', door: [-999, -999], spawn: [400, 24, 'front'], out: true, spots: [],
   hint: 'Walk up the road to go back to the town', get back() { return [280, TOWNB() - 24]; }});
 const SMITHY = 100 + HALLS.length;
-HALLS.push({k: 'smithy', name: 'The Blacksmith', step: 'stone', door: [155, 218], spawn: [155, 204], spots: [], exit: SOUTH});   // exit: its door opens onto the South
+HALLS.push({k: 'smithy', name: 'The Armory', step: 'stone', door: [234, 233], spawn: [234, 219], spots: [], exit: SOUTH});   // exit: its door opens onto the South
 const MINE = 100 + HALLS.length;
 HALLS.push({k: 'mine', name: 'The Mine', step: 'stone', door: [154, 222], spawn: [154, 204], spots: [], exit: SOUTH});
 
 /* ---------- the South's layout (24 Nov v2: his ask, "add the south to the map builder"): the numbers below are only the defaults;
    assets/south/layout.json overrides them at load, and the MAP BUILDER edits that file (buildings, stalls, the way in, the race road,
    and the props he places: trees, bushes...). x, y = top left of a picture; door = where you stand to go in. ---------- */
-const S_BLD = {k: 'blacksmith', x: 88, y: 10, door: [219, 172]};           // the Blacksmith's shop (206 x 155); his door is right of middle
+const S_BLD = {k: 'blacksmith', x: 44, y: 56, door: [184, 202]};           // the Armory (280 x 134, 31 Dec 2026): the bowyer's end, the hall with the door in the middle, the Blacksmith's forge
 const S_MINE = {x: 60, y: 470, door: [128, 598]};                           // the mine entrance (131 x 123)
 const S_SIGN = {x: 432, y: 200};                                              // the signpost by the road into the square
 const S_STALLS = [[268, 270], [318, 270], [432, 270], [482, 270], [268, 455], [318, 455], [432, 455], [482, 455]];   // the market plots (49 x 56)
@@ -59,7 +59,7 @@ function southMasks() {
   const g = IMG.swalk; if (!g) return;
   const mi = IMG['s/mine'], mw = mi ? mi.width : 131, mh = mi ? mi.height : 125;
   S_MINE.door = [Math.round(S_MINE.x + mw / 2), S_MINE.y + mh + 3];   // (24 Nov) the mine's door is always the middle of its opening's foot, worked out from the picture (any size)
-  const blocks = [[S_BLD.x + 4, S_BLD.y + 46, S_BLD.x + 202, S_BLD.y + 152], [S_MINE.x + 4, S_MINE.y + Math.round(mh * .3), S_MINE.x + mw - 4, S_MINE.y + mh - 4],
+  const blocks = [[S_BLD.x + 4, S_BLD.y + 54, S_BLD.x + 276, S_BLD.y + 130], [S_MINE.x + 4, S_MINE.y + Math.round(mh * .3), S_MINE.x + mw - 4, S_MINE.y + mh - 4],
     [S_SIGN.x + 15, S_SIGN.y + 48, S_SIGN.x + 22, S_SIGN.y + 55], ...S_STALLS.map(([x, y]) => [x + 2, y + 34, x + 47, y + 55]),
     ...S_PROPS.filter(q => q.solid !== false).map(propFoot).filter(Boolean)];   // only the foot of a tree or bush is solid (like the town's trees)
   IMG['hallw/south'] = maskCanvas(g.width, g.height, null, blocks, g);
@@ -83,7 +83,7 @@ const SH = HALLS[SOUTH - 100];
 SH.from = was => was === SMITHY ? [S_BLD.door[0], S_BLD.door[1], 'front'] : was === MINE ? [S_MINE.door[0], S_MINE.door[1] + 4, 'front'] : null;
 function southObjs(m, dt) {
   const out = [], b = IMG['bld/blacksmith'];
-  if (b) { const o = {img: b, x: S_BLD.x, y: S_BLD.y, base: S_BLD.y + 100, prof: true};   /* sorts by the middle of its solid footprint: anyone in front of the wall is drawn over it, anyone behind it under */ const hid = m.y < S_BLD.y + 46 && m.y > S_BLD.y + 6 && m.x > S_BLD.x + 3 && m.x < S_BLD.x + b.width - 3;   /* only when you are really behind it (his catch: walking up to the front wall made it see-through) */
+  if (b) { const o = {img: b, x: S_BLD.x, y: S_BLD.y, base: S_BLD.y + 94, prof: true};   /* sorts by the middle of its solid footprint: anyone in front of the wall is drawn over it, anyone behind it under */ const hid = m.y < S_BLD.y + 54 && m.y > S_BLD.y + 6 && m.x > S_BLD.x + 3 && m.x < S_BLD.x + b.width - 3;   /* only when you are really behind it (his catch: walking up to the front wall made it see-through) */
     S_BLD.a = clamp((S_BLD.a ?? 1) + (hid ? -1 : 1) * dt * 4, .45, 1); if (S_BLD.a < 1) o.alpha = S_BLD.a; o.after = () => chimneySmoke(dt); out.push(o); }
   const mi = IMG['s/mine']; if (mi) out.push({img: mi, x: S_MINE.x, y: S_MINE.y, base: S_MINE.y + mi.height - 2, prof: true});
   const sg = IMG['s/sign']; if (sg) out.push({img: sg, x: S_SIGN.x, y: S_SIGN.y, base: S_SIGN.y + sg.height - 2});
@@ -94,8 +94,8 @@ function southObjs(m, dt) {
   return out;
 }
 /* CHIMNEY SMOKE (his ask, 24 Nov): soft grey puffs out of the forge chimney, rising, drifting a little with the wind, growing and fading.
-   Solid pixel squares (no blur), drawn over the roof. The chimney's mouth is at (54, 4) in the shop's picture. */
-const SMOKE = {p: [], t: 0}, CHIMNEY = [54, 4];
+   Solid pixel squares (no blur), drawn over the roof. The chimney's mouth is at (223, 4) in the picture. */
+const SMOKE = {p: [], t: 0}, CHIMNEY = [223, 4];
 function chimneySmoke(dt) {
   SMOKE.t -= dt; if (SMOKE.t <= 0) { SMOKE.t = .32 + Math.random() * .25; SMOKE.p.push({x: S_BLD.x + CHIMNEY[0] + (Math.random() * 8 - 4), y: S_BLD.y + CHIMNEY[1], age: 0, life: 3 + Math.random() * 1.5, vx: 2 + Math.random() * 3, vy: -(9 + Math.random() * 5), ph: Math.random() * 6.28}); }
   for (let i = SMOKE.p.length - 1; i >= 0; i--) {

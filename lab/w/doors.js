@@ -10,7 +10,7 @@ const DR_ALL={
   1:[{to:'tavern',x:153,x0:140,x1:166,mid:154,y0:27,y1:56,z0:923,T:4,fl:26,at:930,end:908},
     {to:'casino',x:632,x0:619,x1:645,mid:632,y0:25,y1:50,z0:913,T:4,fl:24,at:920,end:898},
     {to:'hutdown',hut:1},{to:'evildown',hut:1}],
-  south:[{to:'smithy',x:224,x0:207,x1:241,mid:224,y0:16,y1:62,z0:409,T:5,fl:15,at:419,end:392},
+  south:[{to:'smithy',x:184,x0:167,x1:201,mid:184,y0:16,y1:62,z0:409,T:5,fl:15,at:419,end:392},
     {to:'shack',x:660,x0:651,x1:669,y0:18,y1:49,z0:487,T:4,fl:17,at:494,end:471},
     {to:'temple',x:657,at:338,end:321,z0:338},{to:'cave',x:128,at:846,end:826,z0:842}],
   cave:[{to:'south',x:344,at:488,end:473,z0:485}],
@@ -21,7 +21,7 @@ const DR_ALL={
   /* the rooms. cut: the low wall it stands in, from z to z; c: line, dark, middle, light, sliced top, metal, post, top of the post; f: the boards you walk over; n: the foot of the wall, in the dark */
   tavern:[{to:'1',dz:1,x:401,x0:389,x1:412,mid:401,y0:16,y1:25,z0:688,T:3,fl:15,at:680,end:704,near:680,c:[0x1e0d2d,0x5c2a2c,0x70322f,0x8e4832,0xc67c44,0x53756d],folk:[401,660,712]}],
   casino:[{to:'1',dz:1,x:391,x0:377,x1:405,mid:391,y0:16,y1:25,z0:709,T:3,fl:15,cut:[699,711],n:0x1a0a22,at:690,end:708,c:[0x370d21,0x4d0d27,0x5d1b2a,0x7d3a30,0xc05a40,0xe2993c,0x9e5b38,0xe2993c],f:[0x791231,0x5d0f2d]}],
-  smithy:[{to:'south',dz:1,x:400,x0:387,x1:413,mid:400,y0:16,y1:25,z0:734,T:3,fl:15,cut:[729,736],n:0x141228,at:718,end:735,c:[0x1e223d,0x3a1520,0x58252f,0x804134,0xc0683c,0x7c8494,0x8f4a33,0xe08a4c],f:[0x4a2c2c,0x38222a]}],
+  smithy:[{to:'south',dz:1,x:368,x0:355,x1:381,mid:368,y0:16,y1:25,z0:748,T:3,fl:15,cut:[743,750],n:0x141228,at:732,end:749,c:[0x1e223d,0x3a1520,0x58252f,0x804134,0xc0683c,0x7c8494,0x8f4a33,0xe08a4c],f:[0x4a2c2c,0x38222a]}],
   shack:[{to:'south',dz:1,x:400,x0:391,x1:409,y0:16,y1:25,z0:733,T:3,fl:15,cut:[728,735],n:0x141228,near:711,at:711,end:734,c:[0x41292e,0x603e34,0x714534,0x7f5137,0xa8714a,0x5a5660,0x7f5137,0xb07848],f:[0x4a3230,0x3a2628]}],
   hutdown:[{to:'1',dz:1,x:400,x0:392,x1:408,y0:16,y1:25,z0:698,T:3,fl:15,cut:[693,700],n:0x0c1220,near:678,at:678,end:699,c:[0x4a2c28,0x6a4432,0x7a5038,0x9a6c48,0xc89a68,0xf0b848,0x9a6c48,0xd8b080],f:[0x5a3c34,0x442c2c]}],
   evildown:[{to:'1',dz:1,x:400,x0:392,x1:408,y0:16,y1:25,z0:698,T:3,fl:15,cut:[693,700],n:0x0c090d,near:678,at:678,end:699,c:[0x231519,0x4a3026,0x5c3c2c,0x7c5438,0xa07a4c,0xd0a038,0x7c5438,0xa8844c],f:[0x3a2828,0x2a1c20]}],

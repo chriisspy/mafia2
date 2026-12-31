@@ -14,7 +14,8 @@
   /* id: [name, crystals, what it does]. The prices are mine (he gave none): the same list as the server's PETS. */
   const PETS = {alien: ['Blob', 2, 'A little alien that hops after you.'], chicken: ['Don Cluck', 3, 'A mafia chicken that waddles after you.'],
     golem: ['Crag', 8, 'A crystal golem that walks on his fists like a gorilla.'], dragon: ['Shard', 12, 'A crystal dragon that flies after you.'],
-    kraken: ['Baby Kraken', null, 'A baby kraken that swims after you.']};   /* (18 Dec 2026) no price = NOT FOR SALE: the pirate quest gives it (functions/pqrewards.js grant). The shop shows it only once it is yours */   // (the flame skull was made, then taken out: his word, "looks bad")
+    kraken: ['Baby Kraken', null, 'A baby kraken that swims after you.'],
+    duck: ['Clockwork Duck', null, 'A clockwork duck that waddles after you.']};   /* (31 Dec 2026) not for sale: June and Ted give him (functions/park.js pkMad, the end of the lake in Parkville) */   /* (18 Dec 2026) no price = NOT FOR SALE: the pirate quest gives it (functions/pqrewards.js grant). The shop shows it only once it is yours */   // (the flame skull was made, then taken out: his word, "looks bad")
   const P = {id: null, own: {}, x: 0, y: 0, loc: null, a: 0, moving: false, last: 0, ready: {}, egg: null};
   const EGG_MS = 60 * 60000;   // the server's own (functions/keep.js)
   const EGG = (() => { const R = ['...KKKK...', '..KWWWWK..', '.KWWYYWWK.', '.KWYYWWWK.', 'KWWWWWPPWK', 'KWPPWWWPWK', 'KWWPWWWWWK', 'KSWWWWYYSK', '.KSWWWYSK.', '.KSSWWSSK.', '..KKSSKK..', '....KK....'],
@@ -39,7 +40,9 @@
     golem: (t, mv) => mv ? {row: [1, 0, 2, 0][Math.floor(t / 150) % 4], lift: Math.floor(t / 150) % 2 ? 0 : 1} : {row: 0, lift: 0},
     dragon: (t, mv) => ({row: [0, 1, 2, 1][Math.floor(t / (mv ? 85 : 130)) % 4], lift: 10 + Math.round(Math.sin(t * .004) * 2), shadow: true}),
     /* the Baby Kraken SWIMS through the air like a squid: arms out, arms in, and it rises a little on each stroke (slow and bobbing when it hangs still) */
-    kraken: (t, mv) => { const p = (t / (mv ? 520 : 1100)) % 1, row = p < .3 ? 0 : p < .45 ? 1 : p < .7 ? 2 : 1; return {row, lift: 4 + Math.round(Math.sin(p * Math.PI * 2 - 1.2) * (mv ? 2 : 1)), shadow: true}; }};
+    kraken: (t, mv) => { const p = (t / (mv ? 520 : 1100)) % 1, row = p < .3 ? 0 : p < .45 ? 1 : p < .7 ? 2 : 1; return {row, lift: 4 + Math.round(Math.sin(p * Math.PI * 2 - 1.2) * (mv ? 2 : 1)), shadow: true}; },
+    /* the Clockwork Duck WADDLES, wider than Don Cluck, and the key in his back goes round (slowly when he stands) */
+    duck: (t, mv) => { if (!mv) return {row: Math.floor(t / 620) % 2 ? 3 : 0, lift: 0}; const k = Math.sin(t * .014); return {row: k > 0 ? 1 : 2, lift: Math.abs(k) > .8 ? 1 : 0, yaw: Math.round(k * 4), sway: Math.round(k * 2)}; }};
   /* (8 Dec 2026, his note: walking with a pet made his phone choppy) Measured: every angle the pet had not turned to before was built right then, in the
      middle of a frame (6-7 ms on a desktop, several times that on a phone), 20-47 of them in ten seconds of walking. Now all of a pet's angles are built
      in the background (stackWarm: a few at a time, the way it faces first) the moment it is out, and until an angle is ready the nearest ready one is drawn.
@@ -115,5 +118,5 @@
   window.petFrame = id => (PETS[id] ? frame(id, 0, 0) : null);   // its picture from the front (loot.js: the Baby Kraken's YOU GOT card)
   setInterval(() => { if (P.egg && !eggLeft() && !P.eggTold) { P.eggTold = 1; tell(); } else if (eggLeft()) P.eggTold = 0; }, 5000);   // the egg just became ready to hatch
   window.eggLab = ago => { P.egg = ago == null ? null : {t: Date.now() - ago}; petsPaint(); };   // the lab: an egg found `ago` ms ago
-  window.petsLab = (id, own) => { P.own = own || {alien: 1, chicken: 1, golem: 1, dragon: 1, kraken: 1}; P.id = id || null; warm(P.id); petsPaint(); if (typeof netMove === 'function') netMove(); if (window.LABBANK && LABBANK.on) LABBANK.edit(w => { w.pets = Object.assign({}, P.own); if (P.id) w.pet = P.id; else delete w.pet; }); };   // the lab: try a pet without buying it
+  window.petsLab = (id, own) => { P.own = own || {alien: 1, chicken: 1, golem: 1, dragon: 1, kraken: 1, duck: 1}; P.id = id || null; warm(P.id); petsPaint(); if (typeof netMove === 'function') netMove(); if (window.LABBANK && LABBANK.on) LABBANK.edit(w => { w.pets = Object.assign({}, P.own); if (P.id) w.pet = P.id; else delete w.pet; }); };   // the lab: try a pet without buying it
 })();

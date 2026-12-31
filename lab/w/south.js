@@ -13,9 +13,9 @@ function buildSouth(F){const S=(x,y,z,id)=>{if(inG(x,y,z))W[ci(x,y,z)]=need(id);
   /* round the pond, by the paths */
   for(const[x,z]of[[36,52],[35,55],[45,53],[45,57],[37,59],[43,59]])if(free(x,z))put('Reeds',x,1,z);
   for(const[x,z,r]of[[38,49,0],[42,49,0],[22,23,0]])if(free(x,z))put('Bench',x,1,z,r);
-  for(const[x,z,n]of[[30,20,'Tree'],[37,24,'Autumn tree'],[42,29,'Tree'],[45,20,'Pine'],[12,33,'Blossom tree'],[4,34,'Tree'],[6,40,'Pine'],[12,44,'Tree'],[19,56,'Tree'],[30,58,'Blossom tree'],[20,64,'Pine'],[33,62,'Tree'],[46,49,'Tree'],[38,63,'Autumn tree'],[13,29,'Pine']])if(roomy(x,z))put(n,x,1,z);
+  for(const[x,z,n]of[[30,20,'Tree'],[37,24,'Autumn tree'],[42,29,'Tree'],[45,20,'Pine'],[3,42,'Blossom tree'],[0,41,'Tree'],[6,40,'Pine'],[12,44,'Tree'],[19,56,'Tree'],[30,58,'Blossom tree'],[20,64,'Pine'],[33,62,'Tree'],[46,49,'Tree'],[38,63,'Autumn tree'],[13,29,'Pine']])if(roomy(x,z))put(n,x,1,z);
   if(F){const lane=(x,z)=>x>=22&&x<=27&&z<16||x<2&&z>31&&z<36,edge=(x,z)=>Math.min(x,z-6,GX-1-x,GZ-8-z);
-    wildWood(0,0,GX,GZ,41,(x,z)=>free(x,z)&&!lane(x,z)&&!(z>34&&z<45&&x>31)&&!(z>20&&z<28&&x>35&&x<46)&&!(z>25&&z<37&&x>35&&x<46),(x,y,z)=>at(x,y,z),(x,y,z,id,o)=>{const i=ci(x,y,z);W[i]=need(id);OBJ[i]=o;},(x,z)=>clamp((6.5-edge(x,z)-(hs(x>>2,z>>2,9)-.5)*3)/4,.035,1));
+    wildWood(0,0,GX,GZ,41,(x,z)=>free(x,z)&&!lane(x,z)&&!(z>34&&z<45&&x>31)&&!(z>20&&z<28&&x>35&&x<46)&&!(z>25&&z<37&&x>35&&x<46)&&!(z>28&&z<(x>1&&x<6?42:39)&&x>(z>36?1:0)&&x<8),(x,y,z)=>at(x,y,z),(x,y,z,id,o)=>{const i=ci(x,y,z);W[i]=need(id);OBJ[i]=o;},(x,z)=>clamp((6.5-edge(x,z)-(hs(x>>2,z>>2,9)-.5)*3)/4,.035,1));
     const og=(x,y,z)=>OUTW[x+GX*(z+PZ*y)],os=(x,y,z,id)=>{OUTW[x+GX*(z+PZ*y)]=need(id);},of=(x,z)=>F[GZ+z][x]==='1',full_=(x,z)=>.55+.45*hs(x>>2,z>>2,19);
     for(let t=0;t<6;t++)wildWood(t%3*16,(t/3|0)*16,16,16,20+t,of,og,os,full_);wildWood(48,0,2,32,31,of,og,os,full_);wildWood(0,32,48,2,32,of,og,os,full_);}
   me.x=400;me.z=300;me.y=groundAt(400,300,20);me.hx=0;me.hz=1;reshapeAll();cabinsInit();}

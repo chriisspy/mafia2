@@ -120,6 +120,6 @@ if (window.W3D) (() => {
 
   /* ---------- you, as you look here: four ways round and eight steps of each, for Parkville ---------- */
   function look(m) { const name = m && (m.skin || (m.i != null && PEOPLE[m.i] && PEOPLE[m.i].skin)) || PEOPLE[0].skin, big = !!(STACK[name] || FLY[name]), w = big ? 88 : 56, h = big ? 84 : 60, up = STACK[name] ? 8 : 1; if (!name || !SP[name]) return null;   // the ones built in 3D reach a little below their own feet
-    const c = mk(w, h), g = c.getContext('2d', {willReadFrequently: true}), was = lx, s0 = [cam.x, cam.y, cam.hi], S = {}, one = (dir, t, walk, pose) => { g.clearRect(0, 0, w, h); drawChar({name, dir, x: w / 2, y: h - up, t, walk, phase: 0, noShadow: true, ...(pose ? {pose} : null)}); return {w, h, d: g.getImageData(0, 0, w, h).data}; };
+    const c = mk(w, h), g = c.getContext('2d', {willReadFrequently: true}), was = lx, s0 = [cam.x, cam.y, cam.hi], S = {}, one = (dir, t, walk, pose) => { g.clearRect(0, 0, w, h); drawChar({name, dir, x: w / 2, y: h - up, t, walk, phase: 0, noShadow: true, an: 0, ...(pose ? {pose} : null)}); return {w, h, d: g.getImageData(0, 0, w, h).data}; };
     lx = g; cam.x = cam.y = 0; cam.hi = false; try { for (const d of ['front', 'back', 'left', 'right']) { S[d] = one(d, 200, false); for (let i = 0; i < 8; i++) S['walk_' + d + '_' + i] = one(d, i * 95 + 10, true); S['sit_' + d] = one(d, 200, false, 'sit'); } } finally { lx = was; [cam.x, cam.y, cam.hi] = s0; } return S; }
 })();

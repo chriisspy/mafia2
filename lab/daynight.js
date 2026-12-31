@@ -21,7 +21,8 @@
   const RISE=.22,SET=.80;
   function tintAt(f){for(let i=1;i<KEYS.length;i++)if(f<=KEYS[i][0]){const a=KEYS[i-1],b=KEYS[i],k=(f-a[0])/(b[0]-a[0]||1);return[0,1,2].map(j=>Math.round(lerp(a[1][j],b[1][j],k)));}return NIGHT;}
   function now(){if(DN.hold!=null)return DN.hold;let t=Date.now();try{t=serverNow();}catch(e){}return(((t/1000+(DN.skew||0))%DN.len+DN.len)%DN.len)/DN.len;}   /* DN.skew (12 Dec, sleepskip.js): the seconds this town has slept through */
-  const nightOf=f=>(1-sm(.2,.27,f)+sm(.775,.86,f))>.5;
+  /* (31 Dec 2026, his catch: "glimmerbait at night still says only glows at night ... night time should be when the sun goes down") NIGHT IS FROM THE SUN GOING DOWN TO THE SUN COMING UP, 18:00 to 06:00: the 3D sky is dark by 18:20 and this still said day until 19:37. The server has the same two numbers (functions/index.js gNight), and so has the bed (sleepskip.js) */
+  const nightOf=f=>f>=.75||f<.25;
   window.gameClock=()=>{const f=now(),m=Math.floor(f*1440);return{f,night:nightOf(f),text:String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};};
   /* the sun: sx, sy = how far a shadow runs sideways and down the screen for each pixel of height; a = how dark */
   function sun(f){if(f<=RISE||f>=SET)return null;const a=Math.PI*(f-RISE)/(SET-RISE),up=Math.sin(a),st=sm(0,.22,up);if(st<=.02)return null;

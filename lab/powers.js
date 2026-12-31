@@ -190,6 +190,7 @@
   cv.addEventListener('pointerdown', e => { if (scene !== scenes.town || WL.fading || document.querySelector('.modal.on')) return; const m = WL.me; if (!m || m.ko || !selfHas()) { selfShow(false); return; }
     const q = WL.pos.get(m); if (!q) return; const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
     if (Math.hypot(q.x - px, q.y + 18 - py) >= 22) { selfShow(false); return; }
+    if (window.W3D && W3D.doorBy && W3D.doorBy(m) && !W3D.onMe(m, px, py)) { selfShow(false); return; }   // at a door: what you see of it beside your figure is the door (w3d.js selfDoor)
     for (const [o, p] of WL.pos) if (o !== m && Math.hypot(p.x - px, p.y + 18 - py) < 22) { selfShow(false); return; }   // somebody else is under your finger: it is their menu
     e.stopImmediatePropagation(); WL.sel = null; wlMenu(); selfShow(!PW.self); }, true);
 

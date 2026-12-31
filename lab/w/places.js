@@ -4,7 +4,7 @@ function wayAdd(here,to,at,hx,hz,back){if(HERE!==here)return;(WAYS[here]=WAYS[he
 wayAdd('1','casino',()=>Math.abs(me.x-632)<13&&me.z>912&&me.z<926,0,-1,[632,922,0,1,30]);
 wayAdd('1','tavern',()=>Math.abs(me.x-153)<15&&me.z>924&&me.z<934,0,-1,[153,930,0,1,28]);
 wayAdd('south','temple',()=>Math.abs(me.x-657)<11&&me.z<338&&me.z>300,0,-1,[657,334,0,1,48]);
-wayAdd('south','smithy',()=>Math.abs(me.x-224)<12&&me.z<420&&me.z>404,0,-1,[224,418,0,1,30]);
+wayAdd('south','smithy',()=>Math.abs(me.x-184)<12&&me.z<420&&me.z>404,0,-1,[184,418,0,1,30]);
 wayAdd('south','shack',()=>Math.abs(me.x-660)<11&&me.z<500&&me.z>478,0,-1,[660,498,0,1,30]);
 /* the jetty's end: Joe's lake */
 wayAdd('1','lake',()=>me.x>725&&Math.abs(me.z-511)<12,1,0,[728,511,-1,0,44]);

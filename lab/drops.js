@@ -98,7 +98,8 @@ window.bits3 = (() => { const on = () => !!(window.P3 && P3.on()), face = () => 
       if (f.k === 'pow') { const n = ICON3(POW(), 'pow', {thick: 1, mid: 1, plain: 1}); if (!n) return false; const s = Math.min(1, k / .22), q = far ? lean(f.x, f.y, 20) : lean(f.x, f.y + u, 8), z = far ? 0 : u; if (!f.p3) { f.p3 = 1; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28; P3.part(q[0], q[1], q[2] + z, {abs: 1, vx: Math.cos(a) * 90, vz: Math.sin(a) * 90, vy: 30 + Math.random() * 50, g: 200, l: .35, s: 2, em: 1, c: i % 2 ? [255, 210, 94] : [255, 255, 255]}); } } return P3.prop(n, q[0], q[1], q[2] + z, {abs: 1, hide: 1, ns: 1, a: face() + (1 - s) * 1.2, rol: Math.sin(k * 9) * .08, s: .45 + .6 * s + (k > .85 ? (.85 - k) * 2 : 0), key: 'pow' + Math.round(f.x)}); }
       if (f.k === 'spark') { if (!f.p3) { f.p3 = 1; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + Math.random(), v = 34 + Math.random() * 22; P3.part(f.x, f.y + u, u, {vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: Math.random() * 60 - 10, g: 60, l: .38, s: 2, em: 1, c: i % 3 ? [255, 210, 94] : [255, 255, 255]}); } } return true; }
       if (f.k === 'z') { const q = lean(f.x, f.y, 14); return P3.prop('zed', q[0] + Math.sin(f.t * 3) * 2 + f.t * 4, q[1], q[2] + f.t * 12, {abs: 1, hide: 1, ns: 1, a: face() + Math.sin(f.t * 3) * .5, s: .6 + k * .5, fade: k > .6 ? (k - .6) / .4 : 0, key: 'z' + Math.round(f.x * 9)}); }
-      const n = ICON3(icImg(f.k), 'sign_' + f.k, {fat: 1.6, mid: 1}); if (!n) return false; return P3.prop(n, f.x + Math.sin(f.t * 6) * 2, f.y + u, u + k * 15, {hide: 1, ns: 1, a: face() + Math.sin(f.t * 6) * .7, s: 1.1, fade: k > .6 ? (k - .6) / .4 : 0, key: f.k + Math.round(f.x * 9)}); }};
+      const n = ICON3(icImg(f.k), 'sign_' + f.k, {fat: 1.6, mid: 1}); if (!n) return false; /* (31 Dec 2026) wholly in front of the head: it used to stand on the same spot, so half of it was inside the hair. Notes go up left and right of the head in turn, a heart over the name */
+      const note = f.k === 'note', q = lean(f.x, f.y + u, 14); if (note && !f.sd) { const o = WL.fx.filter(g => g !== f && g.sd && Math.abs(g.x - f.x) < 16 && Math.abs(g.y - f.y) < 8).pop(); f.sd = o ? -o.sd : 1; } return P3.prop(n, q[0] + (note ? f.sd * (15 + k * 3) : 0) + Math.sin(f.t * 6) * 1.5, q[1], q[2] + (note ? 20 + k * 24 : 44 + k * 12), {abs: 1, hide: 1, ns: 1, a: face() + Math.sin(f.t * 6) * .5, s: note ? .7 : .9, fade: k > .6 ? (k - .6) / .4 : 0, key: f.k + Math.round(f.x * 9)}); }};
 })();
 (() => {
   const isLab = () => typeof LABLOCAL !== 'undefined' && LABLOCAL;
@@ -121,7 +122,7 @@ window.bits3 = (() => { const on = () => !!(window.P3 && P3.on()), face = () => 
 
   /* ---------- the lab's stand-in for the server (the same rules as functions/inv.js) ---------- */
   const bad = m => { throw new Error(m); };
-  const MATS = ['gold', 'stone', 'wood', 'iron'];
+  const MATS = {includes: k => k in INV_RULES.STACK};   // (31 Dec 2026: the creature parts too, wildparts.js)
   function labTake(H, d) { const k = String(d.k || '');
     if (MATS.includes(k)) { const n = Math.floor(+d.n); if (!(n >= 1) || !Number.isFinite(n)) bad('Bad amount.'); if (n > (H[k] | 0)) bad('You do not have that many.'); H[k] -= n; return {k, n}; }
     if (k !== 'fish') bad('That cannot be dropped.');
@@ -133,10 +134,12 @@ window.bits3 = (() => { const on = () => !!(window.P3 && P3.on()), face = () => 
     if (op === 'invDrop') { if (Object.keys(LABD).length >= DROP_MAX) bad('Too much on the ground already. Pick some up first.'); const it = labTake(H, d), id = 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       const q = {k: it.k, n: it.n, wd: d.wd, loc: d.loc, x: d.x, y: d.y, t: Date.now()}; if (it.f) q.f = it.f; LABD[id] = q; invLabSet(H); labSave(); return {id, drop: q}; }
     if (op === 'invDestroy') { const it = labTake(H, d); invLabSet(H); return {k: it.k, n: it.n}; }
-    if (op === 'invPick') { const q = LABD[d.id]; if (!q) bad('It is gone.'); let got = 0;
-      if (MATS.includes(q.k)) { got = Math.min(q.n, invRoom(q.k)); if (got < 1) bad('Backpack full.'); H[q.k] += got; q.n -= got; }
+    if (op === 'invPick') { const q = LABD[d.id]; if (!q) bad('It is gone.'); let got = 0, first = 0;
+      if (MATS.includes(q.k)) { got = Math.min(q.n, invRoom(q.k)); if (got < 1) bad('Backpack full.'); if (q.k.startsWith('pt_') && !(q.k.slice(3) in invPt())) first = 1; H[q.k] = (H[q.k] | 0) + got; q.n -= got; }
       else { const add = []; while (got < q.f.length && invFits({fish: [...add, q.f[got][0]]})) { add.push(q.f[got][0]); H.bag.push(q.f[got]); got++; } if (got < 1) bad('Backpack full.'); q.f = q.f.slice(got); q.n = q.f.length; }
-      if (!(q.n > 0)) delete LABD[d.id]; invLabSet(H); labSave(); return {id: d.id, k: q.k, got, left: Math.max(0, q.n)}; } }
+      if (!(q.n > 0)) delete LABD[d.id]; invLabSet(H); labSave(); return {id: d.id, k: q.k, got, left: Math.max(0, q.n), first}; } }
+  /* (31 Dec 2026) what a creature leaves behind (wildparts.js): it hops from fx, fy to where it lies, and needs no stepping away first */
+  window.DROPS = {world, add: (id, q, fx, fy) => { list()[id] = q; if (isLab()) labSave(); D.arm[id] = true; D.anim[id] = {t: 0, fx, fy}; }};
   const call = (op, d) => isLab() ? new Promise((ok, no) => setTimeout(() => { try { ok(labOp(op, d)); } catch (e) { no(e); } }, 120)) : srv(op, d);
 
   /* ---------- drop, destroy ---------- */
@@ -182,12 +185,13 @@ window.bits3 = (() => { const on = () => !!(window.P3 && P3.on()), face = () => 
       lx.drawImage(f.im, X(x) - (f.im.width >> 1), Y(y) - f.im.height + 1); }}; }   // a picked-up drop hops to you
   /* in the 3D world: the real thing, turning slowly where it lies (island/prdaily.js), a fish as round as a fish (ICON3) */
   const SOLID = {gold: 1, wood: 1, stone: 1, iron: 1};
-  const model3 = q => q.k === 'fish' ? ICON3(IMG['fish/sheet'], 'fish' + ((q.f && q.f[0] && q.f[0][0]) | 0), {sx: ((q.f && q.f[0] && q.f[0][0]) | 0) * 48, w: 48, h: 32, fat: 4.6}) : SOLID[q.k] ? q.k : ICON3(sprite(q), 'it' + q.k);
+  const model3 = q => q.k === 'fish' ? ICON3(IMG['fish/sheet'], 'fish' + ((q.f && q.f[0] && q.f[0][0]) | 0), {sx: ((q.f && q.f[0] && q.f[0][0]) | 0) * 48, w: 48, h: 32, fat: 4.6}) : SOLID[q.k] ? q.k : PT3(q.k) && WILDPARTS.model(q.k) || ICON3(sprite(q), 'it' + q.k), PT3 = k => !!window.WILDPARTS && WILDPARTS.isPart(k);
   function drop3(id, q, N, t) { const n = model3(q); if (!n) return false; const A = D.anim[id]; let z = 0, x = q.x, y = q.y, sp = 0;
     if (A) { A.t += D.dt; const k = Math.min(1, A.t / .32); if (A.t < .32) { x = A.fx + (q.x - A.fx) * k; y = A.fy + 12 + (q.y - A.fy - 12) * k; z = 12 * (1 - k) + Math.sin(Math.PI * k) * 12; sp = (1 - k) * 5; } else if (A.t < .46) { if (!A.thud) { A.thud = 1; sfx('idrop'); P3.burst(q.x, q.y, 1, 5, {c: P3.PAL.dust, v: 34, up: 26, l: .45}); } z = Math.sin(Math.PI * (A.t - .32) / .14) * 4; } else delete D.anim[id]; }
     const left = DROP_MS - (N - q.t); if (left < BLINK && Math.floor(left / 220) % 2 === 0) return true;
-    const a = t * .0009 + q.t % 63 + sp, fish = q.k === 'fish', up = fish ? 1.2 + Math.sin(t * .0021 + q.t % 7) * 1.1 : 0; if (!P3.prop(n, x, y, z + up, {a, key: id})) return false;
-    if (q.n > 1) P3.prop(n, x - 6, y - 6, z + (fish ? 1 : 0), {a: a + 1.9, s: .8, key: id + 'b'});   // more than one: a second one behind it
+    const a = t * .0009 + q.t % 63 + sp, fish = q.k === 'fish', pt = PT3(q.k), up = pt ? 2 + Math.sin(t * .0026 + q.t % 7) * 1.6 : fish ? 1.2 + Math.sin(t * .0021 + q.t % 7) * 1.1 : 0; if (!P3.prop(n, x, y, z + up, pt ? {...WILDPARTS.pose(q.k, t, q.t % 63 + sp), key: id, s: .82} : {a, key: id})) return false;
+    if (q.n > 1) P3.prop(n, x - 6, y - 6, z + (fish ? 1 : 0), {...(pt ? WILDPARTS.pose(q.k, t, q.t % 63 + 1.9) : {a: a + 1.9}), s: pt ? .65 : .8, key: id + 'b'});   // more than one: a second one behind it
+    if (pt && !A) WILDPARTS.shine(q, x, y, up, t);
     const g = Math.floor((t + q.t % 997) / 2600); if (q.gl !== g && !z) { if (q.gl != null) P3.part(x + 4, y + 2, 12, {vy: 7, l: .45, s: 2, c: [255, 255, 255], em: 1}); q.gl = g; }   // a glint now and then
     return true; }
   const fly3 = (f, m) => { const n = f.q && model3(f.q); if (!n) return false; const k = Math.min(1, f.t / .2); return P3.prop(n, f.x + (m.x - f.x) * k, f.y + (m.y + 1 - f.y) * k, 15 * k + Math.sin(Math.PI * k) * 8, {a: f.t * 9, s: 1 - k * .55, key: 'fly' + f.x}); };
@@ -203,7 +207,7 @@ window.bits3 = (() => { const on = () => !!(window.P3 && P3.on()), face = () => 
   function pick(id, q, m) { D.busy[id] = true; const im = sprite(q), fk = (q.f && q.f[0] && q.f[0][0]) | 0, ico = icon(q); if (im) D.fly.push({im, q, x: q.x, y: q.y, t: 0});
     call('invPick', {id}).then(r => { const L = list(); delete D.busy[id];
       if (r.left > 0) { const k = L[id]; if (k) { k.n = r.left; if (k.f) k.f = k.f.slice(r.got | 0); } D.arm[id] = false; } else { delete L[id]; delete D.arm[id]; }
-      sfx('coin'); if (typeof headSay === 'function') headSay(WL.me, q.k === 'fish' ? `<b>+${r.got}</b> ${esc((typeof FISHES !== 'undefined' && FISHES[fk] || {}).name || 'fish')}` : `${ico} <b>+${r.got}</b>`, {t: 2, cls: 'res'});
+      sfx('coin'); if (window.WILDPARTS && WILDPARTS.got(q, r)) ; else if (typeof headSay === 'function') headSay(WL.me, q.k === 'fish' ? `<b>+${r.got}</b> ${esc((typeof FISHES !== 'undefined' && FISHES[fk] || {}).name || 'fish')}` : `${ico} <b>+${r.got}</b>`, {t: 2, cls: 'res'});
       if (r.left > 0 && window.invFull) invFull();   // only part of it fitted: the rest stays
       if (window.invRepaint) invRepaint(); },
       e => { delete D.busy[id]; D.arm[id] = false; const msg = (e && e.message) || '';

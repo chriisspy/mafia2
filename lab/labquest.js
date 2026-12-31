@@ -37,7 +37,7 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
   function to(loc, at, fn, again) {   // through the game's own door (wlDoor), then onto the spot. at = [x, y, dir], or a function that gives it once you are there
     walk(() => { const m = WL.me, was = m.loc, land = () => { stand(m, typeof at === 'function' ? at() : at); if (fn) fn(m); };
       if (was === loc && (!again || loc < 0)) return land();
-      wlDoor(loc); wait(() => idle() && WL.me.loc === loc, () => { if (was === LAKE && loc !== LAKE) { lakeOff(); music(SCENE_TUNE.town); } land(); }); });   // (the lake's own way out is the town, which puts its rod away: any other way out has to)
+      wlDoor(loc); wait(() => idle() && WL.me.loc === loc && !(window.W3D && W3D.walking && W3D.walking()), () => { if (was === LAKE && loc !== LAKE) { lakeOff(); music(SCENE_TUNE.town); } land(); }); });   // (the lake's own way out is the town, which puts its rod away: any other way out has to)
   }
   function mine(lv, den, at, fn) {   // in at the top like anyone, then the level is asked for with the ladders' own op (mgo), as the elevator does it
     to(MINE, null, m => { LABM.pick = Math.max(LABM.pick | 0, mNeed(lv)); MN.busy = true;   // the lab's pickaxe is good enough for that level
@@ -78,7 +78,7 @@ if (typeof LABLOCAL !== 'undefined' && LABLOCAL) (() => {
       ['Temple hollow', () => to(HOLLOW, null, null, true)],
       ['Throne hall', () => to(THRONE, null, null, true)],
       ['Lake jetty end', () => to(LAKE, [FISH_ME[0], FISH_ME[1], 'back'])],
-      ['Blacksmith', () => to(SMITHY, null, null, true)],
+      ['Armory', () => to(SMITHY, null, null, true)],
       ['Mine elevator', () => to(MINE, liftSpot, () => { LIFT.coolT = 0; liftOpen(); }, true)]]],
     ['CUTSCENES', [
       ['Pip peek', () => { del('m2_qpeek'); PK.seen = false; hush(); if (QUEST.s >= 5) setQ(4); to(SOUTH, below(14)); }],

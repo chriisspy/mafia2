@@ -70,7 +70,7 @@ window.HOARD = (() => {
 
   /* ---------- the Blacksmith melts it whole (keystones.js does the walk, the hammer and the sparks) ---------- */
   const mendOn = () => qs() === 2 && typeof KEYS !== 'undefined' && !KEYS.mend;
-  { const b = document.createElement('button'); b.className = 'btn go wide'; b.id = 'crownYes'; b.style.display = 'none'; b.style.marginTop = '14px'; $('#smithModal').appendChild(b); b.onclick = () => { if (GOLD.n < MR.hoard.mend) { wlSay(`You need ${MR.hoard.mend} gold chunks.`, 'bad'); return; } mendGo({crown: 1}); };
+  { const b = document.createElement('button'); b.className = 'btn go wide'; b.id = 'crownYes'; b.style.display = 'none'; $('#smMend').appendChild(b); b.onclick = () => { if (GOLD.n < MR.hoard.mend) { wlSay(`You need ${MR.hoard.mend} gold chunks.`, 'bad'); return; } mendGo({crown: 1}); };
     const su = smithUI; smithUI = function () { su.apply(this, arguments); const on = mendOn(); b.style.display = on ? '' : 'none'; if (on && !b.dataset.ok) { b.dataset.ok = 1; b.innerHTML = `Mend the crown ${goldImg(2)} ${MR.hoard.mend}`; } }; }
   const mended = done => ask('mend').then(() => { done(true); setTimeout(() => itemGot('THE CROWN', IMG['mitem/crown'], '255,214,90'), 500); }, e => { wlSay(e.message, 'bad'); done(false); });
   return {S, C, wants, broke, mended, draw, joy, tap, open, talk, next, act, stage: qs, bits: () => Q().p | 0, cut, img: k => IMG['mitem/' + k]};

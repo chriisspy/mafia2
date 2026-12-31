@@ -128,7 +128,7 @@ function bjFit(){const st=$('#bjStage'),cv=$('#bjCv'),cw=st.clientWidth,ch=st.cl
     W=Math.ceil(cw/S),H=Math.ceil(ch/S);
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}cv.style.width=W*S+'px';cv.style.height=H*S+'px';
   const top=Math.ceil((LAND?40:56)/S);if(BJ.ph==='bet'||BJ.ph==='done'||!BJV.botPx)BJV.botPx=Math.max(BJV.botPx||0,$('#bjCtl').offsetHeight+18);const bot=LAND?0:Math.ceil(BJV.botPx/S);BJV.S=S;BJV.W=W;BJV.H=H;BJV.ox=Math.round((W-152)/2);BJV.oy=LAND?Math.round(H/2-77):Math.max(top,top+Math.round((H-top-bot-128)/2));   /* the game in the middle of the screen, the buttons below (his call) */
-  $('#bjWord').style.top=((BJV.oy+44)*S)+'px';}
+  $('#bjWord').style.top=((BJV.oy+(BJ.sh?116:107))*S)+'px';}   /* the result stands under your own total, clear of the dealer's cards */
 addEventListener('resize',()=>{if($('#bjModal').classList.contains('on'))bjFit();});
 function bjFrame(dt){BJ.t+=dt;bjFit();if(!BJV.scene)BJV.scene=mk(152,128);const cv=BJV.scene,x=cv.getContext('2d'),W=152,H=128;x.imageSmoothingEnabled=false;
   x.clearRect(0,0,W,H);
@@ -252,7 +252,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #flipModal .stakes button,#flipModal .stakes input,#flipModal #flipGo{border-radius:0!important;clip-path:polygon(4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px),0 4px,4px 4px)}
 </style>`);
 /* Heads and Tails as round arcade buttons, just the hat or the sword on them (his ask, 18 Nov) */
-document.querySelectorAll('#flipSides .fside').forEach(b=>{const h=b.dataset.s==='h';b.innerHTML=`<span class="ab">${ic(h?'tophat':'knife',2)}</span>${h?'Heads':'Tails'}`;});
+document.querySelectorAll('#flipSides .fside').forEach(b=>{const h=b.dataset.s==='h';b.innerHTML=`<span class="ab"><img src="${coinArt(18,h?'h':0).toDataURL()}" width="36" height="36" alt="" style="image-rendering:pixelated"></span>${h?'Heads':'Tails'}`;});
 
 /* ================= THE SLOT MACHINES, UP CLOSE (18 Nov 2026) =================
    His ask: "the same principles as the coin flip. machine frame, custom UI/buttons. make it so the lever is actually pullable, and the
@@ -281,7 +281,8 @@ SLOT.reels=[0,1,2].map(()=>({strip:slotStrip(),p:Math.floor(Math.random()*20),v:
 function slotPick(){let r=Math.random()*SLOT_TW;for(let i=0;i<SLOT_SYM.length;i++){r-=SLOT_SYM[i].w;if(r<0)return i;}return 0;}
 function slotPays(r){if(r[0]===r[1]&&r[1]===r[2])return SLOT_SYM[r[0]].p;return r.filter(i=>i===0).length===2?3:0;}
 function slotAmt(){return SLOT.own>0?SLOT.own:SLOT.stake;}
-function slotSyms(){if(SLOT.sym)return SLOT.sym;if(!window.M2_ICONS||!window.M2_PAL)return null;
+function slotSyms(){if(SLOT.sym)return SLOT.sym;if(window.ICO2&&SLOT_SYM.every(s=>ICO2.has(s.ic)))return SLOT.sym=SLOT_SYM.map(s=>ICO2.canvas(s.ic,'big'));   /* the game's own icons */
+  if(!window.M2_ICONS||!window.M2_PAL)return null;
   SLOT.sym=SLOT_SYM.map(s=>{const g=M2_ICONS[s.ic],c=mk(16,16),x=c.getContext('2d');g.forEach((row,y)=>[...row].forEach((ch,i)=>{if(ch!=='.'){x.fillStyle=M2_PAL[ch]||'#f0f';x.fillRect(i,y,1,1);}}));return c;});
   return SLOT.sym;}
 load('sl/mach','assets/casino/slot-machine.png').catch(()=>{});fetch('assets/casino/slot-machine.json?v='+BUILD).then(r=>r.json()).then(j=>{SLOT.j=j;}).catch(()=>{});

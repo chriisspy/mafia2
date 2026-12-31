@@ -18,8 +18,8 @@
     click3: ['Score 50 in Chrispy Clicker 3 times', 3, 0], laps10: ['Drive 10 laps at the race track', 10, 0], case3: ['Open 3 cases', 3, 0]};
   const prevKey = k => new Date(Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)) - 864e5).toISOString().slice(0, 10);
   const coin = n => ic('aCoin', 2, 'solo') + '<span>' + n + '</span>';
-  const SHARD = (() => { const R = ['..KK.', '.KWCK', 'KWCDK', 'KCDK.', '.KK..'], C = {K: '#1a1430', W: '#eaffff', C: '#6fe3ff', D: '#2f9fd6'}, c = mk(5, 5), x = c.getContext('2d'); R.forEach((r, y) => [...r].forEach((ch, i) => { if (C[ch]) { x.fillStyle = C[ch]; x.fillRect(i, y, 1, 1); } })); return c.toDataURL(); })();
-  const shard = (sc) => `<img src="${SHARD}" alt="" style="width:${5 * (sc || 3)}px;height:${5 * (sc || 3)}px;image-rendering:pixelated;vertical-align:-2px">`;   // a crystal shard: a chip of the crystal's own blues
+  const SHARD = (() => { const R = ['...KK..', '..KWCK.', '.KWCCK.', 'KWCCDK.', 'KCCDDK.', 'KCDDK..', '.KKK...'].map(r => r.slice(0, 6)), C = {K: '#1a1430', W: '#eaffff', C: '#6fe3ff', D: '#2f9fd6'}, c = mk(6, 7), x = c.getContext('2d'); R.forEach((r, y) => [...r].forEach((ch, i) => { if (C[ch]) { x.fillStyle = C[ch]; x.fillRect(i, y, 1, 1); } })); return c.toDataURL(); })();
+  const shard = (sc) => `<img src="${SHARD}" alt="" style="width:${6 * Math.max(2, Math.round((sc || 3) * 5 / 7))}px;height:${7 * Math.max(2, Math.round((sc || 3) * 5 / 7))}px;image-rendering:pixelated;vertical-align:-2px">`;   // a crystal shard: a chip of the crystal's own blues
   window.shardImg = shard;
   const cry = () => typeof CRY_ICON !== 'undefined' ? `<img src="${CRY_ICON.toDataURL()}" alt="" style="width:${CRY_ICON.width * 2}px;height:${CRY_ICON.height * 2}px;image-rendering:pixelated">` : '';
 
@@ -80,9 +80,9 @@
   const PER = 5; let SH = 0;
   { const wa = walletApply; walletApply = function (w) { wa(w); SH = ((w && w.kit && w.kit.sh) | 0); if (window.smithUI && $('#smithModal') && $('#smithModal').classList.contains('on')) smithUI(); }; }
   const hook = setInterval(() => { if (typeof smithUI !== 'function' || !$('#cryYes')) return; clearInterval(hook);
-    $('#cryYes').insertAdjacentHTML('afterend', '<div class="small" style="margin-top:14px"><b>SHARDS</b> · <span id="smithSh"></span> · ' + PER + ' make a crystal.</div><button class="btn go wide" id="shYes"></button>');
-    const su = smithUI; smithUI = function () { su(); const n = Math.floor(SH / PER), b = $('#shYes'), h = n ? `Forge ${n * PER} ${shard()} into ${n} ${cryImg(2)}` : `${SH} of ${PER} ${shard()}`;
-      $('#smithSh').innerHTML = 'you have ' + SH + ' ' + shard(2); b.disabled = !n; if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; } };
+    $('#smithCry').insertAdjacentHTML('afterend', '<span id="smithSh"></span>'); $('#cryYes').insertAdjacentHTML('afterend', '<button class="btn" id="shYes"></button>');
+    const su = smithUI; smithUI = function () { su(); const n = Math.floor(SH / PER), b = $('#shYes'), h = swapHtml(`${Math.max(n, 1) * PER} ${shard()}`, `${Math.max(n, 1)} ${cryImg(2)}`);
+      $('#smithSh').style.display = SH ? '' : 'none'; $('#smithSh').innerHTML = shard() + SH; b.disabled = !n; if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; } };
     $('#shYes').onclick = async () => { const b = $('#shYes'); if (b.disabled) return; b.disabled = true; try { await srv('forge'); sfx('rare'); } catch (e) { wlSay(e.message, 'bad'); } smithUI(); };
   }, 500);
 
