@@ -57,7 +57,7 @@ if (window.W3D) (() => {
     el = document.createElement('iframe'); el.id = 'parkFrame'; el.title = 'Parkville'; el.allow = 'autoplay'; el.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;z-index:0;background:#04040e'; D0.st = ''; $('#phone').classList.add('parkAway');
     const sp = PRK.spot; PRK.spot = null;   /* (the phone lab's jumps: straight to a block, no bus to wait for) */
     el.src = `lab-world.html?parkville=1&ingame=1&${sp ? 'spot=' + sp : 'by=bus'}${LABLOCAL ? '' : '&live=1'}&at=${((gameClock().f + .0005) % 1).toFixed(4)}&v=${JSV}`; el.onload = () => { try { el.contentWindow.focus(); } catch (e) {} }; $('#c').after(el); };
-  const close = () => { if (el) { try { const I = el.contentWindow.PARKIN; if (I) I.bye(); } catch (e) {} W3.toss(el); el = null; PRK.end(); if (window.sleepPark) sleepPark(false); try { window.focus(); } catch (e) {} } $('#phone').classList.remove('parkAway', 'parkBusy', 'parkCap'); };
+  const close = () => { if (window.PHOTO) PHOTO.bar(null); if (el) { try { const I = el.contentWindow.PARKIN; if (I) I.bye(); } catch (e) {} W3.toss(el); el = null; PRK.end(); if (window.sleepPark) sleepPark(false); try { window.focus(); } catch (e) {} } $('#phone').classList.remove('parkAway', 'parkBusy', 'parkCap'); };
   /* ---------- and back ---------- */
   /* on a phone Parkville goes before the town comes in (w3d.js, clear). And if the town never came: once more */
   W3.shut = () => { if (el && WL.me && WL.me.loc === PKV) close(); }; setInterval(() => { const m = WL.me; if (m && m.loc === PKV && !el && !WL.fading && scene === scenes.town) wlDoor(-1); }, 2700);
@@ -73,6 +73,8 @@ if (window.W3D) (() => {
         I.forEach((im, v) => { const a = cut(im, 0); let foot = im.height; while (foot > 1 && !a.subarray((foot - 1) * 256, foot * 256).some((q, i) => i % 4 === 3 && q > 40)) foot--; for (let k = 0; k < 9; k++) for (const f of v ? [0, 1] : [0]) S['rod_' + (v ? f ? 'left' : 'right' : 'back') + '_' + k] = {w: 64, h: foot, d: cut(im, k, f)}; });
         then({rod, S, tip: {back: T[id], side: T[id + '-side']}}); }, () => then({rod})); },
     lab: LABLOCAL, icon: (k, s) => ic(k, s, 'solo'), ctx: () => { try { return sndCtx() ? SND.ctx : null; } catch (e) { return null; } }, name: () => wlName(WL.me), coins: () => coins | 0, own: () => WALLET.ok ? WALLET.pk || null : undefined, buy: (op, d) => srv(op, op === 'pkLot' && NET.world ? {...d, wid: NET.world} : d), say: s => wlSay(s, 'bad'),
+    /* somebody's photo on a wall (photo.js, island/photos.js): yours, a small one (null while it is fetched), held up big, the window. told: what Parkville does when one comes or goes */
+    photo: window.PHOTO ? {me: () => PHOTO.me(), list: () => PHOTO.list(), ok: () => LABLOCAL || !!WALLET.ok, small: n => PHOTO.small(n), size: k => PHOTO.size(k), deep: (k, w, h, x, y) => PHOTO.deep(k, w, h, x, y), have: n => PHOTO.have(n), last: k => PHOTO.last(k), bar: o => PHOTO.bar(o), view: n => PHOTO.view(n), up: () => PHOTO.up(), icon: () => PHOTO.icon(), told: o => { PHOTO.park = o; }} : null,
     keep: l => { if (window.LABBANK) LABBANK.edit(w => { w.pk = {l, t: Date.now(), r: {}}; }); }, sleep: on => { if (window.sleepPark) sleepPark(on); }, asleep: () => !!(window.sleepPark && sleepPark())};
   { const wa = walletApply; walletApply = function (w) { WALLET.pk = (w && w.pk) || null; WALLET.raw = w; return wa.apply(this, arguments); }; }
   /* ---------- the game and Parkville, every picture ---------- */

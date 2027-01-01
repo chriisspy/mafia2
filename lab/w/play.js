@@ -363,7 +363,7 @@ function frame(t){const dt=Math.max(0,Math.min(.05,(t-(frame.t||t))/1000));frame
     for(let i=flashes.length-1;i>=0;i--){const f=flashes[i];for(const l of f.L)O.push([...l,f.no?3:1,f.a]);f.a-=dt*(f.no?2.2:6);if(f.a<=0)flashes.splice(i,1);}
     if(ghost){const g=ghost;if(g.brk){const id=at(g.x,g.y,g.z);if(id)O.push([g.x*16,g.y*16,g.z*16,id,3,.42+.16*Math.sin(t*.009)]);}
       else if(g.coat||g.cut){const a=g.a,c=[g.x,g.y,g.z][a]*16;mark=[g.x,g.y,g.z,a,g.s<0?c:c+16,1];if(g.coat)for(const l of coatSee(ITEMS[cur],g))O.push([...l,2,.5+.12*Math.sin(t*.006)]);else for(const l of sprFor(ITEMS[cur],g.x,g.y,g.z,0).L)O.push([...l,2,.62+.12*Math.sin(t*.006)]);}
-      else{const it=ITEMS[cur],sp=sprFor(it,g.x,g.y,g.z,g.r),h=2+Math.round(1.5+1.5*Math.sin(t*.006));{const a=g.a===undefined?1:g.a,c=[g.x,g.y,g.z][a]*16;mark=[g.x,g.y,g.z,a,g.s<0?c+16:a===1?Math.max(c,SEA):c,g.ok];}for(const l of sp.L)O.push([l[0],l[1]+h,l[2],l[3],g.ok?2:3,g.ok?.66:.6]);}}
+      else{const it=ITEMS[cur],sp=sprFor(it,g.x,g.y,g.z,g.r),ph=it.n[0]==='#',h=ph?1:2+Math.round(1.5+1.5*Math.sin(t*.006));if(!ph){const a=g.a===undefined?1:g.a,c=[g.x,g.y,g.z][a]*16;mark=[g.x,g.y,g.z,a,g.s<0?c+16:a===1?Math.max(c,SEA):c,g.ok];}for(const l of sp.L)O.push([l[0],l[1]+h,l[2],l[3],g.ok?2:3,g.ok?ph?.86:.66:.6]);}}
     V3.draw(t,O,mark);drawPeople(t,cam.rx,cam.ry);requestAnimationFrame(frame);return;}
   fbBegin();seaAnim(t);
   for(const f of falls)blit(f.S,f.ox,f.oy+Math.round(13*(1-f.t*f.t)),f.oz,0);

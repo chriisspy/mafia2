@@ -93,8 +93,9 @@ int rowOf(uint g){return g==15u?2:g==13u?4:g==5u?5:g==7u?6:7;}
 `:`${PARK?`/* PARKVILLE HAS NO EDGE EITHER (29 Dec 2026, Chris: "it still feels small especially with the boundaries/invisible walls on the edges of the map"): the outermost EDGE_ blocks go on for ever, the woods as woods, the lake as lake */
 void over(inout int x,inout int z,int u){int P=${EDGE_}*u,X=GX*u,Z=GZ*u;if(x<0)x=P-1-((-x-1)%P);else if(x>=X)x=X-P+(x-X)%P;if(z<0)z=P-1-((-z-1)%P);else if(z>=Z)z=Z-P+(z-Z)%P;}
 `:''}vec3 ground(int x,int z){return vec3(0.);}
-bool ownOf(uint g){return g==15u;}
-int rowOf(uint g){return 2;}
+${PARK?`bool ownOf(uint g){return g==15u||g==13u||g==5u||g==7u||g==14u;}
+int rowOf(uint g){return g==15u?2:g==13u?4:g==5u?5:g==7u?6:7;}`:`bool ownOf(uint g){return g==15u;}
+int rowOf(uint g){return 2;}`}
 `}int blk(ivec3 c){${TOWN?'if(c.y<0||c.y>=GY)return 0;over(c.x,c.z,1);if(c.z>=GZ)return int(texelFetch(uW,ivec2(c.x,GZ*GY+c.z-GZ+c.y*'+PZ+'),0).r);':PARK?'if(c.y<0||c.y>=GY||uIn>.5&&(c.x<0||c.z<0||c.x>=GX||c.z>=GZ))return 0;over(c.x,c.z,1);':''}return int(texelFetch(uW,ivec2(c.x,c.z+c.y*GZ),0).r);}
 uvec2 cube(int id,ivec3 l){return texelFetch(uA,ivec2((id&${PER-1})*256+l.z*16+l.x,(id/${PER})*16+l.y),0).rg;}
 uint vox(ivec3 p){if(${WIDE?'p.y<0||p.y>=GY*16':'p.x<0||p.y<0||p.z<0||p.x>=GX*16||p.y>=GY*16||p.z>=GZ*16'})return 0u;int id=blk(p>>4);return id==0?0u:cube(id,p&15).r;}
@@ -326,9 +327,9 @@ void main(){ivec2 px=ivec2(int(gl_FragCoord.x),uSize.y-1-int(gl_FragCoord.y)),q0
     if(cm>0.){if(occ(Q+fn*.9,cd,cm))sh=false;else r*=cf;}
     if(f==0&&!sh)for(int i=0;i<uMn;i++)if(uMh[i].y<4.&&abs(float(y)+1.-uMe[i].y)<1.5){vec2 d=vec2(float(x),float(z))+.5-uMe[i].xz;if(dot(d,d)<uMe[i].w*uMe[i].w*.6){r*=mix(vec3(.71,.68,.9),vec3(.82,.79,.96),uKd);break;}}
     if(f==0&&uMark.w>0&&y==uMark.y&&(x>>4)==uMark.x&&(z>>4)==uMark.z){int i=x&15,j=z&15;if(i>0&&j>0&&i<15&&j<15)r*=vec3(.74,.72,.86);}}
-  if(uHas>0){ivec4 h=texelFetch(uH,px,0);if(h.z>0){float ky=keyOf(vec3(g.xyz));vec2 m=uOm[h.z-1];bool own=(h.x>>11&15)==15;uvec4 p=texelFetch(uP,ivec2(h.x&255,own?2:0),0);int fc=h.x>>8&7,fl=int(p.a)&15,l=int(texelFetch(uP,ivec2(h.x&255,own?3:1),0).r);vec3 q=(h.x>>14&1)!=0&&l>0?texelFetch(uX,ivec3(h.w&63,h.w>>6,l-1),0).rgb*255.:vec3(p.rgb);float gk=float(h.y);
+  if(uHas>0){ivec4 h=texelFetch(uH,px,0);if(h.z>0){float ky=keyOf(vec3(g.xyz));vec2 m=uOm[h.z-1];bool own=(h.x>>11&15)==15;uint hg=uint(h.x>>11&15);bool ph=${PARK?'!own&&ownOf(hg)':'false'};uvec4 p=texelFetch(uP,ivec2(h.x&255,ph?rowOf(hg):own?2:0),0);int fc=h.x>>8&7,fl=int(p.a)&15,l=ph?0:int(texelFetch(uP,ivec2(h.x&255,own?3:1),0).r);vec3 q=(h.x>>14&1)!=0&&l>0?texelFetch(uX,ivec3(h.w&63,h.w>>6,l-1),0).rgb*255.:vec3(p.rgb);float gk=float(h.y);
     if(gk<ky-1.5){if(m.x>1.5&&((px.x+px.y)&3)==0)r=r*.5+vec3(110.,110.,120.);}
-    else{vec3 tt=mix(uNight*(fc==0?1.:.86),fc==0?uTone[2]:fc==1?uTone[2]:uTone[1],uKd);if((fl&9)==0)q*=tt;if(m.x<1.5)q=mix(q,vec3(255.),m.y);else if(m.x>2.5)q=vec3(q.r*.45+140.,q.g*.4,q.b*.4);
+    else{vec3 tt=mix(uNight*(fc==0?1.:.86),fc==0?uTone[2]:fc==1?uTone[2]:uTone[1],uKd);if(!ph&&(fl&9)==0)q*=tt;if(m.x<1.5)q=mix(q,vec3(255.),m.y);else if(m.x>2.5)q=vec3(q.r*.45+140.,q.g*.4,q.b*.4);
       bool ed=(px.x>0&&texelFetch(uH,px+ivec2(-1,0),0).z==0)||(px.x<uSize.x-1&&texelFetch(uH,px+ivec2(1,0),0).z==0)||(px.y>0&&texelFetch(uH,px+ivec2(0,-1),0).z==0)||(px.y<uSize.y-1&&texelFetch(uH,px+ivec2(0,1),0).z==0);if(ed)q*=vec3(.52,.48,.66);
       r=mix(r,q,m.x<1.5?1.:m.y);}}}
   /* the yellow square: the very face the block will sit on, drawn over the ghost ("so it makes it a bit easier to see"). Red if it cannot go there */
@@ -407,7 +408,7 @@ ${PLC.sea?`  /* on the waves: its shade, and its picture upside down */
   let lost=false;
   function init(){if(gl||err)return ok;try{setup();cv.addEventListener('webglcontextlost',e=>{e.preventDefault();ok=false;lost=true;});cv.addEventListener('webglcontextrestored',()=>{try{setup();}catch(e){err=String(e.message||e);}});}catch(e){err=String(e.message||e);ok=false;console.warn('3D view off:',err);}return ok;}
   /* the chip only holds the shapes that are in use. Out of room: start again with what is there now */
-  function palIn(){const pd=new Uint8Array(8192);for(let i=0;i<256;i++)pd[3072+i*4]=TD?TX2[i]:0;if(PAL2)PAL2.forEach((c,i)=>{pd.set(c,(i<256?2048:3072)+i*4);});PAL.forEach((c,i)=>{for(let k=0;k<4;k++)pd[i*4+k]=c[k];if(TD)pd[1024+i*4]=TX[i];});gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8UI,256,8,0,gl.RGBA_INTEGER,gl.UNSIGNED_BYTE,pd);}
+  function palIn(){const pd=new Uint8Array(8192);for(let i=0;i<256;i++)pd[3072+i*4]=TD?TX2[i]:0;if(PAL2)PAL2.forEach((c,i)=>{pd.set(c,(i<256?2048:3072)+i*4);});PAL.forEach((c,i)=>{for(let k=0;k<4;k++)pd[i*4+k]=c[k];if(TD)pd[1024+i*4]=TX[i];});if(PARK)PHC.forEach((c,i)=>{if(c)pd.set(c,4096+i*4);});gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8UI,256,8,0,gl.RGBA_INTEGER,gl.UNSIGNED_BYTE,pd);}
   function up(id){if(SLOT[id])return SLOT[id];if(nsl>=MAXS){SLOT.fill(0);nsl=1;dirty=true;}return send(id,SLOT[id]=nsl++);}
   function send(id,sl){need(id);const m=M[id];for(let y=0;y<16;y++)for(let i=0;i<256;i++){const q=(y*256+i)*2;AB[q]=m.c[y<<8|i];AB[q+1]=m.n[y<<8|i];}gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,tA);gl.texSubImage2D(gl.TEXTURE_2D,0,(sl%PER)*256,(sl/PER|0)*16,256,16,gl.RG_INTEGER,gl.UNSIGNED_BYTE,AB);return sl;}
   /* a fire's next picture (fire.js): the blocks as they look now, and the corner of the kept picture they are in */

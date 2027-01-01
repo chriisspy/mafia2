@@ -13,7 +13,7 @@
   let ROOT = {}, had = false; try { const s = JSON.parse(LABSTORE.getItem(KEY) || 'null'); if (s && s.wallet && s.wallet[ME]) { ROOT = s; had = true; } } catch (e) {}
   let saved = '', saveT = 0;
   const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 250); };
-  const saveNow = () => { try { const s = JSON.stringify(ROOT, (k, v) => k === 'worlds' || k === 'crylog' || k === 'flags' || k === 'device' ? undefined : v); if (s !== saved) { LABSTORE.setItem(KEY, s); saved = s; } } catch (e) {} };
+  const saveNow = () => { try { const s = JSON.stringify(ROOT, (k, v) => k === 'worlds' || k === 'photobig' || k === 'crylog' || k === 'flags' || k === 'device' ? undefined : v); if (s !== saved) { LABSTORE.setItem(KEY, s); saved = s; } } catch (e) {} };
 
   /* ---------- a pretend database: the parts of Firebase's that functions/*.js use ---------- */
   const parts = p => String(p || '').split('/').filter(Boolean);

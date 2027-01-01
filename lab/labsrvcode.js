@@ -953,10 +953,11 @@ const OPS = {
   decorBuy: (uid, d) => tx(uid, w => { const it = C.decor.find(x => x.id === d.id); if (!it || it.quest) bad('No such thing.'); /* a quest thing (the Keystone Plaque) is never for sale */ spend(w, it.price); w.dec = w.dec || {}; w.dec[it.id] = (w.dec[it.id] || 0) + 1; return {}; }),
   async decorSave(uid, d) {
     const wid = String(d.wid || ''); if (!/^[-\w]+$/.test(wid) || !(await db.ref('worlds/' + wid + '/members/' + uid).get()).exists()) bad('You are not in that world.');
-    const own = (await db.ref('wallet/' + uid + '/dec').get()).val() || {}, used = {};
+    const own = (await db.ref('wallet/' + uid + '/dec').get()).val() || {}, ph = (await db.ref('wallet/' + uid + '/ph').get()).val() || {}, used = {};
     const clean = (list, x0, x1, y0, y1) => (Array.isArray(list) ? list : []).slice(0, 80).map(p => {
-      const k = String(p[0]), x = Math.round(+p[1]), y = Math.round(+p[2]); if (!(C.decor.some(q => q.id === k) || /^@\w+:[-\w]+$/.test(k)) || !(x >= x0 && x <= x1 && y >= y0 && y <= y1)) bad('Bad spot.');
-      used[k] = (used[k] || 0) + 1; const r = (p[3] | 0) & 3; return r ? [k, x, y, r] : [k, x, y]; });   // r = which way it faces: 0 south, 1 east, 2 north, 3 west
+      const k = String(p[0]), x = Math.round(+p[1]), y = Math.round(+p[2]); const pic = /^#(\w+):([-\w]+):([swt])[fgcp][123]$/.exec(k);   /* a photo of yours (functions/photo.js) */
+      if (!(C.decor.some(q => q.id === k) || /^@\w+:[-\w]+$/.test(k) || (pic && pic[1] === uid && ph[pic[2]] === pic[3])) || !(x >= x0 && x <= x1 && y >= y0 && y <= y1)) bad('Bad spot.');
+      if (!pic) used[k] = (used[k] || 0) + 1; const r = (p[3] | 0) & 3; return r ? [k, x, y, r] : [k, x, y]; });   // r = which way it faces: 0 south, 1 east, 2 north, 3 west
     const inn = clean(d.in, 0, 200, 10, 215), out = clean(d.out, -200, 3000, -200, 3000);
     for (const k of Object.keys(used)) if (used[k] > (own[k] || 0)) bad('You do not own that many.');
     await db.ref('worlds/' + wid + '/decor/' + uid).set({ in: inn, out }); return {};
@@ -1026,6 +1027,7 @@ global.M2_EGG = KEEP.eggRoll;   // the mine and the lake roll for a pet egg with
 // materials for world projects (28 Nov, batch 3): the axe and chopping wood: functions/build.js (stone comes from functions/mine.js mbreak)
 Object.assign(OPS, require('./build.js')({ tx, bad, spend, db }).ops);
 Object.assign(OPS, require('./park.js')({ tx, bad, spend, db }));   // PARKVILLE (24 Dec 2026): pkIn, pkLot, pkRoom, pkBuy, pkSave: land, rooms and things with real coins, and the house itself (functions/park.js)
+Object.assign(OPS, require('./photo.js')({ tx, bad, db }));   // PHOTOS ON THE WALL (1 Jan 2027): photoAdd, photoDel, photoSee, photoBig: functions/photo.js
 Object.assign(OPS, INV.ops({ tx, bad, spend }));   // THE BACKPACK (4 Dec 2026): invUp, more slots (functions/inv.js)
 
 exports.act = onCall({ region: 'asia-southeast1', maxInstances: 10 }, async req => {
@@ -2268,6 +2270,44 @@ const PARKSHOP = (() => {
   return {LOT, ROOM, P, Q, QUESTS, lock};
 })();
 if (typeof module !== 'undefined') module.exports = PARKSHOP;
+
+},
+'./photo.js': function (module, exports, require, global, Buffer, self) {
+// PHOTOS ON THE WALL (1 Jan 2027). Chris: "add a feature where people can put a custom photo on their wall and it can be viewed like how you view notes from quests. they can put it anywhere on their
+// walls in the cabins or the parkville house", "it can be either a canvas or a picture frame".
+//   w.ph = { id: 's' }         your photos and the shape each was cut to (s square, w wide, t tall). A photo is free, 20 at most, and can hang in as many places as you like
+//   photos/{uid}/{id} = { t }  the small ones that hang on the wall, for the three sizes: a few dots each, PNGs
+//   photobig/{uid}/{id}        the real one, a JPEG. The phone drew it again before it was sent, so nothing of the file it came from (where, when, which phone) is in it
+// Nobody can read either of them from the database (no rule for them = shut). They come through here, and only to somebody in the same world as their owner.
+//   photoAdd {t: [small, medium, large], b, k}    photoDel {id}    photoSee {wid, l: [[uid, id]...]} the small ones    photoBig {wid, u, id}
+// How it hangs is said where it hangs: a photo on a cabin's wall is '#uid:id:sf2' (shape, then f wood g gold c canvas p poster, then its size) in the list of decorations (decorSave, index.js); in a Parkville house it is part of the name of its blocks (island/photos.js).
+const PHOTO = { max: 20, small: 16000, big: 420000, side: 64 };
+module.exports = ({ tx, bad, db }) => {
+  const ID = /^[-\w]{5,40}$/, UID = /^\w{4,128}$/;
+  // may they look at each other's walls? Both of them have to be in that world
+  const near = async (uid, wid, L) => { const o = L.filter(u => u !== uid); if (!o.length) return new Set([uid]); wid = String(wid || ''); if (!/^[-\w]{5,40}$/.test(wid)) return new Set([uid]);
+    const m = (await db.ref('worlds/' + wid + '/members').get()).val() || {}; return new Set([uid, ...(m[uid] ? o.filter(u => m[u]) : [])]); };
+  const raw = (s, head, max) => { s = String(s || ''); if (!s.startsWith(head) || s.length > max || !/^[A-Za-z0-9+/]+=*$/.test(s.slice(head.length))) bad('That photo is too big.'); return Buffer.from(s.slice(head.length), 'base64'); };
+  return {
+    async photoAdd(uid, d) {
+      const k = String(d.k || ''); if (!/^[swt]$/.test(k) || !Array.isArray(d.t) || d.t.length !== 3) bad('Bad photo.');
+      for (const s of d.t) { const t = raw(s, 'data:image/png;base64,', PHOTO.small); if (t.length < 33 || t.readUInt32BE(0) !== 0x89504e47 || t.toString('ascii', 12, 16) !== 'IHDR') bad('That is not a photo.');
+      const w = t.readUInt32BE(16), h = t.readUInt32BE(20); if (w < 8 || h < 8 || w > PHOTO.side || h > PHOTO.side) bad('Bad photo.'); }
+      const b = raw(d.b, 'data:image/jpeg;base64,', PHOTO.big); if (b.length < 100 || ((b.readUInt32BE(0) >>> 8) !== 0xffd8ff)) bad('That is not a photo.');
+      const id = db.ref('photos/' + uid).push().key;
+      await tx(uid, q => { q.ph = q.ph || {}; if (Object.keys(q.ph).length >= PHOTO.max) bad('You have ' + PHOTO.max + ' photos. Delete one first.'); q.ph[id] = k; return {}; });
+      try { await db.ref('photobig/' + uid + '/' + id).set(String(d.b)); await db.ref('photos/' + uid + '/' + id).set({ t: d.t.map(String), at: Date.now() }); }
+      catch (e) { await tx(uid, q => { if (q.ph) delete q.ph[id]; return {}; }); await db.ref('photobig/' + uid + '/' + id).remove(); throw e; }
+      return { id, k };
+    },
+    async photoDel(uid, d) { const id = String(d.id || ''); if (!ID.test(id)) bad('No such photo.'); await tx(uid, q => { if (q.ph) delete q.ph[id]; return {}; });
+      await db.ref('photos/' + uid + '/' + id).remove(); await db.ref('photobig/' + uid + '/' + id).remove(); return { id }; },
+    async photoSee(uid, d) { const L = (Array.isArray(d.l) ? d.l : []).slice(0, 60).filter(q => Array.isArray(q) && UID.test(String(q[0])) && ID.test(String(q[1]))).map(q => [String(q[0]), String(q[1])]), ok = await near(uid, d.wid, [...new Set(L.map(q => q[0]))]), t = {};
+      await Promise.all(L.map(async ([u, i]) => { if (!ok.has(u)) return; const v = (await db.ref('photos/' + u + '/' + i + '/t').get()).val(); if (v) t[u + ':' + i] = v; })); return { t }; },
+    async photoBig(uid, d) { const u = String(d.u || ''), i = String(d.id || ''); if (!UID.test(u) || !ID.test(i)) bad('No such photo.'); if (!(await near(uid, d.wid, [u])).has(u)) bad('You are not in that world.');
+      const v = (await db.ref('photobig/' + u + '/' + i).get()).val(); if (!v) bad('That photo is gone.'); return { b: v }; },
+  };
+};
 
 },
 './pirate.js': function (module, exports, require, global, Buffer, self) {

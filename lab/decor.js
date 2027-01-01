@@ -72,17 +72,19 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .dit em{font-style:normal;display:flex;align-items:center;gap:2px}.dit em img{width:12px;height:12px}
 </style>`);
 
+/* THE LAB has no world with other people in it: there your cabin's things are kept on this phone alone (1 Jan 2027, so photos can be tried there) */
+const DLAB=()=>LABLOCAL&&!NET.on&&!NET.world,decorFolk=()=>DLAB()?{[NET.uid||'labme']:{s:NET.slot|0}}:WORLD.members||{};
 /* everyone's decorations in the world you are in */
-function decorSync(){if(DECOR.wid===NET.world)return;if(DECOR.ref)DECOR.ref.off();DECOR.wid=NET.world;DECOR.all={};DECOR.ref=null;decorStop(false);
+function decorSync(){if(DLAB()){const k='lab'+(NET.uid||'');if(DECOR.wid!==k){DECOR.wid=k;DECOR.all={};try{const v=JSON.parse(LABSTORE.getItem('m2lab_decor')||'null');if(v)DECOR.all[NET.uid||'labme']=v;}catch(e){}}return;}if(DECOR.wid===NET.world)return;if(DECOR.ref)DECOR.ref.off();DECOR.wid=NET.world;DECOR.all={};DECOR.ref=null;decorStop(false);
   if(NET.world){DECOR.ref=NET.db.ref('worlds/'+NET.world+'/decor');DECOR.ref.on('value',s=>{DECOR.all=s.val()||{};},()=>{});}}
 const decorMine=()=>DECOR.all[NET.uid]||{};
 /* A PROP SOMEBODY DREW (prop.js): its id is '@uid:propId'; the picture is fetched once from props/{uid}/{propId} */
-const DNEED={};function decorNeed(id){if(id[0]!=='@'||DNEED[id]||!NET.db)return;DNEED[id]=1;const[u,k]=id.slice(1).split(':');
+const DNEED={};function decorNeed(id){if(id[0]==='#'){if(window.PHOTO)PHOTO.need(id);return;}if(id[0]!=='@'||DNEED[id]||!NET.db)return;DNEED[id]=1;const[u,k]=id.slice(1).split(':');
   NET.db.ref('props/'+u+'/'+k).get().then(s=>{const v=s.val();if(!v||!v.png)return;const im=new Image();im.onload=()=>{const c=mk(im.width,im.height);c.getContext('2d').drawImage(im,0,0);IMG['decor/'+id]=c;
     let sh=null;if(v.sh!==false&&!v.wall){sh=mk(c.width,c.height);const x=sh.getContext('2d');x.drawImage(c,0,0);x.globalCompositeOperation='source-in';x.fillStyle='#0a0612';x.fillRect(0,0,c.width,c.height);}
     DECOR.by[id]={id,name:'Your prop',price:0,wall:v.wall?1:0,png:v.png,shadow:sh,mine:u===NET.uid};if(DECOR.on)decorTray();};im.src=v.png;}).catch(()=>{DNEED[id]=0;});}
-const decorSrc=id=>id[0]==='@'?((DECOR.by[id]||{}).png||''):(DECOR.by[id]||{}).thumb||'assets/decor/'+id+'.png?v='+BUILD;
-function decorObj(p,where,slot,pond){const im=decorIm(p[0],p[3],p[1]),d=DECOR.by[p[0]];if(!im||!d){decorNeed(p[0]);return null;}if(d.code&&pond)return pondObj(p,pond);
+const decorSrc=id=>id[0]==='@'||id[0]==='#'?((DECOR.by[id]||{}).png||(DECOR.by[id]||{}).thumb||''):(DECOR.by[id]||{}).thumb||'assets/decor/'+id+'.png?v='+BUILD;
+function decorObj(p,where,slot,pond){const im=decorIm(p[0],p[3],p[1]),d=DECOR.by[p[0]];if(!im||!d){decorNeed(p[0]);return null;}if(d.photo&&p[3]===1&&!(window.wall3&&wall3()))return null;if(d.code&&pond)return pondObj(p,pond);
   let base=d.flat?p[2]-im.height:p[2];
   if(d.wall){const h=where==='out'&&decorHut(slot);base=h?h.base+.5:p[2]-im.height-40;}   /* on the wall: behind anyone stood there */
   return{x:p[1]-Math.floor(im.width/2),y:p[2]-im.height,img:im,base,shadow:d.shadow||null,p3:p};}
@@ -102,8 +104,8 @@ const DOUT=4,DCAB=[12,17];
 const DTOPCUT=8;   /* (26 Nov, his note) the top 8 rows go: the roof is tall in the picture, so 4 out all round left far more ground behind the cabin than in front */
 function decorOut(c){const w=(DCAB[0]+2*DOUT)*DGRID,h=(DCAB[1]+2*DOUT)*DGRID,x0=c.cx-w/2,y0=c.top-10-h/2;return[x0,y0+DTOPCUT*DGRID,x0+w,y0+h-DBOTCUT*DGRID];}
 const DBOTCUT=1;   /* (26 Nov, his note) and one row off the bottom */
-function decorObjs(where,loc){decorSync();if(!NET.world)return[];const out=[],lists=[],pond=new Set();
-  for(const[uid,m]of Object.entries(WORLD.members||{})){if(where==='in'&&+m.s!==loc)continue;
+function decorObjs(where,loc){decorSync();if(!NET.world&&!DLAB())return[];const out=[],lists=[],pond=new Set();
+  for(const[uid,m]of Object.entries(decorFolk())){if(where==='in'&&+m.s!==loc)continue;
     const list=DECOR.on&&uid===NET.uid&&DECOR.where===where?DECOR.list:((DECOR.all[uid]||{})[where]||[]);
     pondFix(list,where,+m.s);lists.push([list,+m.s]);for(const p of list)if(p[0]==='water')pond.add((p[1]-PGRID/2)+','+(p[2]-PGRID));}
   for(const[list,sl]of lists)for(const p of list){const o=decorObj(p,where,sl,pond);if(o){o.p3=p;out.push(o);}}   /* every pond square knows its neighbours, whoever dug them */
@@ -112,9 +114,12 @@ function decorObjs(where,loc){decorSync();if(!NET.world)return[];const out=[],li
   return window.decor3?decor3(out,where):out;}   /* (24 Dec) in the 3D world they are real things (drops.js) */
 /* the ground you may decorate, as a grid of little squares (drawn under the people) */
 const DBLANK=mk(1,1);
+/* A photo on the LEFT wall has r = 1, and its x runs along that wall from the back corner (16 to 144). Only the 3D room has that wall */
+/* A PHOTO (photo.js, 1 Jan 2027, his ask: "they can put it anywhere on their walls"): the whole wall, not a strip of it, in steps of 4, and always all of it on the wall */
+const decorPh=()=>{const g=DECOR.ghost;return!!(g&&g.id[0]==='#');};
 const decorWall=()=>{const g=DECOR.ghost,d=g&&DECOR.by[g.id];return!!(d&&d.wall);};
 function decorZone(){const wall=decorWall();
-  if(DECOR.where==='in'){const fy=ROOM.floor[1];return wall?[16,fy-32,176,fy]:[16,fy,176,fy+112];}
+  if(DECOR.where==='in'){const fy=ROOM.floor[1];return decorPh()?[16,fy-64,DECOR.ghost.r===1?144:176,fy-8]:wall?[16,fy-32,176,fy]:[16,fy,176,fy+112];}
   const c=TOWN.cabins[NET.slot],h=decorHut(NET.slot);
   if(wall&&h){const w=h.img.width,x0=h.x+Math.round(w*.14);return[x0,h.base-40,x0+Math.max(1,Math.floor(w*.72/DGRID))*DGRID,h.base-8];}   /* a wall thing: on the cabin itself (his call: this was right). None in the starter set; the prop maker will make them */
   return decorOut(c);}   /* (26 Nov) 4 squares out from the cabin all round, centred on it (decorOut) */
@@ -122,35 +127,40 @@ function decorGrid(){return{x:0,y:0,img:DBLANK,base:-1e6,after(){const[x0,y0,x1,
     lx.fillStyle='rgba(255,255,255,.22)';for(let x=x0;x<=x1;x+=DGRID)lx.fillRect(X(x),Y(y0),1,y1-y0+1);for(let y=y0;y<=y1;y+=DGRID)lx.fillRect(X(x0),Y(y),x1-x0+1,1);
     if(g){lx.fillStyle=decorOk(DECOR.where,g.x,g.y)?'rgba(95,196,111,.55)':'rgba(228,84,79,.55)';const G=g.id==='water'?PGRID:DGRID;lx.fillRect(X(g.x-G/2)+1,Y(g.y-G)+1,G-1,G-1);}}};}   /* the square it will stand on: green, or red where it cannot go */
 /* where you may decorate right now: inside your own cabin, or stood near it outside */
-function decorSpot(){const m=WL.me;if(!NET.on||!NET.world||!m||GAME.on)return null;if(m.loc===NET.slot)return'in';
+function decorSpot(){const m=WL.me;if(!DLAB()&&(!NET.on||!NET.world)||!m||GAME.on)return null;if(m.loc===NET.slot)return'in';
   if(m.loc<0){const c=TOWN.cabins[NET.slot];if(c){const[x0,y0,x1,y1]=decorOut(c);if(m.x>=x0-10&&m.x<=x1+10&&m.y>=y0-10&&m.y<=y1+35)return'out';}}return null;}   /* stood on the grid or just off it (as far below as before) */
 /* a ground thing needs open ground (not the cabin, the pond, the furniture); a wall thing needs the wall (his call) */
-function decorOk(where,x,y){const[x0,y0,x1,y1]=decorZone();if(!(x>x0&&x<x1&&y>y0&&y<=y1))return false;if(decorWall())return true;const g=DECOR.ghost;if(g&&g.id==='water'){if(DECOR.list.some(p=>p[0]==='water'&&p[1]===x&&p[2]===y))return false;
+function decorOk(where,x,y){const[x0,y0,x1,y1]=decorZone();if(!(x>x0&&x<x1&&y>y0&&y<=y1))return false;if(decorPh()){const im=IMG['decor/'+DECOR.ghost.id];return where==='in'&&!!im&&y-im.height>=y0-1&&x-im.width/2>=x0-1&&x+im.width/2<=x1+1;}if(decorWall())return true;const g=DECOR.ghost;if(g&&g.id==='water'){if(DECOR.list.some(p=>p[0]==='water'&&p[1]===x&&p[2]===y))return false;
     if(where==='out')for(const[dx,dy]of[[-7,-15],[7,-15],[-7,-1],[7,-1],[0,-8]]){if(groundAt(x+dx,y+dy,1)!=='grass')return false;}}   /* not on the path */
   return where==='in'?canStand(x,y-2):townOk(x,y-2);}
-const decorSnap=(x,y)=>{const[x0,y0]=decorZone(),g=DECOR.ghost,G=g&&g.id==='water'?PGRID:DGRID;return[x0+Math.floor((x-x0)/G)*G+G/2,y0+Math.ceil((y-y0)/G)*G];};   /* the middle of a square, stood on its bottom edge */
-const decorLeft=id=>((WALLET.dec||{})[id]||0)-[...(DECOR.on?(DECOR.where==='in'?DECOR.list:(decorMine().in||[])):(decorMine().in||[])),...(DECOR.on&&DECOR.where==='out'?DECOR.list:(decorMine().out||[]))].filter(p=>p[0]===id).length;
+const decorSnap=(x,y)=>{const[x0,y0,x1,y1]=decorZone(),g=DECOR.ghost;if(decorPh()){const im=IMG['decor/'+g.id]||{width:28,height:28},w=Math.ceil(im.width/8)*4,h=Math.ceil(im.height/4)*4;return[clamp(x0+Math.round((x-x0)/4)*4,x0+w,x1-w),clamp(y0+Math.round((y-y0)/4)*4,y0+h,y1)];}const G=g&&g.id==='water'?PGRID:DGRID;return[x0+Math.floor((x-x0)/G)*G+G/2,y0+Math.ceil((y-y0)/G)*G];};   /* the middle of a square, stood on its bottom edge */
+const decorLeft=id=>id[0]==='#'?1:((WALLET.dec||{})[id]||0)-[...(DECOR.on?(DECOR.where==='in'?DECOR.list:(decorMine().in||[])):(decorMine().in||[])),...(DECOR.on&&DECOR.where==='out'?DECOR.list:(decorMine().out||[]))].filter(p=>p[0]===id).length;
 const dK=im=>!im||im.height*2<=48&&(im.width|0)*2<=60?2:1;   /* a tile's picture: twice its size, or its own size when that does not fit; never in between */
-function decorTray(){const g=DECOR.ghost;$('#decorPick').style.display=g?'none':'';$('#decorPlace').style.display=g?'flex':'none';paintCoins();
+function decorTray(){const g=DECOR.ghost;if(window.PHOTO){if(decorPh()){decorPhBar();return;}PHOTO.bar(null);}$('#decorPick').style.display=g?'none':'';$('#decorPlace').style.display=g?'flex':'none';paintCoins();
   if(g){const d=DECOR.by[g.id],buy=!g.from&&decorLeft(g.id)<=0;{const im=decorIm(g.id,g.r)||{height:22};$('#dpPic').src=im.toDataURL?(DTHUMB[g.id+(g.r|0)]||(DTHUMB[g.id+(g.r|0)]=((DIMG[g.id]||{})[g.r|0]||[im])[0].toDataURL())):decorSrc(g.id);$('#dpPic').style.height=Math.min(48,im.height*dK(im))+'px';}$('#decorTurn').style.display=d.dirs?'':'none';
     const poor=buy&&coins<d.price;$('#dpName').innerHTML=esc(d.name)+(buy?`<small class="${poor?'poor':''}">${ic('coin',2)}${nf(d.price)}${poor?' · not enough coins':''}</small>`:'');$('#decorPut').style.display=g.from?'':'none';$('#decorYes').disabled=!decorOk(DECOR.where,g.x,g.y)||(buy&&coins<d.price);return;}
   const own=Object.keys(WALLET.dec||{}).filter(k=>k[0]==='@');own.forEach(decorNeed);const mine=own.map(k=>DECOR.by[k]).filter(Boolean);
-  $('#decorTray').innerHTML=(PROP_MAKER?`<button class="dit mk" id="decorMake"><span class="pic">${ic('aPencil',3,'solo')}</span>${typeof MK!=='undefined'&&MK.me.maker?'':`<em class="${coins<PROP_PRICE?'poor':''}">${ic('coin',2)}${nf(PROP_PRICE)}</em>`}</button>`:'')+[...mine,...DECOR.cat].map(d=>{const n=decorLeft(d.id);if((d.png||d.quest)&&n<=0)return'';   /* a thing you were GIVEN (the Keystone Plaque) cannot be bought: it is only here while you hold one */return`<button class="dit" data-id="${d.id}"><span class="pic"><img class="d" src="${decorSrc(d.id)}" alt="" style="height:${Math.min(48,(IMG['decor/'+d.id]||{height:23}).height*dK(IMG['decor/'+d.id]))}px"></span><em class="${n<=0&&coins<d.price?'poor':''}">${n>0?'x'+n:ic('coin',2)+d.price}</em></button>`;}).join('');}
-function decorStart(){const w=decorSpot();if(!w)return;DECOR.on=true;DECOR.where=w;DECOR.list=pondFix((decorMine()[w]||[]).map(p=>[...p]),w,NET.slot);DECOR.ghost=null;DECOR.drag=null;document.querySelectorAll('.modal.on').forEach(q=>q.classList.remove('on'));
+  $('#decorTray').innerHTML=(window.PHOTO&&DECOR.where==='in'?`<button class="dit mk" id="decorPhoto"><span class="pic"><img class="d" src="${PHOTO.icon()}" alt="" style="height:40px"></span><em>Photo</em></button>`:'')+(PROP_MAKER?`<button class="dit mk" id="decorMake"><span class="pic">${ic('aPencil',3,'solo')}</span>${typeof MK!=='undefined'&&MK.me.maker?'':`<em class="${coins<PROP_PRICE?'poor':''}">${ic('coin',2)}${nf(PROP_PRICE)}</em>`}</button>`:'')+[...mine,...DECOR.cat].map(d=>{const n=decorLeft(d.id);if((d.png||d.quest)&&n<=0)return'';   /* a thing you were GIVEN (the Keystone Plaque) cannot be bought: it is only here while you hold one */return`<button class="dit" data-id="${d.id}"><span class="pic"><img class="d" src="${decorSrc(d.id)}" alt="" style="height:${Math.min(48,(IMG['decor/'+d.id]||{height:23}).height*dK(IMG['decor/'+d.id]))}px"></span><em class="${n<=0&&coins<d.price?'poor':''}">${n>0?'x'+n:ic('coin',2)+d.price}</em></button>`;}).join('');}
+function decorStart(){const w=decorSpot();if(!w)return;DECOR.on=true;DECOR.where=w;DECOR.list=pondFix((decorMine()[w]||[]).map(p=>[...p]),w,NET.slot).filter(p=>p[0][0]!=='#'||!window.PHOTO||PHOTO.have(p[0]));   /* (a photo you deleted is gone from the wall too) */DECOR.ghost=null;DECOR.drag=null;document.querySelectorAll('.modal.on').forEach(q=>q.classList.remove('on'));
   $('#townHud').classList.add('decorating');$('#decorBar').style.display='';decorTray();sfx('click');}
 function decorCancel(){const g=DECOR.ghost;if(!g)return;if(g.from)DECOR.list.push(g.from);DECOR.ghost=null;DECOR.drag=null;decorTray();}   /* a thing you were moving goes back where it was */
-function decorStop(save){if(!DECOR.on)return;decorCancel();DECOR.on=false;$('#townHud').classList.remove('decorating');$('#decorBar').style.display='none';
+function decorStop(save){if(!DECOR.on)return;decorCancel();if(window.PHOTO)PHOTO.bar(null);DECOR.on=false;$('#townHud').classList.remove('decorating');$('#decorBar').style.display='none';
   if(save){const mine=decorMine(),d={wid:NET.world,in:DECOR.where==='in'?DECOR.list:(mine.in||[]),out:DECOR.where==='out'?DECOR.list:(mine.out||[])};
-    DECOR.all[NET.uid]={in:d.in,out:d.out};srv('decorSave',d).then(()=>sfx('rare')).catch(e=>wlSay(e.message,'bad'));}}
+    DECOR.all[NET.uid]={in:d.in,out:d.out};if(DLAB()){try{LABSTORE.setItem('m2lab_decor',JSON.stringify(DECOR.all[NET.uid]));}catch(e){}sfx('rare');return;}srv('decorSave',d).then(()=>sfx('rare')).catch(e=>wlSay(e.message,'bad'));}}
 $('#townDecor').onclick=decorStart;
 $('#decorDone').onclick=()=>decorStop(true);
 /* pick a thing from the tray: its ghost appears just in front of you */
-$('#decorTray').onclick=e=>{const b=e.target.closest('.dit');if(!b||DECOR.busy)return;if(b.id==='decorMake'){if(window.propOpen)propOpen();return;}const id=b.dataset.id,m=WL.me;sfx('click');DECOR.ghost={id,x:0,y:0,r:(DECOR.by[id]||{}).def|0,from:null};const[x0,y0,x1,y1]=decorZone();
+$('#decorTray').onclick=e=>{const b=e.target.closest('.dit');if(!b||DECOR.busy)return;if(b.id==='decorMake'){if(window.propOpen)propOpen();return;}if(b.id==='decorPhoto'){sfx('click');decorHang('#0:blank:'+PHOTO.last());return;}const id=b.dataset.id,m=WL.me;sfx('click');DECOR.ghost={id,x:0,y:0,r:(DECOR.by[id]||{}).def|0,from:null};const[x0,y0,x1,y1]=decorZone();
   [DECOR.ghost.x,DECOR.ghost.y]=decorSnap(clamp(m.x,x0+1,x1-1),clamp(m.y+16,y0+1,y1));decorTray();};
+/* A PHOTO GOES UP: first the ghost of an empty one in the middle of the wall, where you stand. Its panel (PHOTO.bar) changes what it is and how big, and puts a photo in it */
+function decorPhBar(){const g=DECOR.ghost;PHOTO.need(g.id);PHOTO.bar({n:g.id,ok:!!IMG['decor/'+g.id]&&decorOk(DECOR.where,g.x,g.y),
+  set(n){const g=DECOR.ghost;if(!g)return;const a=IMG['decor/'+g.id];PHOTO.need(n);const go=()=>{if(DECOR.ghost!==g)return;const b=IMG['decor/'+n];if(!b){PHOTO.need(n);setTimeout(go,120);return;}g.id=n;[g.x,g.y]=decorSnap(g.x,g.y+(a?(b.height-a.height)/2:0));decorTray();};go();},
+  yes:()=>$('#decorYes').onclick(),no:decorCancel,del:g.from?()=>{DECOR.ghost=null;decorTray();}:null});}
+function decorHang(id){if(!DECOR.on||DECOR.where!=='in')return;PHOTO.need(id);decorCancel();DECOR.ghost={id,x:0,y:0,r:0,from:null};const[,y0,,y1]=decorZone();[DECOR.ghost.x,DECOR.ghost.y]=decorSnap(WL.me.x,(y0+y1+IMG['decor/'+id].height)/2);decorTray();}
 $('#decorTurn').onclick=()=>{const g=DECOR.ghost,d=g&&DECOR.by[g.id];if(!d||!d.dirs)return;for(let k=0;k<4;k++){g.r=((g.r|0)+1)%4;if((DIMG[g.id]||{})[g.r])break;}sfx('click');decorTray();};   /* south, east, north, west */
 $('#decorNo').onclick=()=>{sfx('close');decorCancel();};
 $('#decorPut').onclick=()=>{sfx('close');DECOR.ghost=null;decorTray();};   /* back in your pocket */
-$('#decorYes').onclick=async()=>{const g=DECOR.ghost;if(!g||DECOR.busy||!decorOk(DECOR.where,g.x,g.y))return;if(DECOR.list.length>=DMAX){sfx('nope');return;}
+$('#decorYes').onclick=async()=>{const g=DECOR.ghost;if(!g||g.id.startsWith('#0:')||DECOR.busy||!decorOk(DECOR.where,g.x,g.y))return;if(DECOR.list.length>=DMAX){sfx('nope');return;}
   if(!g.from&&decorLeft(g.id)<=0&&(DECOR.by[g.id]||{}).quest){sfx('nope');return;}
   if(!g.from&&decorLeft(g.id)<=0){DECOR.busy=true;const done=btnBusy($('#decorYes'));   /* none spare: this is when it is bought */
     try{await srv('decorBuy',{id:g.id});WALLET.dec=WALLET.dec||{};WALLET.dec[g.id]=(WALLET.dec[g.id]||0)+1;sfx('coin');}catch(err){done();DECOR.busy=false;wlSay(err.message,'bad');return;}done();DECOR.busy=false;}
@@ -158,12 +168,13 @@ $('#decorYes').onclick=async()=>{const g=DECOR.ghost;if(!g||DECOR.busy||!decorOk
   if(g.id==='water'&&!g.from){const[x0,y0,x1]=decorZone(),nx=g.x+PGRID<x1?g.x+PGRID:g.x-PGRID;DECOR.ghost={id:'water',x:nx,y:g.y,from:null};}   /* digging a pond: the next square is ready beside it (X when you are done) */
   decorTray();};
 /* the room while you decorate: drag the ghost about; with no ghost, tap one of yours to pick it up */
-const decorAt=e=>{const[x,y]=wxy(e),im=decorIm(DECOR.ghost.id,DECOR.ghost.r)||{height:20};return decorSnap(x,y+Math.min(im.height/2,14));};   /* your finger holds it by the middle */
+const decorXY=(e,r)=>DECOR.where==='in'&&window.wallXY&&wallXY(e,r)||(r?[-99,-99]:wxy(e));   /* where on the WALL you point (w3rooms.js) */
+const decorAt=e=>{if(decorPh()&&window.wall3&&wall3())DECOR.ghost.r=wallXY(e)[0]<15?1:0;   /* past the corner: on the left wall */const[x,y]=decorWall()?decorXY(e,DECOR.ghost.r===1&&decorPh()):wxy(e),im=decorIm(DECOR.ghost.id,DECOR.ghost.r)||{height:20};return decorSnap(x,y+(decorPh()?im.height/2:Math.min(im.height/2,14)));};   /* your finger holds it by the middle */
 cv.addEventListener('pointerdown',e=>{if(!DECOR.on||scene!==scenes.town)return;e.stopImmediatePropagation();e.preventDefault();
   if(DECOR.ghost){DECOR.drag=e.pointerId;[DECOR.ghost.x,DECOR.ghost.y]=decorAt(e);try{cv.setPointerCapture(e.pointerId);}catch(_){}decorTray();return;}
-  const[x,y]=wxy(e);for(let i=DECOR.list.length-1;i>=0;i--){const p=DECOR.list[i],im=decorIm(p[0],p[3]);if(!im)continue;
+  const fl=wxy(e),wl=decorXY(e),wl1=decorXY(e,1);for(let i=DECOR.list.length-1;i>=0;i--){const p=DECOR.list[i],im=decorIm(p[0],p[3]);if(!im)continue;const[x,y]=(DECOR.by[p[0]]||{}).wall?p[0][0]==='#'&&p[3]===1?wl1:wl:fl;
     if(Math.abs(x-p[1])<=im.width/2+2&&y<=p[2]+2&&y>=p[2]-im.height-2){DECOR.list.splice(i,1);DECOR.ghost={id:p[0],x:p[1],y:p[2],r:p[3]|0,from:p};sfx('click');decorTray();return;}}},true);
-cv.addEventListener('pointermove',e=>{if(!DECOR.on||DECOR.drag!==e.pointerId||!DECOR.ghost)return;e.stopImmediatePropagation();[DECOR.ghost.x,DECOR.ghost.y]=decorAt(e);$('#decorYes').disabled=!decorOk(DECOR.where,DECOR.ghost.x,DECOR.ghost.y);},true);
+cv.addEventListener('pointermove',e=>{if(!DECOR.on||DECOR.drag!==e.pointerId||!DECOR.ghost)return;e.stopImmediatePropagation();[DECOR.ghost.x,DECOR.ghost.y]=decorAt(e);if(decorPh())decorPhBar();else $('#decorYes').disabled=!decorOk(DECOR.where,DECOR.ghost.x,DECOR.ghost.y);},true);
 for(const ev of['pointerup','pointercancel'])cv.addEventListener(ev,e=>{if(DECOR.drag===e.pointerId){DECOR.drag=null;if(DECOR.on)decorTray();}},true);
 /* the Decorate button comes and goes with where you stand; walking away or a game starting ends decorating */
 setInterval(()=>{if(scene!==scenes.town){if(DECOR.on)decorStop(false);return;}const w=decorSpot();if(DECOR.on&&w!==DECOR.where)decorStop(true);
