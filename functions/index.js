@@ -423,10 +423,11 @@ const OPS = {
   decorBuy: (uid, d) => tx(uid, w => { const it = C.decor.find(x => x.id === d.id); if (!it || it.quest) bad('No such thing.'); /* a quest thing (the Keystone Plaque) is never for sale */ spend(w, it.price); w.dec = w.dec || {}; w.dec[it.id] = (w.dec[it.id] || 0) + 1; return {}; }),
   async decorSave(uid, d) {
     const wid = String(d.wid || ''); if (!/^[-\w]+$/.test(wid) || !(await db.ref('worlds/' + wid + '/members/' + uid).get()).exists()) bad('You are not in that world.');
-    const own = (await db.ref('wallet/' + uid + '/dec').get()).val() || {}, used = {};
+    const own = (await db.ref('wallet/' + uid + '/dec').get()).val() || {}, ph = (await db.ref('wallet/' + uid + '/ph').get()).val() || {}, used = {};
     const clean = (list, x0, x1, y0, y1) => (Array.isArray(list) ? list : []).slice(0, 80).map(p => {
-      const k = String(p[0]), x = Math.round(+p[1]), y = Math.round(+p[2]); if (!(C.decor.some(q => q.id === k) || /^@\w+:[-\w]+$/.test(k)) || !(x >= x0 && x <= x1 && y >= y0 && y <= y1)) bad('Bad spot.');
-      used[k] = (used[k] || 0) + 1; const r = (p[3] | 0) & 3; return r ? [k, x, y, r] : [k, x, y]; });   // r = which way it faces: 0 south, 1 east, 2 north, 3 west
+      const k = String(p[0]), x = Math.round(+p[1]), y = Math.round(+p[2]); const pic = /^#(\w+):([-\w]+):([swt])[fgcp][123]$/.exec(k);   /* a photo of yours (functions/photo.js) */
+      if (!(C.decor.some(q => q.id === k) || /^@\w+:[-\w]+$/.test(k) || (pic && pic[1] === uid && ph[pic[2]] === pic[3])) || !(x >= x0 && x <= x1 && y >= y0 && y <= y1)) bad('Bad spot.');
+      if (!pic) used[k] = (used[k] || 0) + 1; const r = (p[3] | 0) & 3; return r ? [k, x, y, r] : [k, x, y]; });   // r = which way it faces: 0 south, 1 east, 2 north, 3 west
     const inn = clean(d.in, 0, 200, 10, 215), out = clean(d.out, -200, 3000, -200, 3000);
     for (const k of Object.keys(used)) if (used[k] > (own[k] || 0)) bad('You do not own that many.');
     await db.ref('worlds/' + wid + '/decor/' + uid).set({ in: inn, out }); return {};
@@ -496,6 +497,7 @@ global.M2_EGG = KEEP.eggRoll;   // the mine and the lake roll for a pet egg with
 // materials for world projects (28 Nov, batch 3): the axe and chopping wood: functions/build.js (stone comes from functions/mine.js mbreak)
 Object.assign(OPS, require('./build.js')({ tx, bad, spend, db }).ops);
 Object.assign(OPS, require('./park.js')({ tx, bad, spend, db }));   // PARKVILLE (24 Dec 2026): pkIn, pkLot, pkRoom, pkBuy, pkSave: land, rooms and things with real coins, and the house itself (functions/park.js)
+Object.assign(OPS, require('./photo.js')({ tx, bad, db }));   // PHOTOS ON THE WALL (1 Jan 2027): photoAdd, photoDel, photoSee, photoBig: functions/photo.js
 Object.assign(OPS, INV.ops({ tx, bad, spend }));   // THE BACKPACK (4 Dec 2026): invUp, more slots (functions/inv.js)
 
 exports.act = onCall({ region: 'asia-southeast1', maxInstances: 10 }, async req => {

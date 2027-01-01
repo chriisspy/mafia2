@@ -53,7 +53,7 @@ const TX=new Uint8Array(256),TX2=new Uint8Array(256);let TD=null,PAL2=null;const
    /* PAL2: the colours of a painted building (town.js). A cube says [colour, 15] to use them */
 const tx=(c,n)=>{TX[c]=TXN.indexOf(n)+1;return[c,8];};
 /* where in TD the colour of this cube's face is (-1 = plain colour). f: 0 top, 1 and 2 front and back, 3 and 4 the sides. n 1 to 4: a roof, the texture runs down the slope */
-function texAt(c,n,f,x,y,z){const own=n===FB;if(TOWN&&!own&&(n===15||n===13||n===5||n===7))return -1;const l=own?TX2[c]:TX[c];if(!l||!TD||!(n&8))return -1;const s=own?0:n&7;let u,v;if(s>=1&&s<=4){u=s===1||s===4?x:z;v=2*(s===1?z:s===4?-1-z:s===3?x:-1-x)+(f?1:0);}else if(!f){u=x;v=z;}else{u=f<3?x:z;v=191-y;}return((l-1)<<12|(v&63)<<6|(u&63))<<2;}
+function texAt(c,n,f,x,y,z){const own=n===FB;if((TOWN||PARK)&&!own&&(n===15||n===13||n===5||n===7||n===14))return -1;const l=own?TX2[c]:TX[c];if(!l||!TD||!(n&8))return -1;const s=own?0:n&7;let u,v;if(s>=1&&s<=4){u=s===1||s===4?x:z;v=2*(s===1?z:s===4?-1-z:s===3?x:-1-x)+(f?1:0);}else if(!f){u=x;v=z;}else{u=f<3?x:z;v=191-y;}return((l-1)<<12|(v&63)<<6|(u&63))<<2;}
 const X_GRASS=tx(GRASS,'grass'),X_SAND=tx(SAND,'sand'),X_PATH=tx(PATH,'path'),X_DIRT=tx(DIRT,'dirt'),X_RK=tx(RK,'rock'),X_ST=tx(ST,'stone'),X_CB=tx(CB,'cobble'),X_LG=tx(LG,'log'),X_DARK=tx(TIM,'dark'),X_FLOOR=tx(PLL,'floor'),X_PLA=tx(PLA,'plaster');
 tx(PL,'plank');tx(WB,'white');tx(BB,'blue');tx(TH[0],'thatch');tx(TL[0],'tiles');tx(SL[0],'slate');
 

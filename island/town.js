@@ -6,8 +6,10 @@
 let TWN=null,TMAP=null;
 /* a cube of the town says [colour, which box of colours]. PAL2 holds the three boxes one after another */
 const BOXN=[13,15,5];
-const pal2At=(n,c)=>PAL2&&PAL2[(n===13?256:n===5?512:n===7?768:n===14?1024:0)+c]||PAL[1];
-const inBox=n=>n===15||TOWN&&(n===13||n===5||n===7||n===14);
+/* Parkville uses none of those three: there they hold the colours of people's photos (photos.js) */
+const PHC=[];
+const pal2At=(n,c)=>PARK&&n!==15?PHC[(n===13?0:n===5?256:n===7?512:768)+c]||PAL[1]:PAL2&&PAL2[(n===13?256:n===5?512:n===7?768:n===14?1024:0)+c]||PAL[1];
+const inBox=n=>n===15||(TOWN||PARK)&&(n===13||n===5||n===7||n===14);
 function loadTown(then){const px=(url,f)=>{const im=new Image();im.onerror=()=>f(null);im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);f(x.getImageData(0,0,im.width,im.height).data);};im.src=url+'?v='+VER_;};
   let J=null,A=null,G=null,Q=null,n=4;const one=()=>{if(--n)return;if(!(J&&A))return oops();if(J&&A){TMAP=G;townUnpack(J,A);TWN.Q=Q;}then();};const TN=FAR||'town';px('island/'+TN+'-parts.png',d=>{Q=d;one();});
   fetch('island/'+TN+'.json?v='+VER_).then(r=>r.json()).then(j=>{J=j;one();},one);px('island/'+TN+'.png',d=>{A=d;one();});px('island/'+TN+'-map.png',d=>{G=d;one();});}
