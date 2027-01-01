@@ -57,7 +57,7 @@ if (window.W3D) (() => {
     el = document.createElement('iframe'); el.id = 'parkFrame'; el.title = 'Parkville'; el.allow = 'autoplay'; el.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;z-index:0;background:#04040e'; D0.st = ''; $('#phone').classList.add('parkAway');
     const sp = PRK.spot; PRK.spot = null;   /* (the phone lab's jumps: straight to a block, no bus to wait for) */
     el.src = `island-test.html?parkville=1&ingame=1&${sp ? 'spot=' + sp : 'by=bus'}${LABLOCAL ? '' : '&live=1'}&at=${((gameClock().f + .0005) % 1).toFixed(4)}&v=${JSV}`; el.onload = () => { try { el.contentWindow.focus(); } catch (e) {} }; $('#c').after(el); };
-  const close = () => { if (el) { try { const I = el.contentWindow.PARKIN; if (I) I.bye(); } catch (e) {} W3.toss(el); el = null; PRK.end(); if (window.sleepPark) sleepPark(false); $('#phone').classList.remove('parkAway', 'parkBusy', 'parkCap'); try { window.focus(); } catch (e) {} } };
+  const close = () => { if (el) { try { const I = el.contentWindow.PARKIN; if (I) I.bye(); } catch (e) {} W3.toss(el); el = null; PRK.end(); if (window.sleepPark) sleepPark(false); try { window.focus(); } catch (e) {} } $('#phone').classList.remove('parkAway', 'parkBusy', 'parkCap'); };
   /* ---------- and back ---------- */
   /* on a phone Parkville goes before the town comes in (w3d.js, clear). And if the town never came: once more */
   W3.shut = () => { if (el && WL.me && WL.me.loc === PKV) close(); }; setInterval(() => { const m = WL.me; if (m && m.loc === PKV && !el && !WL.fading && scene === scenes.town) wlDoor(-1); }, 2700);
@@ -78,7 +78,8 @@ if (window.W3D) (() => {
   /* ---------- the game and Parkville, every picture ---------- */
   const D0 = {st: '', t: 0, sk: '', cam: ''}, css = document.createElement('style'); css.textContent = `#phone#phone#phone.parkAway :is(#townHud,#townHud *,#menuBtn,#chatBtn,#pqBtn,#mapBtn,#joy,#chatPop,.rndBtn){visibility:hidden!important;pointer-events:none!important}#phone#phone#phone.parkBusy #joy{visibility:hidden}#phone#phone#phone.parkCap #joy{opacity:0;visibility:hidden}#phone#phone.land.parkCap #townHud#townHud .tpanel{visibility:hidden}`; document.head.append(css);
   { const hb = window.hudBusy; window.hudBusy = m => (el && D0.st === 'busy') || (hb ? hb(m) : false); }   // fishing: the row of buttons gets out of the way, as at the lake
-  function drive() { let I = null; try { I = el && el.contentWindow.PARKIN; } catch (e) {} const st = I ? I.state : 'load', ph = $('#phone'), n = performance.now();
+  /* (1 Jan 2027, Chris: "coming back from Parkville, the HUD disappears in the town") on a phone Parkville is thrown away before the town is in, and one more picture of it used to say "still loading, hide the buttons" with nobody left to take that back */
+  function drive() { if (!el) return; let I = null; try { I = el && el.contentWindow.PARKIN; } catch (e) {} const st = I ? I.state : 'load', ph = $('#phone'), n = performance.now();
     if (st !== D0.st) { const was = D0.st; D0.st = st; ph.classList.toggle('parkAway', st === 'load' || st === 'away'); ph.classList.toggle('parkBusy', st === 'busy'); ph.classList.toggle('parkCap', st === 'talk'); if (was === 'load' || was === '') { if (st !== 'load') placeShow(PKV); } D0.t = 0; }
     if (!I) return; const win = document.querySelector('.modal.on,#camCard.on,#chatBox.on'), pe = win ? 'none' : ''; if (el.style.pointerEvents !== pe) el.style.pointerEvents = pe;   // an open window: a tap beside it is the game's
     const J = JOY.on && JOY.m > .18 && (!win || win.id === 'chatBox') && st !== 'load' && st !== 'away' ? JOY : null; I.stick(J ? J.x * J.m : 0, J ? J.y * J.m : 0);

@@ -170,7 +170,10 @@ function loadPark(){if(QS.get('test'))return;try{if(QS.get('fresh')){localStorag
     else{s=esRead(PKEY);if(!s||!LOTS[s.lot])return;LOT=LOTS[s.lot];COINS=s.coins+(s.purse?0:PURSE-25000);}
     layLot(LOT,s);reshapeAll();lotCars(LOT,s,1);}catch(e){console.warn('parkville save',e);}}
 /* everything on a block goes, down to the ground. Anything that starts there but hangs over goes too */
-function wipeLot(l){const out=new Set(),obs=new Set();for(let y=0;y<GY;y++)for(let z=1;z<=17;z++)for(let x=3;x<=24;x++){const i=ci(l.ox+x,y,l.oz+z);if(y&&W[i]){out.add(i);if(OBJ[i])obs.add(OBJ[i]);}}for(let i=0;i<W.length;i++)if(OBJ[i]&&obs.has(OBJ[i]))out.add(i);for(const i of out){W[i]=0;OBJ[i]=0;COV.delete(i);}return[...out];}
+const LAWN=new Map();
+function wipeLot(l){const out=new Set(),obs=new Set();for(let y=0;y<GY;y++)for(let z=1;z<=17;z++)for(let x=3;x<=24;x++){const i=ci(l.ox+x,y,l.oz+z);if(y&&W[i]){out.add(i);if(OBJ[i])obs.add(OBJ[i]);}}for(let i=0;i<W.length;i++)if(OBJ[i]&&obs.has(OBJ[i]))out.add(i);for(const i of out){W[i]=0;OBJ[i]=0;COV.delete(i);}
+  /* the ground as it was before anybody dug in it (estate.js, dugOut) */
+  const G=LAWN.get(l)||LAWN.set(l,new Map()).get(l),first=!G.size;for(let z=1;z<=17;z++)for(let x=3;x<=24;x++){const i=ci(l.ox+x,0,l.oz+z);if(first)G.set(i,W[i]);else if(W[i]!==G.get(i)){W[i]=G.get(i);OBJ[i]=0;COV.delete(i);out.add(i);}}return[...out];}
 /* inside a home (homes.js) its own rooms are yours, not the street outside */
 let HIN=null;const mine=(x,z)=>HIN?HIN.own:!!LOT&&inLot(LOT,x,z);
 /* the edge of your land lights up for a moment when you try to build past it */

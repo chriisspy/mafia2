@@ -8,10 +8,11 @@
    AGAIN: the Menu has a "What's new" button.
    THE BANNER AND THE PICTURES (24 Dec 2026, his ask: "make the banner look cool", "the next update is called The Dimension Update"): real shots out of the 3D game, made by
          mafia2-art/whatsnew/dimension (make_dimension_banner.py: broken glass, a world in every splinter; make_strips.py: the strips in the list, UPD.pics, five under each other).
+   (1 Jan 2027) THE ARMORY UPDATE: mafia2-art/whatsnew/armory (make_armory_banner.py: the forest fight, our own people on it; make_strips.py: the list's pictures).
    A NEW UPDATE LATER: change UPD (id, title, banner, notes). A new id shows it to everyone once more.
    THE LAB: the Sea menu, "What's new: show" / "What's new: reset seen"; window.wnLab('show' | 'reset'). */
 (() => {
-  const UPD = {id: 'dimension', kicker: "WHAT'S NEW", title: 'THE DIMENSION UPDATE', banner: 'assets/whatsnew/dimension-banner.png', pics: 'assets/whatsnew/dimension-pics.webp'};
+  const UPD = {id: 'armory', kicker: "WHAT'S NEW", title: 'THE ARMORY UPDATE', banner: 'assets/whatsnew/armory-banner.png', pics: 'assets/whatsnew/armory-pics.webp'};
   const K = '#1a1430';
   const isLab = () => typeof LABLOCAL !== 'undefined' && LABLOCAL;
   const ver = p => (typeof av === 'function' ? av(p) : (typeof BUILD !== 'undefined' ? BUILD : 1));
@@ -59,6 +60,11 @@
 .wnBan{position:relative;margin:4px 0 4px;border:3px solid ${K};border-radius:6px;background:#16112b;box-shadow:0 0 0 3px #3d3466}
 .wnBan img{display:block;width:100%;height:auto;border-radius:3px}.wnBan img.wait{aspect-ratio:16/9}
 .wnBan.gone{display:none}
+/* (1 Jan 2027, Chris: "make the border of the armoury update glow gold/twinkle") a gold light that breathes round the frame, and little pixel stars that come and go on it. Only see-through-ness and size change, so it costs a phone nothing */
+.wnGl{position:absolute;inset:-4px;pointer-events:none;border-radius:6px;z-index:2;box-shadow:0 0 0 2px #ffe27a,0 0 6px 2px #ffc93c,0 0 14px 5px #ffae2ab0,inset 0 0 8px 1px #ffc93c90;animation:wnGl 2.4s ease-in-out infinite;will-change:opacity}
+@keyframes wnGl{0%,100%{opacity:.35}50%{opacity:1}}
+.wnSt{position:absolute;width:21px;height:21px;margin:-10.5px;pointer-events:none;z-index:3;opacity:0;background:center/100% 100% no-repeat;image-rendering:pixelated;animation:wnSt 2.6s steps(1) infinite;will-change:transform,opacity}
+@keyframes wnSt{0%,46%,100%{opacity:0;transform:scale(.43)}4%{opacity:.8;transform:scale(.43)}10%{opacity:1;transform:scale(.72)}17%{opacity:1;transform:scale(1)}28%{opacity:1;transform:scale(.72)}36%{opacity:.8;transform:scale(.43)}}
 .wnPin{position:absolute;top:-9px;width:15px;height:18px;background:center/15px 18px no-repeat;image-rendering:pixelated;z-index:1}
 .wnBan .wnPin{top:-10px}.wnBan .wnPin.l{left:6px}.wnBan .wnPin.r{right:6px}
 .wnNote{position:relative;background:#332b57;border:3px solid #0f0b1e;border-radius:6px;padding:12px 10px 10px;margin-top:16px;box-shadow:inset 0 -4px 0 #2a2346}
@@ -71,7 +77,7 @@
 .wnShow>div{display:flex;flex-direction:column;align-items:center;gap:3px;font:700 11px 'Pixelify Sans';letter-spacing:0;color:#c9c2e6;text-align:center;min-width:0}
 .wnShow canvas,.wnShow img{image-rendering:pixelated;display:block}
 .wnShow .pic{display:flex;align-items:center;justify-content:center;height:52px}
-.wnPic{display:block;aspect-ratio:206/88;background-size:100% 500%;border:3px solid #0f0b1e;border-radius:6px;margin-bottom:9px}
+.wnPic{display:block;aspect-ratio:206/88;background-size:100% 400%;border:3px solid #0f0b1e;border-radius:6px;margin-bottom:9px}
 .wnCh{display:flex;gap:10px;align-items:center;margin-top:8px;padding-top:8px;border-top:3px solid #2a2346;font:600 14px/1.3 'Pixelify Sans';color:#ece8ff}
 .wnL{margin-top:8px}.wnShow+.wnL .wnCh:first-child,.wnTop+.wnL .wnCh:first-child{margin-top:0}
 .wnCh .ci{flex:none;width:32px;display:flex;justify-content:center}
@@ -82,30 +88,36 @@
 
   const pin = (i, cls) => `<i class="wnPin${cls ? ' ' + cls : ''}" style="background-image:url(${PINS[i % PINS.length].toDataURL()})"></i>`;
   const icn = (n, s) => (typeof ic === 'function' ? ic(n, s || 3) : '');
-  const strip = i => `<i class="wnPic" style="background-position:0 ${i * 25}%"></i>`;
+  const strip = i => `<i class="wnPic" style="background-position:0 ${i * 100 / 3}%"></i>`;
   const row = (i, s) => `<div class="wnCh"><span class="ci">${i}</span><span>${s}</span></div>`, rows = L => `<div class="wnL">${L.map(q => row(...q)).join('')}</div>`;
   const file = (f, w, h) => `<img src="${f}?v=${ver(f)}" width="${w}" height="${h || w}" alt="">`, item = k => file(`assets/mine/items/${k}.png`, 32);
   const cry = s => (typeof CRY_ICON !== 'undefined' && CRY_ICON ? big(CRY_ICON, s) : icn('mystery', s));
-  const PICKS = [6, 7, 8, 9].map(t => [t, ['OBSIDIAN', 'EMBER', 'MOONSTEEL', 'KINGSTONE'][t - 6]]);
+  const im2 = (k, w) => typeof ICO2 !== 'undefined' ? `<img src="${ICO2.url(k)}" width="${w || 32}" height="${w || 32}" alt="">` : '';
+  const show = L => `<div class="wnShow">${L.map(([k, n]) => `<div><span class="pic">${im2(k, 48)}</span>${n}</div>`).join('')}</div>`;
   const NOTES = [
-    {t: 'A WHOLE NEW 3D WORLD', pic: 0, p: 'Walk around the town, the South, the islands and the rooms in 3D.',
-      more: () => rows([[icn('eye', 2), 'Turn the world with <b>two fingers</b>. Pinch to zoom.'], [icn('menu', 2), 'Miss the old view? Pick <b>Mafia Original</b> under Camera in the Menu.'], [icn('door', 2), 'Doors open, benches are for sitting, and the swing swings.']])},
-    {t: 'PARKVILLE', pic: 1, p: 'A brand new suburb. The bus stop is just south of the town.',
-      more: () => rows([[icn('coinbig', 2), 'Buy your own two-storey house for <b>35,000 coins</b>.'], [icn('hammer', 2), 'Build it your way, inside and out. <b>Buy</b> new blocks and furniture, or <b>unlock</b> them with quests.'], [icn('car', 2), 'Hop into any parked car and <b>drive</b>.'], [icn('heart', 2), 'Meet your <b>friends</b> there and visit their houses.']])},
-    {t: 'NEW SHIPS', pic: 2, p: 'Every ship is rebuilt in 3D, from your little boat to the big pirate brig.',
-      more: () => rows([[icn('anchor', 2), 'Your ship now <b>docks</b> when you reach an island.'], [icn('cannon', 2), 'Pirates only hunt your <b>big ship</b>. Sink one and it always drops <b>loot</b>.']])},
-    {t: 'DEEP SEAS MAP', pic: 4, p: 'The whole sea on one map. Places you have not found yet are hidden in fog.'},
-    {t: 'COMPLETELY NEW MINES', pic: 3, p: 'The mines go down to level 20, with a new look every two levels. It gets creepier the deeper you go.',
-      more: () => `<div class="wnShow">${PICKS.map(([t, n]) => `<div><span class="pic"><img src="${typeof pickIcon === 'function' ? pickIcon(t) : ''}" width="48" height="48" alt=""></span>${n}</div>`).join('')}</div>`
-        + rows([[item('kingstone'), 'Four new <b>pickaxes</b>, made from four new ores.'], [item('heal'), 'A safe <b>camp</b> on level 15 with food, potions and armour.'], [icn('ghost', 2), 'New <b>creatures</b> and traps below it. Watch your step.'], [icn('giftbig', 2), 'A chest with <b>7,500 coins</b> at the very bottom.'], [cry(2), 'Crystals are easier to find the deeper you go, and gold pays more.'], [icn('mystery', 2), '<b>A secret quest</b>...']])},
+    {t: 'THE ARMORY', pic: 0, p: "The Blacksmith's shop is now a big Armory, with two new people in it.",
+      more: () => show([['sword-5', 'SWORDS'], ['bow-4', 'BOWS'], ['armour-3', 'ARMOUR']])
+        + rows([[im2('sword-2'), '<b>Aldous</b> sells swords and armour.'], [im2('bow-2'), '<b>Willa</b> sells bows.'], [im2('pick-gold'), 'The <b>Blacksmith</b> has a new look, and better pickaxes now swing <b>faster</b>.']])},
+    {t: 'THE TRAINING YARD', pic: 1, p: 'Try your weapons next to the Armory.',
+      more: () => rows([[im2('bow-1'), '<b>Hold and drag</b> to aim your bow. Let go to shoot.'], [im2('sword-1'), '<b>Tap</b> to swing your sword.']])},
+    {t: 'NEW CREATURES', pic: 2, p: 'They live in the mines from level 5, and in the Forgotten Forest.',
+      more: () => rows([[im2('p-eye'), 'Some of them drop <b>parts</b>. Keep them, you will need them later.'], [icn('skull', 2), 'Something <b>big</b> is asleep in the forest...'], [icn('spider', 2), 'The old cave enemies are <b>tougher</b> too.']])},
+    {t: 'A NEW LOOK', pic: 3, p: 'People show how they feel when they talk.',
+      more: () => rows([[icn('menu', 2), 'New <b>menus</b> and icons, all in one book.'], [icn('right', 2), 'New running, swinging and shooting <b>moves</b>.']])},
     {t: 'ALSO NEW', ic: null, p: '',
-      more: () => rows([[icn('wheel', 2), 'Better prizes on the <b>wheel</b>: a 2,500 coin jackpot, crystals and more outfits.'], [icn('rod', 2), '<b>Bigger water, bigger fish.</b> Small ponds only hold small and medium ones.'], [icn('skull', 2), '<b>Boss fights</b> and quests redone in 3D.'], [icn('sun', 2), 'A new <b>home page</b>, and new windows, buttons and icons everywhere.'], [icn('right', 2), 'You walk <b>faster</b>, and lots of bugs are gone.']])}];
+      more: () => rows([[icn('heart', 2), '<b>Health bars</b> on enemies when you hit them.'], [icn('hammer', 2), 'Rocks break with a <b>bigger bang</b>.'], [icn('eye', 2), 'The camera is <b>closer</b> in the town and the South.'], [icn('tophat', 2), 'A new <b>coin flip</b>: top hat or sword.'], [icn('door', 2), 'The Postman hut <b>stairs</b> are fixed, and the town runs smoother.']])}];
+
+  /* the stars on the gold frame: 7 x 7 dots, white in the middle. [across %, down %, when] */
+  const star = () => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 7; const f = (k, L) => { x.fillStyle = k; for (const [a, b, w, h] of L) x.fillRect(a, b, w, h); };
+    f('#ffc93c', [[3, 0, 1, 7], [0, 3, 7, 1]]); f('#ffe98a', [[3, 1, 1, 5], [1, 3, 5, 1], [2, 2, 3, 3]]); f('#ffffff', [[3, 2, 1, 3], [2, 3, 3, 1]]); return c.toDataURL(); };
+  const STARS = (u => [[0, 0, 0], [22, 0, 1.3], [47, 0, .5], [71, 0, 1.9], [100, 0, .9], [100, 34, 2.2], [100, 70, .3], [100, 100, 1.5], [76, 100, .7], [52, 100, 2], [27, 100, 1.1], [0, 100, 2.4], [0, 66, .2], [0, 31, 1.7]]
+    .map(([x, y, t]) => `<i class="wnSt" style="left:${x}%;top:${y}%;background-image:url(${u});animation-delay:-${t}s"></i>`).join(''))(star());
 
   const host = document.querySelector('#townHud') || document.querySelector('#phone');
   host.insertAdjacentHTML('beforeend', `<div class="modal panel" id="wnModal">
   <div id="wnSign"><canvas id="wnSignCv"></canvas><small>${UPD.kicker}</small><b>${UPD.title}</b></div><button class="btn" id="wnX">${typeof ic === 'function' ? ic('cross', 2, 'solo') : 'X'}</button>
   <div id="wnBody">
-    <div class="wnBan">${pin(0, 'l')}${pin(1, 'r')}<img class="wait" alt="${UPD.title}"></div>
+    <div class="wnBan">${pin(0, 'l')}${pin(1, 'r')}<img class="wait" alt="${UPD.title}"><i class="wnGl"></i>${STARS}</div>
     ${NOTES.map((n, i) => `<div class="wnNote">${pin(i + 2)}${n.pic != null ? strip(n.pic) : ''}<div class="wnTop">${n.ic ? `<div class="wnIc">${n.ic()}</div>` : ''}<div class="wnTx"><b>${n.t}</b>${n.p ? `<p>${n.p}</p>` : ''}</div></div>${n.more ? n.more() : ''}</div>`).join('')}
     <div class="wnEnd"></div>
   </div>

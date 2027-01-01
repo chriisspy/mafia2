@@ -44,8 +44,11 @@ function lotsSet(){const N=INGAME?INGAME.lots():{L:[]},me_=LOT?LOTS.indexOf(LOT)
   /* every house nobody lives in is for sale (29 Dec 2026, his word: "Let's just keep the show home") */
   LOTS.forEach(l=>{l.sale=0;l.npc=0;});for(const i of ORDER_){const l=LOTS[i];if(!l.who&&!l.me)l.sale=1;}}
 /* a kept house on a block of land. s: null = the one it is sold with */
+/* (1 Jan 2027, Chris: "my friend had water on his Parkville property, but when I went to go to his house, I couldn't see it") a pond is a hole in the ground, and only blocks are kept: ground that is not in the list is water.
+   LAWN: the ground of every block of land as it was, so a pond goes when whoever dug it leaves (wipeLot, park.js, puts it back) */
+function dugOut(l,s){const K=new Set();for(const[x,y,z]of s.cells)if(!y)K.add(x+32*z);if(!K.size)return;for(let z=1;z<=17;z++)for(let x=3;x<=24;x++)if(!K.has(x+32*z)){const i=ci(l.ox+x,0,l.oz+z);W[i]=0;OBJ[i]=0;COV.delete(i);}}
 function layLot(l,s){wipeLot(l);if(!s){npcHouse(l,1);return;}
-  const up=objN;let hi=0;for(const[x,y,z,k,o]of s.cells){const id=BYKEY.get(k);if(!id||!inG(l.ox+x,y,l.oz+z))continue;const i=ci(l.ox+x,y,l.oz+z);W[i]=need(id);OBJ[i]=o?o+up:0;hi=Math.max(hi,o|0);}objN=up+hi+1;
+  dugOut(l,s);  const up=objN;let hi=0;for(const[x,y,z,k,o]of s.cells){const id=BYKEY.get(k);if(!id||!inG(l.ox+x,y,l.oz+z))continue;const i=ci(l.ox+x,y,l.oz+z);W[i]=need(id);OBJ[i]=o?o+up:0;hi=Math.max(hi,o|0);}objN=up+hi+1;
   for(const[x,y,z,...c]of s.cov||[]){const v=c.map(n=>n?SKN.get(n)|0:0);if(v.some(Boolean)&&inG(l.ox+x,y,l.oz+z))COV.set(ci(l.ox+x,y,l.oz+z),v);}}
 const lotCars=(l,s,mine_)=>{for(const[x,z,p]of(s&&(s.cars||(s.car?[[19*16+8,14*16+8,0]]:[])))||[]){const v=newCar(l.ox*16+x,l.oz*16+z,0,p);v.home=[v.x,v.z,0];if(mine_)v.mine=1;}};
 const carsOff=l=>{for(let k=VEH.length-1;k>=0;k--){const v=VEH[k];if(v.car&&v.home&&v!==DRV&&inLot(l,v.home[0]>>4,v.home[1]>>4,1)){VEH.splice(k,1);}}};
@@ -53,11 +56,13 @@ const carsOff=l=>{for(let k=VEH.length-1;k>=0;k--){const v=VEH[k];if(v.car&&v.ho
 function layFriend(l){const h=INGAME.house(l.who);l.at=h?h.on:h;const s=h&&h.o?lotOpen(h.o):null;layLot(l,s);return s;}
 /* while you are there: somebody bought a block, left, or changed their house. Only when it cannot get in anybody's way */
 const esFree=()=>PK.on&&!HIN&&!ROOM&&!RISE&&!CUT&&!TRIP&&!TALK&&!DRV&&mode==='play';
-function reLay(l,f){const seen_=seen((l.ox+13)*16,(l.oz+9)*16,220);carsOff(l);f();const n=VEH.length,c=wakeCars();for(let i=n;i<VEH.length;i++)VEH[i].pal=l.i%PAINTS.length;reshapeAll();findLights();V3.touch(false);undo.length=redo.length=0;if(seen_)dust(l.ox+13,1,l.oz+9,10);if(wedged())freeMe();}
+/* which squares of it are water: when that changes, the water itself (its banks, where you can fish) is looked at again too */
+const holes=l=>{let q='';for(let z=1;z<=17;z++)for(let x=3;x<=24;x++)if(!W[ci(l.ox+x,0,l.oz+z)])q+=x+'.'+z+' ';return q;};
+function reLay(l,f){const was=holes(l);const seen_=seen((l.ox+13)*16,(l.oz+9)*16,220);carsOff(l);f();const n=VEH.length,c=wakeCars();for(let i=n;i<VEH.length;i++)VEH[i].pal=l.i%PAINTS.length;reshapeAll();findLights();const wet_=holes(l)!==was;if(wet_)landField();V3.touch(wet_);undo.length=redo.length=0;if(seen_)dust(l.ox+13,1,l.oz+9,10);if(wedged())freeMe();}
 function estStep(dt){if(!INGAME||(EST.t-=dt)>0)return;EST.t=.25;const w=INGAME.wallet();if(w!==EST.w){EST.w=w;if(mode==='build'){shown=-1;drawBar();}}
   if(!esFree())return;
   /* your own: the server has answered at last */
-  if(!EST.got&&esKnown()&&(LOT||INGAME.own())){EST.got=1;const a=esPull('o',PKEY,lotOpen),b=esPull('i',HMKEY,homeOpen);if(b){HMS=null;hmLoad();}if(a||!LOT||LOT.tmp){if(LOT)carsOff(LOT);loadPark();lotsSet();if(LOT){LOT.tmp=0;const n=VEH.length,c=wakeCars();for(let i=n;i<VEH.length;i++){VEH[i].pal=0;VEH[i].mine=1;}reshapeAll();findLights();V3.touch(false);if(wedged())freeMe();}return;}}
+  if(!EST.got&&esKnown()&&(LOT||INGAME.own())){EST.got=1;const a=esPull('o',PKEY,lotOpen),b=esPull('i',HMKEY,homeOpen);if(b){HMS=null;hmLoad();}if(a||!LOT||LOT.tmp){if(LOT)carsOff(LOT);loadPark();lotsSet();if(LOT){LOT.tmp=0;const n=VEH.length,c=wakeCars();for(let i=n;i<VEH.length;i++){VEH[i].pal=0;VEH[i].mine=1;}reshapeAll();findLights();const wet_=!!holes(LOT);if(wet_)landField();V3.touch(wet_);if(wedged())freeMe();}return;}}
   const was=LOTS.map(l=>[l.who,l.sale]);lotsSet();for(const l of LOTS){const[wh,sl]=was[l.i];if(l.me)continue;
     if(l.who){if(l.who!==wh){reLay(l,()=>{const s=layFriend(l);lotCars(l,s);});return;}const h=INGAME.house(l.who);if(h&&h.on!==l.at){reLay(l,()=>{const s=layFriend(l);lotCars(l,s);});return;}}
     else if(l.sale&&(!sl||wh)){reLay(l,()=>{wipeLot(l);saleHouse(l);});return;}}}

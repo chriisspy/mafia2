@@ -2,12 +2,6 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<script>/* pictures the lab has newer than the live game: its own copies (tools/make_lab.py) */
-(()=>{const T={"assets/final/smith/back.png":"4f26d3","assets/final/smith/front.png":"2e2738","assets/final/smith/left.png":"a3265c","assets/final/smith/right.png":"fb697c","assets/final/smith/work.json":"fdfa48","assets/final/smith/work.png":"b1bc38","assets/ui/portraits-mood.png":"d8039c","assets/ui/portraits.png":"88b886","island/smith.json":"a11698","island/smith.png":"f94560"},R=/((?:assets|island)\/[^?#'")]+)((?:\?[^#]*)?)/;
-const to=u=>{if(typeof u!=='string'||u.includes('lab/a/'))return u;const m=R.exec(u);return m&&T[m[1]]?'lab/a/'+m[1]+'?v='+T[m[1]]+(/[?&]fresh/.test(m[2])?'&fresh=1':''):u;};
-const P=HTMLImageElement.prototype,D=Object.getOwnPropertyDescriptor(P,'src');Object.defineProperty(P,'src',{...D,set(u){D.set.call(this,to(u));}});
-const A=Element.prototype.setAttribute;Element.prototype.setAttribute=function(k,v){return A.call(this,k,this.tagName==='IMG'&&k==='src'?to(v):v);};
-const F=window.fetch;window.fetch=(u,o)=>F.call(window,to(u),o);window.LABSWAP=T;})();</script>
 <title>MAFIA 2 island building test</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600&display=swap" rel="stylesheet">

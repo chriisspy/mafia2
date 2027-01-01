@@ -40,7 +40,7 @@ function*fsSteps(){const{N,H,id}=WATER,w=new Uint8Array(N*H),st=[];WATER.old=0;W
   for(let j=0;j<H;j++){for(let i=0;i<N;i++)w[j*N+i]=wetAt(i*4+2,j*4+2)?1:0;if(j%8===7)yield;}
   for(let p=0;p<N*H;p++){if(p%8192===8191)yield;if(w[p]!==1)continue;const L=[p];let e=0;w[p]=2;st.push(p);while(st.length){const q=st.pop(),x=q%N,z=q/N|0;if(!x||!z||x===N-1||z===H-1)e=1;
       if(x&&w[q-1]===1){w[q-1]=2;st.push(q-1);L.push(q-1);}if(x<N-1&&w[q+1]===1){w[q+1]=2;st.push(q+1);L.push(q+1);}if(z&&w[q-N]===1){w[q-N]=2;st.push(q-N);L.push(q-N);}if(z<H-1&&w[q+N]===1){w[q+N]=2;st.push(q+N);L.push(q+N);}}
-    const big=L.length/16>=FS_BIG&&WATER.list.filter(b=>b.id).length<250,k=big?WATER.list.filter(b=>b.id).length+1:0;WATER.list.push({id:k,blocks:L.length/16,at:[(p%N)>>2,p/N>>2]});if(k){for(const q of L)id[q]=k;if(e)WATER.edge=k;}else if(!e&&L.length>7&&!(HERE==='1'&&p%N>168))for(const q of L)for(const r of[0,1,-1,N,-N])if(q+r>=0&&q+r<N*H)WATER.sm[q+r]=1;}
+    const big=L.length/16>=FS_BIG&&WATER.list.filter(b=>b.id).length<250,k=big?WATER.list.filter(b=>b.id).length+1:0;WATER.list.push({id:k,blocks:L.length/16,at:[(p%N)>>2,p/N>>2]});if(k){for(const q of L)id[q]=k;if(e)WATER.edge=k;}else if(!e&&L.length>7&&!(TOWN&&HERE==='1'&&p%N>168))for(const q of L)for(const r of[0,1,-1,N,-N])if(q+r>=0&&q+r<N*H)WATER.sm[q+r]=1;}
   FS.shad=[];if(ROD)fsOff();}
 /* which big water this spot is in: 0 = none. Round the island the sea simply goes on */
 function waterId(x,z){const i=x>>2,j=z>>2;if(i<0||j<0||i>=WATER.N||j>=WATER.H)return!TOWN&&!LAND&&x>-200&&z>-200&&x<MX+200&&z<MZ+200?WATER.edge:0;return WATER.id[j*WATER.N+i];}
