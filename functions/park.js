@@ -9,11 +9,12 @@
 //   pkBuy  {n}        a thing for the house, for ever (functions/parkshop.js has the prices). What a quest gives cannot be bought
 //   pkSave {o, i}     keep the house: either or both
 //   pkFind {k}        something hidden in Parkville was found (island/parkfun.js): w.pf[k] = 1 and a few coins, once ever. Needs no house
-//   pkMad  {s}        the man who says it is not a lake (island/parkmad.js): w.mad = how far that story has gone, 0 to 3, one step at a time and never back
+//   pkMad  {s}        the man who says it is not a lake (island/parkmad.js): w.mad = how far that story has gone, 0 to 14, one step at a time and never back. The last step pays, once.
+//            w.madn: which ending they have had. The first one stopped at 12 and paid 5,000: those players go back to 11, see the real one, and get the difference (2); everybody else 1
 const SHOP = require('./parkshop.js');
 // the order in which blocks are given out. Any that nobody lives on can be bought; 12 to 21 are past the tunnel (29 Dec 2026)
 const PR = { lot: SHOP.LOT, room: SHOP.ROOM, lots: [1, 5, 6, 7, 8, 9, 10, 11, 0, 2, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21], max: 60000 };
-const FIND = { dog: 500, chest: 250, hoops: 100, phone: 50, gnome: 50, duck: 50 }, MAD = 3;
+const FIND = { dog: 500, chest: 250, hoops: 100, phone: 50, gnome: 50, duck: 50 }, MAD = 14, MADC = 20000, MADW = 5000;   // (31 Dec 2026) MADC: what the very last step of the lake story gives, once (Chris: "instead of 60k coins lets do 20000. 60k must be an extremely difficult quest"), and June's clockwork duck. MADW: what the old last step gave
 module.exports = ({ tx, bad, spend, db }) => {
   const world = async (uid, wid) => { wid = String(wid || ''); if (!/^[-\w]{5,40}$/.test(wid)) bad('Bad world.');
     const m = (await db.ref('worlds/' + wid + '/members').get()).val() || {}; if (!m[uid]) bad('You are not in that world.'); return m; };
@@ -44,8 +45,9 @@ module.exports = ({ tx, bad, spend, db }) => {
       f[k] = 1; w.c = (w.c | 0) + FIND[k]; return { got: FIND[k] };
     }),
     pkMad: (uid, d) => tx(uid, w => {
-      const s = d.s, was = w.mad | 0; if (!Number.isInteger(s) || s < 1 || s > MAD) bad('Not yet.'); if (s <= was) return { s: was, again: 1 }; if (s !== was + 1) bad('Not yet.');
-      w.mad = s; return { s };
+      const s = d.s, old = (w.mad | 0) === 12 && !w.madn, was = old ? 11 : w.mad | 0; if (!Number.isInteger(s) || s < 1 || s > MAD) bad('Not yet.'); if (s <= was) return { s: was, again: 1 }; if (s !== was + 1) bad('Not yet.');
+      w.mad = s; if (s >= 12 && !w.madn) w.madn = old ? 2 : 1;
+      if (s === MAD) { const got = MADC - (w.madn === 2 ? MADW : 0); w.c = (w.c | 0) + got; w.pets = w.pets || {}; w.pets.duck = 1; if (!w.pet) w.pet = 'duck'; return { s, got }; } return { s };
     }),
     async pkSave(uid, d) { const up = {}, now = Date.now(); for (const k of ['o', 'i']) { const s = d[k]; if (s == null) continue; if (typeof s !== 'string' || s.length > PR.max || !/^[\x20-\x7e]+$/.test(s)) bad('That house is too big to keep.'); up[k] = s; up[k + 'a'] = now; }
       if (!Object.keys(up).length) bad('Nothing to keep.'); if (!(await pkOf(uid))) bad('You need a house first.'); await db.ref('parkhome/' + uid).update(up); return { at: now }; },

@@ -240,3 +240,38 @@ window.ic=function(name,scale,cls){const s=Math.max(2,scale||2);
   return `<img class="ic${cls?' '+cls:''}" src="${url(name)}" width="${n*px}" height="${n*px}" alt="">`;};
 window.M2_ART={small:ART16,big:ART_BIG};window.M2_ICONS=ICONS;window.M2_PAL=PAL;window.M2_COIN=ART.coin;
 })();
+(()=>{
+/* HIS COIN, DRAWN (31 Dec 2026): plain gold with one light dent in the middle, the same coin as the icon, at any size. coinArt(n) = the plain coin (tails),
+   coinArt(n, 'h') = a chibi head in profile struck in the same gold (heads). Even left and right to the dot, but for the light from the top left. */
+window.coinArt=(n,face)=>{const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d'),P=(q,a,b,w,h)=>{x.fillStyle=q;x.fillRect(a,b,w||1,h||1);},m=(n-1)/2,rim=n>=28?3:2;
+  for(let y=0;y<n;y++)for(let i=0;i<n;i++){const X=i-m,Y=y-m,d=Math.hypot(X,Y),r=n/2-d;if(r<0)continue;const s=X*.7+Y;
+    P(r<1?'#181425':r<1+rim?(s<-n*.3?'#fff0a8':s<n*.22?'#ffd25e':s<n*.42?'#e8a032':'#c07a28'):r<2+rim?(s<0?'#d99618':'#fff0a8'):s<-n*.22?'#ffe184':s>n*.26?'#f3b833':'#ffd25e',i,y);}
+  if(face==='h'){const H=n<28?COIN_HEAD_S:COIN_HEAD,w=H[0].length,h=H.length,ox=Math.floor((n-w)/2),oy=Math.floor((n-h)/2),C={o:'#8a4a1a',h:'#c9801e',l:'#eeb03a',s:'#fff0a8',d:'#f0bf4a',w:'#ffffff'};H.forEach((q,y)=>[...q].forEach((k,i)=>{if(C[k])P(C[k],ox+i,oy+y);}));return c;}
+  const a=n&1?Math.round(n*.13)*2+1:Math.round(n*.14)*2,b=a+(n>=28?4:2),L=(n-a)/2,T=(n-b)/2,e=n>=28?2:1;   /* the dent: dark where the light does not reach, light on the far lip */
+  P('#e8a032',L,T,a,b);P('#c98a1c',L,T,a,e);P('#c98a1c',L,T,e,b);P('#ffe184',L+e,T+e,a-2*e,b-2*e);P('#fff6cf',L+e,T+e,Math.ceil((a-2*e)/2),Math.ceil((b-2*e)/2));P('#fff0a8',L+1,T+b,a-2);
+  for(const u of[0,1])for(const v of[0,1])P(v?'#f8c84a':'#ffd25e',u?L+a-1:L,v?T+b-1:T);return c;};
+const COIN_HEAD_S=['..ooooo..','.olhhhho.','olhhhhhho','ohdshhhho','.ososhhho','osssssho.','.osssso..','..oddo...','.ollhho..','.ooooooo.'];
+const COIN_HEAD=[
+'.....ooooooo.......',
+'...oolllhhhhoo.....',
+'..olllhhhhhhhho....',
+'.ollhhhhhhhhhhho...',
+'.olhhhhhhhhhhhhho..',
+'olhhhhhhhhhhhhhho..',
+'ohhhhdhhdhhhhhhhho.',
+'ohhddsddsdhhhhhhho.',
+'.odsssssssdhhhhhho.',
+'.osssssssssdhhhhho.',
+'.osooosssssdhhhhho.',
+'.osoossssssohhhhho.',
+'ossoosssssdsohhho..',
+'osssssssssdsohhho..',
+'.ossssssssdohhho...',
+'.osooossssssohho...',
+'..osssssssdoooo....',
+'...ooosssddo.......',
+'....odddddddo......',
+'...olllhhhhhho.....',
+'..ooooooooooooo....'];
+window.M2_COIN=coinArt(20).toDataURL();   /* the coins that rain, on the gift cards and on the letter */
+})();

@@ -7,17 +7,17 @@
    The walls of his room are painted by mafia2-art/parkville/make_clue.py into clue.png. Nobody ever says that any of it is true. The words are mine */
 const MAD={s:0,p:null,t:0,cam:null,shot:null,bang:0,hop:0,note:null,wait:0};
 {try{if(!INGAME)MAD.s=+QS.get('mad')||0;}catch(e){}}
-function madAt(){return Math.max(MAD.s,INGAME?INGAME.wallet().mad|0:0);}
-function madSet(s){if(madAt()>=s)return;MAD.s=s;if(INGAME)INGAME.buy('pkMad',{s}).catch(()=>{if(MAD.s===s)MAD.s=s-1;});}
+function madAt(){let n=0;if(INGAME){const w=INGAME.wallet();n=w.mad|0;if(n===12&&!w.madn)n=11;/* the first ending (31 Dec 2026) stopped at 12: whoever had that one gets the real one */}return Math.max(MAD.s,n);}
+function madSet(s){if(madAt()>=s)return;MAD.s=s;/* one after the other: the server takes no step before the one before it */if(INGAME)MAD.q=(MAD.q||Promise.resolve()).then(()=>INGAME.buy('pkMad',{s})).catch(()=>{if(MAD.s===s)MAD.s=s-1;});}
 const madFree=()=>!CUT&&!TALK&&!DRV&&!me.off&&!ROOM&&!HIN&&!TRIP&&!SIT&&!ROD&&!RISE&&!TUN_&&mode==='play';
 
 /* ---------- how a scene is told ---------- the camera glides to something and back */
-{const h=camHome;camHome=function(){const s=MAD.shot;if(s&&ROOM){const v=proj(s.x,s.y,s.z);return[v[0]-vw/2,v[1]-vh/2];}const c=MAD.cam;if(!c||ROOM)return h();const a=h(),v=proj(c.x,16,c.z),b=[v[0]-vw/2,v[1]-vh*.45],k=c.k*c.k*(3-2*c.k);return[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k];};}
+{const h=camHome;camHome=function(){const s=MAD.shot;if(s&&ROOM){const v=proj(s.x,s.y,s.z);return[v[0]-vw/2,v[1]-vh/2];}const c=MAD.cam;if(!c||ROOM&&!ROOM.old)return h();const a=h(),v=proj(c.x,16,c.z),b=[v[0]-vw/2,v[1]-vh*.45],k=c.k*c.k*(3-2*c.k);return[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k];};}
 const shotAt=(x,z)=>{MAD.cam={x,z,k:0,on:1};cam.mode='follow';},shotBack=()=>{if(MAD.cam)MAD.cam.on=0;};
 function camZoom(d){const was=cam.zt||SC,to=Math.max(zLo(),Math.min(zHi(),was+d));if(to===was)return 0;if(to<SC)zoomTo(to);cam.zt=to===SC?0:to;return to-was;}
 const drone=v=>{hush_(55,52,2.6,.05*(v||1),'triangle');hush_(82.5,79,2.4,.026*(v||1),'sine',.1);};
 /* a scene is a list: [seconds, what happens when it starts, what goes on all through it]. It waits for the last tap of whatever is said */
-function scene_(L,end){let i=-1,t=0;const c=CUT={t:0,held:0,tell:1,step(dt){this.t+=dt;this.held=0;t-=dt;const q=L[i];if(q&&q[2])q[2](dt,1-Math.max(0,t)/q[0]);if(t>0||TALK)return;i++;if(i>=L.length){if(CUT===c)CUT=null;if(end)end();return;}t=L[i][0];if(L[i][1])L[i][1]();}};me.walk=false;me.fr=null;joy.on=0;joy.x=joy.y=0;nub.style.transform='';}
+function scene_(L,end){let i=-1,t=0;const c=CUT={t:0,held:0,tell:1,n:L.length,step(dt){this.t+=dt;this.held=0;t-=dt;const q=L[i];if(q&&q[2])q[2](dt,1-Math.max(0,t)/q[0]);if(t>0||TALK||LK.wait||LK.up)return;/* (LK: a paper or a thing held up in front of you, parklake.js) */i++;if(i>=L.length){if(CUT===c)CUT=null;if(end)end();return;}t=L[i][0];if(L[i][1])L[i][1]();}};me.walk=false;me.fr=null;joy.on=0;joy.x=joy.y=0;nub.style.transform='';}
 const jump=()=>{MAD.bang=1.1;MAD.hop=.3;buzz(30);};
 /* what jumps up over your head. Small */
 PR3.def('bang',5,11,2,(put,C)=>{const Y=C(0xffe08a,7),O=C(0xf0a93c,7),k=C(0x1a1430,7),I=['','.X.','.X.','','.X.','.X.','.X.','XXX','XXX','XXX',''];for(let y=0;y<11;y++)for(let x=0;x<5;x++){const on=(a,b)=>(I[b]||'')[a-1]==='X';if(on(x,y))put(x,y,1,y<6&&y!==5?O:Y),put(x,y,0,k);else if([-1,0,1].some(a=>[-1,0,1].some(b=>on(x+a,y+b))))put(x,y,0,k);}});
@@ -41,22 +41,22 @@ function beachStep(dt){const P=MADP;if(!P.spr)return;if(!P.act)madShow(P,...MADA
   MAD.on=0;/* up and down at the edge of the water, stopping to look at it */
   if(P.way.length){madRun(P,dt,58);return;}if((P.idle-=dt)>0){lookAt(P,{x:P.x+(P.idle%1.2<.6?14:-14),z:P.z+60});return;}P.idle=1.6+Math.random()*2.4;P.side=!P.side;P.way=wayTo(P.x,P.z,MADAT[0]+(P.side?46:-46),MADAT[1]);}
 function meetScene(){const P=MADP,D=FOLK.find(q=>q.name==='dad'),was={x:D.x,z:D.z,off:D.off,out:D.out,hm:D.hm,job:D.job},day=nightNow()?'Evening':'Morning';let zm=0,W_=null;P.way=[];
-  scene_([[.35,()=>{lookAt(P,me);lookAt(me,P);zm=camZoom(1);}],[.1,()=>say(P,["You're new. Good.","They haven't got to you yet."])],[.1,()=>say(P,["That lake. Have you looked at it?"])],
-    [1.5,()=>{lookAt(P,WATER_());lookAt(me,WATER_());shotAt((P.x+me.x)/2,Math.max(P.z,me.z)+118);}],[.1,()=>say(P,["That's not a lake."])],[.8,()=>{shotBack();}],[.3,()=>{lookAt(P,me);lookAt(me,P);}],
-    [.1,()=>say(P,["There's a town down there.","Streets. Lamp posts.","My mum's letterbox."])],[.1,()=>say(me,["In the lake?"])],[.1,()=>say(P,["Under it.","Has it rained since you got here? Think.","So who's filling it up?"])],
-    [.1,()=>say(P,["I threw a brick in.","You know what a brick does in a lake? Plop.","Mine went..."])],
-    [.1,()=>{W_=wings(P.x,P.z)||[P.x+30,P.z,[]];const back=[...W_[2]].reverse();D.pour=0;madShow(D,W_[0],W_[1]);const e=[P.x+(W_[0]>P.x?17:-17),P.z-3];D.way=[...back.filter(q=>Math.hypot(q[0]-P.x,q[1]-P.z)>22),e];lookAt(D,P);}],
-    [.1,()=>say(D,[day+"!"])],[.35,()=>{P.hx=me.x>P.x?-1:1;P.hz=0;lookAt(me,D);jump();}],
-    [2.6,null,(dt)=>{if(D.way.length)madRun(D,dt,78);else lookAt(D,me);}],[.1,()=>{D.way=[];lookAt(D,me);say(D,["Is he bothering you?"]);}],[.5,()=>{P.hx=0;P.hz=1;}],[.1,()=>say(me,["He was telling me about the lake."])],[.7,null],[.1,()=>say(D,["He does that.","Lovely lake, isn't it?"])],
-    [.4,()=>lookAt(D,P)],[.1,()=>say(D,["Come on, mate. Let's get you home."])],[.4,()=>{lookAt(P,me);}],[.1,()=>say(P,["Clonk. It went CLONK."])],[.1,()=>say(D,["Course it did."])],
-    [1.05,()=>{const w=W_[2];P.way=w.slice();D.way=w.slice();},dt=>{madRun(P,dt,50);madRun(D,dt,50);}],
+  scene_([[.75,()=>{zm=camZoom(1);/* he comes up beside you, not in front of you */if(Math.abs(P.x-me.x)<22){const free=k=>{for(const a of[12,24])if(at((me.x+k*a)>>4,1,(me.z+2)>>4))return 0;return 1;},k=P.x>=me.x?free(1)?1:-1:free(-1)?-1:1;P.way=[[me.x+k*24,me.z+2]];}lookAt(me,P);},dt=>{if(P.way.length)walkBody(P,dt,62);else{P.walk=0;lookAt(P,me);}lookAt(me,P);}],[.2,()=>{P.way=[];P.walk=0;lookAt(P,me);lookAt(me,P);}],[.1,()=>say(P,["{shock}You're new. You're *new*!","{soft}Good. They haven't got to you yet."])],[.1,()=>say(P,["That lake. Have you looked at it?","{soft}*Properly* looked?"])],
+    [1.5,()=>{lookAt(P,WATER_());lookAt(me,WATER_());shotAt((P.x+me.x)/2,Math.max(P.z,me.z)+118);}],[.1,()=>say(P,["{soft}That's not a lake."])],[1,()=>{shotBack();}],[.3,()=>{lookAt(P,me);lookAt(me,P);}],
+    [.1,()=>say(P,["There's a *town* down there.","Streets. Lamp posts.","{sad}My mum's letterbox."])],[.1,()=>say(me,["{soft}In the lake?"])],[.1,()=>say(P,["*Under* it.","Has it rained since you got here? Think.","{angry}So who's *filling it up*?"])],
+    [.1,()=>say(P,["I threw a brick in.","{soft}You know what a brick does in a lake? Plop.","Mine went..."])],
+    [.1,()=>{W_=wings(P.x,P.z)||[P.x+30,P.z,[]];const back=[...W_[2]].reverse();D.pour=0;madShow(D,W_[0],W_[1]);const e=[P.x+(me.x>P.x?-20:20),P.z-2];D.way=[...back.filter(q=>Math.hypot(q[0]-P.x,q[1]-P.z)>22),e];lookAt(D,P);}],
+    [.1,()=>say(D,["{happy}"+day+"!"])],[.35,()=>{P.hx=me.x>P.x?-1:1;P.hz=0;lkMark(P,'bang',1);lookAt(me,D);jump();}],
+    [2.6,null,(dt)=>{if(D.way.length)madRun(D,dt,78);else lookAt(D,me);}],[.1,()=>{D.way=[];lookAt(D,me);say(D,["{happy}Is he bothering you?"]);}],[.9,()=>{P.hx=0;P.hz=1;P.pose='sad';}],[.1,()=>say(me,["{soft}He was telling me about the lake."])],[.7,()=>lkMark(D,'dots',1.2)],[.1,()=>say(D,["{happy}He does that.","Lovely lake, isn't it?"])],
+    [.4,()=>lookAt(D,P)],[.1,()=>say(D,["{soft}Come on, mate. Let's get you home."])],[.5,()=>{P.pose=null;lookAt(P,me);}],[.1,()=>say(P,["{shock}Clonk. It went *CLONK*!"])],[.1,()=>say(D,["{soft}Course it did."])],
+    [1.05,()=>{const w=W_[2];P.pose='sad';P.way=w.slice();D.way=w.slice();},dt=>{madRun(P,dt,50);madRun(D,dt,50);}],
     /* he looks round once, and something falls out of his pocket */
-    [.75,()=>{P.way=[];P.walk=0;lookAt(P,me);MAD.note={x:P.x,z:P.z,t:0};snd('pick',{vol:.35});},dt=>{D.walk=0;lookAt(D,P);}],
-    [3.1,()=>{P.way=wayTo(P.x,P.z,W_[0],W_[1]);D.way=wayTo(D.x,D.z,W_[0],W_[1]);},dt=>{madRun(P,dt,66);madRun(D,dt,62);}],
-    [.1,()=>{madOff(P);D.act=0;Object.assign(D,{off:was.off,out:was.out,hm:was.hm,way:[],idle:3});if(was.off||was.out||!seen(was.x,was.z,20)){D.x=was.x;D.z=was.z;D.y=groundAt(was.x,was.z,18);}camZoom(-zm);say(me,["He dropped something."]);}],
+    [.75,()=>{P.way=[];P.walk=0;P.pose=null;lookAt(P,me);MAD.note={x:P.x,z:P.z,t:0};snd('pick',{vol:.35});},dt=>{D.walk=0;lookAt(D,P);}],[.1,()=>say(P,["{sad}Nobody ever goes and *looks*."])],
+    [3.1,()=>{P.pose='sad';P.way=wayTo(P.x,P.z,W_[0],W_[1]);D.way=wayTo(D.x,D.z,W_[0],W_[1]);},dt=>{madRun(P,dt,66);madRun(D,dt,62);}],
+    [.1,()=>{P.pose=null;madOff(P);D.act=0;Object.assign(D,{off:was.off,out:was.out,hm:was.hm,way:[],idle:3});if(was.off||was.out||!seen(was.x,was.z,20)){D.x=was.x;D.z=was.z;D.y=groundAt(was.x,was.z,18);}camZoom(-zm);say(me,["{soft}He dropped something."]);}],
     [1.1,()=>{const n=MAD.note;me.walk=true;lookAt(me,n);n.fx=me.x;n.fz=me.z;},(dt,k)=>{const n=MAD.note,q=Math.min(1,k*1.25);n.up=q;if(q>=1)me.walk=false;}],
     [.1,()=>{MAD.note=null;snd('pick');say(null,["\"Last house on the trail, past the pumpkins.\"","\"Door's open. DON'T KNOCK.\""]);}]],
-    ()=>{madSet(1);if(INGAME)try{localStorage.setItem('m2_q_pick','mad');}catch(e){}/* (next.js: this one is on the Quest button now) */});}
+    ()=>madSet(1)/* (31 Dec 2026, Chris, after playing it: "I'm confused on how players understand what to do next ... We might have to bring back the quest hints": from here on it is on the Quest button, next.js) */);}
 /* the note: a yellow square, one corner up */
 PR3.def('madnote',10,3,10,(put,C)=>{const Y=[C(0xffe066),C(0xf2c94c),C(0xfff0a0)],k=C(0x4a3a50);for(let z=0;z<9;z++)for(let x=0;x<9;x++)put(x,x>6&&z>5?1:0,z,z===0?Y[2]:(z===3||z===5||z===7)&&x>1&&x<7&&(x*z)%5!==1?k:x>6&&z>5?Y[1]:Y[0]);});
 
@@ -130,37 +130,39 @@ function madRoomDraw(B,L){if(!CLUE.ok)return;const h=MAD.shot,bf=MAD.bf=clamp((M
   B.push({m:'cluewall',x:MRX+112,y:16,z:MRZ+6,a:0,ns:1,un:2},{m:'clueleft',x:MRX+6,y:16,z:MRZ+80,a:Math.PI/2,ns:1,un:2},{m:'madfloor',x:MRX+112,y:16,z:MRZ+84,a:0,ns:1,un:1},{m:'madbed',x:MRX+16,y:16,z:MRZ+122,a:0},{m:'madscope',x:MRX+30,y:16,z:MRZ+72,a:0},{m:'madheap',key:1,x:MRX+212,y:16,z:MRZ+146,a:-.2},{m:'madwork',x:MRX+113,y:16,z:MRZ+32,a:0});
   if(bf<.98)B.push({m:'clueboard',x:MRX+181,y:16,z:MRZ+100,a:-.14,fade:bf});
   const f=1+Math.sin(FUN.t*7.3)*.02+Math.sin(FUN.t*17)*.015;L.push([MRX+66,64,MRZ+38,130*f,0],[MRX+160,64,MRZ+38,130*f,0],[MRX+34,56,MRZ+80,86*f,0],[MRX+178,52,MRZ+122,74,0]);}
-{const tm=tryMove;tryMove=(nx,nz)=>{if(HIN&&HIN.mad&&ROOM){const a=nx-MRX,b=nz-MRZ,oa=me.x-MRX,ob=me.z-MRZ,in_=(q,x,z)=>x>q[0]-4&&x<q[1]+4&&z>q[2]-2&&z<q[3]+3;for(const q of MADSOLID)if(in_(q,a,b)&&!in_(q,oa,ob))return false;}return tm(nx,nz);};}
+{const tm=tryMove;tryMove=(nx,nz)=>{if(inMad()){const a=nx-MRX,b=nz-MRZ,oa=me.x-MRX,ob=me.z-MRZ,in_=(q,x,z)=>x>q[0]-4&&x<q[1]+4&&z>q[2]-2&&z<q[3]+3;for(const q of MADSOLID)if(in_(q,a,b)&&!in_(q,oa,ob))return false;}return tm(nx,nz);};}
 /* LOOK CLOSER: the camera goes right up to the wall and along it. where, turned how far, how low, how near (steps of zoom), seconds */
 const MADLOOK=[[112,54,0,0,.40,0,2.4],[42,44,0,0,.40,2,1.9,()=>["Mabel. Gus. Otis.","That's half the town."]],[36,20,0,0,.40,2,1.7,()=>["...","They do come back."]],[120,42,0,0,.40,1,2.2,()=>["He's drawn streets.","Under the water."]],[176,38,0,0,.40,1,2.2,()=>madIsHim()?["...","That's me."]:["Who's Chrispy?"]],[6,50,80,-1.22,.42,0,3],[181,42,100,-.14,.42,1,2.2,()=>["Right.","I'm going to walk out of here very normally."]]];
 const madIsHim=()=>{try{return INGAME?INGAME.skin()==='golf':false;}catch(e){return false;}};
 function lookWall(){const y0=yaw.t,t0=tilt.t,first=madAt()<2,L=[];let z0=cam.zt||SC,s=null;const go=q=>{s=MAD.shot;const to=[MRX+q[0],16+q[1],MRZ+q[2]],fr=s?[s.x,s.y,s.z]:[me.x,me.y+16,me.z];MAD.shot={x:fr[0],y:fr[1],z:fr[2],fr,to,bd:q===MADLOOK[MADLOOK.length-1]};yaw.t=q[3];tilt.t=q[4];const z=clamp(z0+q[5],2,zHi()+2);if(z<SC)zoomTo(z);cam.zt=z===SC?0:z;cam.mode='follow';},mv=(dt,k)=>{const h=MAD.shot;if(!h)return;const e=Math.min(1,k*1.5),f=e*e*(3-2*e);h.x=h.fr[0]+(h.to[0]-h.fr[0])*f;h.y=h.fr[1]+(h.to[1]-h.fr[1])*f;h.z=h.fr[2]+(h.to[2]-h.fr[2])*f;};
   const out=()=>{MAD.shot=null;yaw.t=y0;tilt.t=t0;if(z0<SC)zoomTo(z0);cam.zt=z0===SC?0:z0;};
   MADLOOK.forEach(q=>{L.push([q[6],()=>{go(q);if(first)hush_(110,104,2.2,.022,'triangle');},mv]);if(first&&q[7])L.push([.1,()=>say(me,q[7]())]);});L.push([.6,out]);me.hx=0;me.hz=-1;scene_(L,()=>{if(first)madSet(2);});/* seen it before: walk off whenever you like */if(!first)CUT.free=out;}
-ACTS.unshift(()=>HIN&&HIN.mad&&ROOM&&!CUT&&(me.z<MRZ+60||me.x<MRX+58&&me.z<MRZ+92)?{ic:'eye',go:lookWall}:null);
+/* (31 Dec 2026) .room: actors.js leaves out every button that does not say it is for indoors. Without it this one never showed, and his house did nothing */
+const roomAct=f=>{f.room=1;ACTS.unshift(f);},inMad=()=>!!(HIN&&HIN.mad===1&&ROOM);
+roomAct(()=>inMad()&&!CUT&&madAt()<3&&(me.z<MRZ+60||me.x<MRX+58&&me.z<MRZ+92)?{ic:'eye',go:lookWall}:null);
 /* and the telescope */
-ACTS.unshift(()=>HIN&&HIN.mad&&ROOM&&!CUT&&Math.hypot(me.x-MRX-46,me.z-MRZ-76)<22?{ic:'eye',go(){me.hx=-1;me.hz=0;sayMe(["It's pointed at the lake.","...","The ducks go round. Same five ducks. Same way round."]);}}:null);
+roomAct(()=>inMad()&&!CUT&&madAt()<3&&Math.hypot(me.x-MRX-46,me.z-MRZ-76)<22?{ic:'eye',go(){me.hx=-1;me.hz=0;sayMe(["It's pointed at the lake.","...","The ducks go round. Same five ducks. Same way round."]);}}:null);
 
 /* ---------- 2: OUTSIDE HIS DOOR ---------- they are standing there when you come out */
 const YARD=()=>[[MADH[0]*16-16,137*16+6],[MADH[0]*16+29,137*16+6]];
 function yardStep(){const D=FOLK.find(q=>q.name==='dad');if(!TIDY.spr||!D||!D.spr)return;const[x,z]=[MADDOOR[0]*16+8,MADDOOR[1]*16+20];if(!MAD.yd){if(Math.hypot(me.x-x,me.z-z)>120)return;MAD.yd={x:D.x,z:D.z,off:D.off,out:D.out,hm:D.hm};const[a,b]=YARD();D.pour=0;madShow(D,...a);madShow(TIDY,...b);for(const p of[D,TIDY])lookAt(p,{x,z});}
   if(madFree()&&Math.hypot(me.x-x,me.z-z)<60)yardScene();}
 function yardScene(){const D=FOLK.find(q=>q.name==='dad'),P=TIDY,was=MAD.yd;let zm=0,W_=null;for(const p of[D,P])lookAt(p,me);lookAt(me,D);
-  let mz=me.z;scene_([[.45,()=>{jump();}],[1,()=>{shotAt(MADDOOR[0]*16+8,137*16-16);zm=camZoom(1);me.hx=0;me.hz=1;me.walk=true;mz=me.z;},(dt,k)=>{const q=Math.min(1,k*1.1);me.z=mz+(137*16+2-mz)*q;me.x+=(MADDOOR[0]*16+8-me.x)*Math.min(1,dt*8);me.y=groundAt(me.x,me.z,18);if(q>=1)me.walk=false;for(const p of[D,P])lookAt(p,me);}],[.2,()=>{me.walk=false;lookAt(me,D);for(const p of[D,P])lookAt(p,me);}],[.1,()=>say(D,["There you are.","We were just passing."])],[.5,()=>lookAt(me,P)],[.1,()=>say(P,[(nightNow()?"Evening":"Morning")+"! Lovely day for it."])],[.7,null],[.1,()=>say(me,["You told me about the lake."])],[.1,()=>say(P,["What about it?","It's a lake."])],
-    [.4,()=>lookAt(me,D)],[.1,()=>say(D,["He had a bit of a lie down.","Better now. Aren't you?"])],[.4,()=>lookAt(P,D)],[.4,()=>{P.hx=0;P.hz=1;}],[.1,()=>say(P,["Never better."])],[.6,()=>{lookAt(P,me);}],[.1,()=>say(D,["Nothing in there but old wallpaper.","We'll be painting over it."])],
-    [1.3,()=>{W_=wings(D.x,D.z);D.way=W_?W_[2].slice():[];},dt=>{madRun(D,dt,56);}],[.9,()=>{P.way=[];lookAt(P,D);},dt=>madRun(D,dt,56)],[.8,()=>{P.way=wayTo(P.x,P.z,me.x+(P.x>me.x?15:-15),me.z+5);},dt=>{madRun(P,dt,60);madRun(D,dt,56);}],[.6,()=>{P.way=[];P.walk=0;lookAt(P,me);lookAt(me,P);drone(.8);}],
-    [.1,()=>say(P,["...","Clonk."])],[2.2,()=>{shotBack();P.way=W_?wayTo(P.x,P.z,W_[0],W_[1]):[];},dt=>{madRun(P,dt,70);madRun(D,dt,60);}],[.1,()=>camZoom(-zm)]],
+  let mz=me.z;scene_([[.45,()=>{jump();}],[1,()=>{shotAt(MADDOOR[0]*16+8,137*16-16);zm=camZoom(1);me.hx=0;me.hz=1;me.walk=true;mz=me.z;},(dt,k)=>{const q=Math.min(1,k*1.1);me.z=mz+(137*16+2-mz)*q;me.x+=(MADDOOR[0]*16+8-me.x)*Math.min(1,dt*8);me.y=groundAt(me.x,me.z,18);if(q>=1)me.walk=false;for(const p of[D,P])lookAt(p,me);}],[.2,()=>{me.walk=false;lookAt(me,D);for(const p of[D,P])lookAt(p,me);}],[.1,()=>say(D,["{happy}There you are!","{soft}We were just passing."])],[.5,()=>lookAt(me,P)],[.1,()=>say(P,["{happy}"+(nightNow()?"Evening":"Morning")+"! Lovely day for it."])],[1.2,()=>lkMark(me,'dots',1.1)],[.1,()=>say(me,["{shock}It's *you*. From the beach.","{soft}You told me about the lake."])],[.5,null],[.1,()=>say(P,["{soft}What about it?","It's a lake."])],
+    [.4,()=>lookAt(me,D)],[.1,()=>say(D,["{soft}He had a bit of a lie down.","{happy}Better now. *Aren't* you?"])],[.4,()=>lookAt(P,D)],[1,()=>{P.hx=0;P.hz=1;P.pose='sad';}],[.1,()=>say(P,["{sad}Never better."])],[.6,()=>{P.pose=null;lookAt(P,me);}],[.1,()=>say(D,["Nothing in there but old wallpaper.","{happy}We'll be painting over it."])],
+    [1.3,()=>{W_=wings(D.x,D.z);D.way=W_?W_[2].slice():[];},dt=>{madRun(D,dt,56);}],[.9,()=>{P.way=[];lookAt(P,D);lkHush(1);},dt=>madRun(D,dt,56)],[.8,()=>{P.way=wayTo(P.x,P.z,me.x+(P.x>me.x?15:-15),me.z+5);},dt=>{madRun(P,dt,60);madRun(D,dt,56);}],[.6,()=>{P.way=[];P.walk=0;lookAt(P,me);lookAt(me,P);drone(.8);}],
+    [.1,()=>say(P,["{soft}...","{soft}*Clonk*.","They only paint the walls.","They never look *under* anything."])],[2.2,()=>{lkHush(0);shotBack();P.way=W_?wayTo(P.x,P.z,W_[0],W_[1]):[];},dt=>{madRun(P,dt,70);madRun(D,dt,60);}],[.1,()=>{camZoom(-zm);say(me,["{sad}He's still *in* there."]);}]],
     ()=>{D.act=0;Object.assign(D,{off:was.off,out:was.out,hm:was.hm,way:[],idle:3});if(was.off||was.out||!seen(was.x,was.z,20)){D.x=was.x;D.z=was.z;D.y=groundAt(was.x,was.z,18);}MAD.yd=null;madSet(3);P.act=0;P.job='stroll';P.idle=1;});}
 
 /* a telescope in his garden as well: from here you can see the whole of it */
-const YSC=[176*16+8,141*16+4];ACTS.unshift(()=>!ROOM&&!HIN&&near2(YSC[0],YSC[1]+6,24)?{ic:'eye',go(){me.hx=-1;me.hz=0;scene_([[1.5,()=>shotAt(152*16,146*16)],[.9,null],[.1,()=>say(me,["It's very flat.","...","Even for a lake."])],[.7,()=>shotBack()]]);}}:null);
+const YSC=[176*16+8,141*16+4];ACTS.unshift(()=>!ROOM&&!HIN&&near2(YSC[0],YSC[1]+6,24)?{ic:'eye',go(){me.hx=-1;me.hz=0;scene_([[1.5,()=>shotAt(152*16,146*16)],[.9,null],[.1,()=>say(me,["It's very flat.","...","{angry}Even for a *lake*."])],[.7,()=>shotBack()]]);}}:null);
 
 /* ---------- every picture (parkfun.js) ---------- */
 window.madStep=(dt,B,L)=>{const s=madAt(),c=MAD.cam;if(c){c.k=clamp(c.k+(c.on?dt*1.5:-dt*1.9),0,1);if(!c.on&&c.k<=0)MAD.cam=null;if(!CUT)c.on=0;}
   if(MAD.bang>0){MAD.bang-=dt;const k=1.1-MAD.bang,fc=-Math.atan2(tilt.a,tilt.b);if(MAD.bang>.25)B.push({m:'bang',x:me.x,y:me.y+31+Math.max(0,Math.sin(Math.min(1,k/.2)*Math.PI*.8))*5,z:me.z,a:Math.atan2(-yaw.s,yaw.c),pit:fc,ns:1});}
   if(MAD.hop>0){MAD.hop-=dt;me.y=groundAt(me.x,me.z,18)+Math.max(0,Math.sin(MAD.hop/.3*Math.PI))*5;if(MAD.hop<=0)me.y=groundAt(me.x,me.z,18);}
-  if(HIN){if(HIN.mad&&ROOM){if(CUT&&CUT.step)CUT.step(dt);/* (homes.js: nothing of the street goes on in here) */madRoomDraw(B,L);if(CUT&&CUT.free&&joy.on&&Math.hypot(joy.x,joy.y)>.3){const f=CUT.free;CUT=null;f();}}return;}if(ROOM)return;
-  if(CUT){}else if(s===0)beachStep(dt);else{if(MADP.act)madOff(MADP);if(s===2)yardStep();else if(s===3&&TIDY.job!=='stroll'&&TIDY.spr){TIDY.job='stroll';TIDY.act=0;TIDY.x=104*16;TIDY.z=100*16;TIDY.off=!isUp(TIDY);TIDY.out=TIDY.off?1:0;TIDY.way=[];}}
+  if(HIN){if(HIN.mad&&ROOM){if(CUT&&CUT.step)CUT.step(dt);if(!HIN||HIN.mad!==1)return;/* (homes.js: nothing of the street goes on in here) */madRoomDraw(B,L);if(CUT&&CUT.free&&joy.on&&Math.hypot(joy.x,joy.y)>.3){const f=CUT.free;CUT=null;f();}}return;}if(ROOM)return;
+  if(CUT){}else if(s===0)beachStep(dt);else{if(MADP.act)madOff(MADP);if(s===2)yardStep();else if(s>=3&&TIDY.job!=='stroll'&&TIDY.spr&&!TIDY.act&&s<11){TIDY.job='stroll';TIDY.act=0;TIDY.x=104*16;TIDY.z=100*16;TIDY.off=!isUp(TIDY);TIDY.out=TIDY.off?1:0;TIDY.way=[];}}
   if(!CUT&&s<3&&!TIDY.act)TIDY.off=true;if(!CUT&&s>0&&!MADP.act)MADP.off=true;
   const n=MAD.note;if(n){n.t+=dt;const q=Math.min(1,n.t/.6),u=n.up||0,e=u*u*(3-2*u);let x=n.x,z=n.z+7;if(n.up!=null){me.x=n.fx+(n.x-n.fx)*Math.min(1,e*.82);me.z=n.fz+(n.z+7-n.fz)*Math.min(1,e*.82);if(u>=1){MAD.nu=Math.min(1,(MAD.nu||0)+dt*4);}}B.push({m:'madnote',x,y:groundAt(x,z,18)+(1-q)*14+(u>=1?(MAD.nu||0)*20:0),z,a:.4+(1-q)*4,pit:(1-q)*.6});}
   if(seen(...YSC,40))B.push({m:'madscope',key:'y',x:YSC[0],y:16,z:YSC[1],a:-.25});

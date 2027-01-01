@@ -347,18 +347,18 @@ function smChartArt() { if (SMG.chart) return SMG.chart; const W = 160, H = 104,
   // the land you leave (bottom left), a little ship, and the skull island (top right) past the fog
   x.fillStyle = '#8fb38a'; for (let yy = 80; yy < 98; yy++) for (let xx = 6; xx < 34 - (yy - 80) * .4; xx++) if ((xx * 7 + yy * 3) % 11) x.fillRect(xx, yy, 1, 1);
   const ship = pxIcon(['...K...', '..KWK..', '.KWWWK.', '...K...', 'KBBBBBK', '.KBBBK.'], {K: SM_K, W: '#ffffff', B: '#8a5a32'}); x.drawImage(ship, 30, 84);
-  const sk = window.jwSkull && jwSkull(); if (sk) { x.drawImage(sk, 0, 0, sk.width, sk.height, 118, 6, 37, 35); x.globalCompositeOperation = 'source-atop'; r(118, 6, 37, 35, 'rgba(90,40,40,.35)'); x.globalCompositeOperation = 'source-over'; }
+  const sk = window.jwSkull && jwSkull(); if (sk) { const t = mk(37, 35), y = t.getContext('2d'); y.imageSmoothingEnabled = false; y.drawImage(sk, 0, 0, sk.width, sk.height, 0, 0, 37, 35); y.globalCompositeOperation = 'source-atop'; y.fillStyle = 'rgba(90,40,40,.35)'; y.fillRect(0, 0, 37, 35); x.drawImage(t, 118, 6); }   // (31 Dec) only the skull is tinted: the parchment behind it turned into a grey square
   else { r(124, 10, 26, 22, '#6b5a4a'); r(128, 16, 6, 6, '#f4e3b0'); r(140, 16, 6, 6, '#f4e3b0'); r(134, 24, 4, 3, '#f4e3b0'); }
   // THE ROUTE: dashes winding through the fog, an X at the island
   const P = [[38, 86], [50, 78], [58, 66], [52, 54], [62, 44], [78, 48], [92, 40], [100, 28], [114, 24], [126, 26]]; x.fillStyle = '#c0392b'; let n = 0;
   for (let i = 1; i < P.length; i++) { const [a0, b0] = P[i - 1], [a1, b1] = P[i], L = Math.ceil(Math.hypot(a1 - a0, b1 - b0)); for (let k = 0; k < L; k++) { if ((n++ % 5) > 2) continue; x.fillRect(Math.round(a0 + (a1 - a0) * k / L), Math.round(b0 + (b1 - b0) * k / L), 2, 2); } }
   r(124, 22, 2, 2, '#7a1f1f'); r(128, 26, 2, 2, '#7a1f1f'); r(128, 22, 2, 2, '#7a1f1f'); r(124, 26, 2, 2, '#7a1f1f'); r(126, 24, 2, 2, '#7a1f1f');
   r(10, 10, 9, 1, '#4a2a1c'); r(14, 6, 1, 9, '#4a2a1c'); r(13, 7, 3, 1, '#4a2a1c');   // a compass mark
-  if (!sk && window.jwArt) { const a = jwArt(); if (a && a.then) a.then(() => { SMG.chart = null; }); return c; }   // (his island's picture not in yet: drawn plain this once)
+  if (!sk && window.jwArt) { const a = jwArt(); if (a && a.then) a.then(() => { SMG.chart = null; if ($('#smChart').classList.contains('on')) smChartShow(2); }); return c; }   // (his island's picture not in yet: drawn plain this once)
   return SMG.chart = c; }
 // the tears: two jagged lines down it (made once), each piece is clipped by them
 function smTears() { if (SMG.tears) return SMG.tears; const T = []; for (const x0 of [56, 108]) { const L = []; for (let y = 0; y <= 104; y += 4) L.push([x0 + Math.round(Math.sin(y * .7 + x0) * 3 + ((y * 13 + x0) % 5) - 2), y]); T.push(L); } return SMG.tears = T; }
-function smChartShow(instant) { const d = $('#smChart'), c = d.querySelector('canvas'), x = c.getContext('2d'), art = smChartArt(), T = smTears(); document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); d.classList.add('on'); sfx('sm_paper');
+function smChartShow(instant) { const d = $('#smChart'), c = d.querySelector('canvas'), x = c.getContext('2d'), art = smChartArt(), T = smTears(); document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); d.classList.add('on'); if (instant !== 2) sfx('sm_paper');
   const t0 = performance.now(), D = instant ? 0 : 1300, from = [[-46, 10, -.12], [0, -40, .05], [46, 14, .1]];
   const draw = () => { const u = D ? Math.min(1, (performance.now() - t0) / D) : 1, e = ease(u); x.clearRect(0, 0, c.width, c.height); x.imageSmoothingEnabled = false;
     for (let i = 0; i < 3; i++) { const f = from[i], ox = Math.round(f[0] * (1 - e)), oy = Math.round(f[1] * (1 - e)); x.save(); x.translate(4 + ox, 4 + oy); x.beginPath();
@@ -366,7 +366,7 @@ function smChartShow(instant) { const d = $('#smChart'), c = d.querySelector('ca
       x.moveTo(L ? L[0][0] : 0, 0); x.lineTo(R ? R[0][0] : 160, 0); if (R) for (const p of R) x.lineTo(p[0], p[1]); else x.lineTo(160, 104);
       x.lineTo(L ? L[L.length - 1][0] : 0, 104); if (L) for (let k = L.length - 1; k >= 0; k--) x.lineTo(L[k][0], L[k][1]); else x.lineTo(0, 0);
       x.closePath(); x.clip(); x.drawImage(art, 0, 0); x.restore(); }
-    if (u >= 1) { x.fillStyle = 'rgba(201,163,90,.7)'; for (const L of T) for (const p of L) x.fillRect(4 + p[0], 4 + p[1], 1, 3); }   // (joined: the tears show faintly)
+    if (u >= 1) { x.fillStyle = 'rgba(201,163,90,.7)'; for (const L of T) for (const p of L) if (p[1] > 3 && p[1] < 98) x.fillRect(4 + p[0], 4 + p[1], 1, 3); }   // (joined: the tears show faintly)
     if (u < 1 && d.classList.contains('on')) requestAnimationFrame(draw); else if (u >= 1 && D && !draw.done) { draw.done = true; sfx('pq_knock'); } };
   draw(); }
 

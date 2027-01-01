@@ -8,12 +8,13 @@
 //   name, in the players list and on the leaderboard. Your own Inventory still shows the ones you own. On = wallet.bh removed, h gone.
 // The phone's side is badges.js (it reads lb/{uid}/bg for the players it shows). Hooked into index.js with ONE line after the board's:
 //   require('./badges.js')({ db, OPS });
-const GLIM = 7, BLIGHT = 14;   // functions/quest.js qking: q.s 6 -> 7; functions/blight.js blWin: pq 13 -> 14
-const from = (qs, pq, bh, yn) => { const o = {}; if ((qs | 0) >= GLIM) o.g = 1; if ((pq | 0) >= BLIGHT) o.b = 1; if (yn && yn.w && (yn.p === 'help' || yn.p === 'kill')) o[yn.p === 'help' ? 'yh' : 'yk'] = 1;   /* "You're Next" (functions/yn.js): the Gravedigger beaten, white (help) or black (kill) */ if (!Object.keys(o).length) return null; if (bh) o.h = 1; return o; };
+const GLIM = 7, BLIGHT = 14, LAKE = 14;   // LAKE: functions/park.js pkMad, w.mad 13 -> 14 (the phone asks op `badges` right after it)
+//   // functions/quest.js qking: q.s 6 -> 7; functions/blight.js blWin: pq 13 -> 14
+const from = (qs, pq, bh, yn, mad) => { const o = {}; if ((mad | 0) >= LAKE) o.l = 1; if ((qs | 0) >= GLIM) o.g = 1; if ((pq | 0) >= BLIGHT) o.b = 1; if (yn && yn.w && (yn.p === 'help' || yn.p === 'kill')) o[yn.p === 'help' ? 'yh' : 'yk'] = 1;   /* "You're Next" (functions/yn.js): the Gravedigger beaten, white (help) or black (kill) */ if (!Object.keys(o).length) return null; if (bh) o.h = 1; return o; };
 module.exports = ({ db, OPS }) => {
   const sync = async uid => {
-    const [qs, pq, bh, yn] = await Promise.all(['q/s', 'pq', 'bh', 'yn'].map(k => db.ref('wallet/' + uid + '/' + k).get()));
-    const bg = from(qs.val(), pq.val(), bh.val(), yn.val());
+    const [qs, pq, bh, yn, mad] = await Promise.all(['q/s', 'pq', 'bh', 'yn', 'mad'].map(k => db.ref('wallet/' + uid + '/' + k).get()));
+    const bg = from(qs.val(), pq.val(), bh.val(), yn.val(), mad.val());
     await db.ref('lb/' + uid + '/bg').set(bg);
     return bg;
   };

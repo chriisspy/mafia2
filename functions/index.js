@@ -45,8 +45,7 @@ const gameF = () => { const st = ALS.getStore(), sk = (st && st.d && +st.d._skew
 const skewOf = async (uid, cp) => { try { cp = String(cp || ''); let who = null;
     if (/^worlds\/[-\w]{1,40}\/live$/.test(cp)) who = cp.replace(/\/live$/, '') + '/members/' + uid; else if (/^lobbies\/[-\w]{1,20}$/.test(cp)) who = cp + '/players/' + uid; else return 0;
     if (!(await db.ref(who).get()).exists()) return 0; const o = +(await db.ref(cp + '/clk/o').get()).val(); return o > 0 && o < 1e9 ? o : 0; } catch (e) { return 0; } };
-const gSm = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
-const gNight = f => (1 - gSm(.2, .27, f) + gSm(.775, .86, f)) > .5;
+const gNight = f => f >= .75 || f < .25;   // (31 Dec 2026) from the sun going down to the sun coming up, 18:00 to 06:00 on the game clock: the same two numbers as nightOf in daynight.js
 const fishNight = () => { const f = gameF(); return gNight(f) || gNight((f + .01) % 1) || gNight((f + .99) % 1); };
 const ALL_IDS = new Set([...C.skins.map(s => s.id), ...C.rooms.map(r => r.id), ...C.ckItems.map(c => c.id)]);
 // SECRET (26 Nov 2026): the rarity above Mythic. Only the Glimmerkin hunt gives these (functions/quest.js qking): never a case, the wheel, the lab button or a market stall
@@ -467,6 +466,8 @@ Object.assign(OPS, require('./market')({ db, tx, spend, bad, C, dayKey, gameF })
 Object.assign(OPS, require('./race.js')({ tx, spend, bad }));
 // the mine + the Blacksmith (24 Nov): levels, pickaxes, crystals, smelting: functions/mine.js
 Object.assign(OPS, require('./mine.js')({ tx, spend, bad, dayKey, flag }));
+Object.assign(OPS, require('./arms.js')({ tx, spend, bad }));   // THE ARMORY (31 Dec 2026): swords, bows, armour, what is in the hand: functions/arms.js
+Object.assign(OPS, require('./wild.js')({ tx, dayKey }));   // CREATURE PARTS (31 Dec 2026): wkill, what a creature leaves behind: functions/wild.js
 // the Glimmerkin (25 Nov): the secret hunt's steps, in order: functions/quest.js
 Object.assign(OPS, require('./quest.js')({ tx, bad }));
 Object.assign(OPS, require('./sea.js')({ tx, bad }));   // THE SEA (1 Dec 2026): islands found, their buried chests (functions/sea.js)

@@ -15,10 +15,15 @@ ps.SHEET = small; ps.PAL = [ps.NAVY] + [tuple(int(h[i:i + 2], 16) for i in (0, 2
 names = ('front', 'back', 'left', 'right'); V = {n: ps.close_outline(ps.drop_spurs(s), n) for n, (s, c) in zip(names, ps.read_views())}
 # his beard is as white as the paper: facing right the paper ate it. The left view turned round, with the hat of the right one (its star is on that side only)
 M = V['left'][:, ::-1].copy(); r = V['right']; H = 14; best = min(range(-3, 4), key=lambda d: np.abs((M[:H, 4:-4, 3] > 0).astype(int) - (r[:H, 4 + d:r.shape[1] - 4 + d][:, :M.shape[1] - 8, 3] > 0)).sum() if 4 + d + M.shape[1] - 8 <= r.shape[1] else 9e9); print('hat', best, M.shape, r.shape)
-gold = (r[..., 0] > 215) & (r[..., 1] > 150) & (r[..., 2] < 150) & (r[..., 1].astype(int) - r[..., 2] > 60)
-for y, x in zip(*np.nonzero(gold | ((r[..., 0] == 0xdf) & (r[..., 1] == 0x9a)))):
-    if y < H and M[y, x - best, 3]: M[y, x - best] = r[y, x]
+# 1 Jan 2027, Chris: "can we remove the sun thing on the back of his jacket? and the star on his hat?": the right view stays without it, the front and the back are painted over here
 V['right'] = M
+RGB = lambda h: [int(h[i:i + 2], 16) for i in (0, 2, 4)] + [255]
+for (x, y), h in {(10, 5): 'a81a30', (10, 6): '7a0f2e', (8, 7): '7a0f2e', (9, 7): '7a0f2e', (10, 7): 'b9c2d6', (11, 7): 'f4f7fa', (12, 7): 'f4f7fa', (9, 8): 'f4f7fa', (10, 8): 'f4f7fa', (11, 8): 'f4f7fa', (9, 9): 'f4f7fa', (11, 9): 'f4f7fa'}.items():
+    assert tuple(V['front'][y, x, :3]) in {tuple(RGB(c)[:3]) for c in ('ffe98a', 'f9c74a', 'df9a2c', 'a8621f', 'dc7f55')}, (x, y, V['front'][y, x]); V['front'][y, x] = RGB(h)
+b = V['back']
+for y in range(22, 31):
+    for x in range(6, 17):
+        if tuple(b[y, x, :3]) in {tuple(RGB(c)[:3]) for c in ('ffe98a', 'f9c74a', 'df9a2c', 'a8621f', 'dc7f55')}: b[y, x] = RGB('a81a30')
 os.makedirs(OUT + 'poses', exist_ok=True); W = {}
 for v in names:
     for k, a in enumerate(pf.steps(V[v], v, None, None)): W[f'walk_{v}_{k}'] = a

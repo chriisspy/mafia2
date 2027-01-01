@@ -288,7 +288,7 @@ function blSayTap() { const S = BL.say; if (!S) return false; if (sayTyping()) {
 function blHurt(fx, fy, big) {
   const m = WL.me; if (BL.inv > 0 || BL.hp <= 0 || !m || BL.lock || !(BL.ph === 'duel' || BL.ph === 'mon')) return false;
   if (!(typeof schnUsed === 'function' && schnUsed())) BL.hp--;
-  BL.inv = BN.inv; BL.red = .3; BL.shake = Math.max(BL.shake, big ? .5 : .3); if (window.bossFx && bossFx.on) bossFx.hit(big ? 'big' : 'small', m.x, m.y, {fire: false}); BL.stop = .06; sfx('mhurt'); m.act = null; m.path = []; m.todo = null; m.walk = false; BL.swing = null;
+  BL.inv = BN.inv; BL.red = .3; BL.shake = Math.max(BL.shake, big ? .5 : .3); if (window.bossFx && bossFx.on) bossFx.hit(big ? 'big' : 'small', m.x, m.y, {fire: false}); BL.stop = .06; sfx('mhurt'); if (window.ANIM) ANIM.play(m, 'hurt'); m.act = null; m.path = []; m.todo = null; m.walk = false; BL.swing = null;
   let dx = m.x - fx, dy = m.y - fy, L = Math.hypot(dx, dy); if (L < .5) { dx = 0; dy = 1; L = 1; } const v = big ? 300 : 190; m.nudge = {t: 0, vx: dx / L * v, vy: dy / L * v};
   if (BL.hp <= 0) { BL.lost = {t: 0, sub: 0}; BL.ph = 'lost'; m.nudge = null; m.ko = {t: 0, vx: dx / L * 110, vy: dy / L * 110}; sfx('mfall'); music(null); }
   return true;
@@ -1116,7 +1116,7 @@ function blHallFrame(m, people, dt, t, H, img) {
   const sh = BL.shake > 0 ? BL.shake * 7 : 0;
   view(img, BL.cam[0] + Math.round(Math.sin(t * .09) * sh), BL.cam[1] + Math.round(Math.cos(t * .12) * sh * .7), BL_VW[BL.part === 2 ? 'pit' : ph === 'end' ? (BL.endShot === 2 ? 'end' : 'endg') : 'duel'][0], {hi: true, s: S, void: BL.part === 2 ? '#0c0910' : '#18273c', loose: ph === 'end' ? true : undefined}); if (B3 && !W3D.on) { B3 = null; BL.cam = null; MSQ = .55; B3K = 1; }
   blGround(t);
-  if (BL.inv > 0 && (ph === 'duel' || ph === 'mon') && BL.hp > 0) for (const p of people) if (p.e === m && Math.floor(t / 70) % 2) p.alpha = .45;
+  if (BL.inv > 0 && (ph === 'duel' || ph === 'mon') && BL.hp > 0 && !(window.ANIM && ANIM.busy(m, 'hurt'))) for (const p of people) if (p.e === m && Math.floor(t / 70) % 2) p.alpha = .45;
   if (BL.grab) for (const p of people) if (p.e === m) { p.sortY = (BL.M ? BL.M.y : m.y) + 6; if (B3 && BL.M) p.up3 = B3.grip(BL.M)[2]; }
   blBfx(ph); const hits = drawScene(people, null, img, blObjs(m, dt, t)); wlFx(dt, m.loc); drawPuffs(dt); bFxDraw(sdt || dt * .2); if (BLH.hide && BLH.ph === 'b' && BLH.fl) blhMe(BLH.fl, t); if (BL.rub && BL.rub.heap && BL.FX && BL.part === 1 && !bP3()) { const f = BL.FX.rubble[0], f2 = BL.FX.rubbleL ? BL.FX.rubbleL[0] : f; W3at(BL.rub.x, BL.rub.y); lx.drawImage(f2.c, Math.round(X(BL.rub.x - 8)) - f2.ax, Math.round(Y(BL.rub.y - 3)) - f2.ay); lx.drawImage(f.c, Math.round(X(BL.rub.x + 7)) - f.ax, Math.round(Y(BL.rub.y + 1)) - f.ay); }   /* (the heap over you: two mounds of the island's rock) */
   if (ph === 'crash' && BL.sub === 1 && BL.t < .24 && BLH.fl && BLH.fl.fx != null && !blBoom3(BLH.fl, BLH.fl.fx, BLH.fl.fy)) blhStar(Math.round(X(BLH.fl.fx)), Math.round(Y(BLH.fl.fy)) - 4, BL.t / .24);   /* (the crash: a small radial flash where you hit the planks) */

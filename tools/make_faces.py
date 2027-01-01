@@ -16,6 +16,8 @@ A = {'pip': lambda: I('assets/final/pip/front.png'), 'pipw': lambda: I('assets/f
 for n in (1, 2, 3): A[f'pqs{n}'] = lambda n=n: cut(I('assets/pirate/people.png'), P[f'surv{n}/front'])
 for k in S: A['sm_' + k] = lambda k=k: cut(I('assets/smug/people.png'), S[k])
 for k in ('capt', 'deck', 'nav', 'bosun'): A[k] = lambda k=k: cut(I('assets/reef/ghosts.png'), G[k + '0'])
+AR = J('assets/npc/armory.json')
+for k in ('willa', 'aldous'): A[k] = lambda k=k: cut(I(f'assets/npc/armory-{k}.png'), AR[k]['front'])
 for k in ('quarter', 'cook', 'oldminer'): A[k] = lambda k=k: cut(I(f'assets/npc/camp-{k}.png'), C[k]['front'])
 for i, k in enumerate(['lily', 'driver', 'oldwoman', 'fisherman', 'schoolboy', 'bride', 'miner', 'nurse', 'baker', 'farmer']): A[k] = lambda i=i: cut(I('assets/next/ghosts.png'), (0, i * 40, 40, 40))
 BOSS = {'crabking': ('king', 'idleC'), 'crabrot': ('king', 'idle'), 'koral': ('koral', 'idle'), 'mon': ('mon', 'idle')}

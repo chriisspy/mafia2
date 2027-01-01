@@ -20,6 +20,7 @@ t, n = re.subn(r'const AV=\{[^\n]*\};', lambda m: line, t); assert n == 1, n
 NOW = time.strftime('%m%d%H%M')   # read the clock ONCE: index.html and version.txt must say the same (24 Dec 2026: the minute turned over between two reads)
 t, n = re.subn(r"const BUILD='\d+';", "const BUILD='%s';" % NOW, t); assert n == 1
 t, n = re.subn(r'icons\.js\?v=\w+', 'icons.js?v=' + hashlib.md5(open('icons.js', 'rb').read()).hexdigest()[:8], t); assert n == 1   # it is loaded by its own tag, before BUILD is known
+t, n = re.subn(r'icons2\.js\?v=\w+', 'icons2.js?v=' + hashlib.md5(open('icons2.js', 'rb').read()).hexdigest()[:8], t); assert n == 1
 open(p, 'w', encoding='utf-8', newline='').write(t)
 open('version.txt', 'w').write(NOW)   # what phones check to see if there is a newer build
 print(len(av), 'files,', len(line) // 1024, 'KB of versions')

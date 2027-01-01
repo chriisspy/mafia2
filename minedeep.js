@@ -50,7 +50,7 @@ window.MDEEP = (() => {
   /* THE KING'S GOLEM (24 Dec 2026, his ask: "a rare variant that is the same green rock as the big rock guy but he drops kingstones"): on 17 and 18 the stone man is sometimes this one, green, with Kingstone growing
      out of his back. When and where is worked out from the level's own dice and the clock (functions/minegen.js golemAt), so the server knows it too: it hands out the stones (op mgolem) */
   const kingNow = () => !!(MR.golem && MN.st && window.MG && MG.golemAt(MR, MN.gs, MN.lv, Date.now() + (MN.off || 0), MN.st));
-  const crown1 = c => { c.king = c.k === 'guard' && kingNow(); if (c.king) c.hp = HP.king; return c; };
+  const crown1 = c => { c.king = c.k === 'guard' && kingNow(); if (c.king) c.hp = HP.king; c.max = c.hp; c.hitT = 0; return c; };
   function mk1(k, i) { const [x, y] = S0(i); return crown1({k, i, x, y, a: Math.random() * TAU, st: k === 'worm' ? 'under' : 'sleep', t: 0, cd: k === 'worm' ? 3 : 0, hp: hpOf(k), h: 0, fl: 0, w: 0, id: ++D.n}); }
 
   /* ---------- who may stand where ---------- */
@@ -72,7 +72,7 @@ window.MDEEP = (() => {
 
   /* ---------- time goes on ---------- */
   function tick(dt, t) {
-    const m = me(); if (!m || D.fall || !MN.deep || document.querySelector('.modal.on')) return; dt = Math.min(dt, .05); D.t += dt;
+    const m = me(); if (!m || D.fall || !MN.deep || document.querySelector('.modal.on') || window.ARMS && ARMS.still()) { for (const c of D.cr) if (c.fl > 0) c.fl -= dt; return; } dt = Math.min(dt, .05); D.t += dt;
     const f = feet(), gx = Math.floor(f[0] / CS), gy = Math.floor(f[1] / CS), here = mci(gx, gy), calmNow = calm(gx, gy); D.calm = calmNow ? (D.calm || 0) + dt : 0;
     slabs(dt, f, here); if (D.fall) return; carts(dt, f); jets(f, here); for (const c of D.cr) live(c, dt, f, calmNow); sweep(); if (D.t > D.wt) D.wt = warm(3) ? 1e9 : 0;
   }
@@ -154,7 +154,7 @@ window.MDEEP = (() => {
      guard     shakes, then comes apart stone by stone into a heap (the King's Golem too)
      and at last what is left sinks into the floor in a bit of dust. DIE: how long; when it hits the floor; when it starts to sink */
   const OUT = /^(gone|die)$/, DIE = {crawl: [1.3, .32, 1.05], worm: [1.6, .62, 1.2], guard: [1.95, .78, 1.6]};
-  function smash(c) { c.dk = c.king ? 'king' : c.k; if (c.king) stones(c); if (window.HOARD && (c.k === 'worm' || c.k === 'guard' && hat(c))) HOARD.broke(c.k, c.x, c.y); c.st = 'die'; c.t = 0; c.h = 0; c.fl = .12; c.dn = 0; hear('dhit', c.x, c.y); hear('ddie_' + c.k, c.x, c.y);
+  function smash(c) { c.dk = c.king ? 'king' : c.k; if (c.king) stones(c); else if (window.WILD && WILD.killed) WILD.killed(c.k, c.x, c.y); if (window.HOARD && (c.k === 'worm' || c.k === 'guard' && hat(c))) HOARD.broke(c.k, c.x, c.y); c.st = 'die'; c.t = 0; c.h = 0; c.fl = .12; c.dn = 0; hear('dhit', c.x, c.y); hear('ddie_' + c.k, c.x, c.y);
     if (c.k === 'crawl') { const f = feet(), dx = c.x - f[0], dy = c.y - f[1], L = Math.hypot(dx, dy) || 1; c.kx = dx / L * 105; c.ky = dy / L * 105; } else c.kx = 0; for (let i = 0; i < 6; i++) chip(c.x, c.y, i); }
   function dying(c) { const [end, hit, sink] = DIE[c.k], g = c.k === 'guard';
     if (c.k === 'crawl') c.h = c.t < hit ? Math.sin(c.t / hit * Math.PI) * 15 : c.t < hit + .14 ? Math.sin((c.t - hit) / .14 * Math.PI) * 2.5 : 0;
@@ -171,9 +171,15 @@ window.MDEEP = (() => {
   /* (24 Dec 2026) the Gold Hoarder's crown: a cart that carries a piece can be knocked to bits as it goes by */
   function cartHit(m) { if (!window.HOARD || !HOARD.wants('cart')) return false; const v = {right: [1, 0], left: [-1, 0], back: [0, -1], front: [0, 1]}[m.dir] || [0, 1], fx = m.x + v[0] * 13, fy = m.y - 3 + v[1] * 13;
     for (const q of D.lanes) { if (q.ph !== 2) continue; const x = q.a[0] + q.ux * q.p, y = q.a[1] + q.uy * q.p; if (Math.hypot(x - fx, y - fy) > 25) continue; sfx('dhit'); hear('dbreak', x, y); MN.shake = .3; for (let i = 0; i < 14; i++) { chip(x, y, i); MN.fx.push({k: 'chip', x, y, z: 8, vx: rnd(-70, 70), vy: rnd(-40, 40), vz: rnd(50, 140), col: ['#8c4830', '#ab6440', '#8f99b0', '#ffd25e'][i % 4], sz: 1 + i % 3, t: 0, l: .9}); } q.ph = 0; q.t = -6; q.p = 0; HOARD.broke('cart', x, y); return true; } return false; }
-  function hit(m) { if (cartHit(m)) return true; const c = inFront(m); if (!c) return false; c.hp -= 1; c.fl = .12; sfx('dhit'); MN.shake = .1; for (let i = 0; i < 5; i++) chip(c.x, c.y - 4, i); if (c.hp <= 0) { smash(c); return true; }
-    const dx = c.x - m.x, dy = c.y - m.y, L = Math.hypot(dx, dy) || 1;
-    if (c.k === 'crawl') { c.st = 'reel'; c.t = 0; c.h = 0; c.kx = dx / L * 120; c.ky = dy / L * 120; } else if (c.k === 'guard') { if (c.st === 'sleep') { c.st = 'wake'; c.t = 0; } else if (Math.ceil(c.hp) % 2 === 0) { c.st = 'reel'; c.t = 0; } } return true; }
+  function hit(m) { if (cartHit(m)) return true; const c = inFront(m); if (!c) return false; sfx('dhit'); return strike(c, 1, m); }
+  /* (31 Dec 2026) one blow, by whatever it is (arms.js: swords, arrows): dmg may be a fraction (a pickaxe is 1), m = where it came from {x, y}, o.push = thrown back that much harder. A stone man reels whenever he passes
+     an even number: for a pickaxe that is every second blow, as it always was */
+  const foes = () => D.cr.filter(c => !OUT.test(c.st) && !(c.k === 'worm' && !/burst|up|reel/.test(c.st))), less = (c, d) => { c.hitT = performance.now(); c.hp -= d; if (c.hp < .01) c.hp = 0; };
+  function strike(c, dmg, m, o) { if (OUT.test(c.st)) return false; const h0 = c.hp, P = o && o.push || 0; less(c, dmg); c.fl = .12; { const q = Math.hypot(c.x - m.x, c.y - m.y) || 1; c.kn = [(c.x - m.x) / q * 1.6, (c.y - m.y) / q * 1.2]; } MN.shake = Math.max(MN.shake, .1); for (let i = 0; i < 5; i++) chip(c.x, c.y - 4, i); if (c.hp <= 0) { smash(c); return true; }
+    const dx = c.x - m.x, dy = c.y - m.y, L = Math.hypot(dx, dy) || 1, two = v => Math.ceil(Math.ceil(v) / 2);
+    if (c.k === 'crawl') { c.st = 'reel'; c.t = 0; c.h = 0; c.kx = dx / L * (120 + P); c.ky = dy / L * (120 + P); } else if (c.k === 'guard') { if (P) { c.kx = dx / L * P * (c.king ? .45 : .65); c.ky = dy / L * P * (c.king ? .45 : .65); } if (c.st === 'sleep') { c.st = 'wake'; c.t = 0; } else if (two(c.hp) < two(h0)) { c.st = 'reel'; c.t = 0; } } return true; }
+  /* a small burn: it hurts, it does not knock anybody over */
+  function singe(c, d) { if (OUT.test(c.st)) return; less(c, d); c.fl = .07; if (c.hp <= 0) smash(c); }
   function tap(m, x, y) { for (const c of D.cr) { if (OUT.test(c.st) || c.k === 'worm' && !/burst|up|reel/.test(c.st)) continue; if (Math.abs(c.x - x) > 12 || y > c.y + 8 || y < c.y - 20) continue; const dx = c.x - m.x, dy = c.y - m.y + 3; if (Math.hypot(dx, dy) > 30) return false; m.dir = Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 'right' : 'left' : dy > 0 ? 'front' : 'back'; m.path = []; m.walk = false; pickSwing(); return true; } return false; }
 
   /* ================= WHAT IT LOOKS LIKE: little figures made of cubes, seen from the game's own camera =================
@@ -307,7 +313,7 @@ window.MDEEP = (() => {
   function outline(d, W, H) { const E = []; for (let y = 0, i = 3; y < H; y++) for (let x = 0; x < W; x++, i += 4) if (!d[i] && (x < W - 1 && d[i + 4] || x && d[i - 4] || y < H - 1 && d[i + W * 4] || y && d[i - W * 4])) E.push(i - 3); for (const i of E) { d[i] = 1; d[i + 1] = 3; d[i + 2] = 46; d[i + 3] = 255; } }
   /* only the part with something in it: what stands in front of a thing is worked out for every dot of its picture, every time it moves */
   function crop(im) { const w = im.width, h = im.height, d = im.data; let a = w, b = h, p = 0, q = 0; for (let y = 0, i = 3; y < h; y++) for (let x = 0; x < w; x++, i += 4) if (d[i]) { if (x < a) a = x; if (x > p) p = x; if (y < b) b = y; if (y > q) q = y; } if (p < a) { a = b = 0; p = w - 1; q = h - 1; } const o = mk(p - a + 1, q - b + 1); o.getContext('2d').putImageData(im, -a, -b); return {c: o, x: a, y: b}; }
-  const white = r => { if (r.w8) return r.w8; const c = mk(r.w, r.h), x = c.getContext('2d'); x.drawImage(r.c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#ffe9dc'; x.fillRect(0, 0, r.w, r.h); return r.w8 = c; };
+  const white = (r, k) => { const n = k > 1 ? 'w9' : 'w8'; if (r[n]) return r[n]; const c = mk(r.w, r.h), x = c.getContext('2d'); x.drawImage(r.c, 0, 0); x.globalCompositeOperation = 'lighter'; x.globalAlpha = .6; x.drawImage(r.c, 0, 0); x.globalCompositeOperation = 'source-atop'; x.globalAlpha = k > 1 ? .5 : .22; x.fillStyle = '#ffe9dc'; x.fillRect(0, 0, r.w, r.h); return r[n] = c; };   // just hit: lit up, its own shading still there; the last blow is brighter
   const dir16 = a => ((Math.round(a / TAU * 16) % 16) + 16) % 16;
   /* flat pictures on the floor: shadows, the ring, the grates' steam */
   const FLT = {}; function shade(r) { const C = camNow(), k = 'sh' + r + C.k; if (FLT[k]) return FLT[k]; const w = Math.round(r * (C.three ? 1 : .5)), h = Math.round(w * Math.abs(C.three ? Math.sin(W3D.cur.H.tilt) : .7)), c = mk(w * 2 + 2, h * 2 + 2), x = c.getContext('2d'); x.fillStyle = 'rgba(9,6,18,.46)'; for (let j = -h; j <= h; j++) { const q = Math.round(w * Math.sqrt(Math.max(0, 1 - (j / (h + .5)) ** 2))); x.fillRect(w + 1 - q, h + 1 + j, q * 2, 1); } return FLT[k] = c; }
@@ -327,7 +333,7 @@ window.MDEEP = (() => {
   const near = (x, y, e = 26) => { const C = camNow(), m = me(), dx = (x - m.x) * 2, dz = (y - m.y) * 2, u = C.A[0] * dx + C.A[2] * dz, v = C.B[0] * dx + C.B[2] * dz, h = C.three ? 16 : 70; return Math.abs(u) < cam.lw / 2 + e + h && v > -cam.lh / 2 - e - h && v < cam.lh / 2 + e + 24 + h; };
   /* a finished picture as a real image: the 3D world paints a canvas afresh every 45 ms, but an image only when it changes (measured: that was most of what a frame cost down here) */
   const IMGS = new WeakMap(), pic = c => { let i = IMGS.get(c); if (!i) { i = new Image(); i.src = c.toDataURL(); IMGS.set(c, i); } return i.complete && i.naturalWidth ? i : c; };
-  function put(objs, id, r, x, y, h, wh) { if (!r) return; objs.push({img: pic(wh ? white(r) : r.c), w3k: id + (wh ? 'w' : ''), x: x - r.ox, y: y - r.foot - h, base: y, glow: wh, w3f: [x, y]}); if (r.e && !wh) objs.push({img: pic(r.e), w3k: id + 'e', x: x - r.ex, y: y - r.ey - h, base: y + .02, glow: true, w3f: [x, y + .02]}); }
+  let KN = null, TC = null; function put(objs, id, r, x, y, h, wh) { if (!r) return; if (TC && id === 'cr' + TC.id) { const q = r.foot + h; TC.tall = TC.tall ? TC.tall + (q - TC.tall) * (Math.abs(q - TC.tall) > 30 ? 1 : .22) : q; }   /* its highest dot, a little behind so that the bar over it (arms.js) does not shake */ if (wh && KN) { x += KN[0]; y += KN[1]; } objs.push({img: pic(wh ? white(r, wh) : r.c), w3k: id + (wh ? 'w' + wh : ''), x: x - r.ox, y: y - r.foot - h, base: y, glow: wh, w3f: [x, y]}); if (r.e) objs.push({img: pic(r.e), w3k: id + 'e', x: x - r.ex, y: y - r.ey - h, base: y + .02, glow: true, w3f: [x, y + .02]}); }
   const flat = (objs, id, c, x, y, al, glow) => objs.push({img: pic(c), w3k: id, x: x - c.width / 2, y: y - c.height / 2, base: 0, alpha: al, glow});
   /* THE THINGS DOWN HERE AS REAL THINGS (24 Dec 2026): the cart, the slabs and the earth the worm throws up are the same cubes as before, given to the 3D world as models (P3, p3d.js) instead of drawn as a picture */
   const r3 = () => typeof on3m === 'function' && on3m(), TKS = [];
@@ -352,7 +358,7 @@ window.MDEEP = (() => {
       if (warn && !q3) for (const i of q.c) { const [x, y] = S0(i); if (!near(x, y)) continue; flat(L, 'ln' + i, laneGlow(q.ux !== 0), x, y, Math.round((.5 + .5 * Math.min(1, q.t * 1.5) * Math.sin(s * 13)) * 4 + .6) / 5, true); }   // the rails shine red before it comes
       if (q.ph === 2 && q.p > 4 && q.p < q.L - 4) { const x = q.a[0] + q.ux * q.p, y = q.a[1] + q.uy * q.p; if (near(x, y)) { const a = Math.atan2(q.ux, q.uy); if (q3) { cart3(q, n, x, y, a); return; } const r = shot('cart', Math.floor(q.p / 5) % 2, dir16(a)), b = Math.floor(q.p / 7) % 3 === 0 ? 1 : 0; flat(L, 'cs' + n, shade(17), x, y, 1, true); put(L, 'cart' + n, r, x, y, b); } } });
     for (const j of D.jets) { const st = jetSt(j); if (!st) continue; j.c.forEach((i, n) => { const [x, y] = S0(i); if (!near(x, y)) return; if (q3) { steam3(x, y, st, n, t); return; } const c = st === 1 ? steam(Math.floor(s * 9 + n) % 3, n) : steam(3 + Math.floor(s * 13 + n * 2) % 6, n); L.push({img: pic(c), w3k: 'stm' + i, x: x - 22, y: y - 59, base: y + 5, glow: st === 2}); }); }
-    for (const c of D.cr) { if (c.st === 'gone' || !near(c.x, c.y)) continue; const h = dir16(c.a), id = 'cr' + c.id, wh = c.fl > .05;
+    for (const c of D.cr) { if (c.st === 'gone' || !near(c.x, c.y)) continue; const h = dir16(c.a), id = 'cr' + c.id, wh = c.fl > .05 ? c.st === 'die' ? 2 : 1 : 0; KN = c.kn || null; TC = c;
       if (c.st === 'die') { end3(L, c, id, h, wh, s, q3); continue; }
       if (c.k === 'crawl') { const f = {sleep: 4, wake: c.t > .3 ? 0 : 4, hunt: Math.floor(c.w / 4.5) % 4, crouch: 5, leap: 6, rest: 7, reel: 7, rear: 5, bite: c.t < .16 ? 6 : 7}[c.st], jit = c.st === 'crouch' ? Math.sin(s * 60) * .7 : 0, lu = c.st === 'rear' ? -3.5 * Math.min(1, c.t / .25) : c.st === 'bite' ? 8 * Math.max(0, 1 - Math.abs(c.t - .07) / .16) : 0, lx_ = Math.sin(c.a) * lu, ly_ = Math.cos(c.a) * lu; if (q3) P3.mark('shade', c.x, c.y, c.h > 3 ? 11 : 14, {a: .8}); else flat(L, id + 's', shade(c.h > 3 ? 9 : 12), c.x, c.y, 1, true); put(L, id, look(id, 'crawl', f, h), c.x + jit + lx_, c.y + ly_, c.st === 'rear' ? 2 : c.h, wh); if (c.st === 'rear') L.push(ring(id, c.to[0], c.to[1], 7, clamp(c.t / .4, 0, 1))); if (c.st === 'crouch' && c.to) L.push(ring(id, c.to[0], c.to[1], 9.5, clamp(c.t / .7, 0, 1))); if (c.st === 'leap') L.push(ring(id, c.to[0], c.to[1], 9.5, 1)); }
       else if (c.k === 'worm') { if (/under|away/.test(c.st)) { if (c.st === 'under' || c.t > .2) if (q3) hump3(c, id, 0); else put(L, id, look(id, 'hump', c.mv ? Math.floor(c.w / 5) % 2 : 0, h), c.x, c.y, 0); }
@@ -398,13 +404,13 @@ window.MDEEP = (() => {
   /* what island/place-mine.js builds of it (asked by w3more.js) */
   const state = () => { const G = MN.deep, H = [...MN.haz]; return G && !MN.den ? {pits: H.filter(q => q[1].k === 'pit' || q[1].k === 'slab' && q[1].w === 'pit').map(q => q[0]), burn: H.filter(q => q[1].k === 'slab' && q[1].w === 'lava').map(q => q[0]), grates: D.jets.flatMap(j => j.c), plank: G.plank.slice(), nests: D.cr.filter(c => c.k === 'crawl').map(c => c.i), lanes: G.lanes.map(l => ({a: l.a, b: l.b})), no: G.clear.slice()} : {pits: [], burn: [], grates: [], plank: [], nests: [], lanes: [], no: []}; };
   const hot = (gx, gy) => { const i = mci(gx, gy); return D.laneAt.has(i) || D.jetAt.has(i) || !!hazAt(gx, gy); };
-  return {clear, lay, bake, tick, objs, fx, glow, hit, tap, hot, falls: () => cfg().fall || 0, busy: () => !!D.fall, state, tint, warm, D, shot, LV};
+  return {clear, lay, bake, tick, objs, fx, glow, hit, foes, strike, singe, cart: cartHit, tap, hot, falls: () => cfg().fall || 0, busy: () => !!D.fall, state, tint, warm, D, shot, LV};
 })();
 
 /* THE BLACKSMITH'S WALL, the four deep pickaxes: his board only has room for six, so once you carry the Diamond one he hangs a second board over it with these four on. In the 3D room it is
    painted as it is seen from there, in six upright strips, so whatever stands in front of the wall still hides the right bit of it. (The flat room's board: pickWall in mine.js.) */
 (() => {
-  const X0 = 120, Y0 = 3, WD = 72, HT = 47, Z = 79, N = 6, PC = {}, OAK = ['#3a1a22', '#6e3426', '#8f4a2e', '#a85c36', '#c0743f'];
+  const X0 = 376, Y0 = 7, WD = 72, HT = 47, Z = 79, N = 6, PC = {}, OAK = ['#3a1a22', '#6e3426', '#8f4a2e', '#a85c36', '#c0743f'];
   const face = (pick, blink) => { const k = pick + '|' + blink + '|' + PICK_ART.filter(q => IMG['pick/' + q]).length; if (PC.f === k) return PC.c; const c = PC.c = mk(WD, HT), x = c.getContext('2d'), F = (q, a, b, w, h) => { x.fillStyle = q; x.fillRect(a, b, w, h); }; PC.f = k;
     for (let r = 0; r < HT; r++) for (let a = 0; a < WD; a++) { const p = r / 9 | 0, v = Math.sin(a * .21 + p * 7 + Math.sin(r * 1.3 + p) * 1.1) + Math.sin(a * .057 + p * 3.1); F(r % 9 === 8 ? OAK[0] : OAK[r % 9 === 0 ? 3 : v > 1.1 ? 1 : 2], a, r, 1, 1); }
     F(OAK[0], 0, 0, WD, HT > 0 ? 1 : 0); F(OAK[4], 1, 1, WD - 2, 1); F(OAK[0], 0, HT - 1, WD, 1); F(OAK[0], 0, 0, 1, HT); F(OAK[0], WD - 1, 0, 1, HT); for (const [a, b] of [[3, 4], [WD - 5, 4], [3, HT - 6], [WD - 5, HT - 6]]) { F('#59627a', a, b, 2, 2); F('#8f99b0', a, b, 1, 1); }
@@ -412,7 +418,7 @@ window.MDEEP = (() => {
       if (i === pick + 1 && blink) for (const [p, q, sx, sy] of [[0, 1, 1, 1], [23, 1, -1, 1], [0, 21, 1, -1], [23, 21, -1, -1]]) { F('#ffd25e', a + p, b + q, 1, 1); F('#ffd25e', a + p + sx, b + q, 1, 1); F('#ffd25e', a + p, b + q + sy, 1, 1); } }
     return c; };
   const strips = (pick, blink) => { const H = W3D.cur.H, k = pick + '|' + blink + '|' + H.yaw.toFixed(3) + H.tilt.toFixed(3) + PICK_ART.filter(q => IMG['pick/' + q]).length; if (PC[k]) return PC[k]; const f = face(pick, blink), L = [], w = WD / N;
-    for (let i = 0; i < N; i++) { const cx = X0 + (i + .5) * w, q = H.at(245 + cx, 16, 500 + 84), at = (a, b) => { const p = H.at(245 + a, 16 + b, 500 + Z); return [p[0] - q[0], p[1] - q[1]]; }, o = at(X0, Y0 + HT), a = at(X0 + 100, Y0 + HT), b = at(X0, Y0 + HT - 100), c = mk(48, 100), x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+    for (let i = 0; i < N; i++) { const cx = X0 + (i + .5) * w, q = H.at(134 + cx, 16, 500 + 84), at = (a, b) => { const p = H.at(134 + a, 16 + b, 500 + Z); return [p[0] - q[0], p[1] - q[1]]; }, o = at(X0, Y0 + HT), a = at(X0 + 100, Y0 + HT), b = at(X0, Y0 + HT - 100), c = mk(48, 100), x = c.getContext('2d'); x.imageSmoothingEnabled = false;
       const ux = (a[0] - o[0]) / 100, uy = (a[1] - o[1]) / 100, vx = (b[0] - o[0]) / 100, vy = (b[1] - o[1]) / 100, dt = ux * vy - uy * vx, s = f.getContext('2d').getImageData(0, 0, WD, HT).data, im = x.createImageData(48, 100);
       for (let py = 0; py < 100; py++) for (let px = 0; px < 48; px++) { const X = px + .5 - 24 - o[0], Y = py + .5 - 90 - o[1], u = Math.floor((X * vy - Y * vx) / dt), v = Math.floor((ux * Y - uy * X) / dt); if (u < i * w || u >= (i + 1) * w || v < 0 || v >= HT) continue; const n = (v * WD + u) * 4, m = (py * 48 + px) * 4; for (let e = 0; e < 4; e++) im.data[m + e] = s[n + e]; }
       x.putImageData(im, 0, 0); L.push({img: c, w3k: 'dwb' + i + k, w3s: 1, w3f: [cx, 84], x: cx - 24, y: 84 - 90, base: 84}); }

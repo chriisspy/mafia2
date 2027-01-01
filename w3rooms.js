@@ -7,11 +7,16 @@ if (window.W3D) (() => {
   /* room: where its floor is in the 3D world (x from, to, z from, to) and how high its back wall is */
   W3D.use('tavern', {t: 'tavern', to: (x, y) => [x + 248, y * 1.5 + 357], from: (x, z) => [x - 248, (z - 357) / 1.5], add: () => [[152, 201]], skip: o => o.base < 1e8, room: [256, 544, 464, 680, 60]});
   W3D.use('casino', {t: 'casino', to: (x, y) => [224 + (x - 9) * 1.159, 480 + (y - 57) * 1.263], from: (x, z) => [9 + (x - 224) / 1.159, 57 + (z - 480) / 1.263], add: () => [[153, 200]], skip: all, room: [224, 560, 480, 674, 58]});
-  W3D.use('smithy', {t: 'smithy', ...W3D.at2(245, 500), add: () => [[155, 204]], ...smithy3(), room: [259, 541, 582, 714, 60]});
+  W3D.use('smithy', {t: 'smithy', ...W3D.at2(134, 500), add: () => [[234, 219]], ...smithy3(), room: [148, 652, 582, 728, 70]});
   W3D.use('shack', {t: 'shack', ...W3D.at2(245, 500), add: () => [[152, 202]], skip: all, room: [257, 543, 576, 708, 56]});
-  W3D.use('pdown', {...W3D.bend(300, [[46, 542], [90, 570], [210, 690]]),   /* the 3D stairs are steeper: their top is the top of the flat ones */
+  /* (1 Jan 2027, his catch: "i cant walk up the steps in my postman hut cabin theres like a stop ledge") the camera is turned, so straight up on the stick drifts to the left, into the post at the foot of the
+     stairs. Pushed towards the stairs, and on them, you are led to their middle. mid: the middle of the stairs, near: how far to the side it still counts, foot/top: from where to where */
+  const lead = (off, v) => Math.max(-1, Math.min(1, -off / 5)) * Math.abs(v);
+  const upStairs = (x, z, dx, dz) => { const o = x - 434, r = z - 480; return r > 72 && r < 144 && Math.abs(o) < 23 && Math.abs(dz) > Math.abs(dx) * .6 && (dz < 0 || r < 124) ? [lead(o, dz), dz] : null; };
+  const downStairs = (x, z, dx, dz) => { const o = z - 581.5, r = x - 300; return r > 104 && r < 168 && Math.abs(o) < 23 && Math.abs(dx) > Math.abs(dz) * .6 && (dx > 0 || r > 126) ? [dx, lead(o, dx)] : null; };
+  W3D.use('pdown', {stairs: upStairs, ...W3D.bend(300, [[46, 542], [90, 570], [210, 690]]),   /* the 3D stairs are steeper: their top is the top of the flat ones */
     add: () => [[100, 196]], skip: all, room: [315, 485, 560, 680, 58]});
-  W3D.use('pup', {...W3D.at2(300, 480), add: () => [[140, 97]], skip: all, room: [315, 485, 560, 680, 58]});
+  W3D.use('pup', {stairs: downStairs, ...W3D.at2(300, 480), add: () => [[140, 97]], skip: all, room: [315, 485, 560, 680, 58]});
   for (const [k, g, e] of [[PDN, 'hutdown', 'evildown'], [PUP, 'hutup', 'evilup']]) if (P[k]) Object.defineProperty(P[k], 't', {enumerable: true, configurable: true, get: () => window.PH && PH.evil() ? e : g});
   const locOf = () => WL.me ? WL.me.loc : -1, on3 = l => { const p = P[l], f = p && W3D.F[p.t]; return f && f.ok ? f : null; };
 
@@ -99,7 +104,7 @@ if (window.W3D) (() => {
   /* ---------- A TAP ON A THING: the 3D machines are taller than the pictures were, so a tap anywhere on one is a tap on its spot ----------
      [x from, to, z from, to] in the 3D world, and which of the room's spots (hallTap) it is, or the spot of the game's map */
   const TAPS = {[CAS]: [...[255, 285, 316, 346, 377].map((x, i) => [x - 15, x + 15, 470, 502, 'slot', i]), [421, 452, 470, 502, 'flip', 0], [453, 484, 470, 502, 'flip', 1], [485, 512, 470, 502, 'atm'], [262, 326, 584, 632, 'bj', 0], [460, 524, 584, 632, 'bj', 1]],
-    [SMI]: [[435, 537, 596, 652, 'smith'], [366, 435, 566, 582, 'picks']],
+    [SMI]: [[466, 556, 596, 654, 'smith'], [510, 580, 566, 582, 'picks'], [208, 282, 634, 664, 'bowyer'], [194, 270, 570, 586, 'bowyer'], [330, 406, 630, 662, 'armorer'], [296, 352, 570, 588, 'armorer'], [370, 436, 588, 610, 'armorer']],
     [SHK]: [[368, 434, 566, 584, [155, 46]], [500, 548, 604, 662, [278, 128]]], [PUP]: [[424, 487, 550, 606, [156, 97]]]};
   for (let l = 0; l < 10; l++) TAPS[l] = [[384, 416, 496, 545, [90, 90]], [448, 481, 560, 577, [154, 137]], [464, 481, 577, 593, [162, 154]], [320, 353, 592, 625, [26, 177]]];
   { const sp = W3D.spot; W3D.spot = function (e) { const q = sp.apply(this, arguments), l = locOf(), T = TAPS[l]; if (!T || !on3(l)) return q; const r = cv.getBoundingClientRect(), h = W3D.cur.H.touch((e.clientX - r.left) * DPR / S, (e.clientY - r.top) * DPR / S);
@@ -110,24 +115,24 @@ if (window.W3D) (() => {
      your coins on the counter, the stone he mends, and which pickaxes are yours (the ones too good for you yet are dark, the next one has blinking corners) ---------- */
   function smithy3() {
     const bk = {}, dark = t => { const s = IMG['pick/' + PICK_ART[t]]; if (!s) return null; if (bk[t]) return bk[t]; const d = mk(24, 24), x = d.getContext('2d'); x.drawImage(s, 0, 0); x.clearRect(0, 22, 24, 2); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#4a2812'; x.fillRect(0, 0, 24, 24); return bk[t] = d; };
-    const slot = t => [122 + t % 3 * 21, 25 - Math.floor(t / 3) * 21], blank = mk(30, 30);   /* where pickaxe t hangs on the 3D board: its left edge and its foot */
+    const slot = t => [378 + t % 3 * 21, 29 - Math.floor(t / 3) * 21], blank = mk(30, 30);   /* where pickaxe t hangs on the 3D board: its left edge and its foot */
     /* a spot on the board, from its left edge and its foot up, as a dot beside the foot of what is drawn */
-    const on = (t, f) => { const H = W3D.cur.H, [x, y] = slot(t), q = H.at(...f), at = (i, j, z) => { const p = H.at(245 + x + i, 16 + y + j, 500 + z); return [p[0] - q[0], p[1] - q[1]]; }; return at; };
-    const hang = (t, draw) => { const [x, y] = slot(t), cx = x + 12, fz = 84; return {img: blank, w3k: 'pick' + t + draw.name, w3f: [cx, fz], x: cx - 15, y: fz - y - 32, base: fz, glow: draw === next, after: () => draw(t, on(t, [245 + cx, 16, 500 + fz]), X(cx), Y(fz))}; };
+    const on = (t, f) => { const H = W3D.cur.H, [x, y] = slot(t), q = H.at(...f), at = (i, j, z) => { const p = H.at(134 + x + i, 16 + y + j, 500 + z); return [p[0] - q[0], p[1] - q[1]]; }; return at; };
+    const hang = (t, draw) => { const [x, y] = slot(t), cx = x + 12, fz = 84; return {img: blank, w3k: 'pick' + t + draw.name, w3f: [cx, fz], x: cx - 15, y: fz - y - 32, base: fz, glow: draw === next, after: () => draw(t, on(t, [134 + cx, 16, 500 + fz]), X(cx), Y(fz))}; };
     function shade(t, at, X0, Y0) { const d = dark(t); if (!d) return; const T0 = lx.getTransform(); for (const z of [76, 77, 78]) { const o = at(0, 24, z), a = at(24, 24, z), b = at(0, 0, z); lx.setTransform((a[0] - o[0]) / 24, (a[1] - o[1]) / 24, (b[0] - o[0]) / 24, (b[1] - o[1]) / 24, X0 + o[0], Y0 + o[1]); lx.drawImage(d, 0, 0); } lx.setTransform(T0); }
     function next(t, at, X0, Y0) { lx.fillStyle = '#ffd25e'; for (const [i, j, sx, sy] of [[1, 24, 1, 1], [23, 24, -1, 1], [1, 2, 1, -1], [23, 2, -1, -1]]) { const p = at(i, j, 78), x = Math.round(X0 + p[0]), y = Math.round(Y0 + p[1]); lx.fillRect(x, y, 1, 1); lx.fillRect(x + sx, y, 1, 1); lx.fillRect(x, y + sy, 1, 1); } }
     const by = (dx, dy, f) => () => { cam.x -= dx; cam.y -= dy; try { f(); } finally { cam.x += dx; cam.y += dy; } };   /* drawn a little further right or down than the flat picture had it */
     const own = o => SMITHY_OBJS.some(q => o.img === IMG['sm/' + q.k]) || o.img === pickWall.c;
     /* at the water and at the anvil he stands a little to the side of where the flat picture had him: seen from here they are not straight below or beside him */
-    const spot3 = S => { let x = S.x, y = S.y; for (const [q, dx, dy] of [[SM_AT.barrel, -9, 15], [SM_AT.anvil, 6, 3]]) { const k = clamp(1 - Math.hypot(S.x - q[0], S.y - q[1]) / 28, 0, 1); x += dx * k; y += dy * k; } return [x, y]; };
+    const spot3 = S => { let x = S.x, y = S.y; for (const [q, dx, dy] of []) { const k = clamp(1 - Math.hypot(S.x - q[0], S.y - q[1]) / 28, 0, 1); x += dx * k; y += dy * k; } return [x, y]; };
     /* (24 Dec 2026) what he works with, in the 3D world (p3d.js, models: island/prdaily.js): the gold that goes in the fire, the crucible, the pour into the barrel and its steam, the bar that turns into coins under the hammer, the Keystone he mends */
-    const AV = [121, 178, 31.4], BAR = [39, 186, 39], GOLDC = [[255, 178, 74], [255, 240, 160], [255, 214, 110]], K = {hit: false};
+    const AV = [443, 180, 31.4], BAR = [505, 180, 39], GOLDC = [[255, 178, 74], [255, 240, 160], [255, 214, 110]], K = {hit: false};
     const hand = (q, dx, dy, z) => { const p = fish3.rise(q[0], q[1], null, dx, dy); return [p[0], p[1] + (z == null ? 4 : z), p[2]]; };
     const hot3 = (x, y, h, n, o) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 14 + Math.random() * 44; P3.part(x, y, h, {abs: 1, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 34 + Math.random() * 54, g: 230, b: 1, l: .35 + Math.random() * .4, s: Math.random() < .25 ? 2 : 1, em: 1, c: GOLDC[Math.random() * 3 | 0], ...o}); } };
     const puff = (x, y, h, w) => P3.part(x + (Math.random() - .5) * w, y + (Math.random() - .5) * w * .6, h, {abs: 1, vy: 14 + Math.random() * 12, vx: (Math.random() - .5) * 5, l: 1 + Math.random() * .5, f: .8, s: 2, grow: 2, soft: 1, mix: .5, c: [226, 234, 244]});
     function work3(S, q, t) {
-      if (S.st === 'forge') { P3.light(57, 112, 30, 46, 0, .22); if (S.anim === 'pour' && S.k > .35 && S.k < .85) for (let i = 0; i < 4; i++) { const g = (S.k - .35) / .4 * 1.5 - i * .17; if (g > 0 && g < 1) P3.prop('goldbit', 52 + i * 3.4, 124 - g * 26, 30 + g * 15 + Math.sin(g * 3.14) * 9, {abs: 1, s: .42, a: g * 5 + i, pit: g * 4, key: 'gb' + i, ns: 1}); }
-        if (S.se > 3 && Math.random() < .1) P3.part(50 + Math.random() * 14, 100, 46, {abs: 1, vy: 14 + Math.random() * 10, l: .5, s: 1, em: 1, c: GOLDC[Math.random() * 3 | 0]}); }
+      if (S.st === 'forge') { P3.light(483, 112, 30, 46, 0, .22); if (S.anim === 'pour' && S.k > .35 && S.k < .85) for (let i = 0; i < 4; i++) { const g = (S.k - .35) / .4 * 1.5 - i * .17; if (g > 0 && g < 1) P3.prop('goldbit', 478 + i * 3.4, 124 - g * 26, 30 + g * 15 + Math.sin(g * 3.14) * 9, {abs: 1, s: .42, a: g * 5 + i, pit: g * 4, key: 'gb' + i, ns: 1}); }
+        if (S.se > 3 && Math.random() < .1) P3.part(476 + Math.random() * 14, 100, 46, {abs: 1, vy: 14 + Math.random() * 10, l: .5, s: 1, em: 1, c: GOLDC[Math.random() * 3 | 0]}); }
       if (S.st === 'carry') { const p = hand(q, 0, -12); P3.prop('crucible', p[0], p[1], p[2], {abs: 1, hide: 1, key: 'cru', a: t * .0002}); P3.light(p[0], p[1], 14, 34, 0, .8); if (Math.random() < .12) puff(p[0], p[1], p[2] + 4, 3); }
       if (S.st === 'barrel') { const c = [BAR[0], BAR[1] - 2, BAR[2] + 8]; if (S.anim === 'pour') { const tip = clamp((S.k - .15) / .15, 0, 1) * clamp((1 - S.k) / .1, 0, 1); P3.prop('crucible', c[0], c[1], c[2], {abs: 1, hide: 1, pit: tip * 1.25, key: 'cru'}); P3.light(c[0], c[1] + 6, 20, 36, 0, .8);
           if (S.k > .3 && S.k < .85) { const w = P[SMI].to(c[0], c[1] + 6), e = P[SMI].to(c[0], BAR[1]); for (const [o, r, col] of [[0, 1.5, GOLDC[0]], [.2, .8, GOLDC[1]]]) P3.vol('cord', c[0], c[1] + 5, c[2] + 1, r, {abs: 1, k: 1, g: 1, c: [col, col, col], d: [w[0], c[2] - 1, w[1] + 3, 0], e: [e[0], BAR[2], e[1], 0]}); if (Math.random() < .5) hot3(BAR[0], BAR[1], BAR[2], 1, {vx: Math.random() * 30 - 15, vz: Math.random() * 30 - 15, vy: 40}); } }
@@ -143,12 +148,12 @@ if (window.W3D) (() => {
     let hot = 0;
     return {skip: o => o.w3f ? !o.w3s && 'after' : own(o), foot: o => o.w3f || null,
       before: f => { const S = smithNow(), t = performance.now(); if (S.st === 'forge' && S.anim === 'pour' && t > hot) { hot = t + 300; f.el.contentWindow.eval('SM3.hot=1'); } },   /* the fire flares while the gold goes in */
-      game(people, objs, t) { const in3 = !!(window.P3 && P3.on()), S = smithNow(), L = (objs || []).map(o => o && o.img && o.img === IMG['sm/anvil'] ? {img: blank, w3k: 'anvil', w3f: [122, 183], x: 104, y: 146, base: 183, glow: true, after: in3 ? null : by(3, 3, o.after)} : o);
-        const him = S.home ? -1 : L.findIndex(o => o && o.img && o.img.width === SMW.cell && o.img.height === SMW.cell); if (him >= 0) { const o = L[him], q = spot3(S), H = W3D.cur.H, a = H.at(245 + q[0], 16, 500 + q[1]), b = H.at(245 + 39, 16, 702);
+      game(people, objs, t) { const in3 = !!(window.P3 && P3.on()), S = smithNow(), L = (objs || []).map(o => o && o.img && o.img === IMG['sm/anvil'] ? {img: blank, w3k: 'anvil', w3f: [444, 186], x: 426, y: 149, base: 186, glow: true, after: in3 ? null : by(3, 3, o.after)} : o);
+        const him = S.home ? -1 : L.findIndex(o => o && o.img && o.img.width === SMW.cell && o.img.height === SMW.cell); if (him >= 0) { const o = L[him], q = spot3(S), H = W3D.cur.H, a = H.at(134 + q[0], 16, 500 + q[1]), b = H.at(134 + 505, 16, 696);
           L[him] = {...o, x: q[0] - SMW.cell / 2, y: q[1] - 52, base: q[1], w3s: 1, w3f: q, after: S.st === 'barrel' || in3 ? null : by(q[0] - S.x, q[1] - S.y, o.after)};
-          if (in3) work3(S, q, t); else if (S.st === 'barrel') L.push({img: blank, w3k: 'pour', w3f: [39, 202], x: 24, y: 160, base: 202, glow: true, after: by(39 - S.x + a[0] - b[0], 202 - S.y + a[1] - b[1] - 12, o.after)}); }   /* what he pours goes into the barrel, on this side of its rim */
+          if (in3) work3(S, q, t); else if (S.st === 'barrel') L.push({img: blank, w3k: 'pour', w3f: [505, 196], x: 490, y: 154, base: 196, glow: true, after: by(505 - S.x + a[0] - b[0], 196 - S.y + a[1] - b[1] - 12, o.after)}); }   /* what he pours goes into the barrel, on this side of its rim */
         smithSet(); if (S.home && SP.smith) { for (const d of ['left', 'right', 'back']) SP.smith[d] = SP.smith[d] || SP.smith.front; people = (people || []).concat({name: 'smith', dir: 'front', x: SMITH_AT[0], y: SMITH_AT[1], t: performance.now(), phase: 400}); }
-        const c = IMG['sm/coins']; if (S.ready && in3) { P3.prop('coinpile', 224, 138, 0, {a: .2, key: 'pay'}); if (Math.random() < .03) P3.part(218 + Math.random() * 12, 142, 4 + Math.random() * 10, {vy: 4, l: .5, s: Math.random() < .4 ? 2 : 1, em: 1, c: [255, 246, 200]}); } else if (S.ready && c) L.push({img: c, w3s: 1, w3f: [224, 142], x: 224 - (c.width >> 1), y: 142 - c.height, base: 142});
+        const c = IMG['sm/coins']; if (S.ready && in3) { P3.prop('coinpile', 366, 140, 0, {a: .2, key: 'pay'}); if (Math.random() < .03) P3.part(360 + Math.random() * 12, 144, 4 + Math.random() * 10, {vy: 4, l: .5, s: Math.random() < .4 ? 2 : 1, em: 1, c: [255, 246, 200]}); } else if (S.ready && c) L.push({img: c, w3s: 1, w3f: [366, 142], x: 366 - (c.width >> 1), y: 142 - c.height, base: 142});
         for (let i = GOLD.pick + 2; i < 6; i++) L.push(hang(i, shade)); const n = GOLD.pick + 1; if (n < 6 && !(Math.floor(t / 450) % 2)) L.push(hang(n, next));
         return [people, L]; }};
   }

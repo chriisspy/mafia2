@@ -10,7 +10,7 @@ const DR_ALL={
   1:[{to:'tavern',x:153,x0:140,x1:166,mid:154,y0:27,y1:56,z0:923,T:4,fl:26,at:930,end:908},
     {to:'casino',x:632,x0:619,x1:645,mid:632,y0:25,y1:50,z0:913,T:4,fl:24,at:920,end:898},
     {to:'hutdown',hut:1},{to:'evildown',hut:1}],
-  south:[{to:'smithy',x:224,x0:207,x1:241,mid:224,y0:16,y1:62,z0:409,T:5,fl:15,at:419,end:392},
+  south:[{to:'smithy',x:184,x0:167,x1:201,mid:184,y0:16,y1:62,z0:409,T:5,fl:15,at:419,end:392},
     {to:'shack',x:660,x0:651,x1:669,y0:18,y1:49,z0:487,T:4,fl:17,at:494,end:471},
     {to:'temple',x:657,at:338,end:321,z0:338},{to:'cave',x:128,at:846,end:826,z0:842}],
   cave:[{to:'south',x:344,at:488,end:473,z0:485}],
@@ -21,7 +21,7 @@ const DR_ALL={
   /* the rooms. cut: the low wall it stands in, from z to z; c: line, dark, middle, light, sliced top, metal, post, top of the post; f: the boards you walk over; n: the foot of the wall, in the dark */
   tavern:[{to:'1',dz:1,x:401,x0:389,x1:412,mid:401,y0:16,y1:25,z0:688,T:3,fl:15,at:680,end:704,near:680,c:[0x1e0d2d,0x5c2a2c,0x70322f,0x8e4832,0xc67c44,0x53756d],folk:[401,660,712]}],
   casino:[{to:'1',dz:1,x:391,x0:377,x1:405,mid:391,y0:16,y1:25,z0:709,T:3,fl:15,cut:[699,711],n:0x1a0a22,at:690,end:708,c:[0x370d21,0x4d0d27,0x5d1b2a,0x7d3a30,0xc05a40,0xe2993c,0x9e5b38,0xe2993c],f:[0x791231,0x5d0f2d]}],
-  smithy:[{to:'south',dz:1,x:400,x0:387,x1:413,mid:400,y0:16,y1:25,z0:734,T:3,fl:15,cut:[729,736],n:0x141228,at:718,end:735,c:[0x1e223d,0x3a1520,0x58252f,0x804134,0xc0683c,0x7c8494,0x8f4a33,0xe08a4c],f:[0x4a2c2c,0x38222a]}],
+  smithy:[{to:'south',dz:1,x:368,x0:355,x1:381,mid:368,y0:16,y1:25,z0:748,T:3,fl:15,cut:[743,750],n:0x141228,at:732,end:749,c:[0x1e223d,0x3a1520,0x58252f,0x804134,0xc0683c,0x7c8494,0x8f4a33,0xe08a4c],f:[0x4a2c2c,0x38222a]}],
   shack:[{to:'south',dz:1,x:400,x0:391,x1:409,y0:16,y1:25,z0:733,T:3,fl:15,cut:[728,735],n:0x141228,near:711,at:711,end:734,c:[0x41292e,0x603e34,0x714534,0x7f5137,0xa8714a,0x5a5660,0x7f5137,0xb07848],f:[0x4a3230,0x3a2628]}],
   hutdown:[{to:'1',dz:1,x:400,x0:392,x1:408,y0:16,y1:25,z0:698,T:3,fl:15,cut:[693,700],n:0x0c1220,near:678,at:678,end:699,c:[0x4a2c28,0x6a4432,0x7a5038,0x9a6c48,0xc89a68,0xf0b848,0x9a6c48,0xd8b080],f:[0x5a3c34,0x442c2c]}],
   evildown:[{to:'1',dz:1,x:400,x0:392,x1:408,y0:16,y1:25,z0:698,T:3,fl:15,cut:[693,700],n:0x0c090d,near:678,at:678,end:699,c:[0x231519,0x4a3026,0x5c3c2c,0x7c5438,0xa07a4c,0xd0a038,0x7c5438,0xa8844c],f:[0x3a2828,0x2a1c20]}],
@@ -80,7 +80,7 @@ function drSnap(D,s){D.s=D.want=s;drPaint(D,Math.round(s*DOR.N));}
 /* you, in the dark: what the wall hides of you is hidden, and you get darker, in four steps */
 {const db=drawBody;drawBody=function(p,t,rx,ry){const k=p.k;db(p,t,rx,ry);if(p!==me||!DOR.on||p.k===k||!p.im)return;const D=DOR.on,d=Math.ceil(clamp(DOR.dim,0,1)*4)/4,f=D.lit?1:1-d*.72,a=p.im.data;if(!d)return;
   for(let i=0;i<a.length;i+=4){if(!a[i+3])continue;if(a[i+3]===214&&a[i]===24&&a[i+2]===72){a[i+3]=0;continue;}a[i]=a[i]*f+16*(1-f);a[i+1]=a[i+1]*f+13*(1-f);a[i+2]=a[i+2]*f+34*(1-f);}p.cx.putImageData(p.im,0,0);};}
-function drMe(D,x,z,dt,go_){me.x=x;me.z=z;me.walk=go_?1:0;const s=D.dz||-1;if(D.fl&&!D.c&&(z-D.z0)*s>-1)me.y=D.fl+1;else{const g=groundAt(x,z,me.y);if(g<=me.y+(D.c?2:12)&&g>me.y-(D.fl&&!D.c&&Math.abs(z-D.z0)<12?1:13))me.y=g;}{const a=D.cut?D.cut[0]-4:D.z0-2*s;DOR.dim=(z-a)*s/Math.max(8,Math.abs(D.end-a));}if(go_&&(DOR.st=(DOR.st||0)-dt)<=0){DOR.st=.25;sfx('step');}}
+function drMe(D,x,z,dt,go_){me.x=x;me.z=z;me.walk=go_?1:0;const s=D.dz||-1;if(D.fl&&!D.c&&(z-D.z0)*s>-1)me.y=D.fl+1;else{const g=groundAt(x,z,me.y);if(g<=me.y+(D.c?2:12)&&g>me.y-(D.fl&&!D.c&&Math.abs(z-D.z0)<12?1:13))me.y=g;}{const a=D.cut?D.cut[0]-4:D.z0-2*s;DOR.dim=(z-a)*s/Math.max(8,Math.abs(D.end-a));}if(go_&&stepNow(me,dt,'fs',.25))sfx('step');}
 function drGo(w,D){const s=D.dz||-1,x0=me.x,z0=me.z,far=(z0-D.at)*s>0,za=far?z0:D.at,T1=clamp(Math.hypot(x0-D.x,z0-za)/90,.06,.3),wait=drLeaf(D)?Math.max(T1,.2):D.slow?T1+.1:T1,T2=Math.abs(D.end-za)/72,T3=wait+T2;
   me.way=[];me.hx=0;me.hz=s;DOR.on=D;D.want=1;DOR.st=0;
   CUT={t:0,foot:1,door:1,step(dt){this.t+=dt;const t=this.t;try{if(t<wait){const k=clamp(t/T1,0,1);drMe(D,x0+(D.x-x0)*k,z0+(za-z0)*k,dt,k<1&&Math.abs(z0-za)+Math.abs(x0-D.x)>2);}else{const k=clamp((t-wait)/T2,0,1);drMe(D,D.x,za+(D.end-za)*k,dt,k<1);}iris(1-clamp((t-T3+.16)/.3,0,1));}catch(e){this.t=99;console.warn('door',e);}

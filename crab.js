@@ -233,7 +233,7 @@ setInterval(() => { if (KC.on && KC.ph && scene !== scenes.town) crabOut(); }, 4
 function crabHurt(fx, fy, big) {
   const m = WL.me; if (KC.inv > 0 || KC.hp <= 0 || KC.ph !== 'fight' || !m) return;
   if (!(typeof schnUsed === 'function' && schnUsed())) KC.hp--;
-  KC.inv = CR.inv; KC.red = .3; KC.shake = Math.max(KC.shake, .3); KC.stop = .05; sfx('mhurt'); m.act = null; m.path = []; m.todo = null; m.walk = false; KC.swing = null;
+  KC.inv = CR.inv; KC.red = .3; KC.shake = Math.max(KC.shake, .3); KC.stop = .05; sfx('mhurt'); if (window.ANIM) ANIM.play(m, 'hurt'); m.act = null; m.path = []; m.todo = null; m.walk = false; KC.swing = null;
   let dx = m.x - fx, dy = m.y - fy, L = Math.hypot(dx, dy); if (L < .5) { dx = 0; dy = 1; L = 1; } const v = big ? 300 : 190; m.nudge = {t: 0, vx: dx / L * v, vy: dy / L * v};
   if (KC.hp <= 0) { KC.ph = 'lost'; KC.t = 0; m.nudge = null; m.ko = {t: 0, vx: dx / L * 110, vy: dy / L * 110}; sfx('mfall'); }
 }
@@ -525,7 +525,7 @@ CRH.frame = (m, people, dt, t, H, img) => {
   const sh = KC.shake > 0 ? KC.shake * 7 : 0, vb = VW(), vw = LAND ? vb / Math.max(1, Math.min(Math.round(vb / 190), Math.floor(cv.height / 250))) : 190;   // (sideways: at least ~250 art px of height; cv.height = the screen's H, which this frame's own H hides)
   view(img, KC.cam[0] + Math.round(Math.sin(t * .09) * sh), KC.cam[1] + Math.round(Math.cos(t * .12) * sh * .7), vw, {hi: true, void: '#07060f'}); if (C3 && !(W3D.on)) { C3 = null; CSQ = .55; }
   crabGround(t);
-  if (KC.inv > 0 && KC.ph === 'fight' && KC.hp > 0) for (const p of people) if (p.e === m && Math.floor(t / 70) % 2) p.alpha = .45;   // a blink while nothing can hurt you
+  if (KC.inv > 0 && KC.ph === 'fight' && KC.hp > 0 && !(window.ANIM && ANIM.busy(m, 'hurt'))) for (const p of people) if (p.e === m && Math.floor(t / 70) % 2) p.alpha = .45;   // a blink while nothing can hurt you
   const hits = drawScene(people, null, img, crabObjs(m, dt, t)); wlFx(dt, m.loc); drawPuffs(dt); cFxDraw(sdt || dt * .2); crabBfx('world');
   if (C3) W3D.whole(); else { crabLights(t); lx.fillStyle = 'rgba(30,12,70,.16)'; lx.fillRect(0, 0, cam.lw, cam.lh); vignette(.5); }
   if (KC.red > 0) { lx.fillStyle = `rgba(255,40,60,${(KC.red * .8).toFixed(2)})`; lx.fillRect(0, 0, cam.lw, cam.lh); }

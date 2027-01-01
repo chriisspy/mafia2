@@ -948,6 +948,7 @@ function sandImg(k, dir, side) { const key = k + dir + side; if (SANDI[key]) ret
 window.sandPrints = function sandPrints(people, test) {
   const now = performance.now(), loc = WL.me ? WL.me.loc : null;
   for (const p of people) { if (!p || !p.walk || p.pose || (p.alpha ?? 1) < .4 || p.seaW || (typeof FLY !== 'undefined' && FLY[p.name]) || (STACK[p.name] && !STACK[p.name].walk)) continue;
+    const fl = footLand(p); if (fl !== null) { if (!fl) continue; let k = 0; try { k = +test(Math.round(fl.x), Math.round(fl.y)) || 0; } catch (e) {} if (k) SANDF.push({x: fl.x, y: fl.y, a: window.W3D && W3D.on ? fl.a : undefined, dir: p.dir || 'front', side: fl.side, t: now, k: k === 2 ? 2 : 1, loc}); continue; }   // the real foot (index.html, footLand)
     const key = p.e || p.name + (p.phase || ''), set = SP[p.name], cyc = set && set.poses && set.poses.walk_front_0 ? 380 : 150, st = Math.floor(((p.t ?? now) + (p.phase || 0)) / cyc);
     const L = SANDK.get(key), x = Math.round(p.x), y = Math.round(p.y); if (L && L.st === st) continue; SANDK.set(key, {st, x: p.x, y: p.y}); if (!L) continue;
     const gx = p.x - L.x, gy = p.y - L.y, gd = Math.hypot(gx, gy); if (window.W3D && W3D.on && (gd < 2 || gd > 60)) continue;

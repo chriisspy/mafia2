@@ -116,7 +116,7 @@ const MK_AWN = [['#e4544f', '#b53a3a'], ['#4a7bd0', '#34589c'], ['#5fc46f', '#3f
 function mkScene() {
   const c = $('#mkScene'); if (!c || !c.width) return; const i = MK.plot, s = mkKeeper(i); if (!s) return;
   const W = c.width, H = c.height, g = c.getContext('2d'), K = '#1a1430', now = performance.now(), items = mkStock()[i] || [], n = Math.max(1, items.length); g.imageSmoothingEnabled = false;
-  const CT = Math.round(H * .4), BF = H - MK.foot - 8, IY = Math.min(CT + 58, BF - 29), sw = (W - 16) / n, mid = Math.floor(W / 2);
+  const CT = Math.round(H * .4), BF = H - MK.foot - 8, IY = Math.min(CT + 58, BF - 29), sw = Math.min(64, (W - 16) / n), X0 = (W - sw * n) / 2, mid = Math.floor(W / 2);   // (31 Dec: sideways the goods stand together in front of the keeper, not spread over the whole bench)
   // the cloth at the back of the stall, darker under the awning
   g.fillStyle = '#2a2450'; g.fillRect(0, 0, W, H); g.fillStyle = '#322b5c'; for (let x = 6; x < W; x += 14) g.fillRect(x, 0, 7, CT);
   g.fillStyle = '#211c40'; g.fillRect(0, 20, W, 6); g.fillStyle = '#262048'; g.fillRect(0, 26, W, 2);
@@ -133,9 +133,9 @@ function mkScene() {
   g.fillStyle = K; g.fillRect(0, BF + 8, W, H);
   // today's things on it, and their price tags
   MK.hit = [];
-  items.forEach((it, k) => { const cx = Math.round(8 + (k + .5) * sw), pic = mkThumb(it), sold = it.lim - (MK.me.nb[i + ':' + it.k] | 0) < 1, on = MK.sel === k;
-    MK.hit.push([8 + k * sw, 8 + (k + 1) * sw]);
-    if (on) { const bx = Math.round(8 + k * sw) + 1, by = CT + 12, bw = Math.round(sw) - 2, bh = IY - CT + (it.was ? 15 : 4); g.fillStyle = K; g.fillRect(bx - 1, by, bw + 2, bh); g.fillRect(bx, by - 1, bw, bh + 2);   /* the picked one: a lighter box with a dark stroke round it (his ask) */
+  items.forEach((it, k) => { const cx = Math.round(X0 + (k + .5) * sw), pic = mkThumb(it), sold = it.lim - (MK.me.nb[i + ':' + it.k] | 0) < 1, on = MK.sel === k;
+    MK.hit.push([X0 + k * sw, X0 + (k + 1) * sw]);
+    if (on) { const bx = Math.round(X0 + k * sw) + 1, by = CT + 12, bw = Math.round(sw) - 2, bh = IY - CT + (it.was ? 15 : 4); g.fillStyle = K; g.fillRect(bx - 1, by, bw + 2, bh); g.fillRect(bx, by - 1, bw, bh + 2);   /* the picked one: a lighter box with a dark stroke round it (his ask) */
       g.fillStyle = '#fff6df'; g.fillRect(bx, by, bw, bh); g.fillStyle = '#e8b56e'; g.fillRect(bx + 1, by + 1, bw - 2, bh - 2); }
     if (pic && pic.width) { const sc = Math.min(1, 40 / pic.height, (sw - 4) / pic.width) * (pic.height < 14 && pic.width < 14 ? 2 : 1), w = Math.max(1, Math.round(pic.width * sc)), h = Math.max(1, Math.round(pic.height * sc));
       g.fillStyle = 'rgba(26,20,48,.3)'; g.fillRect(cx - Math.floor(w / 2) + 1, IY - 1, w - 2, 2); g.fillRect(cx - Math.floor(w / 2) + 3, IY + 1, w - 6, 1);
@@ -161,7 +161,7 @@ function mkPaint() {
     + (left < 1 ? '<div class="mkOut"><span class="mkSold">SOLD OUT</span></div>' : `<button class="btn red wide" id="mkBuy">Buy</button>`) : '';
   if ($('#mkBuy')) $('#mkBuy').onclick = () => mkDo('npcBuy', {plot: i, k: it.k}, `Bought ${mkName(it)}.`);
   const cw = M.clientWidth, ch = M.clientHeight; if (cw && ch) { const S = Math.max(3, Math.round(cw / 94)), W = Math.ceil(cw / S), H = Math.ceil(ch / S);
-    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; c.style.width = W * S + 'px'; c.style.height = H * S + 'px'; } MK.foot = Math.ceil(($('#mkFoot').offsetHeight + 28) / S); $('#mkTop').style.top = (48 * S + 4) + 'px'; }
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; c.style.width = W * S + 'px'; c.style.height = H * S + 'px'; } MK.foot = Math.ceil(($('#mkFoot').offsetHeight + ($('#phone').classList.contains('land') ? 12 : 28)) / S); $('#mkTop').style.top = (48 * S + 4) + 'px'; }
   mkScene();
 }
 async function mkDo(op, d, ok, after) {
@@ -180,7 +180,7 @@ function mkRefShow() {
   $('#mkRefBody').innerHTML = (n ? `<div class="mkReq">The market has new keepers. ${n.c ? `You got <b>${Number(n.c).toLocaleString()}</b> coins back` : 'Your things are back'}${n.n ? ` and <b>${n.n}</b> thing${n.n === 1 ? '' : 's'} from your stall.` : '.'}</div>` : '')
     + (M.mref.length ? `<div class="mkSub">No room in your backpack for these</div><div class="mkGrid">${M.mref.map((it, k) => `<div class="mkCard">${thumbHtml(it, 40)}<b>${esc2(mkName(it))}</b><div class="mkRow"><button class="btn red" data-take="${k}">Take</button><button class="btn" data-drop="${k}">Drop</button></div></div>`).join('')}</div>` : '');
   $('#mkRefBody').onclick = async e => { const t = e.target.closest('[data-take]'), d = e.target.closest('[data-drop]'); if (!t && !d) return; $('#mkRefMsg').textContent = '';
-    if (d && !confirm('Drop it for good?')) return;
+    if (d && !d.dataset.sure) { d.dataset.sure = 1; d.textContent = 'Sure?'; sfx('click'); setTimeout(() => { d.textContent = 'Drop'; delete d.dataset.sure; }, 2500); return; }   // (31 Dec: asked in the button itself, never in the phone's own grey box)
     try { await srv(t ? 'mkRefTake' : 'mkRefDrop', {i: +(t || d).dataset[t ? 'take' : 'drop']}); sfx(t ? 'coin' : 'click'); } catch (x) { $('#mkRefMsg').textContent = x.message; sfx('nope'); } };
   el.classList.add('on');
 }
@@ -220,12 +220,13 @@ const cosWatch = {};
 { const _wd = wlDraw; wlDraw = function (e, t) { const o = _wd(e, t); if (o && !o.ghost) o.cos = e === WL.me ? (MY_COS && MK.me.cos[MY_COS] ? MY_COS : (MY_COS && mkLocalOk() && COS[MY_COS] ? MY_COS : null)) : (e.uid ? COS_OF[e.uid] : null); return o; }; }
 { const _dc = drawChar; drawChar = function (c) {
   const r = _dc(c); const id = c && c.cos; if (!r || !id || !COS[id] || STACK[c.name] || FLY[c.name] || (c.pose && c.pose !== 'walk') || !r.box) return r;
-  const C = COS[id], dir = c.dir || 'front', im = C[dir] || C.front, bx = r.cx - 16, top = r.box[1] + PAD, bot = r.box[3] - 1;   // top = the sprite's own top row (box[1] is PAD above it)
+  const A = r.an, C = COS[id], hd = C.slot === 'head', dir = A ? A.dir : c.dir || 'front', im = C[dir] || C.front, bx = r.cx - 16 + (A ? hd ? A.x : A.bx : 0), top = A ? A.top + (hd ? A.y : -A.ly) : r.box[1] + PAD, bot = A ? A.bot - A.ly : r.box[3] - 1;   // (A: anim.js says where the head and the shoulders are now)
+  // top = the sprite's own top row (box[1] is PAD above it)
   const by = C.slot === 'head' ? top - (MAN_TOP[dir] ?? 0) : bot - 37;
   // BREATHING (his ask, 24 Nov): the same as makeDir: standing still, everything above the waist moves by BREATH[...] (feet stay put),
   // and when it rises the row just above the waist stretches to fill the gap. Walking has no breathing (the walk frames bob instead).
   const set = SP[c.name], ds = set && (set[dir] || set.front), still = !c.walk && !c.pose && ds && ds.frames;
-  const o = still ? BREATH[Math.floor(((c.t + (c.phase || 0)) % 2600) / 200)] : 0;
+  const o = A ? hd ? 0 : A.up : still ? BREATH[Math.floor(((c.t + (c.phase || 0)) % 2600) / 200)] : 0;
   lx.globalAlpha = c.alpha ?? 1;
   if (!o) lx.drawImage(im, bx, by);
   else { const hImg = ds.h - PAD, waistY = top + hImg - Math.round(hImg * .24), cut = clamp(Math.round(waistY - by), 0, 40);

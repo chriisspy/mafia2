@@ -68,10 +68,11 @@ const paneSun=T=>{const d=Math.max(0,Math.sin((T-.25)*Math.PI*2));return[-.42+(.
 const WAT={deep:[40,116,206],deep2:[58,138,222],mid:[58,160,216],shal:[98,208,214],shal2:[86,196,206],foam:[238,250,255]};
 /* how far every bit of sea is from land, and every bit of land from the sea (worked out again whenever the shore changes):
    the shallows, the foam that rolls in, the dark wet sand at the water's edge */
-const DF=new Uint8Array(MX*MZ),LD=new Uint8Array(MX*MZ);
-function chamfer(A){for(let z=0;z<MZ;z++)for(let x=0;x<MX;x++){const i=z*MX+x;let d=A[i];if(x>0)d=Math.min(d,A[i-1]+2);if(z>0){d=Math.min(d,A[i-MX]+2);if(x>0)d=Math.min(d,A[i-MX-1]+3);if(x<MX-1)d=Math.min(d,A[i-MX+1]+3);}A[i]=d;}
-  for(let z=MZ-1;z>=0;z--)for(let x=MX-1;x>=0;x--){const i=z*MX+x;let d=A[i];if(x<MX-1)d=Math.min(d,A[i+1]+2);if(z<MZ-1){d=Math.min(d,A[i+MX]+2);if(x<MX-1)d=Math.min(d,A[i+MX+1]+3);if(x>0)d=Math.min(d,A[i+MX-1]+3);}A[i]=d;}}
-function landField(){for(let z=0;z<MZ;z++)for(let x=0;x<MX;x++){const l=vox(x,SEA,z)?1:0;DF[z*MX+x]=l?0:250;LD[z*MX+x]=l?250:0;}chamfer(DF);chamfer(LD);}
+/* (31 Dec 2026) Parkville keeps it at half size, FH_ = 1: it was 31 MB here and 31 MB more on the graphics chip, and Parkville is mostly dry land. The view reads between the dots (view3d.js, fld) */
+const FH_=PARK?1:0,FX_=MX>>FH_,FZ_=MZ>>FH_,DF=new Uint8Array(FX_*FZ_),LD=new Uint8Array(FX_*FZ_),dfAt=(A,x,z)=>A[(z>>FH_)*FX_+(x>>FH_)];
+function chamfer(A){const MX=FX_,MZ=FZ_,a=2<<FH_,b=3<<FH_;for(let z=0;z<MZ;z++)for(let x=0;x<MX;x++){const i=z*MX+x;let d=A[i];if(x>0)d=Math.min(d,A[i-1]+a);if(z>0){d=Math.min(d,A[i-MX]+a);if(x>0)d=Math.min(d,A[i-MX-1]+b);if(x<MX-1)d=Math.min(d,A[i-MX+1]+b);}A[i]=d;}
+  for(let z=MZ-1;z>=0;z--)for(let x=MX-1;x>=0;x--){const i=z*MX+x;let d=A[i];if(x<MX-1)d=Math.min(d,A[i+1]+a);if(z<MZ-1){d=Math.min(d,A[i+MX]+a);if(x<MX-1)d=Math.min(d,A[i+MX+1]+b);if(x>0)d=Math.min(d,A[i+MX-1]+b);}A[i]=d;}}
+function landField(){for(let z=0;z<FZ_;z++)for(let x=0;x<FX_;x++){const l=vox(x<<FH_,SEA,z<<FH_)?1:0;DF[z*FX_+x]=l?0:250;LD[z*FX_+x]=l?250:0;}chamfer(DF);chamfer(LD);}
 function lightAt(x,y,z,sx,sy,self){let w=0;for(let i=0;i<LIGHTS.length;i++){const l=LIGHTS[i],dx=l[0]-x,dy=l[1]-y,dz=l[2]-z,R=l[3];if(dx>R||dx<-R||dz>R||dz<-R||dy>R||dy<-R)continue;const d=Math.sqrt(dx*dx+dy*dy+dz*dz);if(d>=R)continue;
     const t=d/R+BAY[(sx&3)+((sy&3)<<2)]*.16,k=t<.3?1:t<.58?.62:t<.9?.3:0;if(k<=w)continue;if(d>5&&!self&&occl(x,y,z,dx,dy,dz,Math.floor(Math.max(Math.abs(dx),Math.abs(dy),Math.abs(dz)))-(dy>d*.7?16:8)))continue;w=k;}return w;}   /* the last 8: a lamp never blocks its own light */
 /* little things drawn on the ground itself: tufts and flowers in the grass, pebbles, shells and the odd starfish on the sand */
@@ -84,7 +85,7 @@ function shadeRect(x0,y0,x1,y1,U,out){x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Mat
   for(let sy=y0;sy<y1;sy++)for(let sx=x0;sx<x1;sx++){const p=sy*BW+sx,c=gC[p],y=gY[p],z=gZ[p],f=gF[p];let r,g,b,band=2,em=0,wl=0,wt=0,dd=255;
     if(!c){ /* the sea: deep, or shallow over the sand shelf, a thin line of foam on the shore, and a faint mirror of whatever stands behind */
       let col=((z+((sx>>3)&1)*3)%9===0&&hs(sx>>2,z,1)>.5)?WAT.deep2:WAT.deep;wt=1;
-      if(z>=0&&z<MZ){const df=DF[z*MX+sx],d=df/2,wv=d+Math.sin((sx+z*1.7)*.23)*1.6+(hs(sx>>1,z>>1,8)-.5)*3.2;dd=Math.min(254,df);
+      if(z>=0&&z<MZ){const df=dfAt(DF,sx,z),d=df/2,wv=d+Math.sin((sx+z*1.7)*.23)*1.6+(hs(sx>>1,z>>1,8)-.5)*3.2;dd=Math.min(254,df);
         if(d<1.4){col=WAT.foam;wt=3;}else if(wv<11||(wv<13&&((sx+z)&1))){col=hs(sx>>2,z>>1,6)>.84?WAT.shal2:WAT.shal;wt=2;}else if(wv<24){col=((sx+z)&1)&&wv>21?WAT.deep:WAT.mid;wt=2;}else if(wv<27&&((sx+z)&1))col=WAT.mid;}
       r=col[0];g=col[1];b=col[2];
       if(wt!==3){const wx=sx+[0,1,0,-1][(z>>1)&3];for(let k=1;k<70;k++){const v=vox(wx,SEA+k,z-k)||vox(wx,SEA+k,z-k+1);if(v){const q=PAL[v];r=r*.6+q[0]*.4*.8;g=g*.6+q[1]*.4*.8;b=b*.6+q[2]*.4*.86;wt=4;break;}}}
@@ -95,7 +96,7 @@ function shadeRect(x0,y0,x1,y1,U,out){x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Mat
         if(c===GRASS){const lx=sx&15,lz=z&15,gx=sx>>4,gy=y>>4,gz=z>>4,sd=(dx,dz)=>inG(gx+dx,gy,gz+dz)&&KIND[W[ci(gx+dx,gy,gz+dz)]]===2,n=hs(sx,z,5)*4.4;if((lx<4&&n>lx+.6&&sd(-1,0))||(lx>11&&n>15.6-lx&&sd(1,0))||(lz<4&&n>lz+.6&&sd(0,-1))||(lz>11&&n>15.6-lz&&sd(0,1)))cc=SAND;}
         q=PAL[cc];const o=texAt(cc,gN[p],0,sx,y,z);if(o>=0){let k=1;if(cc===GRASS){const w=Math.sin(sx*.071+Math.sin(z*.052)*2.1)+Math.sin(z*.093+sx*.031)+(hs(sx>>1,3,z>>1)-.5)*.5;k=w>.95?1.05:w<-.95?.94:1;}q=[TD[o]*k,TD[o+1]*k,TD[o+2]*k];}   /* soft patches of lighter and darker grass */
         if((y&15)===15){const dq=detail(cc,sx,z);if(dq)q=PAL[dq];
-          if(cc===SAND&&y===15&&z>=0&&z<MZ&&LD[z*MX+sx]/2+(hs(sx>>1,z>>1,31)-.5)*3<5.5)wet=1;}}
+          if(cc===SAND&&y===15&&z>=0&&z<MZ&&dfAt(LD,sx,z)/2+(hs(sx>>1,z>>1,31)-.5)*3<5.5)wet=1;}}
       else{const o=texAt(c,gN[p],f,sx,y,z);if(o>=0)q=[TD[o],TD[o+1],TD[o+2]];}
       r=q[0];g=q[1];b=q[2];if(wet){r*=.84;g*=.83;b*=.86;}
       let nx=0,ny=0,nz=0;const nc=gN[p]&7;if(nc===1){ny=.707;nz=.707;}else if(nc===4){ny=.707;nz=-.707;}else if(nc===2&&f===0){nx=-.707;ny=.707;}else if(nc===3&&f===0){nx=.707;ny=.707;}

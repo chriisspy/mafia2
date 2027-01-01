@@ -176,7 +176,9 @@ function amFoot(dir, side, mt) { const k = dir + side + mt; if (AML.fp[k]) retur
     const [a, b] = rot === 0 ? [i, y] : rot === 1 ? [H - 1 - y, i] : rot === 2 ? [W - 1 - i, H - 1 - y] : [y, W - 1 - i]; x.fillRect(a, b, 1, 1); }
   return AML.fp[k] = c; }
 function amPrints(people, dt) { if (!AM.mat) return; const now = performance.now(), P = AML.prints;
-  for (const p of people) { if (p.pose || (p.alpha ?? 1) < .4 || FLY[p.name] || (STACK[p.name] && !STACK[p.name].walk)) continue; const key = p.e || p.name, L = AML.pk.get(key), x = p.x, y = p.y;
+  for (const p of people) { if (p.pose || (p.alpha ?? 1) < .4 || FLY[p.name] || (STACK[p.name] && !STACK[p.name].walk)) continue;
+    const fl = footLand(p); if (fl !== null) { if (!fl || !p.walk) continue; const xi = Math.round(fl.x), yi = Math.round(fl.y), mt = xi < 0 || yi < 0 || xi >= AM_W || yi >= AM_H ? 0 : AM.mat[yi * AM_W + xi]; if (mt) P.push({x: fl.x, y: fl.y, a: window.W3D && W3D.on ? fl.a : undefined, dir: p.dir, side: fl.side, mt, t: now}); if (P.length > 160) P.shift(); continue; }   // the real foot (index.html, footLand)
+    const key = p.e || p.name, L = AML.pk.get(key), x = p.x, y = p.y;
     if (!L) { AML.pk.set(key, {x, y, d: 0, n: 0, px: x, py: y}); continue; } const dd = Math.hypot(x - L.x, y - L.y); L.x = x; L.y = y; if (dd > 30 || !p.walk) { L.d = 0; continue; }
     L.d += dd; if (L.d < 12) continue; L.d = 0; L.n++; const gx = x - L.px, gy = y - L.py, gd = Math.hypot(gx, gy); L.px = x; L.py = y; const xi = Math.round(x), yi = Math.round(y); if (xi < 0 || yi < 0 || xi >= AM_W || yi >= AM_H) continue;
     const mt = AM.mat[yi * AM_W + xi]; if (!mt) continue; const up = p.dir === 'front' || p.dir === 'back', side = L.n % 2 ? 1 : -1;

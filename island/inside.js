@@ -72,7 +72,7 @@ function tryDoor(jx,jz){if(TRIP||mode!=='play')return false;let d=null;const X_=
   const X=d.x+dx,Z=d.z+dz;let to=null;if(ROOM){if(ROOM.plan.has(cc(X,Z)))to='through';else to='out';}else{const r=findRoom(d.x,d.y,d.z,dx,dz);to=r?'in':'through';if(r)d.room=r;}
   TRIP={d,dx,dz,to,t:0,ph:0,st:(m.ax?-dx:-dz)>0?1:-1,x0:me.x,z0:me.z};me.walk=false;me.hx=dx;me.hz=dz;creak(1);buzz(8);return true;}
 const ease=k=>{k=clamp(k,0,1);return k*k*(3-2*k);};
-function walkMe(a,b,k,t){me.x=a[0]+(b[0]-a[0])*k;me.z=a[1]+(b[1]-a[1])*k;me.walk=k<1;const g=groundAt(me.x,me.z,me.y);if(Math.abs(g-me.y)<10)me.y=g;if(me.walk&&(TRIP.sp=(TRIP.sp||0)-t)<=0){TRIP.sp=.24;sfx('step');}}
+function walkMe(a,b,k,t){me.x=a[0]+(b[0]-a[0])*k;me.z=a[1]+(b[1]-a[1])*k;me.walk=k<1;const g=groundAt(me.x,me.z,me.y);if(Math.abs(g-me.y)<10)me.y=g;if(me.walk&&stepNow(me,t,'fs',.24))sfx('step');}
 function stepTrip(dt){const T_=TRIP;if(!T_)return;T_.t+=dt*1.5;const d=T_.d,cx_=d.x*16+8,cz=d.z*16+8,A=[cx_-T_.dx*13,cz-T_.dz*13],B=[cx_+T_.dx*3,cz+T_.dz*3],C=[cx_+T_.dx*17,cz+T_.dz*17];
   /* 0: line up with the door while it swings open  1: walk into it, the light closes  2: the other side: light opens, out you step  3: it shuts behind you */
   if(T_.ph===0){doorSet(d,T_.st*Math.min(3,1+(T_.t/.09|0)));walkMe([T_.x0,T_.z0],A,ease(T_.t/.24),dt);if(T_.t>.32){T_.ph=1;T_.t=0;}return;}

@@ -154,8 +154,8 @@ if (window.W3D) (() => {
   { const sc = W3D.scene; W3D.scene = function (people, objs) { const l = locOf(); if (!SEATS3[l] && !(people || []).some(p => p.e && p.e.seat && /^s3_/.test(p.e.seat.k))) return sc.apply(this, arguments); const back = new Map(), L = (people || []).map(p => { const r = sat3(p, l); if (r !== p) back.set(r, p); return r; }), h = sc.call(this, L, objs); for (const [r, p] of back) if (h.has(r)) { h.set(p, h.get(r)); h.delete(r); } return h; }; }
 
   /* ================= A TAP ON SOMEBODY: they stand up from the floor, so a tap on them is a tap on their spot. folk() = [[x, y, [the spot the game knows them by], [left, top, right, bottom] round their feet]] ================= */
-  { const st = W3D.spot; W3D.spot = function (e) { const q = st.apply(this, arguments), l = locOf(), p = P[l], f = p && (p.folk || p.taps) && on3(l); if (!f) return q; const r = cv.getBoundingClientRect(), H = f.H, sx = (e.clientX - r.left) * DPR / S, sy = (e.clientY - r.top) * DPR / S;
-      for (const [x, y, g, b] of p.folk ? p.folk() : []) { const u = p.to(x, y), a = H.at(u[0], H.gy(u[0], u[1]), u[1]); if (sx > a[0] + b[0] && sx < a[0] + b[2] && sy > a[1] + b[1] && sy < a[1] + b[3]) return g; }
+  { const st = W3D.spot; W3D.spot = function (e) { const q = st.apply(this, arguments), l = locOf(), p = P[l], fk = p && typeof p.folk === 'function' && p.folk, f = p && (fk || p.taps) && on3(l); if (!f) return q; const r = cv.getBoundingClientRect(), H = f.H, sx = (e.clientX - r.left) * DPR / S, sy = (e.clientY - r.top) * DPR / S;
+      for (const [x, y, g, b] of fk ? p.folk() : []) { const u = p.to(x, y), a = H.at(u[0], H.gy(u[0], u[1]), u[1]); if (sx > a[0] + b[0] && sx < a[0] + b[2] && sy > a[1] + b[1] && sy < a[1] + b[3]) return g; }
       if (p.taps) { const h = H.touch(sx, sy), b = p.taps().find(b => h[0] > b[0] && h[0] < b[1] && h[1] > b[2] && h[1] < b[3]); if (b) return b[4]; } return q; }; }
   const MAN = [-16, -44, 16, 6];
 

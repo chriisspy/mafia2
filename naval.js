@@ -85,7 +85,7 @@ const NV_K = '#1a1430';
 const NV_PLATE = window.itemArt ? itemArt('iron') : pxIcon(['.KKKKKKKK.', 'KWSSSSSSsK', 'KSrSSSSrsK', 'KSSSSSSSsK', 'KSSSSSSSsK', 'KSrSSSSrsK', 'KssssssssK', '.KKKKKKKK.'], {K: NV_K, W: '#ffffff', S: '#a4a8c4', s: '#5a5e7a', r: '#e8ecf8'});
 const NV_GUN = pxIcon(['................', '..........KKKK..', '......KKKKKWSK..', '....KKSWWWSSsK..', '...KSSSSSSSssK..', '..KSWSSSSsssKK..', '..KSSsssssKK....', '...KKKKKOOK.....', '..KOOOOOOOOK....', '..KoOOOOOOoK....', '.KKKKoKKKKoKK...', 'KooK.KoK.KooK...', 'KooK..K..KooK...', '.KK.......KK....'],
   {K: NV_K, W: '#ffffff', S: '#9aa0c4', s: '#3c4058', O: '#b86f3d', o: '#733e39'});
-const nvImg = (c, sc) => `<img src="${c.toDataURL()}" alt="" style="width:${c.width * (sc || 2)}px;height:${c.height * (sc || 2)}px;image-rendering:pixelated;vertical-align:-3px">`;
+const nvImg = (c, sc) => c === NV_PLATE && window.matIcon && window.ICO2 ? matIcon('iron') : `<img src="${c.toDataURL()}" alt="" style="width:${c.width * (sc || 2)}px;height:${c.height * (sc || 2)}px;image-rendering:pixelated;vertical-align:-3px">`;
 
 /* ---------- sounds: the game's own synth, layered (a deep thump, a body, the crack, a rolling tail) ---------- */
 SFX.nv_boom = () => { const d = nvRnd(-4, 4); tone(50 + d, .75, {type: 'sine', vol: .26, to: 22}); tone(74 + d, .5, {type: 'sawtooth', vol: .08, to: 28}); tone(140, .08, {type: 'square', vol: .06, to: 50});
@@ -552,8 +552,8 @@ function nvPrev() { const c = $('#nvPrev'), x = c.getContext('2d'); if (nv3()) {
     x.drawImage(rig, 0, oy); } finally { NV.cur = null; } }
 function nvUI() { const S = NV.st, wood = nvWood(), done = () => `<button class="btn" disabled>${ic('check', 2, 'solo') || 'Done'}</button>`, row = (img, name, n, btn) => `<div class="jrod"><div class="jimg">${img}</div><div class="jt"><b>${name}</b><div class="small">${n}</div></div>${btn}</div>`;
   $('#nvParts').innerHTML =
-    row(window.matIcon ? matIcon('wood', 2) : '', 'HULL', `${window.matIcon ? matIcon('wood') : ''} ${wood}`, S.h ? done() : `<button class="btn go" data-p="hull"${wood < NAV.hullWood ? ' disabled' : ''}>${window.matIcon ? matIcon('wood') : ''} ${NAV.hullWood}</button>`) +
-    row(nvImg(NV_PLATE, 2), 'IRON', `${nvImg(NV_PLATE, 2)} ${NV.iron}`, S.i ? done() : `<button class="btn go" data-p="iron"${!S.h || NV.iron < NAV.plates ? ' disabled' : ''}>${nvImg(NV_PLATE, 2)} ${NAV.plates}</button>`) +
+    row(ic('wood', 3, 'solo'), 'HULL', `${window.matIcon ? matIcon('wood') : ''} ${wood}`, S.h ? done() : `<button class="btn go" data-p="hull"${wood < NAV.hullWood ? ' disabled' : ''}>${window.matIcon ? matIcon('wood') : ''} ${NAV.hullWood}</button>`) +
+    row(ic('iron', 3, 'solo'), 'IRON', `${nvImg(NV_PLATE, 2)} ${NV.iron}`, S.i ? done() : `<button class="btn go" data-p="iron"${!S.h || NV.iron < NAV.plates ? ' disabled' : ''}>${nvImg(NV_PLATE, 2)} ${NAV.plates}</button>`) +
     row(nvImg(NV_GUN, 3), 'CANNONS', `${S.g} / ${NAV.guns}`, S.g >= NAV.guns ? done() : `<button class="btn go" data-p="gun"${!S.h || coins < NAV.gunCoins ? ' disabled' : ''}>${ic('coin', 2)} ${nf(NAV.gunCoins)}</button>`);
   for (const b of $('#nvParts').querySelectorAll('button[data-p]')) b.onclick = () => nvBuy(b.dataset.p, b); }
 async function nvBuy(part, b) { if (b.disabled) return; b.disabled = true; const was = nvS();
@@ -565,9 +565,9 @@ async function nvBuy(part, b) { if (b.disabled) return; b.disabled = true; const
 
 /* ---------- THE BLACKSMITH: iron plates (from pq 7), under the axe ---------- */
 { const hook = setInterval(() => { if (typeof smithUI !== 'function' || !$('#smithModal') || !$('#cryYes')) return; clearInterval(hook);
-    const last = $('#axeYes') || $('#cryYes'); last.insertAdjacentHTML('afterend', '<div id="nvSmith"><div class="small" style="margin-top:14px"><b>IRON PLATES</b> · <span id="nvIronHave"></span></div><button class="btn go wide" id="nvIronYes"></button></div>');
-    const su = smithUI; smithUI = function () { su(); const on = nvS() >= 7, w = $('#nvSmith'); w.style.display = on ? '' : 'none'; if (!on) return; $('#nvIronHave').innerHTML = nvImg(NV_PLATE, 2) + ' ' + NV.iron;
-      const gold = typeof GOLD !== 'undefined' ? GOLD.n : 0, b = $('#nvIronYes'), h = `${nvImg(NV_PLATE, 2)} 1 · ${typeof goldImg === 'function' ? goldImg(2) : ''} ${nf(NAV.ironGold)} + ${ic('coin', 2)} ${nf(NAV.ironCoins)}`;
+    const last = $('#axeYes') || $('#cryYes'); $('#smithSteel').insertAdjacentHTML('afterend', '<span id="nvIronHave"></span>'); last.insertAdjacentHTML('afterend', '<button class="btn" id="nvIronYes"></button>');
+    const su = smithUI; smithUI = function () { su(); const on = nvS() >= 7, w = $('#nvIronYes'); w.style.display = $('#nvIronHave').style.display = on ? '' : 'none'; if (!on) return; $('#nvIronHave').innerHTML = nvImg(NV_PLATE, 2) + NV.iron;
+      const gold = typeof GOLD !== 'undefined' ? GOLD.n : 0, b = $('#nvIronYes'), h = swapHtml(`${nf(NAV.ironGold)} ${goldImg(2)}<u></u>${nf(NAV.ironCoins)} ${ic('coin', 2)}`, nvImg(NV_PLATE, 2));
       b.disabled = gold < NAV.ironGold || coins < NAV.ironCoins; if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; } };
     $('#nvIronYes').onclick = async () => { const b = $('#nvIronYes'); if (b.disabled) return; b.disabled = true; try { const r = await nvOp('navIron', {n: 1}); NV.iron = r.iron | 0; if (!nvLab() && typeof GOLD !== 'undefined' && r.gold != null) GOLD.n = r.gold | 0; sfx('anvil'); } catch (e) { wlSay(e.message, 'bad'); } paintCoins(); smithUI(); };
   }, 500); }

@@ -20,6 +20,7 @@
     {k: 'g', id: 'glimmerkin', name: 'Glimmerkin Keystone', line: 'finished the Glimmerkin quest', src: 'assets/badges/glimmerkin.png'},
     {k: 'yh', id: 'ynhelp', name: 'The Open Letter', line: 'set the Postman free', src: 'assets/badges/ynhelp.png'},   // "You're Next" (10 Dec 2026): the Help ending, white
     {k: 'yk', id: 'ynkill', name: 'The Black Letter', line: 'became the Postman', src: 'assets/badges/ynkill.png'},   // the Kill ending, black (one ending per account, so never both)
+    {k: 'l', id: 'lake', name: 'The Kept Lamp', line: 'brought June home', src: 'assets/badges/lake.png'},   // the lake in Parkville (31 Dec 2026): wallet.mad >= 14
   ];
   const PX = 12, V = typeof BUILD !== 'undefined' ? '?v=' + BUILD : '';   // over the head: the 12 x 12 art
   const IMG = {}; for (const d of DEFS) { const i = new Image(); i.src = d.src.replace('.png', '-s.png') + V; IMG[d.k] = i; }
@@ -40,7 +41,8 @@
     if (isLab() && LABB.me) return LABB.me;
     const o = {}; if (typeof QUEST !== 'undefined' && (QUEST.s | 0) >= 7) o.g = 1; if (typeof PQ !== 'undefined' && (PQ.s | 0) >= 14) o.b = 1;
     try { if (localStorage.getItem('m2_yn_end') === '1') { const p = localStorage.getItem('m2_yn_pick'); if (p === 'help') o.yh = 1; else if (p === 'kill') o.yk = 1; } } catch (e) {}   // the ending seen on this phone (next.js)
-    const c = CARD[myUid()]; if (c) { if (c.g) o.g = 1; if (c.b) o.b = 1; if (c.yh) o.yh = 1; if (c.yk) o.yk = 1; }
+    try { if (typeof WALLET !== 'undefined' && WALLET.raw && (WALLET.raw.mad | 0) >= 14) o.l = 1; } catch (e) {}
+    const c = CARD[myUid()]; if (c) { if (c.l) o.l = 1; if (c.g) o.g = 1; if (c.b) o.b = 1; if (c.yh) o.yh = 1; if (c.yk) o.yk = 1; }
     return o;
   }
   const hidden = () => isLab() ? !!LABB.hide : BH != null ? !!BH : !!(CARD[myUid()] && CARD[myUid()].h);

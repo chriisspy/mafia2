@@ -95,6 +95,7 @@ def hexc(*hs):
 
 
 INK, WHITE, EYE = (24, 20, 37), (255, 255, 255), (22, 18, 40)
+INK_R = [INK] * 3
 
 
 def spike(m, x, y, z0, h, R, wide=2):
@@ -160,6 +161,39 @@ def chicken(frame=0):
     m.box(5, 15, 10, 19, top, top, HAT, rnd=True)                                 # the fedora: brim
     m.box(7, 13, 12, 17, top + 1, top + 1, [BAND] * 3)                            # its band
     m.box(7, 13, 12, 17, top + 2, top + 3, HAT, rnd=True)                         # crown
+    return m
+
+
+def duck(frame=0):
+    """THE CLOCKWORK DUCK (31 Dec 2026): the one that carried the spare key in Parkville's lake quest, June and Ted's thank you. A tin mallard with a big brass
+    key in his back that turns as he goes. frame 0 and 3 = standing (the key flat to you, the key edge on), 1 and 2 = left foot, right foot forward."""
+    a, b = {0: (0, 0), 1: (2, -1), 2: (-1, 2), 3: (0, 0)}[frame]; thin = frame in (1, 3)
+    m = Model(); G = hexc('#175238', '#2f8f5a', '#6fd08c'); T = hexc('#7d5b3c', '#b48a5c', '#e2bd86'); B = hexc('#5a3a2c', '#8a5a3e', '#b67c55')
+    W = hexc('#b9c2d6', '#eef1f7', '#ffffff'); O = hexc('#b8601f', '#f0902e', '#ffc45e'); K = hexc('#a06a1c', '#ffcf4a', '#fff2a8'); BLUE = hexc('#24509c', '#4a86e0', '#8fc0ff')
+    m.box(7, 8, 8 + a, 9 + a, 0, 2, O); m.box(12, 13, 8 + b, 9 + b, 0, 2, O)      # legs
+    m.box(6, 8, 9 + a, 12 + a, 0, 0, O); m.box(12, 14, 9 + b, 12 + b, 0, 0, O)    # big flat feet
+    m.ball(C, 8.5, 5.6, 5.2, 7.0, 3.6, T)                                         # body
+    m.ball(C, 13, 6.0, 4.1, 3.2, 3.4, B)                                          # the brown chest
+    m.box(9, 11, 0, 2, 7, 9, W); m.box(9, 10, 0, 1, 9, 10, INK_R)                 # tail, turned up, black at the tip
+    for x0, x1 in ((4, 5), (15, 16)):
+        m.box(x0, x1, 5, 11, 5, 8, B); m.box(x0, x1, 5, 7, 6, 7, BLUE)            # wings with the blue flash
+    m.box(9, 11, 13, 15, 9, 10, W)                                                # the white ring round his neck
+    m.ball(C, 14.6, 14.2, 4.3, 3.5, 3.4, G)                                       # head
+    m.box(8, 12, 17, 20, 12, 13, O); m.box(9, 11, 18, 20, 11, 11, O)              # a wide bill
+    for x in (7, 8, 12, 13):
+        m.face(x, 14, EYE, y_from=17); m.face(x, 15, EYE if x in (7, 13) else WHITE, y_from=17)
+    for sx in (-1, 1):
+        m.side(15, 14, EYE, sx); m.side(16, 14, EYE, sx); m.side(15, 15, WHITE, sx); m.side(16, 15, EYE, sx)
+    m.box(C, C, 4, 5, 8, 10, K)                                                   # the key: its stem, then two rings side by side
+    if thin:
+        m.box(9, 11, 4, 5, 11, 14, K)
+    else:
+        for x0 in (6, 11):
+            m.box(x0, x0 + 3, 4, 5, 10, 13, K)
+            for y in (4, 5):
+                for x in (x0 + 1, x0 + 2):
+                    for z in (11, 12):
+                        m.v.pop((x, y, z), None)
     return m
 
 
@@ -268,8 +302,8 @@ def kraken(frame=0):
     return m
 
 
-PETS = {'alien': alien, 'chicken': chicken, 'golem': golem, 'dragon': dragon, 'kraken': kraken}
-FRAMES = {'alien': 2, 'chicken': 3, 'golem': 3, 'dragon': 3, 'kraken': 3}   # how many rows each strip has: the pictures the game flicks between (pets.js MOVE says when)
+PETS = {'alien': alien, 'chicken': chicken, 'golem': golem, 'dragon': dragon, 'kraken': kraken, 'duck': duck}
+FRAMES = {'alien': 2, 'chicken': 3, 'golem': 3, 'dragon': 3, 'kraken': 3, 'duck': 4}   # how many rows each strip has: the pictures the game flicks between (pets.js MOVE says when)
 
 
 def render(slices, turn_deg, squash=SQUASH):

@@ -54,8 +54,8 @@
       return out; },
     south: () => {
       const out = [], b = IMG['bld/blacksmith'], mi = IMG['s/mine'];
-      if (b) out.push({k: 'smithy', n: 'BLACKSMITH', box: [S_BLD.x, S_BLD.y, S_BLD.x + b.width, S_BLD.y + b.height], you: S_BLD.door, loc: SMITHY,
-        d: 'Buy a better pickaxe to dig faster, and smelt your gold into coins.',
+      if (b) out.push({k: 'smithy', n: 'ARMORY', box: [S_BLD.x, S_BLD.y, S_BLD.x + b.width, S_BLD.y + b.height], you: S_BLD.door, loc: SMITHY,
+        d: 'Swords, bows and armour. Buy a better pickaxe to dig faster, and smelt your gold into coins.',
         items: (typeof MR !== 'undefined' ? MR.picks : []).filter(p => p.price).map(p => [file('assets/mine/picks/' + p.id + '.png'), p.name, coin(p.price.toLocaleString()) + (p.cry ? ' + ' + p.cry + ' crystals' : '')])});
       if (mi) out.push({k: 'mine', n: 'MINE', box: [S_MINE.x, S_MINE.y, S_MINE.x + mi.width, S_MINE.y + mi.height], you: S_MINE.door, loc: MINE,
         d: 'Dig for gold. The deeper you go, the more there is, and the more it hurts. You have 3 hearts.',
@@ -155,7 +155,7 @@
   /* THE 3D WORLD FROM ABOVE: a photo of each place as it is now (mafia2-art/town3d/MAP-PHOTO.md says how it was taken). k = from the 3D world's spots to the photo's; box = where each thing is on the photo */
   const PHOTO = {town: {w: 1000, h: 1180, cut: 0, loc: -1, box: {tavern: [107, 682, 315, 868], casino: [670, 675, 878, 868], wheel: [450, 318, 553, 415], lake: [826, 236, 1000, 480], south: [440, 1092, 560, 1180]}},
     sea: {w: SEAM.w, h: SEAM.h, sea: 1}, parkville: {w: 1800, h: 740, park: 1},
-    south: {w: 1000, h: 820, cut: 130, loc: 'south', box: {smithy: [128, 77, 371, 250], mine: [86, 500, 310, 784], market: [335, 291, 650, 538], race: [671, 384, 1000, 498], town: [470, 0, 530, 90]}}};
+    south: {w: 1000, h: 820, cut: 130, loc: 'south', box: {smithy: [82, 77, 411, 250], mine: [86, 500, 310, 784], market: [335, 291, 650, 538], race: [671, 384, 1000, 498], town: [470, 0, 610, 34]}}};
   window.mapPhoto = k => { if (!window.W3D || W3D.dead || !W3D.places || !PHOTO[k]) return null; const P = PHOTO[k], src = 'assets/ui/map-' + k + '.webp', im = P.im || (P.im = new Image()); if (!im.src) im.src = src + '?v=' + (typeof av === 'function' ? av(src) : BUILD);
     const q = () => W3D.places[P.loc === 'south' ? SOUTH : P.loc]; return {P, im, at: (x, y) => spot(P, x, y), from: (px, py) => q().from((px - 30.618) / 1.17345, (py + P.cut + 37.067) / .95451)}; };   /* (deliver.js) */
   const photo = () => TM.which === 'sea' || TM.which === 'parkville' ? PHOTO[TM.which] : window.W3D && !W3D.dead && W3D.places ? PHOTO[TM.which] : null, spot = (P, wx, wy) => { if (P.sea) return seaPt(wx, wy, TM.far); if (P.park) return [wx * 1800 / 5568, wy * 740 / 2816]; const q = W3D.places[P.loc === 'south' ? SOUTH : P.loc]; const [X, Z] = q.to(wx, wy); return [30.618 + X * 1.17345, -37.067 + Z * .95451 - P.cut]; };
@@ -170,7 +170,8 @@
   }
   const pct = (wx, wy) => { const P = photo(); if (P) { const [a, b] = spot(P, wx, wy); return [a / P.w * 100, b / P.h * 100]; } return flat2(wx, wy); }, flat2 = (wx, wy) => [(wx + TM.ox) / TM.W * 100, wy / TM.H * 100];
   function youAt() { const m = WL.me; if (!m) return null; if (TM.which === 'sea') { const k = seaOf(m.loc); TM.far = !!k; return k ? SEAM.at[k].W : k === '' ? [m.x, m.y] : null; }
-    if (TM.which === 'parkville') { const o = window.PARKBUS && m.loc === PARKBUS.loc && window.parkOut && parkOut(); if (!o) return null; if (!o.r) return [o.x, o.z]; const H = PRK_.lots(), f = (H.L || []).find(q => q[0] === o.r), l = o.r === 'show' ? 4 : f ? f[1] : H.me, q = LOTS_[l]; return q ? [(q[0] + 13) * 16, (q[1] + 12) * 16] : null; }   // indoors: on that house const here = TM.which === 'south' ? SOUTH : -1; if (m.loc === here) return [m.x, m.y];
+    if (TM.which === 'parkville') { const o = window.PARKBUS && m.loc === PARKBUS.loc && window.parkOut && parkOut(); if (!o) return null; if (!o.r) return [o.x, o.z]; const H = PRK_.lots(), f = (H.L || []).find(q => q[0] === o.r), l = o.r === 'show' ? 4 : f ? f[1] : H.me, q = LOTS_[l]; return q ? [(q[0] + 13) * 16, (q[1] + 12) * 16] : null; }   /* indoors: on that house */
+    const here = TM.which === 'south' ? SOUTH : -1; if (m.loc === here) return [m.x, m.y];
     const p = TM.list.find(q => q.loc === m.loc && q.you); if (p) return p.you;
     if (TM.which === 'town' && m.loc >= 0 && m.loc < 100 && TOWN.cabins[m.loc]) { const c = TOWN.cabins[m.loc]; return [c.cx, c.top + 40]; }   // inside a cabin
     return null; }
@@ -209,7 +210,7 @@
 /* (23 Dec 2026, his note: "popping up before the game loads... i can even see it on the map screen") not while the loader is up, not under an open window */
 #phone:is(.hasLoad,#_x._x) #hudClock,#phone.hasModal.hasModal #hudClock{visibility:hidden}</style>`);
       setInterval(() => { const el = $('#hudClock'); if (!el || !window.gameClock) return; const c = gameClock(); if (window.ukClock) ukClock(c); else if (el.textContent !== c.text) el.textContent = c.text; el.classList.toggle('night', c.night); }, 500); } }
-  window.tmapShut = () => { d.classList.remove('on'); sfx('close'); };
+  window.tmapShut = () => { d.classList.remove('on'); sfx('close'); fogOn(false); for (const k in PHOTO) PHOTO[k].im = null; const c = $('#tmapCv'); c.width = c.height = 8; };   /* (31 Dec 2026: the pictures go, a phone in Parkville has little room to spare) */
   $('#tmapX').onclick = tmapShut;
   const b = $('#townMap'); if (b) b.onclick = tmapOpen;
 })();

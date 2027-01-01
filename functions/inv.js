@@ -31,13 +31,15 @@
 // THE SAME NUMBERS LIVE IN inv.js (the phone's INV_RULES): change both.
 const START = 16, STEP = 8, UPG = [3000, 8000, 15000, 30000, 50000], MAX = START + STEP * UPG.length;
 const STACK = { gold: 500, stone: 32, wood: 32, iron: 32 }, FISH = 16;   // (4 Dec, his call) gold chunks 500 a slot
+for (const id of Object.keys(require('./wild.js').PARTS)) STACK['pt_' + id] = 32;   // (31 Dec 2026) creature parts, kept in kit.pt = { id: n }: 'pt_' + id is their name here
+const kv = (K, k) => (k.startsWith('pt_') ? (K.pt || {})[k.slice(3)] : K[k]) | 0, kput = (K, k, n) => { if (k.startsWith('pt_')) (K.pt = K.pt && typeof K.pt === 'object' ? K.pt : {})[k.slice(3)] = n; else K[k] = n; };
 const MATS = Object.keys(STACK);
 const lvl = w => Math.max(0, Math.min(UPG.length, ((w && w.kit && w.kit.iu) | 0)));
 const slots = w => START + STEP * lvl(w);
 // what the kit holds, with `add` put in: add = { gold: n, stone, wood, iron (negative = taken out), fish: [kind, ...] }
 function count(K, add) {
   K = K || {}; add = add || {}; const m = {}, f = {};
-  for (const k of MATS) m[k] = Math.max(0, (K[k] | 0) + (add[k] | 0));
+  for (const k of MATS) m[k] = Math.max(0, kv(K, k) + (add[k] | 0));
   for (const b of Array.isArray(K.bag) ? K.bag : []) if (b) { const k = b[0] | 0; f[k] = (f[k] | 0) + 1; }
   for (const k of Array.isArray(add.fish) ? add.fish : []) f[k | 0] = (f[k | 0] | 0) + 1;
   return { m, f };
@@ -81,7 +83,7 @@ function prune(w, now) { const D = w && w.drop; if (!D || typeof D !== 'object')
 // takes what d names out of the kit and says what it was: {k, n} or {k: 'fish', n, f: [[kind, cm, worth], ...]}
 function take(w, d, bad) {
   const K = w.kit = w.kit || {}, k = String((d && d.k) || '');
-  if (MATS.includes(k)) { const n = Math.floor(+d.n), have = Math.max(0, K[k] | 0); if (!(n >= 1) || !Number.isFinite(n)) bad('Bad amount.'); if (n > have) bad('You do not have that many.'); K[k] = have - n; return { k, n }; }
+  if (MATS.includes(k)) { const n = Math.floor(+d.n), have = Math.max(0, kv(K, k)); if (!(n >= 1) || !Number.isFinite(n)) bad('Bad amount.'); if (n > have) bad('You do not have that many.'); kput(K, k, have - n); return { k, n }; }
   if (k !== 'fish') bad('That cannot be dropped.');
   const bag = Array.isArray(K.bag) ? K.bag : (K.bag = []);
   if (d.i != null) { const i = Math.floor(+d.i); if (!(i >= 0) || !Number.isFinite(i) || i >= bag.length || !bag[i]) bad('That fish is gone.');
@@ -113,13 +115,13 @@ module.exports = {
       w.drop[id] = q; return { id, drop: q }; }),
     // PICK UP: walked over one of your drops. As much as fits goes back in; the rest stays on the ground
     invPick: (uid, d) => tx(uid, w => { prune(w); const id = String((d && d.id) || ''), q = w.drop && w.drop[id]; if (!q) bad('It is gone.');
-      const K = w.kit; let got = 0;
-      if (MATS.includes(q.k)) { got = Math.min(q.n | 0, room(w, q.k)); if (got < 1) bad(FULL); K[q.k] = (K[q.k] | 0) + got; q.n = (q.n | 0) - got; }
+      const K = w.kit; let got = 0, first = 0;
+      if (MATS.includes(q.k)) { got = Math.min(q.n | 0, room(w, q.k)); if (got < 1) bad(FULL); if (q.k.startsWith('pt_') && !(q.k.slice(3) in (K.pt || {}))) first = 1;   /* the first of its kind ever: the phone shows it */ kput(K, q.k, kv(K, q.k) + got); q.n = (q.n | 0) - got; }
       else { const f = Array.isArray(q.f) ? q.f : []; K.bag = Array.isArray(K.bag) ? K.bag : [];
         while (got < f.length && fits(w, { fish: [f[got][0] | 0] })) { K.bag.push(f[got]); got++; }
         if (got < 1) bad(FULL); q.f = f.slice(got); q.n = q.f.length; }
       if (!(q.n > 0)) delete w.drop[id]; if (w.drop && !Object.keys(w.drop).length) delete w.drop;
-      return { id, k: q.k, got, left: Math.max(0, q.n | 0) }; }),
+      const r = { id, k: q.k, got, left: Math.max(0, q.n | 0) }; if (first) r.first = 1; return r; }),
     // DESTROY: gone for good (the phone asks "This can't be undone." first)
     invDestroy: (uid, d) => tx(uid, w => { const it = take(w, d || {}, bad); return { k: it.k, n: it.n }; }),
   }),

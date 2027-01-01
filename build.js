@@ -26,7 +26,8 @@
   for (const k in ITEM_SZ) itemArt(k);
   window.itemIcon = (k, sc) => { const s = ITEM_SZ[k]; sc = sc || 2; return `<img src="${itemSrc(k)}" alt="" style="width:${s[0] * sc}px;height:${s[1] * sc}px;image-rendering:pixelated;vertical-align:${-Math.round(s[1] * sc / 4)}px">`; };
   const img = (k, sc) => { if (ITEM_SZ[k]) return itemIcon(k, sc); const c = ICON[k]; return `<img src="${c.toDataURL()}" alt="" style="width:${c.width * (sc || 2)}px;height:${c.height * (sc || 2)}px;image-rendering:pixelated;vertical-align:-3px">`; };
-  window.matIcon = img; window.matHave = () => ({stone: M.stone, wood: M.wood, axe: M.axe});
+  const MI = {wood: 1, stone: 1, iron: 1, gold: 1, crystal: 1};   // (31 Dec 2026) beside a number they are all one size: the small drawings of the icon set, 12 dots wide, like the coin
+  window.matIcon = (k, sc) => window.ICO2 && MI[k] ? ic(k, 2, 'mat').replace('<img', '<img style="margin:0"') : img(k, sc); window.matHave = () => ({stone: M.stone, wood: M.wood, axe: M.axe});
 
   // the wallet says what you carry and which of your trees are down
   { const wa = walletApply; walletApply = function (w) { wa(w); if (M.lab) return; const k = (w && w.kit) || {}; M.stone = k.stone | 0; M.wood = k.wood | 0; M.axe = !!k.axe;
@@ -220,9 +221,9 @@
   /* ---------- the Blacksmith: what you carry, and the axe ---------- */
   const hook = setInterval(() => { if (typeof smithUI !== 'function' || !$('#smithModal') || !$('#cryYes')) return; clearInterval(hook);
     const last = $('#shYes') || $('#cryYes');
-    last.insertAdjacentHTML('afterend', '<div class="small" style="margin-top:14px"><b>BUILDING</b> · <span id="smithMat"></span></div><button class="btn go wide" id="axeYes"></button>');
-    const su = smithUI; smithUI = function () { su(); $('#smithMat').innerHTML = img('stone') + ' ' + M.stone + ' &nbsp; ' + img('wood') + ' ' + M.wood;
-      const b = $('#axeYes'), h = M.axe ? img('axe') + ' You have an axe' : img('axe') + ' Axe · ' + ic('coin', 2) + ' ' + nf(AXE_PRICE); b.disabled = M.axe || coins < AXE_PRICE; if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; } };
+    $('#smithSteel').insertAdjacentHTML('beforebegin', '<span id="smithStone"></span><span id="smithWood"></span><span id="smithAxe"></span>'); last.insertAdjacentHTML('afterend', '<button class="btn" id="axeYes"></button>');
+    const su = smithUI; smithUI = function () { su(); for (const [e, k] of [['#smithStone', 'stone'], ['#smithWood', 'wood']]) { $(e).style.display = M[k] ? '' : 'none'; $(e).innerHTML = ic(k, 2) + nf(M[k]); } $('#smithAxe').style.display = M.axe ? '' : 'none'; if (!$('#smithAxe').firstChild) $('#smithAxe').innerHTML = img('axe') + ic('check', 2);
+      const b = $('#axeYes'), h = img('axe') + ' ' + ic('coin', 2) + ' ' + nf(AXE_PRICE); b.classList.toggle('have', !!M.axe); b.disabled = M.axe || coins < AXE_PRICE; if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; } };
     $('#axeYes').onclick = async () => { const b = $('#axeYes'); if (b.disabled) return; b.disabled = true; try { await srv('axeBuy'); M.axe = true; sfx('rare'); } catch (e) { wlSay(e.message, 'bad'); } smithUI(); };
   }, 500);
   window.matLab = (axe, stone, wood) => { M.lab = true; M.axe = axe !== false; M.stone = stone | 0; M.wood = wood | 0; };   // the lab: try chopping without buying the axe (nothing goes to the server, the wallet is left alone)

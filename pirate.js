@@ -518,7 +518,7 @@ const PQ_ITEMS = {
   ghost: () => (pqB5('ghost') ? {name: 'Ghost crew', cv: PQ_GHOST} : null),
   harpoon: () => (pqHas('harpoon') && typeof KR_ICON !== 'undefined' ? {name: 'Harpoon gun', cv: KR_ICON.harpoon} : null),
   wood: n => (n > 0 ? {name: 'Wood', html: window.matIcon ? matIcon('wood', 2) : '', have: pqWood(), need: n} : null),
-  iron: n => (n > 0 ? {name: 'Iron plates', cv: typeof NV_PLATE !== 'undefined' ? NV_PLATE : null, have: typeof NV !== 'undefined' ? NV.iron | 0 : 0, need: n} : null)};
+  iron: n => (n > 0 ? {name: 'Iron plates', html: window.matIcon ? matIcon('iron') : '', have: typeof NV !== 'undefined' ? NV.iron | 0 : 0, need: n} : null)};
 function pqSkullTint(sk) { if (PQG.skT && PQG.skT.src === sk) return PQG.skT.c; const c = mk(sk.width, sk.height), x = c.getContext('2d'); x.drawImage(sk, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(170,90,255,.35)'; x.fillRect(0, 0, c.width, c.height); PQG.skT = {src: sk, c}; return c; }
 function pqSkullWait() { if (PQG.skW || !window.jwArt) return; const a = jwArt(); if (!a || !a.then) return; PQG.skW = true; a.then(() => { PQG.skW = false; if ($('#pqQuest').classList.contains('on') && window.jwSkull && jwSkull()) pqQuest(); }, () => { PQG.skW = false; }); }
 function pqIsleShow() { const sk = window.jwSkull && jwSkull(); if (!sk) return; const c = $('#pqIsle canvas'), x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.drawImage(pqSkullTint(sk), 0, 0); document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on')); $('#pqIsle').classList.add('on'); sfx('pq_note'); }
