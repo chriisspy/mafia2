@@ -41,6 +41,8 @@ function talkTick(){if(!AC||AC.state!=='running')return;try{if(!feetOut){feetOut
 /* what they are walking on */
 const GROUND={},nm=id=>(ITEMS[ITEM_OF[id]]||ITEMS[ITEM_OF[baseOf(id)]]||{}).n||'';function groundOf(p){if(p.y===WADE)return'wade';const x=Math.floor(p.x)>>4,z=Math.floor(p.z)>>4;let y=Math.max(0,Math.round(p.y)-1>>4),id=at(x,y,z);const top=at(x,y+1,z);if(top&&/carpet|rug/i.test(nm(top)))id=top;if(!id)return'grass';if(GROUND[id])return GROUND[id];const n=nm(id),m=(M[id]||{}).mat;
   return GROUND[id]=/carpet|rug/i.test(n)?'wood':/snow/i.test(n)?'snow':m==='wood'?'wood':m==='earth'||m==='leaf'?'grass':'stone';}
+/* 1 Jan 2027 (his ask: "make footsteps match the foot placement"): is it time for p's next step? When p is drawn with moving legs (moves.js) the answer is the foot itself touching the ground; else the old clock (k = where it is kept, gap = seconds) */
+function stepNow(p,dt,k,gap){let F=null;try{F=window.MOVE3&&MOVE3.foot?MOVE3.foot(p):null;}catch(e){}if(F){p[k]=gap;if(p.stepN===F.n)return false;p.stepN=F.n;return performance.now()-F.t<160;}if((p[k]=(p[k]??gap)-dt)>0)return false;p[k]=gap;return true;}
 function foot(p,v){if(!AC)return;const o={vol:v===undefined?1:v};if(p!==me){o.x=p.x;o.z=p.z;}try{snd('step_'+groundOf(p),o);}catch(e){}}
 
 /* ---------- doors, cars, the bus ---------- */

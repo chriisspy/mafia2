@@ -113,6 +113,8 @@ function carve(r,st){const L4=6,v=(r.a||0)&3,gem='eud'.includes(r.k),p=r.k!=='s'
       if(vein&&y>0&&s<2.5+rich*4)c=gold[t>.74?2:t>.1?1:0];else if(vein&&s<3.7+rich*4)c=L4+(gem?4:5)|MIr<<8;else c=L4+(y===0?4:s<.8+r.st*.7?(t<.8?4:3):t>.86?0:t>.42?1:t>.02?2:3)|MIr<<8;
       RQ[m]=xi|zi<<5|y<<10;RV[m++]=c;}}}
   return[RQ.slice(0,m),RV.slice(0,m)];}
+/* (1 Jan 2027) the same rock for a moment as a loose thing, for the blow that lands on it (mine.js, hitShow): [its cubes, their colours as [0xrrggbb, flag], its name]. k: whose kind, a: which turn, st: how hurt, gx */
+HERE_.bits=r=>{const st=r.st>0?r.st:0,key=r.k+((r.a||0)&3)+'.'+st+'.'+(st?r.gx:0),R=ROCKS.get(key)||carve(r,st),H=new Map();return[R[0],Array.from(R[1],v=>{let q=H.get(v);if(!q){const b=v>>8,p=PAL2[(v&255)+(b===MIn?0:b===MIo?256:512)]||[120,116,120,0];H.set(v,q=[p[0]<<16|p[1]<<8|p[2],p[3]]);}return q;}),key+'|'+MI.S.lv];};
 /* his cave's own lamp, on a post by the wall */
 function lantern(x,y,z){at_(x,y,z,()=>{for(let i=-3;i<4;i++)for(let j=-3;j<4;j++)for(let b=0;b<9;b++){const e=Math.max(Math.abs(i),Math.abs(j)),c=(b===0||b===7)&&e<3?K('iron',0):b>0&&b<7&&e<2?K('fl0',b===1||b===6?0:b>2&&b<5?2:1):b>0&&b<7&&Math.abs(i)===2&&Math.abs(j)===2?K('iron',0):b===8&&e<1?K('iron',1):0;if(c)put(i,b,j,c,MIo);}});}
 const post=(x,z)=>{at_(x,16,z,()=>{for(let a=-2;a<3;a++)for(let b=-2;b<3;b++)for(let y=0;y<(Math.max(Math.abs(a),Math.abs(b))<2?24:2);y++)put(a,y,b,K('w3',(a+3)%6),MIo);});lantern(x,40,z);};

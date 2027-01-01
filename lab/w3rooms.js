@@ -9,9 +9,14 @@ if (window.W3D) (() => {
   W3D.use('casino', {t: 'casino', to: (x, y) => [224 + (x - 9) * 1.159, 480 + (y - 57) * 1.263], from: (x, z) => [9 + (x - 224) / 1.159, 57 + (z - 480) / 1.263], add: () => [[153, 200]], skip: all, room: [224, 560, 480, 674, 58]});
   W3D.use('smithy', {t: 'smithy', ...W3D.at2(134, 500), add: () => [[234, 219]], ...smithy3(), room: [148, 652, 582, 728, 70]});
   W3D.use('shack', {t: 'shack', ...W3D.at2(245, 500), add: () => [[152, 202]], skip: all, room: [257, 543, 576, 708, 56]});
-  W3D.use('pdown', {...W3D.bend(300, [[46, 542], [90, 570], [210, 690]]),   /* the 3D stairs are steeper: their top is the top of the flat ones */
+  /* (1 Jan 2027, his catch: "i cant walk up the steps in my postman hut cabin theres like a stop ledge") the camera is turned, so straight up on the stick drifts to the left, into the post at the foot of the
+     stairs. Pushed towards the stairs, and on them, you are led to their middle. mid: the middle of the stairs, near: how far to the side it still counts, foot/top: from where to where */
+  const lead = (off, v) => Math.max(-1, Math.min(1, -off / 5)) * Math.abs(v);
+  const upStairs = (x, z, dx, dz) => { const o = x - 434, r = z - 480; return r > 72 && r < 144 && Math.abs(o) < 23 && Math.abs(dz) > Math.abs(dx) * .6 && (dz < 0 || r < 124) ? [lead(o, dz), dz] : null; };
+  const downStairs = (x, z, dx, dz) => { const o = z - 581.5, r = x - 300; return r > 104 && r < 168 && Math.abs(o) < 23 && Math.abs(dx) > Math.abs(dz) * .6 && (dx > 0 || r > 126) ? [dx, lead(o, dx)] : null; };
+  W3D.use('pdown', {stairs: upStairs, ...W3D.bend(300, [[46, 542], [90, 570], [210, 690]]),   /* the 3D stairs are steeper: their top is the top of the flat ones */
     add: () => [[100, 196]], skip: all, room: [315, 485, 560, 680, 58]});
-  W3D.use('pup', {...W3D.at2(300, 480), add: () => [[140, 97]], skip: all, room: [315, 485, 560, 680, 58]});
+  W3D.use('pup', {stairs: downStairs, ...W3D.at2(300, 480), add: () => [[140, 97]], skip: all, room: [315, 485, 560, 680, 58]});
   for (const [k, g, e] of [[PDN, 'hutdown', 'evildown'], [PUP, 'hutup', 'evilup']]) if (P[k]) Object.defineProperty(P[k], 't', {enumerable: true, configurable: true, get: () => window.PH && PH.evil() ? e : g});
   const locOf = () => WL.me ? WL.me.loc : -1, on3 = l => { const p = P[l], f = p && W3D.F[p.t]; return f && f.ok ? f : null; };
 

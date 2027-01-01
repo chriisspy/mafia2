@@ -212,7 +212,9 @@ window.W3D = (() => {
   W3.step = (x, y, J, sp) => { const l = live(); if (!l || isFly(l.m) || l.P.walk === false) return null;
     if (l.m.loc < 0 && J.x > .35 && x > 545 && x < 604 && Math.abs(y - 450) < 17) J = {...J, y: Math.max(-1, Math.min(1, (450 - y) / 5))};   /* on to the jetty: drawn in between its posts */
     if (l.H.me.y === l.H.WADE) sp *= .74;   /* wading is slower */
-    const a = l.P.to(x, y), b = l.P.to(x + J.x, y + J.y), dt = W3.dt || .016, dx = b[0] - a[0], dz = b[1] - a[1], go = (u, v, q) => l.H.walk(a[0], a[1], u, v, q, dt); let r = go(dx, dz, sp);
+    if (l.m.loc < 0 && y > PATH.y - 34 && Math.abs(x - 280) < 36) { if (J.y > .5) J = {...J, x: Math.max(-1, Math.min(1, (280 - x) / 12)) * .8};   /* down the path: led to the middle of it, for the camera is turned and straight down drifts off to the grass */
+      if ((y > PATH.y || y > PATH.y - 4 && J.y > 0) && x > PATH.x0 - 3 && x < PATH.x1 + 3) return [Math.max(PATH.x0, Math.min(PATH.x1, x + J.x * sp)), Math.min(PATH.end, y + J.y * sp)]; }
+    const a = l.P.to(x, y), b = l.P.to(x + J.x, y + J.y), dt = W3.dt || .016, S = l.P.stairs, up = S && S(a[0], a[1], b[0] - a[0], b[1] - a[1]), dx = up ? up[0] : b[0] - a[0], dz = up ? up[1] : b[1] - a[1], go = (u, v, q) => l.H.walk(a[0], a[1], u, v, q, dt); let r = go(dx, dz, sp);
     /* stopped dead by a small corner (a post, a door frame, the end of a fence): slip round it to the side that is open within 9 px, instead of standing there pushing */
     if (sp > 0 && Math.hypot(r[0] - a[0], r[1] - a[1]) < sp * .2) { const n = Math.hypot(dx, dz) || 1, ux = dx / n, uz = dz / n; let best = 0;
       for (const o of [3, 6, 9]) { for (const sd of [1, -1]) { const X = a[0] - uz * o * sd, Z = a[1] + ux * o * sd; if (l.H.probe(X, Z, ux, uz, 4)) { best = sd; break; } } if (best) break; }
@@ -222,7 +224,8 @@ window.W3D = (() => {
 
   /* the way round for a tap, the town people and the practice players: found by walking the 3D place itself, once */
   /* the 3D town goes on past the bottom of the flat map: over the road and down the path to the South (Chris, 23 Dec 2026: "walking on the path below the bus stop should take the player to the south") */
-  W3.town = {rows: Math.ceil((1248 - 64 - 6) / TG), end: 1248 - 64 - 12};
+  /* (1 Jan 2027, his red line) a bit further down that path: 9 px past the last block. The ground there is only drawn, so the last steps are walked here (W3.step: PATH) */
+  const PATH = {x0: 266, x1: 294, y: 1172, end: 1211}; W3.town = {rows: Math.ceil(1178 / TG), end: PATH.end, way: PATH.y - 10};
   W3.grid = (loc, gw, gh, gs, X0) => { if (loc === -1) gh = W3.town.rows; if (PL[loc] && PL[loc].walk === false) return null; const P = placeOf(loc), f = P && W3.F[P.t]; if (!f || !f.ok) return null; if (f.g && f.g.length === gw * gh) return f.g; const m = WL.me;
     const C = (i, j) => P.to(i * gs + gs / 2 - X0, j * gs + gs / 2), c = (x, y) => [Math.floor((x + X0) / gs), Math.floor(y / gs)], from = (P.add ? P.add() : []).map(q => c(q[0], q[1])); if (m && m.loc === loc) from.push(c(m.x, m.y)); if (!from.length) return null; f.g = f.H.grid(gw, gh, C, from);
     if (P.shut) for (const [a, b, c1, d] of P.shut()) { const [i0, j0] = c(a, b), [i1, j1] = c(c1, d); for (let j = Math.max(0, j0); j <= Math.min(gh - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(gw - 1, i1); i++) f.g[j * gw + i] = 0; }   /* nobody's way goes through here (the market stalls) */

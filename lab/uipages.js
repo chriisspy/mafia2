@@ -57,7 +57,7 @@ ${Q} #pqQuest .pqit{${lay('slot-f')};background:none!important;padding:6px 10px}
 ${Q} #pqQuest .pqqs .bx{width:22px;height:22px;border:0;box-shadow:none;background:var(--g-box) 0 0/22px 22px}${Q} #pqQuest .pqqk .ic,${Q} #pqQuest .pqqs .ic{width:0;height:22px;padding-left:22px;box-sizing:border-box;background:var(--g-tick) 0 0/22px 22px no-repeat;image-rendering:pixelated;flex:none}
 ${Q} #pqQuest .pqqd{border-top:2px solid ${PG.l}!important;padding-top:12px;gap:9px}
 /* ---------- map: pinned to the page with a white edge ---------- */
-${Q} #tmapW{outline:0}${Q} #tmapIn{border:4px solid ${N[8]};box-shadow:0 0 0 2px ${K},0 6px 0 2px ${N[1]};box-sizing:border-box;margin:2px 2px 8px;width:auto!important}${Q} #tmapInfo{${lay('card')};padding:10px 12px 12px;scrollbar-width:none}${Q}:not(.land) #tmapModal:not(.pk) #tmapIn{margin-top:12px}${Q} #tmapInfo h4{color:#fff;font-size:20px}${Q} .tmI{border-top:2px solid ${PG.l}!important;padding:6px 0}
+${Q} #tmapW{outline:0}${Q} #tmapIn{border:4px solid ${N[4]};box-shadow:0 0 0 2px ${K},0 6px 0 2px ${N[1]};box-sizing:border-box;margin:2px 2px 8px;width:auto!important}${Q} #tmapInfo{${lay('card')};padding:10px 12px 12px;scrollbar-width:none}${Q}:not(.land) #tmapModal:not(.pk) #tmapIn{margin-top:12px}${Q} #tmapInfo h4{color:#fff;font-size:20px}${Q} .tmI{border-top:2px solid ${PG.l}!important;padding:6px 0}
 /* ---------- leaderboard ---------- */
 ${Q} #lbPrize{margin-bottom:10px;color:${N[8]};font-size:14px}${Q} #lbSkin{${lay('card-blue')};margin:0 0 14px;padding:8px 16px 4px 10px}${Q} #lbSkin span{color:#fff}
 ${Q} #lbMonth2{border:2px solid transparent;${lay('well')};color:${N[8]};font-size:14px;padding:4px 10px 6px}

@@ -62,8 +62,9 @@ function load(){try{if(QS.get('fresh')||QS.get('test')||LAND||QS.get('town'))ret
 /* ---------- the screen ---------- */
 const view=document.getElementById('view'),cv=document.getElementById('c'),cx=cv.getContext('2d'),pc=document.getElementById('pc'),pcx=pc.getContext('2d');
 /* the everyday zoom. Chris, 24 Dec 2026, after playing on his phone: "zoom out the default camera view in the town by 1. And 2 in the deep seas". So out of doors it is the everyday size, at sea one step further off
-   (on foot on an island the everyday size again: "im concerned you made things a little too zoomed out"); the rooms and caves stay one step closer, as he asked on 22 Dec */
-const ZB=!TOWN||PARK?0:PLC.sea&&FAR==='seaship'?-1:PLC.in?1:0;let ZOOM0=ZB+HOME.z;
+   (on foot on an island the everyday size again: "im concerned you made things a little too zoomed out"); the caves stay one step closer, as he asked on 22 Dec.
+   1 Jan 2027: "zoom out interior default camera by 1 level": the rooms of a building are the everyday size too now. Later that day: "zoom in the town and south camera by one": those two one step closer */
+const ROOMY=/^(tavern|casino|smithy|shack|cabin|hutdown|hutup|evildown|evilup)$/.test(FAR),ZB=!TOWN||PARK?0:PLC.sea&&FAR==='seaship'?-1:PLC.in&&!ROOMY||!FAR||FAR==='south'?1:0;let ZOOM0=ZB+HOME.z;
 /* how far out and in it may go: one step out from the everyday size, three in. Building may go one step further out */
 const zLo=()=>ROOM?Math.max(1,SC0-2):Math.max(2,SC0-1+(mode==='build'?0:ZB)),zHi=()=>SC0+ZB+3;
 let dpr=1,vw=200,vh=300,SC=3,SC0=3,zoom=ZOOM0,offX=0,offY=0,pim=null;
@@ -351,7 +352,7 @@ function frame(t){const dt=Math.max(0,Math.min(.05,(t-(frame.t||t))/1000));frame
   if(me.walk&&!TRIP&&!CUT){if(jl>1){jx/=jl;jz/=jl;}me.dx=jx;me.dz=jz;me.dir=Math.abs(jx)>Math.abs(jz)?(jx<0?'left':'right'):(jz<0?'back':'front');
     /* up on the stick is up on the screen, whichever way the island is turned */
     {const a=yaw.c*jx-yaw.s*jz,b=yaw.s*jx+yaw.c*jz;jx=me.hx=a;jz=me.hz=b;}const sp=78*dt;if(!tryDoor(jx,jz)&&!glide(jx,jz,sp)){if((me.wd=(me.wd||0)+dt)>.5){me.wd=0;if(wedged())freeMe();}}else me.wd=0;
-    if(!LOOK.on){cam.mode='follow';camBack();}/* a step is heard as often as in the game */if((me.fs=(me.fs||0)+dt)>=.34){me.fs=0;sfx('step');}me.step-=dt;if(me.step<=0){me.step=.27;parts.push({x:me.x-jx*3,y:me.y+1,z:me.z-jz*2+1,vx:-jx*10+(Math.random()-.5)*10,vy:10,vz:-jz*8,drag:4,l:.24,f:.14,c:[230,222,200],s:1,bias:8});}}
+    if(!LOOK.on){cam.mode='follow';camBack();}/* a step is heard when a foot comes down */if(stepNow(me,dt,'fs',.34))sfx('step');me.step-=dt;if(me.step<=0){me.step=.27;parts.push({x:me.x-jx*3,y:me.y+1,z:me.z-jz*2+1,vx:-jx*10+(Math.random()-.5)*10,vy:10,vz:-jz*8,drag:4,l:.24,f:.14,c:[230,222,200],s:1,bias:8});}}
   else if(was){me.x=Math.round(me.x);me.z=Math.round(me.z);}
   stepFalls(dt);runJob(5);roomStep(dt);
   /* painting with your finger near the edge of the screen: the camera slides that way and the row carries on */

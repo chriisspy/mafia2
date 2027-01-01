@@ -51,11 +51,11 @@
 
   /* where you can land near (x, y) on a map: the end of the walk there from a spot that is surely open ground */
   function landing(loc, x, y) { const m = WL.me; let a = null;
-    try { if (loc === -1) { const from = m.loc === -1 ? [m.x, m.y] : [280, TOWNB() - 14]; a = townPath(from[0], from[1], x, y); if (a && !a.length) a = [from]; }
+    try { if (loc === -1) { const from = m.loc === -1 ? [m.x, m.y] : [280, TOWNW() - 14]; a = townPath(from[0], from[1], x, y); if (a && !a.length) a = [from]; }
       else { const H = hallOf(loc), from = m.loc === loc ? [m.x, m.y] : H.spawn; a = hallPath(loc, from[0], from[1], x, y); if (a && !a.length) a = [from]; } } catch (e) { a = null; }
     if (!a || !a.length) return null; const p = a[a.length - 1]; return [p[0], p[1]]; }
   /* the way out of a map to the other one: the letter flies here, then the screen fades (his ask) */
-  const wayOut = loc => loc === -1 ? [280, TOWNB() - 8] : [(S_ENTRY.x0 + S_ENTRY.x1) / 2, 10];
+  const wayOut = loc => loc === -1 ? [280, TOWNW() - 8] : [(S_ENTRY.x0 + S_ENTRY.x1) / 2, 10];
   const flyTime = (ax, ay, bx, by) => Math.min(2.4, Math.max(.7, Math.hypot(bx - ax, by - ay) / DL.SPD));
 
   function go(loc, x, y) { const m = WL.me; if (!can() || cdLeft()) return false; const p = landing(loc, x, y); if (!p) { snd('close'); return false; }

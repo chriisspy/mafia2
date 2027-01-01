@@ -6,13 +6,13 @@
   const P = '#phone'.repeat(14), L = '#phone.land' + '#phone'.repeat(13), UP = '#phone:not(.land)' + '#phone'.repeat(13);
 
   /* ---------- pieces ---------- */
-  /* a page that lies on the world: a white line, a dark line, the navy cover, one page */
-  piece('hp', 31, 31, [9, 9, 9, 9], (x, w, h) => { box(x, N[8], 0, 0, w, h, 4); box(x, K, 1, 1, w - 2, h - 2, 3); box(x, N[4], 2, 2, w - 4, h - 4, 2); R(x, N[6], 4, 2, w - 8, 1); R(x, N[5], 2, 4, 1, h - 8); R(x, N[2], 4, h - 3, w - 8, 1); R(x, N[3], w - 3, 4, 1, h - 8);
+  /* a page that lies on the world: a dark line, the navy cover, one page */
+  piece('hp', 31, 31, [9, 9, 9, 9], (x, w, h) => { box(x, K, 1, 1, w - 2, h - 2, 3); box(x, N[4], 2, 2, w - 4, h - 4, 2); R(x, N[6], 4, 2, w - 8, 1); R(x, N[5], 2, 4, 1, h - 8); R(x, N[2], 4, h - 3, w - 8, 1); R(x, N[3], w - 3, 4, 1, h - 8);
     box(x, K, 4, 4, w - 8, h - 8, 1); box(x, PG.a, 5, 5, w - 10, h - 10, 1); R(x, PG.hi, 6, 5, w - 12, 1); R(x, PG.b, 6, h - 6, w - 12, 1); for (const a of [3, w - 4]) for (const b of [3, h - 4]) R(x, N[7], a, b, 1, 1); });
-  /* a button that lies on the world: the same white line round it */
+  /* a button that lies on the world: a dark line round it */
   for (const n of ['navy', 'gold', 'green', 'red']) { const r = RAMP[n];
-    piece('t-' + n, 17, 19, [6, 6, 8, 6], (x, w, h) => { box(x, N[8], 0, 0, w, h, 3); box(x, K, 1, 1, w - 2, h - 2, 2); box(x, r[4], 2, 2, w - 4, h - 4, 1); box(x, r[3], 2, 2, w - 4, h - 6, 1); box(x, r[2], 2, 2, w - 4, h - 7, 1); R(x, r[0], 3, 2, w - 6, 1); R(x, r[1], 2, 3, 1, h - 10); });
-    piece('t-' + n + '-d', 17, 19, [8, 6, 6, 6], (x, w, h) => { box(x, N[8], 0, 2, w, h - 2, 3); box(x, K, 1, 3, w - 2, h - 4, 2); box(x, r[4], 2, 4, w - 4, h - 6, 1); box(x, r[2], 2, 4, w - 4, h - 7, 1); }); }
+    piece('t-' + n, 17, 19, [6, 6, 8, 6], (x, w, h) => { box(x, K, 1, 1, w - 2, h - 2, 2); box(x, r[4], 2, 2, w - 4, h - 4, 1); box(x, r[3], 2, 2, w - 4, h - 6, 1); box(x, r[2], 2, 2, w - 4, h - 7, 1); R(x, r[0], 3, 2, w - 6, 1); R(x, r[1], 2, 3, 1, h - 10); });
+    piece('t-' + n + '-d', 17, 19, [8, 6, 6, 6], (x, w, h) => { box(x, K, 1, 3, w - 2, h - 4, 2); box(x, r[4], 2, 4, w - 4, h - 6, 1); box(x, r[2], 2, 4, w - 4, h - 7, 1); }); }
   /* a picture's frame: nothing in the middle */
   const frame = (n, a, b, c) => piece(n, 15, 15, [4, 4, 4, 4], (x, w, h) => { box(x, K, 0, 0, w, h, 2); box(x, a, 1, 1, w - 2, h - 2, 1); R(x, b, 2, 1, w - 4, 1); R(x, c, 2, h - 2, w - 4, 1); box(x, K, 2, 2, w - 4, h - 4, 1); x.clearRect(3, 3, w - 6, h - 6); });
   frame('frame', N[5], N[7], N[3]); frame('frame-g', G[1], G[0], G[2]);
@@ -200,7 +200,7 @@ ${P} .rl img{grid-row:1/3;width:32px;height:32px;align-self:center}${P} .rl span
 ${P} #limboHud .thead b{font-size:20px}${P} #limboClock{border:2px solid transparent;${lay('well')};color:#fff;font-size:22px;padding:2px 10px 6px}
 ${P} #overLine{display:flex;align-items:center;justify-content:center;gap:8px;font-size:22px!important;text-shadow:0 2px 0 ${K}}${P} #overLine .wal{border:2px solid transparent;${lay('well')};padding:2px 8px 4px 4px;font-size:18px;color:${G[1]}}${P} #overNames{color:${G[1]};font-size:18px;letter-spacing:0;margin:2px 0 0;white-space:normal}
 ${P} #overHud .bottom{animation:hRise .32s .7s steps(6) both}${P} #overHud .bottom .row{margin-top:8px!important}${P} #overBack{width:100%;min-height:48px;font-size:18px;padding:0 8px 6px}${P} #overWait:empty{display:none}
-${P} #mini{border:0;border-radius:0;box-shadow:0 0 0 2px ${K},0 0 0 4px ${N[4]},0 0 0 6px ${K},0 0 0 8px ${N[8]};right:18px;top:calc(96px + env(safe-area-inset-top))}${L} #mini{right:auto;left:calc(74px + var(--sl));top:18px}${L} #ghostHud .title.banner{left:calc(204px + var(--sl))}
+${P} #mini{border:0;border-radius:0;box-shadow:0 0 0 2px ${K},0 0 0 4px ${N[4]},0 0 0 6px ${K};right:18px;top:calc(96px + env(safe-area-inset-top))}${L} #mini{right:auto;left:calc(74px + var(--sl));top:18px}${L} #ghostHud .title.banner{left:calc(204px + var(--sl))}
 ${P} .gtop{gap:8px}${P} #ghostFace{width:44px;height:44px;border:2px solid transparent;${lay('slot-f')};box-sizing:border-box;padding:2px}${P} .gtop b{font-size:18px}${P} #ghostFree{width:44px;height:44px;padding:0 0 6px}
 ${P} .gcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:4px;padding:0;margin-top:10px;overflow:visible}${P} .gcards .gc{width:auto;border:2px solid transparent;${lay('card')};color:#fff;font-size:16px;line-height:16px;padding:4px 0 8px}${P} .gcards .gc img.hd{width:32px;height:32px}${P} .gcards .gc img.rk{width:auto;height:auto;right:-2px;top:-6px}${P} .gcards .gc.sel{${src('card-on')};color:#4a2418}${P} .gcards .gc.dead{${src('card-off')};color:${N[6]}}
 ${P} .gbar{margin-top:8px}${P} #ghostAll{width:100%;min-height:44px;font-size:16px;padding:0 8px 6px}${P} .gdid div{border:2px solid transparent;${lay('well')};font-size:16px;padding:4px 10px 8px}${P} :is(.gdid,.gl) small{color:${N[7]};font-size:14px}

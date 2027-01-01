@@ -27,8 +27,8 @@ window.UIART = (() => {
     R(x, PG.l, X + 12, Y, W - 24, 1); R(x, PG.l, X + 12, Y + H - 1, W - 24, 1); R(x, PG.l, X, Y + 12, 1, H - 24); R(x, PG.l, X + W - 1, Y + 12, 1, H - 24);
     for (const fx of [0, 1]) for (const fy of [0, 1]) grid(x, ORN, {l: PG.l, L: PG.L}, fx ? X + W - 12 : X, fy ? Y + H - 12 : Y, fx, fy);
   }
-  function edges(x, a, b, w, h, side) {   // the other pages, seen from the side: white paper. side: -1 left, 1 right
-    const c = [N[7], N[8], N[6], N[8]]; for (let i = 0; i < 4; i++) { const X = side > 0 ? a + w - 1 - i : a + i; R(x, c[i], X, b + 1 + i, 1, h - 1 - 2 * i + 1); } for (let i = 0; i < 4; i++) R(x, c[i], a + (side < 0 ? i : 0), b + h - 1 - i, w - i, 1); }
+  function edges(x, a, b, w, h, side) {   // the other pages, seen from the side (1 Jan 2027: navy, no white lines round anything). side: -1 left, 1 right
+    const c = [N[5], N[6], N[4], N[6]]; for (let i = 0; i < 4; i++) { const X = side > 0 ? a + w - 1 - i : a + i; R(x, c[i], X, b + 1 + i, 1, h - 1 - 2 * i + 1); } for (let i = 0; i < 4; i++) R(x, c[i], a + (side < 0 ? i : 0), b + h - 1 - i, w - i, 1); }
   /* w, h in art pixels. two: both pages (sideways), else the right-hand page with the spine on the left */
   function book(w, h, two) { const c = cv(w, h), x = c.getContext('2d');
     box(x, K, 0, 0, w, h, 3); box(x, N[4], 1, 1, w - 2, h - 2, 2); R(x, N[5], 3, 1, w - 6, 1); R(x, N[3], 3, h - 3, w - 6, 1); R(x, N[2], 3, h - 2, w - 6, 1);
@@ -51,10 +51,6 @@ window.UIART = (() => {
   /* the same for the sideways book, whose tabs stand out of its right side: a tongue of the cover. Column 0 to 2 lie on the cover's last three */
   function tabSide(w, h) { const H = h + 2 * TF, c = cv(w, H), x = c.getContext('2d'), q = [K, N[5], N[4], N[4]]; box(x, K, -6, TF, w + 6, h, 3); box(x, N[5], -6, TF + 1, w + 5, h - 2, 2); box(x, N[4], -6, TF + 2, w + 4, h - 4, 1); R(x, N[3], 0, TF + h - 3, w - 3, 1);
     const Y = [TF + 1 - TR, TF + h - 2 + TR]; for (const f of [0, 1]) for (let j = 0; j <= TR + 1; j++) for (let i = 0; i <= TR + 1; i++) { const d = Math.hypot(i, j), k = d < TR - 1.5 ? null : d < TR - .5 ? K : d < TR + .5 ? N[5] : N[4], a = 1 + TR - i, b = f ? Y[1] - j : Y[0] + j; if (a < 0) continue; x.clearRect(a, b, 1, 1); if (k) R(x, k, a, b, 1, 1); } return c; }
-  /* the page that turns: k 0..1 */
-  function leaf(w, h, k) { const c = cv(w, h), x = c.getContext('2d'), f = Math.cos(k * Math.PI), W = Math.max(2, Math.round(Math.abs(f) * w)), lift = Math.round(Math.sin(k * Math.PI) * 7); if (f < 0) return c;
-    for (let i = 0; i < W; i++) { const u = i / W, d = Math.round(lift * u * u), s = u > .9 ? N[8] : u > .8 ? N[7] : k < .1 ? PG.a : u > .55 ? '#38407c' : u > .25 ? '#2e3369' : PG.b; R(x, s, i, Math.max(0, 7 - lift) + lift - d, 1, h - 14 + d); } R(x, K, W - 1, Math.max(0, 7 - lift), 1, h - 14 + lift); return c; }
-
   /* ---------- the pieces that stretch: [picture, how many art pixels of it are edge] ---------- */
   const P = {};
   const piece = (n, w, h, e, fn) => { const c = cv(w, h); fn(c.getContext('2d'), w, h); P[n] = {c, e, u: null}; };
@@ -71,8 +67,8 @@ window.UIART = (() => {
   piece('slot-0', 13, 13, [4, 4, 4, 4], (x, w, h) => { box(x, PG.l, 0, 0, w, h, 2); box(x, '#22254f', 1, 1, w - 2, h - 2, 1); });
   piece('pick', 17, 17, [7, 7, 7, 7], (x, w, h) => { const g = ['KKKKKKK', 'KhGGGgK', 'KGGGgKK', 'KGGKKK.', 'KGgK...', 'KgKK...', 'KKK....']; for (const a of [0, 1]) for (const b of [0, 1]) grid(x, g, gcPal, a ? w - 7 : 0, b ? h - 7 : 0, a, b); });
   piece('well', 11, 11, [3, 3, 3, 3], (x, w, h) => { box(x, PG.l, 0, 1, w, h - 1, 2); box(x, K, 0, 0, w, h - 1, 2); box(x, '#141532', 1, 1, w - 2, h - 3, 1); });
-  /* on the world: a white line round everything, so it stands off the grass, then the dark line */
-  piece('hud', 17, 17, [6, 6, 6, 6], (x, w, h) => { box(x, N[8], 0, 0, w, h, 3); box(x, K, 1, 1, w - 2, h - 2, 2); box(x, N[4], 2, 2, w - 4, h - 4, 1); box(x, N[2], 3, 3, w - 6, h - 6, 1); R(x, N[3], 4, 3, w - 8, 1); });
+  /* on the world: a dark line round it. (1 Jan 2027, his note: "remove the white stroke around the buttons/ui") The white line outside it is gone, its one row stays empty so nothing moves */
+  piece('hud', 17, 17, [6, 6, 6, 6], (x, w, h) => { box(x, K, 1, 1, w - 2, h - 2, 2); box(x, N[4], 2, 2, w - 4, h - 4, 1); box(x, N[2], 3, 3, w - 6, h - 6, 1); R(x, N[3], 4, 3, w - 8, 1); });
   /* small windows: the book's cover shut round one page */
   piece('win', 45, 45, [18, 18, 18, 18], (x, w, h) => { box(x, K, 0, 0, w, h, 3); box(x, N[4], 1, 1, w - 2, h - 2, 2); R(x, N[6], 3, 1, w - 6, 1); R(x, N[5], 1, 3, 1, h - 6); R(x, N[2], 3, h - 2, w - 6, 1); R(x, N[3], w - 2, 3, 1, h - 6); R(x, K, 4, 4, w - 8, h - 8); R(x, PG.a, 5, 5, w - 10, h - 10); R(x, PG.hi, 5, 5, w - 10, 1); R(x, PG.b, 5, h - 6, w - 10, 1);
     for (const fx of [0, 1]) for (const fy of [0, 1]) grid(x, GC, gcPal, fx ? w - 12 : 0, fy ? h - 12 : 0, fx, fy); });
@@ -91,5 +87,5 @@ window.UIART = (() => {
   /* css for a piece: how it goes round an element (2 css pixels an art pixel) */
   const css = (n, imp) => { const e = P[n].e, i = imp ? '!important' : ''; return `border-style:solid${i};border-color:transparent${i};border-width:${e.map(v => v * 2 + 'px').join(' ')}${i};border-image:url(${url(n)}) ${e.map(v => v * 6).join(' ')} fill/${e.map(v => v * 2 + 'px').join(' ')} stretch${i};border-radius:0${i};box-shadow:none${i};background-color:transparent${i};background-image:none${i};clip-path:none${i};image-rendering:pixelated`; };
   /* the same, but laid under the padding as a background so nothing moves: for elements that keep their own border sizes */
-  return {K, N, G, RAMP, PG, cv, box, R, grid, big, book, tab, tabSide, TF, leaf, page, P, url, css, piece};
+  return {K, N, G, RAMP, PG, cv, box, R, grid, big, book, tab, tabSide, TF, page, P, url, css, piece};
 })();

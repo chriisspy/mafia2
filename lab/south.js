@@ -10,7 +10,7 @@
 /* ---------- the places ---------- */
 const SOUTH = 100 + HALLS.length;
 HALLS.push({k: 'south', name: 'The South', door: [-999, -999], spawn: [400, 24, 'front'], out: true, spots: [],
-  hint: 'Walk up the road to go back to the town', get back() { return [280, TOWNB() - 24]; }});
+  hint: 'Walk up the road to go back to the town', get back() { return [280, TOWNW() - 6]; }});
 const SMITHY = 100 + HALLS.length;
 HALLS.push({k: 'smithy', name: 'The Armory', step: 'stone', door: [234, 233], spawn: [234, 219], spots: [], exit: SOUTH});   // exit: its door opens onto the South
 const MINE = 100 + HALLS.length;
@@ -69,12 +69,13 @@ function southMasks() {
 /* ---------- the town end: down the road at the bottom of the map ---------- */
 const TOWN_ROAD = [264, 296];   // the town's road out (x), at the very bottom of the map
 const TOWNB = () => window.W3D && !W3D.dead && W3D.town ? W3D.town.end : MAPH;   // the very bottom of the town: in 3D that is the end of the path over the road, below the bus stop
+const TOWNW = () => window.W3D && !W3D.dead && W3D.town ? W3D.town.way + 10 : MAPH;   // as far down as everybody finds their own way (taps, town people, deliveries)
 function southGate(m, J) {
   if (J.y > .5 && m.y > TOWNB() - 18 && m.x > TOWN_ROAD[0] && m.x < TOWN_ROAD[1]) { wlDoor(SOUTH); return true; }
   return false;
 }
 function southTownTap(m, x, y) {
-  if (y > TOWNB() - 40 && x > TOWN_ROAD[0] - 6 && x < TOWN_ROAD[1] + 6) { wlGo(m, 280, TOWNB() - 10, () => wlDoor(SOUTH)); return true; }
+  if (y > TOWNB() - 40 && x > TOWN_ROAD[0] - 6 && x < TOWN_ROAD[1] + 6) { wlGo(m, 280, TOWNW() - 10, () => wlDoor(SOUTH)); if (m.path && m.path.length) m.path.push([280, TOWNB() - 18]); return true; }
   return false;
 }
 

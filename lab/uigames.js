@@ -15,7 +15,7 @@
   const XB = Z + ' :is(.mhead .btn[id$=X],' + ART.map(i => '#' + i + ' .btn[id$=X]').join() + ',#beerNo,#dlvX,#wnX,#chatX,#invPickX):not(.bk>.mhead .btn)';
   /* ---------- the pieces only these windows need ---------- */
   const X7 = (x, X0, Y0) => { for (let i = 0; i < 7; i++) for (const X of [X0 + i, X0 + 6 - i]) { R(x, K, X - 1, Y0 + i, 3, 1); R(x, K, X, Y0 + i - 1, 1, 3); } for (let i = 0; i < 7; i++) for (const X of [X0 + i, X0 + 6 - i]) R(x, '#fff', X, Y0 + i, 1, 1); };
-  for (const d of [0, 1]) for (const w of [0, 1]) U.piece('gx' + (w ? 'w' : '') + (d ? '-d' : ''), 21 + 2 * w, 21 + 2 * w, [1, 1, 1, 1], x => { if (w) { box(x, N[8], 0, 0, 23, 23, 3); x.translate(1, 1); } box(x, K, 0, 0, 21, 21, 2); box(x, N[1], 1, 1, 19, 19, 1); const y = d ? 2 : 0; if (d) R(x, K, 1, 1, 19, 1);
+  for (const d of [0, 1]) for (const w of [0, 1]) U.piece('gx' + (w ? 'w' : '') + (d ? '-d' : ''), 21 + 2 * w, 21 + 2 * w, [1, 1, 1, 1], x => { if (w) x.translate(1, 1); box(x, K, 0, 0, 21, 21, 2); box(x, N[1], 1, 1, 19, 19, 1); const y = d ? 2 : 0; if (d) R(x, K, 1, 1, 19, 1);
     box(x, N[3], 1, 1 + y, 19, 17 - (d ? 0 : 0), 1); box(x, d ? N[4] : N[7], 1, 1 + y, 19, 16, 1); R(x, N[5], 2, 3 + y, 17, 13); R(x, N[5], 1, 3 + y, 19, 12); if (!d) R(x, N[8], 3, 2, 15, 1); X7(x, 7, 6 + y); });
   /* a control board laid over a game's own picture: the cover, a page, a little gold tip on each corner */
   U.piece('gp', 25, 25, [9, 9, 9, 9], (x, w, h) => { box(x, K, 0, 0, w, h, 3); box(x, N[4], 1, 1, w - 2, h - 2, 2); R(x, N[6], 3, 1, w - 6, 1); R(x, N[2], 3, h - 2, w - 6, 1); R(x, K, 4, 4, w - 8, h - 8); R(x, PG.a, 5, 5, w - 10, h - 10); R(x, PG.hi, 5, 5, w - 10, 1); R(x, PG.b, 5, h - 6, w - 10, 1);

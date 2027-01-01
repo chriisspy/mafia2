@@ -703,15 +703,21 @@ function digTick(dt) {
   d.t += dt;
   if (!d.hit && d.t >= SW() * HIT_AT) { d.hit = true; if (free && (MN.deep && window.MDEEP && MDEEP.hit(m) || window.ARMS && ARMS.pick(m))) d.T = null; else { if (free) d.T = pickAim(m);   // whatever is in front of you at the moment the pick lands
     if (d.T) digHit(d.T); else { sfx('swish'); puffAt(airPt(m)[0], airPt(m)[1] + 4, 2); } } }
-  if (d.t >= SW()) { if (!DIG.on) return; d.t = 0; d.hit = false; d.n++; if (free && !PICK.held) DIG.on = null; }   // one press = one swing; holding keeps swinging
+  if (d.t >= SW()) { if (!DIG.on) return; d.t = 0; d.hit = false; d.struck = false; d.n++; if (free && !PICK.held) DIG.on = null; }   // one press = one swing; holding keeps swinging
 }
 function digHit(T) {
-  const inf = tgtInfo(T), o = inf.o, [tx, ty] = tgtPt(T); o.hp--; o.shake = .2; if (T.r) T.r.flash = .07; MN.shake = .1;
+  const inf = tgtInfo(T), o = inf.o, [tx, ty] = tgtPt(T); o.hp--; o.shake = .2; if (T.r) T.r.flash = .07; MN.shake = .17; hitShow(T, inf);
   const st = o.hp <= 0 ? 2 : o.hp <= o.max / 3 ? 2 : o.hp <= o.max * 2 / 3 ? 1 : 0; if (st !== o.st) { o.st = st; if (T.w != null) MN.dirty = true; }
-  sfx(isCry(inf.k) || inf.k === 'o' ? 'mgem' : 'pick'); mineChips(tx, ty, inf.k, 7);
+  sfx(isCry(inf.k) || inf.k === 'o' ? 'mgem' : 'pick'); sfx('mthud'); mineChips(tx, ty, inf.k, 11);
   if (o.hp <= 0 && inf.k !== 'c' && inf.q && inf.q.i != null && !isCry(inf.k) && !isOre(inf.k) && window.invRoom && invRoom(inf.k === 's' ? 'stone' : 'gold') < 1) { o.hp = 1; if (window.invFull) invFull(); return; }   // (4 Dec) THE BACKPACK (inv.js): no room for what it gives, so it stays (the server would refuse it too)
   if (o.hp <= 0) { if (inf.k === 'c') crackBreak(T); else digBreak(T, inf); }
 }
+/* THE BLOW (1 Jan 2027, his ask: "make the impact on the rocks more noticeable when mining"). Where the pick lands: a white-hot star, a flash of light, sparks that fly back at you, a ball of dust; the rock itself goes white,
+   swells and jumps away from you, and settles. The pickaxe sticks in it for a twentieth of a second (stuck: the rest of the swing catches up, so no swing is any longer than it was). Drawn by MN3.blow */
+const STICK = .055; function stuck(k, d) { const T = SW(), u = (k - HIT_AT) * T; return !d.struck || u <= 0 || k >= 1 ? k : u < STICK ? HIT_AT : HIT_AT + (1 - HIT_AT) * (u - STICK) / ((1 - HIT_AT) * T - STICK); }
+function hitShow(T, inf) { const m = WL.me, [tx, ty] = tgtPt(T); if (DIG.on) DIG.on.struck = true; if (!m || !in3()) return; const cx = T.gx * CS + 8, cy = T.gy * CS + 8, dx = cx - m.x, dy = cy - (m.y - 2), l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, k = inf.k, last = inf.o.hp <= 0;
+  const hot = isCry(k) ? GEM_COL[k] : isOre(k) ? ORE_COL[k] : 'grGR'.includes(k) ? ['#ffb52e', '#ffe082', '#fff6cf'] : ['#ffcf6a', '#ffefb8', '#ffffff'], px = T.r ? cx - ux * 6.5 : tx, py = T.r ? cy - uy * 6 : T.gy * CS + CS + (uy < -.4 ? 1 : -6), h = T.r ? 15 : 20;
+  MN.blow = {t: 0, r: T.r && !last ? {gx: T.gx, gy: T.gy, k, a: T.r.a, st: T.r.st} : null, ux, uy, x: px, y: py, h, hot: hot.map(hexRgb), big: last ? 1.5 : 1, s: Math.random()}; }
 function mineChips(x, y, k, n) {
   const P = in3() ? STONE3[isCry(k) || 'sgr'.includes(k) ? 0 : 1] : MINE_COL[artLv() - 1], gold = 'grGR'.includes(k), gem = isCry(k);
   for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = 20 + Math.random() * 45; MN.fx.push({k: 'chip', x: x + Math.cos(a) * 3, y: y + 4, z: 4 + Math.random() * 8, vx: Math.cos(a) * s, vy: Math.sin(a) * s * .5, vz: 40 + Math.random() * 60,
@@ -802,7 +808,7 @@ function pickIcon(tier) { const k = 'pi' + tier; if (MN.cache[k]) return MN.cach
   const A = IMG['pick/' + PICK_ART[tier]]; if (A) { const c = mk(48, 48), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(A, 0, 0, 48, 48); return MN.cache[k] = c.toDataURL(); } const s = pickSprite(tier, 56), c = mk(64, 64), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(s, 15, 3, 21, 21, 0, 0, 63, 63); return MN.cache[k] = c.toDataURL(); }
 /* one swing, k = 0..1: the pick goes up and back, comes down hard, bounces off, settles. Returns how the body moves and where the pick is. */
 function swingPose(m, d) {
-  const [tx, ty] = d.T ? tgtPt(d.T) : airPt(m), k = d.t / SW(), side = tx >= m.x ? 1 : -1, hx = m.x + side * 6, hy0 = m.y - 11;
+  const [tx, ty] = d.T ? tgtPt(d.T) : airPt(m), k = stuck(d.t / SW(), d), side = tx >= m.x ? 1 : -1, hx = m.x + side * 6, hy0 = m.y - 11;
   const a1 = Math.atan2(ty - hy0, (tx - hx) * side), up = Math.min(a1 - 2.2, -1.95), rest = a1 - .9, eo = q => 1 - (1 - q) * (1 - q), ei = q => q * q * q;
   let a, lift = 0, lunge = 0;
   if (k < .46) { const q = eo(k / .46); a = rest + (up - rest) * q; lift = 2 * q; lunge = -1 * q; }
@@ -880,8 +886,17 @@ const MN3 = (() => { const RED = [[20, 2, 6], [255, 43, 43], [255, 154, 138]], s
     falls(M) { for (const f of M.falls) { const k = clamp(f.t / f.l, 0, 1); falls.add(f); this.ring(f.x, f.y + 3, (14 - 5 * k) * 2, k, 1 / .78); if (Math.random() < .25) P3.part(f.x + (Math.random() - .5) * 6, f.y + (Math.random() - .5) * 5, 60 + Math.random() * 40, {vy: -30, g: 260, l: .62, s: 1, c: hexRgb(STONE3[1][Math.random() * 3 | 0])});
         if (f.t > f.l - .26) { const q = (f.t - (f.l - .26)) / .26; P3.prop('mnstal', f.x, f.y + 1, (1 - q * q) * 150, {a: f.x, rol: .05, tint: [...hexRgb(spikeCols()[1]), .42], key: 'st' + f.x}); } }
       for (const f of falls) if (!M.falls.includes(f)) { falls.delete(f); if (f.t >= f.l) { dust.push({x: f.x, y: f.y + 1, t: 0}); P3.burst(f.x, f.y + 1, 4, 18, {v: 95, up: 90, c: [...STONE3[0], ...STONE3[1].slice(0, 2)].map(hexRgb), l: .8}); } } },
+    /* the blow (hitShow), for a quarter of a second */
+    blow(dt) { const B = MN.blow; if (!B) return; if (!B.lit) { B.lit = 1; for (let i = 0; i < 10 * B.big; i++) { const a = Math.atan2(-B.uy, -B.ux) + (Math.random() - .5) * 2.3, v = 70 + Math.random() * 120; P3.part(B.x, B.y, B.h, {vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 30 + Math.random() * 110, g: 340, b: 1, l: .22 + Math.random() * .3, s: i % 3 ? 1 : 2, em: 1, c: B.hot[1 + i % 2]}); } } else B.t += dt; const t = B.t; if (t > .42) { MN.blow = null; return; } const H = W3D.now().H, f = W3D.F.mine;
+      if (!H.fx.has('mnstar')) H.fx.def('mnstar', 25, 25, 25, (put, C) => { const w = C(0xffffff, 7), y = C(0xfff0b0, 7); for (let i = 0; i < 14; i++) { const a = i < 8 ? i * Math.PI / 4 : (i - 8) * Math.PI / 3 + .4, e = i < 8 ? 0 : i % 2 ? .8 : -.8, L = i < 8 ? i % 2 ? 7.5 : 12 : 7, v = [Math.cos(a) * Math.cos(e), Math.sin(a) * Math.cos(e), Math.sin(e)]; for (let q = 0; q < L; q += .5) { const r = (1 - q / L) * 2.3; for (let x = -2; x < 3; x++) for (let Y = -2; Y < 3; Y++) for (let z = -2; z < 3; z++) if (Math.hypot(x, Y, z) <= r) put(Math.round(12 + v[0] * q + x), Math.round(12 + v[1] * q + Y), Math.round(12 + v[2] * q + z), q > L * .6 ? y : w); } } }, {pv: 'mid'});
+      if (t < .12) P3.prop('mnstar', B.x, B.y, B.h, {ns: 1, a: -H.yaw, rol: B.s * 1.5, s: B.big * (t < .035 ? .75 : 1.1 - (t - .035) * 7), tint: [...B.hot[1], t < .05 ? 0 : .5], off: [0, 3, 7], key: 'blow'});
+      if (t < .14) P3.light(B.x, B.y + 2, B.h + 6, 38 * B.big, 0, .62 * (1 - t / .14));
+      if (t > .03) P3.vol('puff', B.x, B.y + 1, B.h - 4 + t * 16, (5 + t * 15) * B.big, {k: t * 2, a: .8 - t / .5, s: B.s, c: [STONE3[0][1], STONE3[0][0], '#f2eadf'].map(hexRgb)});
+      const r = B.r; if (!r || t > .24 || !f || !f.g3 || !f.g3.bits || !MN.rocks.some(q => q.gx === r.gx && q.gy === r.gy)) return;
+      if (!B.ok) { B.ok = 1; try { const [Q, C3, key] = f.g3.bits(r); if (MN.blowK !== key || MN.blowH !== H) { MN.blowK = key; MN.blowH = H; H.fx.def('mnblow', 32, 31, 32, (put, C) => { for (let i = 0; i < Q.length; i++) put(Q[i] & 31, Q[i] >> 10, Q[i] >> 5 & 31, C(C3[i][0], C3[i][1])); }); } } catch (e) { B.r = null; return; } }
+      const q = t / .24, e = (1 - q) * (1 - q), j = Math.sin(q * Math.PI * 2.5 + .5) * e; P3.prop('mnblow', r.gx * CS + 8, r.gy * CS + 8.5, -.5, {s: 1.03 + .13 * e, off: [B.ux * 5 * j, 0, B.uy * 5 * j], rol: -B.ux * .1 * j, pit: -B.uy * .1 * j, tint: [255, 250, 236, t < .05 ? .66 : .36 * e], ns: 1, hide: 1, key: 'blow'}); },
     /* once a picture: the bits of stone and gold go off by themselves, dust hangs for a moment */
-    tick(dt, m) { gl = 0; const F = MN.fx; for (let i = F.length - 1; i >= 0; i--) { const f = F[i]; if (f.k === 'chip') { P3.part(f.x, f.y, f.z, {vx: f.vx * 1.8, vz: f.vy * 2.2, vy: f.vz * 1.15, g: 320, b: 1, l: f.l * 1.25, s: f.sz, c: hexRgb(f.col)}); F.splice(i, 1); }
+    tick(dt, m) { gl = 0; this.blow(dt); const F = MN.fx; for (let i = F.length - 1; i >= 0; i--) { const f = F[i]; if (f.k === 'chip') { P3.part(f.x, f.y, f.z, {vx: f.vx * 1.8, vz: f.vy * 2.2, vy: f.vz * 1.15, g: 320, b: 1, l: f.l * 1.25, s: f.sz, c: hexRgb(f.col)}); F.splice(i, 1); }
         else if (f.k === 'slice') { for (let j = 0; j < 4; j++) P3.part(f.x + (Math.random() - .5) * 12, f.y, f.h + Math.random() * 20, {vx: f.vx * 1.6, vz: f.vy * 2, vy: f.vh + 30, g: 320, b: 1, l: .9, s: 2 + j % 3, c: hexRgb(STONE3[1][j])}); F.splice(i, 1); } }
       for (let i = dust.length - 1; i >= 0; i--) { const q = dust[i]; q.t += dt; if (q.t > .5) { dust.splice(i, 1); continue; } P3.vol('puff', q.x, q.y, 5 + q.t * 10, 9 + q.t * 14, {k: q.t * 1.7, a: 1 - q.t, s: q.x % 1, c: [STONE3[1][2], STONE3[1][0], STONE3[0][0]].map(hexRgb)}); } },
     fly(f, k, m) { const q = k * k, n = window.ICON3 && ICON3(f.img, 'mn' + (f.img === GOLD_ICON ? 'gold' : 'cry'), {fat: 2.6, mid: 1}); if (!n) return false; return P3.prop(n, f.x + (m.x - f.x) * q, f.y + (m.y + 1 - f.y) * q, 14 + 6 * q + Math.sin(k * Math.PI) * 22, {a: f.t * 8 + f.x, s: 1 - q * .35, tint: f.img === GOLD_ICON ? [255, 214, 94, .4] : [150, 226, 255, .4], key: 'mf' + MN.fx.indexOf(f)}); }}; })();
@@ -1281,6 +1296,7 @@ SFX.pip = () => { tone(1250, .05, {type: 'sine', vol: .06, to: 1700}); tone(1900
 
 /* ---------- sounds ---------- */
 SFX.pick = () => { tone(1500, .04, {type: 'square', vol: .07, to: 900}); tone(260, .06, {type: 'triangle', vol: .12, to: 120, at: .005}); hiss(.05, {vol: .07, bp: 3000}); };
+SFX.mthud = () => { tone(118, .11, {type: 'triangle', vol: .2, to: 46}); hiss(.09, {vol: .1, lp: 700}); hiss(.16, {vol: .035, bp: 1700, at: .05}); };   // (1 Jan 2027) the weight under every blow, and the grit that trickles down
 SFX.mgem = () => { tone(2400, .05, {type: 'square', vol: .05, to: 1800}); tone(3200, .09, {type: 'sine', vol: .07, to: 2600, at: .01}); hiss(.04, {vol: .05, bp: 5000}); };
 SFX.mbreak = () => { tone(180, .16, {type: 'triangle', vol: .16, to: 60}); hiss(.22, {vol: .14, lp: 900}); hiss(.1, {vol: .08, bp: 2600, at: .03}); tone(900, .05, {type: 'square', vol: .05, to: 400, at: .02}); };
 
