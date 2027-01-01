@@ -92,7 +92,7 @@ function mockMake(){const N=['mrmafia','lily_x','big_tom','sunnyd','ava_k','benj
 function render(){const L=$('#lbList');if(!$('#boardModal').classList.contains('on'))return;
   const P=people().sort((a,b)=>b.e-a.e||b.t-a.t||(a.n<b.n?-1:1));
   $('#lbMonth').textContent=MONTHS[+monthKey().split('-')[1]-1];
-  {const k=$('#lbSkin'),on=+monthKey().split('-')[1]===12;k.classList.toggle('on',on);if(on&&!k.firstChild)k.innerHTML=`<img src="lab/a/assets/final/santa/front.png?v=8cbeb7?v=${typeof av==='function'?av('assets/final/santa/front.png'):BUILD}" alt=""><span>December's winner<br>also gets <b>Santa</b></span>`;}
+  {const k=$('#lbSkin'),on=+monthKey().split('-')[1]===12;k.classList.toggle('on',on);if(on&&!k.firstChild)k.innerHTML=`<img src="assets/final/santa/front.png?v=${typeof av==='function'?av('assets/final/santa/front.png'):BUILD}" alt=""><span>December's winner<br>also gets <b>Santa</b></span>`;}
   if(!P.length){L.style.height='auto';L.innerHTML='<div class="lbNone">Nobody is here yet.</div>';LB.els={};LB.rank={};return;}
   if(L.querySelector('.lbNone'))L.innerHTML='';
   L.style.height=P.length*ROWH+'px';const seen=new Set();

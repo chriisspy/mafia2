@@ -43,7 +43,7 @@ ${B}>.mhead:after{left:20px;right:20px}${B}>.mhead .btn[id$=X]{display:none!impo
 #bkTabs button.on{z-index:2}#bkTabs button.on .i{bottom:8px}#bkTabs button:not(.on) .i{filter:brightness(.82)}#bkTabs button:not(.on):active{transform:translateY(4px)}
 #bkTabs .dot{position:absolute;right:2px;top:4px;width:12px;height:12px;background:var(--u-dot) 0 0/12px 12px;image-rendering:pixelated}
 #bkTabs.in button{animation:bkTab .16s steps(3) both;animation-delay:calc(var(--n)*24ms)}@keyframes bkTab{0%{transform:translateY(28px)}100%{transform:none}}
-${Q9}:has(.bk.on) #floatX{display:none!important}
+${Q9}.hasBk.hasBk #floatX{display:none!important}
 /* the quest page and the leaderboard get the same title as the rest */
 ${B}>.pqqh{display:none!important}${B}#pqQuest{overflow-y:auto}${B}#pqQuest .pqqg{color:#fff;font-size:22px}
 ${B}#boardModal{overflow:hidden}${B}#boardModal :is(.bhead,#lbTitle){display:none!important}${B}#boardModal>.mhead{width:auto;align-self:stretch}
@@ -64,7 +64,7 @@ ${Q} :is(.dcard .dic,.crow img,.invCard .ih .ip){border:2px solid transparent;${
 ${Q} .kpB{height:12px;border:2px solid ${K};background:#141532}
 ${Q} :is(input:not([type=range]):not([type=checkbox]),textarea){border:2px solid transparent;${lay('well')};color:#fff}
 /* ---------- on the world ---------- */
-#phone:has(.modal.on) .rndBtn{filter:brightness(.42);pointer-events:none}   /* a window is open: the round button is behind it, like the rest */
+#phone.hasModal.hasModal .rndBtn{filter:brightness(.42);pointer-events:none}   /* a window is open: the round button is behind it, like the rest */
 ${Q} :is(#hudClock,.lchip,#townToast,#wheelPop,#casePop,.toast.panel){${lay('hud')};border:2px solid transparent}
 `;
   U.piece('dot', 6, 6, [1, 1, 1, 1], x => { box(x, K, 0, 0, 6, 6, 1); R(x, '#e8505a', 1, 1, 4, 4); R(x, '#ff9a8f', 1, 1, 2, 1); }); V.dot = 1;

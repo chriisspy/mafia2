@@ -180,7 +180,7 @@ const SMH = HALLS[SMITHY - 100];
 /* HIS BREATHING (round 2, his note: "its extending his gloves as well"): the game stretches everybody at a line three quarters of the
    way down, which runs through his big gloves. His own frames stretch at row 28, under the gloves and the apron: only his legs give. */
 function smithSet() {
-  if (SP.smith || !IMG['smith/front']) return; const ds = makeDir(IMG['smith/front'], false, [[10, 8, 2, 3], [17, 8, 2, 3]]), w = ds.w, h = ds.h - PAD, waist = 28;   // his eyes: tools/make_smith.py prints them
+  if (SP.smith || !IMG['smith/front']) return; const ds = makeDir(IMG['smith/front'], false, [[8, 12, 2, 2], [14, 12, 2, 2]]), w = ds.w, h = ds.h - PAD, waist = 28;   // his eyes: mafia2-art/blacksmith-nb/build.py prints them (1 Jan 2027, his new look: Nano Banana 3 over the estate agent's sheet)
   const pose = (src, o) => { const c = mk(w, h + PAD), x = c.getContext('2d'); x.drawImage(src, 0, PAD + waist, w, h - waist, 0, PAD + waist, w, h - waist);
     if (o < 0) for (let k = 0; k < -o; k++) x.drawImage(src, 0, PAD + waist - 1, w, 1, 0, PAD + waist - 1 - k, w, 1);
     x.drawImage(src, 0, PAD, w, waist, 0, PAD + o, w, waist); return c; };

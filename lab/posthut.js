@@ -24,7 +24,7 @@
   const PU = 100 + HALLS.length;
   HALLS.push({k: 'pup', name: "The Postman's Hut", step: 'wood', door: [-999, -999], spawn: [140, 97, 'left'], spots: [], hint: ' '});
   const HD = HALLS[PD - 100], HU = HALLS[PU - 100];
-  const FOOT = [135, 126], TOP = [135, 58], WELL_IN = [140, 97];   // the foot of the stairs | where you come out at their top | where you come up, upstairs
+  const FOOT = [135, 126], TOP = [135, 68], WELL_IN = [140, 97];   // the foot of the stairs | where you come out at their top | where you come up, upstairs
   const STAIRS = [104, 15, 168, 122], WELL = [124, 60, 181, 130];  // what you tap to climb | to go down
   const STOOL = {hit: [15, 104, 64, 170], zone: [48, 147, 64, 159], stand: [72, 158], sit: [53, 155]};
   const BED = {hit: [37, 61, 73, 126], zone: [40, 82, 72, 126], stand: [55, 131], x: 55, fold: 83};
@@ -81,10 +81,10 @@
     out.push({img: v, x: 0, y: 0, base: 9000, flat: true, alphaArt: true}); const ph = t % 6300; if (ph < 90 || (ph > 170 && ph < 230) || (ph > 3900 && ph < 3960)) out.push({img: dimCv(fl), x: 0, y: 0, base: 9001, flat: true, alphaArt: true});   /* the lamps gutter */
     return out; }
   HD.objs = (t, dt) => { const m = WL.me; fireStep(dt); if (SKY.down) WINSKY.paint(SKY.down);
-    if (m && m.loc === PD && !m.seat && !WL.fading && m.y <= 52 && m.x > 120 && m.x < 150) wlDoor(PU);          // the top of the stairs
+    if (m && m.loc === PD && !m.seat && !WL.fading && m.y <= 59 && m.x > 117 && m.x < 152) wlDoor(PU);          // the top of the stairs. (1 Jan 2027, Chris: "im still getting stuck on the postman hut stairs") it was 52, the very last dot before the wall up there: with a slow frame you stopped at 53 and pushed against nothing. TOP, where you come out, lies well below it
     return airIn('down', OB.down, t); };
   HU.objs = (t, dt) => { const m = WL.me; if (SKY.up) WINSKY.paint(SKY.up);
-    if (m && m.loc === PU && !m.seat && !WL.fading && m.x >= 153 && m.y > 88 && m.y < 104) wlDoor(PD);           // down the well
+    if (m && m.loc === PU && !m.seat && !WL.fading && m.x >= 149 && m.y > 86 && m.y < 107) wlDoor(PD);           // down the well
     return airIn('up', OB.up, t); };
   HD.from = was => was === PU ? [TOP[0], TOP[1], 'front'] : null;
   HU.from = was => was === PD ? [WELL_IN[0], WELL_IN[1], 'left'] : null;

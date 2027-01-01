@@ -119,12 +119,20 @@ ${W}>h3:first-child{margin-top:12px}${W}>.mhead b{text-align:left}
      The styles used to ask the page itself: "is there an open window anywhere inside?" (:has). The browser then looked through the whole page again at every little change, a third of all the work on a phone.
      Now the answer is written on #phone once, when a class changes. (In the styles :is(.hasX,#_x._x) weighs exactly what the :has it replaced did, so nothing else shifts) */
   { const ph = document.querySelector('#phone'), hud = document.querySelector('#townHud'), hall = document.querySelector('#hallLine'), set = (e, c, on) => { if (e && e.classList.contains(c) !== on) e.classList.toggle(c, on); };
-    const Q = [['hasChat', '#chatBox.on'], ['hasModal', '.modal.on'], ['hasWin', '.modal.on:not(#menuModal)'], ['hasPq', '#pqBtn.on'], ['hasLoad', '#loader:not(.off)'], ['hasHbar', '#hbarT.on']];
-    const look = () => { for (const [c, q] of Q) set(ph, c, !!ph.querySelector(q)); for (const d of document.querySelectorAll('.ukDim')) { const p = d.parentElement; if (!p) continue; if (d.classList.contains('w')) set(p, 'hasWinFx', !!p.querySelector(':scope>#winFx.on')); else set(p, 'hasUp', !!p.querySelector(':scope>.modal.on')); } };
+    const Q = [['hasChat', () => on('chatBox')], ['hasModal', () => any(MD)], ['hasWin', () => any(MD, 'menuModal')], ['hasPq', () => on('pqBtn')], ['hasLoad', () => { const e = id('loader'); return !!e && ph.contains(e) && !e.classList.contains('off'); }], ['hasHbar', () => on('hbarT')],
+      /* (1 Jan 2027, Chris: "a lot of frame stuttering now in this new update ... mostly in the town") the new menus had asked #phone:has(...) again, and a name or a toast coming up cost 37 times what it did. NEVER :has() on #phone: write it here.
+         hasBk = the book is open, hasHd = one of the game's own screens (not the town's), hasFx = a big show */
+      ['hasBk', () => any(BK)], ['hasHd', () => ['home', 'lobby', 'cabin', 'vote', 'talk', 'night', 'dawn', 'watch', 'over', 'limbo', 'ghost'].some(k => top(k + 'Hud'))], ['hasFx', () => ['winFx', 'buyFx', 'caseFx'].some(top)]];
+    /* looked up by name and by class, never by a search of the whole page: this runs all the time (1 Jan 2027, it was a hiccup every 0.7 s). Each line of Q is now: the class, and how to tell */
+    const id = k => document.getElementById(k), on = k => { const e = id(k); return !!e && e.classList.contains('on'); }, top = k => { const e = id(k); return !!e && e.parentElement === ph && e.classList.contains('on'); }, MD = ph.getElementsByClassName('modal'), BK = ph.getElementsByClassName('bk'), any = (L, no) => { for (let i = 0; i < L.length; i++) if (L[i].classList.contains('on') && L[i].id !== no) return true; return false; }, DIM = document.getElementsByClassName('ukDim');
+    const kid = (p, t) => { for (let e = p.firstElementChild; e; e = e.nextElementSibling) if (t(e)) return true; return false; };
+    const look = () => { for (const [c, t] of Q) set(ph, c, t()); for (let i = 0; i < DIM.length; i++) { const d = DIM[i], p = d.parentElement; if (!p) continue; if (d.classList.contains('w')) set(p, 'hasWinFx', kid(p, e => e.id === 'winFx' && e.classList.contains('on'))); else set(p, 'hasUp', kid(p, e => e.classList.contains('modal') && e.classList.contains('on'))); } };
     const words = () => { set(hud, 'hasHall', !!(hall && hall.firstChild)); set(ph, 'hasCap', [...document.querySelectorAll('.cap span')].some(e => e.firstChild));
       /* somebody is talking: the stick goes away until they are done (29 Dec 2026, his ask). A hint you read while you walk (SAY.free) leaves it */
       const tc = document.querySelector('#talkCap'); set(ph, 'hasTalk', !!(tc && tc.firstChild) && !(typeof SAY !== 'undefined' && SAY.free)); };
-    new MutationObserver(look).observe(ph, {subtree: true, attributes: true, attributeFilter: ['class']});
+    /* only when something on the list above opened or closed, not for every class anywhere (1 Jan 2027, the stutter) */
+    const ONE = /^(chatBox|pqBtn|loader|hbarT|winFx|buyFx|caseFx|\w+Hud)$/, big = e => e !== ph && (e.classList.contains('modal') || e.classList.contains('bk') || ONE.test(e.id));
+    new MutationObserver(L => { if (L.some(m => big(m.target))) look(); }).observe(ph, {subtree: true, attributes: true, attributeFilter: ['class']});
     const wo = new MutationObserver(words), seen = new Set(), watch = () => { for (const e of [hall, ...document.querySelectorAll('.cap')]) if (e && !seen.has(e)) { seen.add(e); wo.observe(e, {childList: true, subtree: true, characterData: true}); } look(); words(); };
     watch(); setInterval(watch, 700); window.uiFlags = watch; }
 

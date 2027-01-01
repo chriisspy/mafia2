@@ -12,8 +12,8 @@ if (window.W3D) (() => {
   /* (1 Jan 2027, his catch: "i cant walk up the steps in my postman hut cabin theres like a stop ledge") the camera is turned, so straight up on the stick drifts to the left, into the post at the foot of the
      stairs. Pushed towards the stairs, and on them, you are led to their middle. mid: the middle of the stairs, near: how far to the side it still counts, foot/top: from where to where */
   const lead = (off, v) => Math.max(-1, Math.min(1, -off / 5)) * Math.abs(v);
-  const upStairs = (x, z, dx, dz) => { const o = x - 434, r = z - 480; return r > 72 && r < 144 && Math.abs(o) < 23 && Math.abs(dz) > Math.abs(dx) * .6 && (dz < 0 || r < 124) ? [lead(o, dz), dz] : null; };
-  const downStairs = (x, z, dx, dz) => { const o = z - 581.5, r = x - 300; return r > 104 && r < 168 && Math.abs(o) < 23 && Math.abs(dx) > Math.abs(dz) * .6 && (dx > 0 || r > 126) ? [dx, lead(o, dx)] : null; };
+  const upStairs = (x, z, dx, dz) => { const o = x - 434, r = z - 480; return r > 72 && r < 144 && Math.abs(o) < 23 && Math.abs(dz) > Math.abs(dx) * (r < 122 ? .15 : .6) /* on the stairs a thumb that is far off still goes up or down */ && (dz < 0 || r < 124) ? [lead(o, dz), dz] : null; };
+  const downStairs = (x, z, dx, dz) => { const o = z - 581.5, r = x - 300; return r > 104 && r < 168 && Math.abs(o) < 23 && Math.abs(dx) > Math.abs(dz) * (r > 128 ? .15 : .6) && (dx > 0 || r > 126) ? [dx, lead(o, dx)] : null; };
   W3D.use('pdown', {stairs: upStairs, ...W3D.bend(300, [[46, 542], [90, 570], [210, 690]]),   /* the 3D stairs are steeper: their top is the top of the flat ones */
     add: () => [[100, 196]], skip: all, room: [315, 485, 560, 680, 58]});
   W3D.use('pup', {stairs: downStairs, ...W3D.at2(300, 480), add: () => [[140, 97]], skip: all, room: [315, 485, 560, 680, 58]});
