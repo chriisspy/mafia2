@@ -3,7 +3,7 @@
    game's own code; this file says where things lie in the 3D places, what those already have as blocks, and draws what used to be painted flat on the ground or over the whole screen. */
 if (window.W3D) (() => {
   const P = W3D.places, ix = k => 100 + HALLS.findIndex(h => h.k === k), locOf = () => WL.me ? WL.me.loc : -1, NOWT = () => performance.now();
-  const FOR3 = ix('forest'), HOL3 = ix('hollow'), THR3 = ix('throne'), STO3 = ix('stop'), BUS3 = ix('busin'), GRA3 = ix('grave'), CRY3 = ix('crypt'), OSS3 = ix('ossuary'), SOU3 = ix('south'), MY = new Set([FOR3, HOL3, THR3, STO3, BUS3, GRA3, CRY3, OSS3]);
+  const FOR3 = ix('forest'), HOL3 = ix('hollow'), THR3 = ix('throne'), BUS3 = ix('busin'), GRA3 = ix('grave'), CRY3 = ix('crypt'), OSS3 = ix('ossuary'), SOU3 = ix('south'), MY = new Set([FOR3, HOL3, THR3, BUS3, GRA3, CRY3, OSS3]);
   const on3 = l => { const p = P[l], f = p && W3D.F[p.t]; return f && f.ok ? f : null; }, is = (o, ...n) => n.some(i => IMG[i] && (o.img === IMG[i] || o.img === IMG[i].__sh));
 
   /* ---------- the pen: drawing on the 3D ground. pen(x, y) = start near this spot of the game's map; sp(x, y, up) = where a spot is, up = how high over the floor (h = that height itself) ---------- */
@@ -146,7 +146,7 @@ if (window.W3D) (() => {
   { const cd = crownDraw; crownDraw = function (h, t) { if (!W3D.on) return cd.apply(this, arguments); if (window.bits3 && bits3.crown(h, t, hallT() - HC.crown)) return; W3D.whole(); cd.apply(this, arguments); W3D.at(WL.me.x, WL.me.y); }; }
   /* ================= SITTING, on the 3D seat at its own height (w3rooms.js has the same for its rooms) =================
      at = the seat in the 3D world, top = how high it is, by = where you get on and off, lift = how much of the picture hangs below it */
-  const SEATS3 = {[STO3]: {tv90: {at: [272, 734], top: 25, by: [272, 752]}, tv91: {at: [300, 734], top: 25, by: [300, 752]}}, [BUS3]: {tv92: {at: [442, 584], top: 50, by: [418, 562]}}};
+  const SEATS3 = {[BUS3]: {tv92: {at: [442, 584], top: 50, by: [418, 562]}}};
   const seat3 = (l, k) => k && on3(l) ? W3D.seatKey && W3D.seatKey(k) || (SEATS3[l] ? SEATS3[l][k] : null) : null;
   { const ws = wlSeat; wlSeat = function (k, e) { const l = e && e.loc, own = W3D.seatKey && W3D.seatKey(k), s = own ? {din: own.dir, dout: own.dir, lift: 3, dur: .38, hall: true, stand: P[l] ? P[l].from(...own.by) : [e.x, e.y], sit: [e.x, e.y], hop: [e.x, e.y], sortY: e.y} : ws.apply(this, arguments), q = own && P[l] ? own : seat3(l, k); if (!q) return s; const a = P[l].from(...q.at), b = P[l].from(...q.by); return {...s, stand: b, sit: a, hop: a, sortY: a[1]}; }; }
   const sat3 = (p, l) => { const a = p.e && p.e.seat, q = a && seat3(l, a.k); if (!q) return p; const H = W3D.cur.H, c = P[l].from(...q.at), b = P[l].from(...q.by), on = p.pose === 'sit'; let f = 1; if (!on) { const n = clamp(a.t / wlSeat(a.k, p.e).dur, 0, 1), v = a.out ? 1 - n : n; f = v * v * (3 - 2 * v); }
@@ -167,17 +167,45 @@ if (window.W3D) (() => {
     for (const [sp_, dy, al, par] of [[.0045, 0, .6, 1], [-.0028, 97, .48, 1], [.009, 171, .36, 1.15]]) { const ox = wrap(Math.round(x0 * par + t * sp_), w), oy = wrap(Math.round(y0 * par + dy + Math.sin(t * .00023 + dy) * 6), h); lx.globalAlpha = al * k * .46 * (.88 + .12 * Math.sin(t * .0004 + dy)); for (let y = oy; y < cam.lh; y += h) for (let x = ox; x < cam.lw; x += w) lx.drawImage(FOGT, x, y); }
     lx.globalAlpha = 1; W3D.at(WL.me.x, WL.me.y); };
 
-  /* ---------- THE BUS STOP ---------- the parked bus is blocks (island/place-stop.js), there from midnight to one. While it drives it is the game's own stack, turned to the camera */
-  const ROADZ = 666, DOOR_S = [339, 379], roadY = () => P[STO3].from(0, ROADZ)[1];
-  const drive = () => { const H = W3D.cur.H, a = H.at(0, 16, ROADZ), b = H.at(100, 16, ROADZ), f = stackFrame('nx_bus', 0, ((36 + Math.round(Math.atan2((b[1] - a[1]) / .55, b[0] - a[0]) / Math.PI * 24)) % 48 + 48) % 48, '#14223c|.36'); if (!f) return null; const cy = roadY(); return {img: f, x: Math.round(Q3.BUS.x + 63 - f.width / 2), y: cy - f.height + 36, base: cy, w3k: 'nxbus', glow: true}; };
-  W3D.use('stop', {t: 'stop', ...W3D.bend(58, [[0, 269], [300, 569], [384, 703], [683, 1002]]), add: () => [HALLS[STO3 - 100].spawn], glow: () => null,
-    obj: o => { const B = Q3.BUS, i = o.img; if (i === B.cv) return B.door ? null : drive(); if (B.door) return null; const cy = roadY(); if (i.width === 110 && i.height === 70) return {...o, x: Math.round(B.x) - 92, y: cy - 54, base: cy, w3k: 'nxsmoke'};
-      if (i.width === 150 && i.height === 44) lay('nxbeam', i, B.x + 200, cy, {glow: true}); return null; },
-    state: () => { const B = Q3.BUS, m = WL.me, on = B.on && B.door ? 1 : 0; if (on && !m.seat) { const q = w3(m.x, m.y); if (q[0] > 286 && q[0] < 418 && q[1] > 636 && q[1] < 695) { m.y = DOOR_S[1] + 3; m.path = []; m.todo = null; } } return {bus: on}; }, shake: shaken(), taps: () => Q3.BUS.on && Q3.BUS.door ? [[286, 420, 636, 697, [300, 350]]] : []});
-  { const H = HALLS[STO3 - 100], jo = H.joy, tp = H.tap, fr = H.from, open = () => Q3.BUS.on && Q3.BUS.door && NX.stage() >= 2;
-    H.joy = (m, J) => { if (!on3(STO3)) return jo(m, J); if (J.y < -.5 && open() && !m.seat && Math.abs(m.x - DOOR_S[0]) < 13 && m.y > 368 && m.y < 385) { wlDoor(BUS3); return true; } if (m.y > 352 && m.y < 382 && J.y < -.5) return true; return jo(m, J); };
-    H.tap = (e, m, x, y) => { if (!on3(STO3) || m.seat) return tp(e, m, x, y); if (x > 230 && x < 360 && y > 300 && y < 378 && Q3.BUS.on && Q3.BUS.door) { if (open()) wlGo(m, DOOR_S[0], DOOR_S[1] + 1, () => { m.dir = 'back'; if (open()) wlDoor(BUS3); }); else wlGo(m, x, 382); return true; } return tp(e, m, x, y); };
-    H.from = was => { const q = fr ? fr(was) : null; return q && on3(STO3) ? [DOOR_S[0], DOOR_S[1] + 3, 'front'] : q; }; }
+  /* ---------- THE GHOST BUS ---------- (2 Jan 2027, his ask: it comes to the town's own bus stop, on the road in the south) next.js says what it is doing (busTick), island/ghostbus.js is the bus itself,
+     here is the rest: when its file is fetched, its light, its fog, and getting on. Only for the one who may ride it: nobody else's page knows about it */
+  const TO = P[-1], GX_ = 532, GZ_ = 1136, GDOOR = [368, 1102], GB = window.GHOSTB = {near: 0, hold: false, R: null, lit: true, board: () => gBoard(), at: m => gOpen() && gFree(m) && gNear(m, 32), due: m => (GB.hold || Q3.BUS.on) && m.loc === -1 && Math.hypot(m.x - GDOOR[0], m.y - GDOOR[1]) < 120};   // due: it is coming or here, and you are at the stop (then the bench has no button: w3sit.js)
+  const gTown = () => { const m = WL.me, f = W3D.F[TO.t]; return m && !W3D.dead && scene === scenes.town && m.loc === -1 && f && f.ok && f.H ? f : null; };
+  const gOpen = () => Q3.BUS.on && Q3.BUS.door && Q3.mayRide(), gNear = (m, r) => Math.abs(m.x - GDOOR[0]) < r && m.y > GDOOR[1] - 9 && m.y < GDOOR[1] + r, gFree = m => !GB.R && !W3D.aboard && !WL.fading && !m.ko && !m.seat && !m.car && !m.ab;
+  function gBoard() { const m = WL.me; if (!gTown() || !gOpen() || !gFree(m)) return false; m.path = []; m.todo = null; m.act = null; WL.sel = null; try { wlMenu(); } catch (e) {} WL.fading = true; GB.R = {k: 'on', t: 0, a: [m.x, m.y]}; return true; }
+  function gStep() { const f = gTown(), B = Q3.BUS; if (!f) { Q3.busTick(false); GB.near = 0; GB.hold = false; GB.t0 = 0; if (GB.R) { GB.R = null; W3D.aboard = false; } return; }
+    if (!GB.t0) GB.t0 = NOWT(); const H = f.H, m = WL.me, ts = gameClock().f * 2880, may = Q3.mayRide(), dt = Math.min(.05, W3D.dt || .016); GB.hold = may && (ts > 2864 || ts < 100);
+    /* its file comes in when the evening is late, so nothing has to be fetched or built at midnight */
+    if (may && (ts > 2400 || ts < 120) && !f.gbus) { f.gbus = 1; try { const d = f.el.contentWindow.document, q = d.createElement('script'); q.src = 'island/ghostbus.js?v=' + JSV; q.onerror = () => { q.remove(); setTimeout(() => { f.gbus = 0; }, 4000); }; d.body.append(q); } catch (e) { console.warn('ghost bus', e); } }
+    if (!H.ghost) { Q3.busTick(false); GB.near = 0; return; } if (H.ghostBad) { H.ghostBad = 0; f.gbus = 0; }
+    const q = TO.to(m.x, m.y), d = Math.hypot(q[0] - GX_, (q[1] - GZ_) * 1.1), nr = Math.max(0, Math.min(1, (330 - d) / 190)), here = NOWT() - GB.t0;
+    /* seen: you have been standing here, so the yellow bus may not be gone all at once, nor this one be there all at once */
+    const seen = d < 420 && here > 2200; const yb = H.bus(); Q3.busTick(true, !!yb && yb.x > 60 && (seen || !GB.hold || !GB.said), seen); GB.near = here < 400 ? nr * B.mood : GB.near + (nr * B.mood - GB.near) * Math.min(1, dt * 2.5);
+    /* at its open door: the inside is made ready, so you need not wait for it */
+    if (B.door && !WL.fading && Math.hypot(m.x - GDOOR[0], m.y - GDOOR[1]) < 90) { if (!GB.warm) { GB.warm = 1; try { W3D.ready(BUS3); } catch (e) {} } } else GB.warm = 0;
+    const was = GB.lit; if (B.on || GB.hold || GB.said) GB.lit = H.ghost({x: B.on ? GX_ + B.x : null, door: B.door, fade: B.fade, sp: B.sp * (B.out ? 60 * B.out : 60 * Math.max(0, 1 - B.in / 7)), pit: B.in < 7 ? -.01 * Math.min(1, B.in / 5) : B.out ? .008 : 0, brake: B.in < 7.4, hold: GB.hold, away: GB.hold && !seen, near: GB.near}); GB.said = B.on || GB.hold;
+    if (B.on && !GB.lit && was && GB.near > .3 && NX.buzz) NX.buzz(2, .05 * GB.near);
+    /* you go in, or come out */
+    const R = GB.R; if (!R) return; R.t += dt;
+    if (R.k === 'on') { const k = isFly(m) ? 1 : Math.min(1, R.t / .42); m.x = R.a[0] + (GDOOR[0] - R.a[0]) * k; m.y = R.a[1] + (GDOOR[1] + 1 - R.a[1]) * k; m.dir = 'back'; m.walk = k < 1; if (k < 1) return; m.walk = false; W3D.aboard = true; if (!R.in) R.in = R.t;
+      if (!R.sent && R.t - R.in > .35) { R.sent = 1; WL.fading = false; wlDoor(BUS3); } if (R.t > 9) { GB.R = null; W3D.aboard = false; WL.fading = false; } return; }
+    const k = Math.min(1, R.t / .6); m.x = GDOOR[0]; m.y = GDOOR[1] + 1 + 15 * k; m.dir = 'front'; m.walk = k < 1; if (k >= 1) { GB.R = null; netMove(); } }
+  { const tk = W3D.take; W3D.take = function () { try { gStep(); } catch (e) { console.warn('ghost bus', e); GB.R = null; } return tk.apply(this, arguments); }; }
+  { const js = joyStep; joyStep = function (x, y) { return GB.R ? [x, y] : js.apply(this, arguments); }; }
+  /* out of the graveyard's bus, or off this one before it has left: you step down on to the kerb, if it is standing there */
+  { const wi = wlDoorIn; wlDoorIn = function (ci) { const was = WL.me && WL.me.loc, q = wi.apply(this, arguments), m = WL.me; if (m && m.loc === -1 && (was === BUS3 || was === GRA3) && ci !== BUS3) { const ts = gameClock().f * 2880; if (ts > 8 && ts < 108 && Q3.mayRide() && !isFly(m)) { m.x = GDOOR[0]; m.y = GDOOR[1] + 1; GB.R = {k: 'off', t: 0}; } } return q; }; }
+  /* walk up into the open door, or tap the bus (the round button is the yellow bus's own: w3bus.js) */
+  { const g0 = southGate; southGate = function (m, J) { if (J.y < -.35 && gOpen() && gNear(m, 10) && gBoard()) return true; return g0.apply(this, arguments); }; }
+  { const t0 = southTownTap; southTownTap = function (m, x, y) { const f = Q3.BUS.on && gTown(); if (f && f.H.ghostHit && gFree(m)) { const q = TO.to(x, y); if (f.H.ghostHit(q[0], q[1]) || f.H.bump(q[0], q[1])) { if (gOpen() && gNear(m, 12)) gBoard(); else wlGo(m, GDOOR[0], GDOOR[1] + 7, () => gBoard()); return true; } } return t0.apply(this, arguments); }; }
+  /* the night it brings: low fog on the road and the grass beside it, the cold light of its windows, its lamps on the road, grey puffs behind it */
+  const GFOG = [[-150, 26, 74, .1], [-62, 44, 88, .37], [40, 52, 96, .62], [132, 30, 80, .83], [-150, -30, 80, .5], [175, -26, 76, .22]], GCOL = [[74, 96, 122], [112, 138, 162], [160, 186, 202]];
+  function gAir(t, dt) { const B = Q3.BUS, k = GB.near, Q = window.P3; if (k < .02 || !Q || !Q.on()) return; const at = (x, z) => TO.from(x, z), T = t / 1000;
+    for (const [dx, dz, w, s] of GFOG) { const p = at(GX_ - 30 + dx + Math.sin(T * .11 + s * 9) * 22, GZ_ + dz); Q.vol('mist', p[0], p[1], 7, 24, {d: [w, 8, 24, s > .5 ? 4 : -4], c: GCOL, a: .7 * k, k: 1, s}); }
+    if (!B.on) return; const x = GX_ + B.x, v = 1 - B.fade; if (v < .05) return;
+    for (const dx of [-26, 4, 34]) { const p = at(x + dx, GZ_ + 34); Q.light(p[0], p[1], 20, 42, 1, .3 * v); } if (B.door) { const p = at(x - 44, GZ_ + 32); Q.light(p[0], p[1], 18, 32, 1, .34); }
+    for (const [dx, r, a] of [[-80, 24, .7], [-110, 34, .5], [-148, 44, .3]]) { const p = at(x + dx, GZ_); Q.light(p[0], p[1], 12, r, 1, a * v); }
+    if (Math.random() < dt * (B.door ? 4 : 10)) { const p = at(x + 62, GZ_ - 8); Q.part(p[0], p[1], 6 + Math.random() * 3, {vx: 12 + Math.random() * 20, vz: (Math.random() - .5) * 6, vy: 5 + Math.random() * 6, l: 1.9, f: 1, c: [150, 160, 172], s: 2, grow: 3, soft: 1, mix: .5 * v, drag: .5}); } }
+  { let t0 = 0; const sc = W3D.scene; W3D.scene = function () { const on = GB.near > .02 && WL.me && WL.me.loc === -1, t = NOWT(); if (!on) return sc.apply(this, arguments); gAir(t, Math.min(.05, (t - t0) / 1000)); t0 = t; const h = sc.apply(this, arguments); W3Q.fog(Q3.fogTile(), t, .65 * GB.near); return h; }; }
 
   /* ---------- INSIDE THE BUS ---------- the benches and the lanterns are blocks; the dead sit on them, up to their own height */
   const BSX = [336, 358, 442, 464], rideT = () => Q3.RIDE.t;

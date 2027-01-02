@@ -15,7 +15,7 @@
     /* THE CRYSTAL CHALLENGE (his rule: a crystal only for something genuinely hard): the fourth task of the day, the only one that pays a crystal */
     casino5k: ['Win 5,000 coins at the casino', 5000, 0], flipwin6: ['Win 6 coin flips', 6, 0], slotwin20: ['Win on the slots 20 times', 20, 0], fish40: ['Catch 40 fish', 40, 0],
     fishrare10: ['Catch 10 rare fish', 10, 0], rock300: ['Break 300 rocks', 300, 0], gold400: ['Mine 400 gold', 400, 0], smelt600: ['Collect 600 coins from the Blacksmith', 600, 0],
-    click3: ['Score 50 in Chrispy Clicker 3 times', 3, 0], laps10: ['Drive 10 laps at the race track', 10, 0], case3: ['Open 3 cases', 3, 0]};
+    click3: ['Score 50 in Chrispy Clicker 3 times', 3, 0], parts5: ['Find 5 creature parts', 5, 0], case3: ['Open 3 cases', 3, 0]};
   const prevKey = k => new Date(Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)) - 864e5).toISOString().slice(0, 10);
   const coin = n => ic('aCoin', 2, 'solo') + '<span>' + n + '</span>';
   const SHARD = (() => { const R = ['...KK..', '..KWCK.', '.KWCCK.', 'KWCCDK.', 'KCCDDK.', 'KCDDK..', '.KKK...'].map(r => r.slice(0, 6)), C = {K: '#1a1430', W: '#eaffff', C: '#6fe3ff', D: '#2f9fd6'}, c = mk(6, 7), x = c.getContext('2d'); R.forEach((r, y) => [...r].forEach((ch, i) => { if (C[ch]) { x.fillStyle = C[ch]; x.fillRect(i, y, 1, 1); } })); return c.toDataURL(); })();

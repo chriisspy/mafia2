@@ -2,7 +2,7 @@
    genuinely test every feature") =================
    THE LAB ONLY (LABLOCAL): index.html loads this file nowhere else. The lab used to ask the real server, which gives a nameless new player nothing
    ("Not allowed."). Now it runs the game's own server code right here on the page (labsrvcode.js, made from functions/ by tools/make_labsrv.py), with a
-   pretend database kept on this phone. So a case, the wheel, a pickaxe, a rod, a pet, a race part all work by the real rules and prices, and nothing
+   pretend database kept on this phone. So a case, the wheel, a pickaxe, a rod, a pet all work by the real rules and prices, and nothing
    goes to the live game.
    ONE PURSE. Some lab files keep pretend numbers of their own (the mine LABM, the lake LABF, the ship NVL, wood and stone in build.js). pull() reads all of
    them into the wallet before an op, push() writes the wallet back into all of them after it, so they can never disagree.
@@ -45,7 +45,7 @@
   let ACT = null; const act = () => ACT || (ACT = need('./index.js').act);
 
   /* ---------- one purse ---------- */
-  const ready = () => typeof KIT !== 'undefined' && typeof LABM !== 'undefined' && typeof GOLD !== 'undefined' && typeof LABF !== 'undefined' && typeof NVL !== 'undefined' && typeof PQ !== 'undefined' && !!window.matLab && !!window.invLabIu && typeof RPARTS !== 'undefined' && !!window.petsLab;
+  const ready = () => typeof KIT !== 'undefined' && typeof LABM !== 'undefined' && typeof GOLD !== 'undefined' && typeof LABF !== 'undefined' && typeof NVL !== 'undefined' && typeof PQ !== 'undefined' && !!window.matLab && !!window.invLabIu && !!window.petsLab;
   const lsSet = (k, v) => { try { LABSTORE.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const W = () => (ROOT.wallet || {})[ME];
   function pull() { const w = W(); if (!w || !B.on) return; const K = w.kit = w.kit || {};
@@ -82,8 +82,11 @@
     mats: w => { const K = w.kit; K.axe = 1; K.wood = Math.max(K.wood | 0, 96); K.stone = Math.max(K.stone | 0, 96); K.iron = Math.max(K.iron | 0, 64); }, bag: w => { w.kit.iu = INV_RULES.UPG.length; },
     pets: w => { w.pets = {alien: 1, chicken: 1, golem: 1, dragon: 1, kraken: 1}; }, shop: w => { w.cx = Object.assign({}, w.cx, window.cxLabAll ? cxLabAll() : {}); w.maker = 1; },
     decor: w => { w.dec = w.dec || {}; for (const q of C().decor) w.dec[q.id] = Math.max(w.dec[q.id] | 0, 3); }, cases: w => { w.fc = {}; for (const k of Object.keys(C().cases)) w.fc[k] = 5; w.day = Object.assign({}, w.day); delete w.day.s; delete w.day.c; },
-    race: w => { const own = {}, set = {}; for (const c of Object.keys(RPARTS)) { own[c] = {}; RPARTS[c].forEach((q, i) => { own[c]['p' + i] = 1; }); set[c] = RPARTS[c].length - 1; } w.kit.race = Object.assign({}, w.kit.race, {own, set}); }};
-  const all = (w, rich) => { if (w.c < rich) w.c = rich; if ((w.kit.cry | 0) < 200) w.kit.cry = 200; if ((w.kit.gold | 0) < 1000) w.kit.gold = 1000; for (const k of ['pick', 'rods', 'mats', 'bag', 'pets', 'shop', 'decor', 'cases', 'race']) GIVE[k](w); };
+    parts: (w, n) => { const p = w.kit.pt = {}; for (const k of need('./mystic.js').JARS) p[k] = n == null ? 20 : n; },
+    oriel: (w, n) => { if (!n) { delete w.my; try { LABSTORE.removeItem('m2_oriel'); } catch (e) {} } else { w.my = Object.assign({}, w.my, {s: n}); } },   // the story of Oriel: from the start, or at step n (functions/mystic.js)
+    lights: (w, n) => { w.my = Object.assign({}, w.my, {l: n}); delete w.my.d; },
+    wood: w => { delete w.gw; }};   // everything in the Glowwood can be searched again (functions/wood.js)
+  const all = (w, rich) => { if (w.c < rich) w.c = rich; if ((w.kit.cry | 0) < 200) w.kit.cry = 200; if ((w.kit.gold | 0) < 1000) w.kit.gold = 1000; for (const k of ['pick', 'rods', 'mats', 'bag', 'pets', 'shop', 'decor', 'cases']) GIVE[k](w); };
   const best = () => { KIT.rod = RODS[RODS.length - 1].id; kitSave(); };   // the best rod in his hand, and remembered
   const B = window.LABBANK = {on: false, edit, wallet: () => { pull(); return copy(W()); }, code: () => act() && need('./index.js'),
     give: async (what, n) => { if (what === 'all') { labOwn(true); await edit(w => all(w, 1000000)); best(); }

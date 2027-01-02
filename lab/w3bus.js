@@ -1,6 +1,7 @@
 /* ================= THE BUS TO PARKVILLE (23 Dec 2026) =================
    Chris: "i cant get on the bus. it just makes me walk on top of it".
    The yellow bus comes to the stop by the town's crossing on the hour (island/actors.js drives it, by the game's clock). Its door open: walk in, tap the bus, or press the round button.
+   At midnight the ghost bus has this stop, for the ones who may ride it (w3quest.js): then the yellow one misses that hour and is back at one.
    It takes you off the screen, and you ride into Parkville: the whole suburb (island/park.js) in a frame of its own, with you in your own outfit. Its bus brings you back to this stop.
    24 Dec 2026, his ask ("when I'm going to Parkville the UI is not there ... so the whole game just feels fluid and consistent in all areas"): the frame used to lie on top of everything, so it hid the game's buttons.
    Now it lies under them, like any other place, and the game's own stick, menu, chat, quests, clock, coins, map, shop and daily work there. drive() below is how the two talk. */
@@ -117,8 +118,8 @@ if (window.W3D) (() => {
   { const g0 = southGate; southGate = function (m, J) { const H = live(), D = H && door(H); if (D && D.b.on && J.y < -.35 && near(m, D, 9) && board()) return true; return g0.apply(this, arguments); }; }
   { const t0 = southTownTap; southTownTap = function (m, x, y) { const H = live(), D = H && door(H); if (D && free(m)) { const q = P[-1].to(x, y); if (H.busHit(q[0], q[1]) || H.bump(q[0], q[1])) { if (near(m, D, 12)) board(); else wlGo(m, D.x, D.y + 7, () => board()); return true; } } return t0.apply(this, arguments); }; }
   if (window.M2_ICONS) M2_ICONS.bus = ['KKKKKKKKKK', 'KWWWWWWWWK', 'KKKKKKKKKK', 'KLWLKLWLLK', 'KLLLKLLLLK', 'KGGGGGGGGK', 'KGGGGGGGgK', 'KgKKggKKgK', 'KKsSKKsSKK', '..KK..KK..'];
-  const btn = rndBtn('busBtn', 'bus', 'Get on'); btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (board()) sfx('click'); });
-  { const fr = scenes.town.frame; scenes.town.frame = function () { const r = fr.apply(this, arguments); try { const H = live(), m = WL.me, D = H && door(H), on = !!(D && D.b.on && free(m) && near(m, D, 32) && !document.querySelector('.modal.on')); if (btn.classList.contains('on') !== on) btn.classList.toggle('on', on);
+  const btn = rndBtn('busBtn', 'bus', 'Get on'); btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (window.GHOSTB && GHOSTB.at(WL.me) ? GHOSTB.board() : board()) sfx('click'); });   // (2 Jan 2027: the ghost bus has the same button, w3quest.js)
+  { const fr = scenes.town.frame; scenes.town.frame = function () { const r = fr.apply(this, arguments); try { const H = live(), m = WL.me, D = H && door(H), on = !!(H && (D && D.b.on && free(m) && near(m, D, 32) || window.GHOSTB && GHOSTB.at(m)) && !document.querySelector('.modal.on')); if (btn.classList.contains('on') !== on) btn.classList.toggle('on', on);
       if (on) { const pb = $('#punchBtn'); if (!btn.style.getPropertyValue('--pb')) { const v = pb.style.getPropertyValue('--pb'); if (v) btn.style.setProperty('--pb', v); } if (getComputedStyle(pb).display !== 'none') { const b = parseFloat(getComputedStyle(pb).bottom); if (b === b) btn.style.bottom = (b + 94) + 'px'; } } } catch (e) {} return r; }; }
 
   /* ---------- you, as you look here: four ways round and eight steps of each, for Parkville ---------- */

@@ -64,7 +64,7 @@ const view=document.getElementById('view'),cv=document.getElementById('c'),cx=cv
 /* the everyday zoom. Chris, 24 Dec 2026, after playing on his phone: "zoom out the default camera view in the town by 1. And 2 in the deep seas". So out of doors it is the everyday size, at sea one step further off
    (on foot on an island the everyday size again: "im concerned you made things a little too zoomed out"); the caves stay one step closer, as he asked on 22 Dec.
    1 Jan 2027: "zoom out interior default camera by 1 level": the rooms of a building are the everyday size too now. Later that day: "zoom in the town and south camera by one": those two one step closer */
-const ROOMY=/^(tavern|casino|smithy|shack|cabin|hutdown|hutup|evildown|evilup)$/.test(FAR),ZB=!TOWN||PARK?0:PLC.sea&&FAR==='seaship'?-1:PLC.in&&!ROOMY||!FAR||FAR==='south'?1:0;let ZOOM0=ZB+HOME.z;
+const ROOMY=/^(tavern|casino|smithy|oriel|shack|cabin|hutdown|hutup|evildown|evilup)$/.test(FAR),ZB=!TOWN||PARK?0:PLC.sea&&FAR==='seaship'?-1:PLC.in&&!ROOMY||!FAR||FAR==='south'?1:0;let ZOOM0=ZB+HOME.z;
 /* how far out and in it may go: one step out from the everyday size, three in. Building may go one step further out */
 const zLo=()=>ROOM?Math.max(1,SC0-2):Math.max(2,SC0-1+(mode==='build'?0:ZB)),zHi=()=>SC0+ZB+3;
 let dpr=1,vw=200,vh=300,SC=3,SC0=3,zoom=ZOOM0,offX=0,offY=0,pim=null;

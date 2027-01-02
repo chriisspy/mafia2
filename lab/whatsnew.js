@@ -165,7 +165,7 @@
       $('#menuNews').onclick = () => { if (typeof sfx === 'function') sfx('click'); open(); }; } }
 
   /* ---------- when: out in the town, and nothing else on the screen ---------- */
-  const OVER = ['winFx', 'buyFx', 'clk', 'nightOne', 'raceEd', 'hntVig'];
+  const OVER = ['winFx', 'buyFx', 'clk', 'nightOne', 'hntVig'];
   function busy() {
     if (typeof scene === 'undefined' || typeof scenes === 'undefined' || scene !== scenes.town) return true;
     const L = document.getElementById('loader'); if (L && !L.classList.contains('off')) return true;

@@ -11,7 +11,7 @@ const AR = {
     { id: 'iron', price: 1500, dmg: 1.5 }, { id: 'steel', price: 5000, dmg: 2 }, { id: 'ember', price: 12000, need: { emb: 6 }, dmg: 2.75 },
     { id: 'moon', price: 20000, need: { moss: 5, steel: 2 }, dmg: 3.5 }, { id: 'king', price: 32000, need: { king: 2 }, dmg: 5 }],
   bw: [null,
-    { id: 'short', price: 1500, dmg: 1, range: 36 }, { id: 'long', price: 5000, dmg: 1.5, range: 45 }, { id: 'moon', price: 14000, need: { moss: 4 }, dmg: 2.25, range: 54 }, { id: 'king', price: 26000, need: { king: 2 }, dmg: 3.25, range: 64 }],
+    { id: 'short', price: 1500, dmg: 1.6, range: 36 }, { id: 'long', price: 5000, dmg: 2.4, range: 45 }, { id: 'moon', price: 14000, need: { moss: 4 }, dmg: 3.6, range: 54 }, { id: 'king', price: 26000, need: { king: 2 }, dmg: 5, range: 64 }],
   arm: [null,
     { id: 'vest', price: 2000 }, { id: 'plate', price: 8000 }, { id: 'mail', price: 22000, need: { moss: 4, steel: 3 } }],
 };
@@ -230,10 +230,10 @@ module.exports = ({ tx, bad, flag }) => {
 },
 './board.js': function (module, exports, require, global, Buffer, self) {
 // THE WORLD LEADERBOARD (27 Nov 2026, his ask): who made the most coins this month in a world, with the hours they have played, where they spent
-// them (fishing, mining, the clicker, the casino, racing), the device they are on and the coins they hold. The winner of each month gets one of every
+// them (fishing, mining, the clicker, the casino), the device they are on and the coins they hold. The winner of each month gets one of every
 // case free and 500 coins.
 //   lb/{uid} = { mo: 'YYYY-MM' (Sydney), e: coins EARNED this month, mt: minutes played this month,
-//                t: minutes played ever, k: {fish, mine, click, casino, race: minutes ever},
+//                t: minutes played ever, k: {fish, mine, click, casino: minutes ever},   (an old 'race' may still be there: the race track is gone, nobody reads it)
 //                co: coins held, d: device name, n: username, sk: outfit, bt: time of the last counted minute,
 //                pm: {mo, e, mt} the month before (kept when the month turns, for the prize) }
 //   Only this server writes it (database.rules.json: lb .write false); everyone signed in can read it.
@@ -246,7 +246,7 @@ module.exports = ({ tx, bad, flag }) => {
 //   op lbClaim {wid}: last month's winner of that world collects once. One prize a world a month (lbwin/{wid}/{mo}), one prize a player a month (wallet.lbw).
 module.exports = ({ db, bad, tx, C }) => {
   const MIN_PLAYERS = 4, PRIZE_COINS = 500, SKIN_OF = { 12: 'santa' };
-  const CATS = new Set(['fish', 'mine', 'click', 'casino', 'race']);
+  const CATS = new Set(['fish', 'mine', 'click', 'casino']);
   const ym = d => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit' }).format(d);   // '2026-11'
   const monthKey = () => ym(new Date());
   const prevKey = () => { const [y, m] = monthKey().split('-').map(Number); return m === 1 ? (y - 1) + '-12' : y + '-' + String(m - 1).padStart(2, '0'); };
@@ -993,12 +993,13 @@ const OPS = {
 
 // the market + the maker unlock (24 Nov): functions/market.js
 Object.assign(OPS, require('./market')({ db, tx, spend, bad, C, dayKey, gameF }));   // (11 Dec) + the NPC keepers (npcBuy) and the old stalls' refund (mkSweep)
-// racing (24 Nov): car parts, the car setup, lap times: functions/race.js
-Object.assign(OPS, require('./race.js')({ tx, spend, bad }));
+// (2 Jan 2027) the race track is gone: the coins for the car parts come back, once: functions/race.js. What lies about in the Glowwood: functions/wood.js
+Object.assign(OPS, require('./race.js')({ tx }), require('./wood.js')({ tx, bad, dayKey }));
 // the mine + the Blacksmith (24 Nov): levels, pickaxes, crystals, smelting: functions/mine.js
 Object.assign(OPS, require('./mine.js')({ tx, spend, bad, dayKey, flag }));
 Object.assign(OPS, require('./arms.js')({ tx, spend, bad }));   // THE ARMORY (31 Dec 2026): swords, bows, armour, what is in the hand: functions/arms.js
 Object.assign(OPS, require('./wild.js')({ tx, dayKey }));   // CREATURE PARTS (31 Dec 2026): wkill, what a creature leaves behind: functions/wild.js
+Object.assign(OPS, require('./mystic.js')({ tx, spend, bad, dayKey }));   // ORIEL THE LIGHTKEEPER (2 Jan 2027): selling creature parts, brews, charms, requests, the story: functions/mystic.js
 // the Glimmerkin (25 Nov): the secret hunt's steps, in order: functions/quest.js
 Object.assign(OPS, require('./quest.js')({ tx, bad }));
 Object.assign(OPS, require('./sea.js')({ tx, bad }));   // THE SEA (1 Dec 2026): islands found, their buried chests (functions/sea.js)
@@ -1206,7 +1207,7 @@ module.exports = {
 //
 // THE CRYSTAL CHALLENGE (28 Nov, his rule: "you only get crystals if the daily mission is genuinely hard... crystals should be really high value"):
 //   a FOURTH task each day, level 3, and the only thing here that pays a whole crystal. It is meant to take most of a day's play.
-//   (He asked for "come 1st in 10 races": there are no races against other players on the server yet, only laps, so that one is laps for now.)
+//   ("10 laps" at the race track was one of them: the track is gone since 2 Jan 2027, "5 creature parts" has its place.)
 //
 // CRYSTAL SHARDS (his idea): kit.sh, a piece of a crystal. The hard task gives 1 and finishing all three ordinary tasks gives 1 more: two a day at the
 //   very most. The Blacksmith puts SHARDS_PER of them together into one whole crystal (op forge).
@@ -1236,7 +1237,7 @@ module.exports = ({ tx, bad, C, dayKey, db }) => {
     gold400: [['mbreak'], 400, 3, 0, (d, o) => Math.max(0, (o && o.got) | 0)],                        // gold chunks dug out
     smelt600: [['smeltGet'], 600, 3, 0, (d, o) => Math.max(0, (o && o.coins) | 0)],                   // coins collected from the Blacksmith
     click3: [['ckend'], 3, 3, 0, (d, o) => o && o.pay >= 500 ? 1 : 0],                                // the clicker's big run (50 points, 40 s) three times
-    laps10: [['rlap'], 10, 3, 0, one],
+    parts5: [['wkill', 'wood'], 5, 3, 0, (d, o) => o && o.drop && /^pt_/.test(o.drop.k) ? 1 : 0],     // (2 Jan 2027) creature parts left by what you beat or found in the Glowwood. In the place of 'laps10': the race track is gone
     case3: [['case'], 3, 3, 0, one],
   };
   const BY_LV = [0, 1, 2, 3].map(l => Object.keys(TASKS).filter(k => TASKS[k][2] === l));
@@ -1247,6 +1248,7 @@ module.exports = ({ tx, bad, C, dayKey, db }) => {
     out.push(BY_LV[3][hash(day + '|' + uid + '|c') % BY_LV[3].length]); return out; };
   const today = (w, uid) => { const k = dayKey(); if (!w.tk || w.tk.k !== k) w.tk = { k, ids: pick(k, uid), p: {}, d: {} };
     if (w.tk.ids.length < 4) w.tk.ids = [...w.tk.ids.slice(0, 3), pick(k, uid)[3]];   // a day that began before the challenge existed
+    if (w.tk.ids[3] === 'laps10') w.tk.ids[3] = 'parts5';   // (2 Jan 2027) a day that began with the race track's task
     w.tk.p = w.tk.p || {}; w.tk.d = w.tk.d || {}; return w.tk; };
   // called by tx() after an op has changed the wallet: that op counts towards any of today's tasks it belongs to
   const OPSET = new Set(Object.values(TASKS).flatMap(t => t[0]));
@@ -2021,6 +2023,57 @@ module.exports.MR = MR;   // (4 Dec) the backpack reads cryGold (functions/inv.j
 })(typeof window !== 'undefined' ? window : this);
 
 },
+'./mystic.js': function (module, exports, require, global, Buffer, self) {
+// ORIEL THE LIGHTKEEPER (2 Jan 2027, his ask: "the mystic person that you sell the creature stuff to ... they can also offer up quests to collect these things and you can get rewards. Or you can craft things with them").
+// The hut stands in the Glowwood. The phone's side is oriel.js. EVERYTHING WITH A PRICE IS DECIDED HERE; the phone keeps the same tables to show them (oriel.js R: change both, tools/test_mystic.js compares them).
+//   what a part is worth: PARTS[id].worth in wild.js
+//   wallet.my = { j: which jars are lit (bit = place in JARS), l: Lights, d: the day, q: [[part, n, pay, done], [..]] today's two requests, b: { brew: how many }, x: { brew: works until }, c: { charm: 1 }, w: the charm worn,
+//                 r: the day the Moon Charm last picked you up, s: how far the story is (0..7) }
+//   Hearts, critical hits, speed and light are the phone's own business, as they always were: here is only what you have, what you drank and until when.
+const { PARTS, KINDS } = require('./wild.js');
+const JARS = ['shell', 'wing', 'silk', 'bone', 'spore', 'dust', 'thorn', 'cap', 'eye', 'fang', 'core', 'gland', 'skull', 'heart', 'mooneye'];
+const BREWS = { stone: { need: { shell: 4, core: 1 }, ms: 60000 }, cat: { need: { spore: 4, eye: 1 }, ms: 300000 }, sharp: { need: { thorn: 3, fang: 1 }, ms: 120000 }, quiet: { need: { silk: 4, wing: 2 }, ms: 120000 } }, CARRY = 5;
+const CHARMS = { bat: { need: { wing: 15, skull: 1 }, price: 4000 }, moth: { need: { dust: 15, eye: 2 }, price: 4000 }, heart: { need: { heart: 1, core: 6 }, price: 8000 }, moon: { need: { mooneye: 1, skull: 2 }, price: 15000 } }, OPEN = 3;   // charms from 3 Lights on
+// what a number of Lights brings, once each
+const GIFTS = { 8: { brews: 1, c: 2000 }, 15: { c: 5000 } };
+// the story: what each step wants brought (4: nothing to bring, it is found in the wood at night) and what the end pays
+const TALE = { 1: { cap: 4 }, 2: { shell: 3 }, 3: { dust: 3 }, 4: { eye: 1 } }, NIGHT = 5, HOME = 6, DONE = 7, PAY = 5000;
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k), obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : null;
+// the parts this player can get at all: the Glowwood gives five of them to anybody, the mine as deep as the pickaxe goes, the forest once the quest is that far
+function reach(w) { const K = w.kit || {}, deep = (K.pick | 0) * 2 + 2, S = new Set(['cap', 'spore', 'dust', 'thorn', 'bone']); for (const q of Object.values(KINDS)) if (q.lv ? q.lv[0] <= deep : w.q && (w.q.s | 0) >= 2) for (const [id] of q.leaves) S.add(id); return [...S].filter(id => PARTS[id]); }
+const pick = (L, r) => L[Math.min(L.length - 1, Math.floor(r() * L.length))], round = n => Math.round(n / 10) * 10;
+function asks(w, r = Math.random) { const L = reach(w), com = L.filter(k => PARTS[k].rar === 'common'), rare = L.filter(k => PARTS[k].rar === 'rare'), a = pick(com, r), one = k => { const n = PARTS[k].rar === 'common' ? 3 + Math.floor(r() * 4) : 1 + Math.floor(r() * 2); return [k, n, round(PARTS[k].worth * n * 2 + 150), 0]; }, rest = com.filter(k => k !== a), b = pick(rare.length && r() < .5 ? rare : rest.length ? rest : com, r); return [one(a), one(b)]; }
+module.exports = ({ tx, spend, bad, dayKey }) => {
+  const M = w => { const m = obj(w.my) || (w.my = {}); for (const k of ['b', 'x', 'c']) if (!obj(m[k])) m[k] = {}; m.l |= 0; m.j |= 0; m.s |= 0; return m; }, P = w => { w.kit = obj(w.kit) || {}; return w.kit.pt = obj(w.kit.pt) || {}; };
+  const take = (w, need) => { const p = P(w); for (const [k, n] of Object.entries(need)) if ((p[k] | 0) < n) bad('You do not have enough of that.'); for (const [k, n] of Object.entries(need)) { p[k] = (p[k] | 0) - n; if (p[k] <= 0) delete p[k]; } };
+  const jar = (m, k) => { const i = JARS.indexOf(k); if (i >= 0) m.j |= 1 << i; };
+  const day = w => { const m = M(w), d = dayKey(); if (m.d !== d || !Array.isArray(m.q) || m.q.length !== 2) { m.d = d; m.q = asks(w); } return m; };
+  const say = (w, o) => ({ my: w.my, pt: P(w), ...o });
+  return {
+    // walked in: today's requests (made the first time they are asked for)
+    myDay: uid => tx(uid, w => { day(w); return say(w); }),
+    // selling: d.k + d.n of one part, or d.all = every common one
+    mySell: (uid, d) => tx(uid, w => { d = d || {}; const m = M(w), p = P(w); let L;
+      if (d.all) L = Object.keys(p).filter(k => own(PARTS, k) && PARTS[k].rar === 'common' && PARTS[k].worth && (p[k] | 0) > 0).map(k => [k, p[k] | 0]);
+      else { const k = String(d.k || ''), n = Math.floor(+d.n); if (!own(PARTS, k) || !PARTS[k].worth) bad('No such thing.'); if (!(n > 0) || !Number.isFinite(n) || (p[k] | 0) < n) bad('You do not have that many.'); L = [[k, n]]; }
+      if (!L.length) bad('You have nothing to sell.'); let got = 0; for (const [k, n] of L) { take(w, { [k]: n }); jar(m, k); got += PARTS[k].worth * n; } w.c = (w.c | 0) + got; return say(w, { got, sold: L }); }),
+    myBrew: (uid, d) => tx(uid, w => { const id = String((d || {}).id || ''), m = M(w); if (!own(BREWS, id)) bad('No such thing.'); if ((m.b[id] | 0) >= CARRY) bad('You cannot carry more of those.'); take(w, BREWS[id].need); for (const k of Object.keys(BREWS[id].need)) jar(m, k); m.b[id] = (m.b[id] | 0) + 1; return say(w); }),
+    myDrink: (uid, d) => tx(uid, w => { const id = String((d || {}).id || ''), m = M(w), now = Date.now(); if (!own(BREWS, id) || (m.b[id] | 0) < 1) bad('You have none left.'); if (--m.b[id] <= 0) delete m.b[id]; m.x[id] = Math.max(now, +m.x[id] || 0) + BREWS[id].ms; return say(w, { now }); }),
+    myCharm: (uid, d) => tx(uid, w => { const id = String((d || {}).id || ''), m = M(w); if (!own(CHARMS, id)) bad('No such thing.'); if (m.c[id]) bad('You have that already.'); if (m.l < OPEN) bad('Oriel does not know you well enough yet.'); const C = CHARMS[id]; for (const [k, n] of Object.entries(C.need)) if ((P(w)[k] | 0) < n) bad('You do not have enough of that.'); spend(w, C.price); take(w, C.need); for (const k of Object.keys(C.need)) jar(m, k); m.c[id] = 1; m.w = id; return say(w); }),
+    // one at a time; '' takes it off
+    myWear: (uid, d) => tx(uid, w => { const id = String((d || {}).id || ''), m = M(w); if (id && !m.c[id]) bad('You do not have that.'); if (id) m.w = id; else delete m.w; return say(w); }),
+    // a request: bring it, more than the shop pays, and one Light
+    myGive: (uid, d) => tx(uid, w => { const m = day(w), q = m.q[(d || {}).i | 0]; if (!q || (d || {}).d && d.d !== m.d) bad('That was yesterday.'); if (q[3]) bad('You have done that already.'); take(w, { [q[0]]: q[1] }); jar(m, q[0]); q[3] = 1; w.c = (w.c | 0) + q[2]; m.l += 1;
+      const g = GIFTS[m.l]; if (g) { w.c += g.c; if (g.brews) for (const id of Object.keys(BREWS)) m.b[id] = Math.min(CARRY, (m.b[id] | 0) + g.brews); } return say(w, { got: q[2], gift: g || null, open: m.l === OPEN }); }),
+    // the Moon Charm: you get up again, once a day
+    myRise: uid => tx(uid, w => { const m = M(w), d = dayKey(); if (m.w !== 'moon' || !m.c.moon) bad('No.'); if (m.r === d) bad('Not again today.'); m.r = d; return say(w); }),
+    // the story: d.to = the step you go to, only ever the next one
+    myTale: (uid, d) => tx(uid, w => { const m = M(w), to = (d || {}).to | 0; if (to !== m.s + 1 || to > DONE) bad('Not yet.'); if (TALE[m.s]) { take(w, TALE[m.s]); for (const k of Object.keys(TALE[m.s])) jar(m, k); } m.s = to; if (to === DONE) { w.c = (w.c | 0) + PAY; m.l += 1; if (GIFTS[m.l]) { w.c += GIFTS[m.l].c; if (GIFTS[m.l].brews) for (const id of Object.keys(BREWS)) m.b[id] = Math.min(CARRY, (m.b[id] | 0) + 1); } } return say(w, to === DONE ? { got: PAY } : {}); }),
+  };
+};
+Object.assign(module.exports, { JARS, BREWS, CHARMS, CARRY, OPEN, GIFTS, TALE, NIGHT, HOME, DONE, PAY, asks, reach });
+
+},
 './naval.js': function (module, exports, require, global, Buffer, self) {
 // NAVAL (1 Dec 2026, World Update 3, batch 3): Blight's ship refitted (wallet.pq 7 -> 8), iron plates from the Blacksmith, and the hunters Blight sends.
 // The phone's side is naval.js. Solo: every player has their own.
@@ -2196,11 +2249,18 @@ module.exports.NAV = NAV; module.exports.FIX = FIX; module.exports.LOOT = LOOT;
 //   pkSave {o, i}     keep the house: either or both
 //   pkFind {k}        something hidden in Parkville was found (island/parkfun.js): w.pf[k] = 1 and a few coins, once ever. Needs no house
 //   pkMad  {s}        the man who says it is not a lake (island/parkmad.js): w.mad = how far that story has gone, 0 to 14, one step at a time and never back. The last step pays, once.
+//   pkUnd  {b}        (2 Jan 2027) old Parkville, under the lake (island/parkunder.js): one more thing found out down there, all of it inside step 10 of the story above. w.mu = the bits of UND so far,
+//            each once, never back, and only after what it needs (the iron door needs all three handles). Pays nothing. From step 11 on it counts as all done, whatever it says
+//   pkLoot {k}        something picked up down there: w.mul = a bit for each of LOOT, once ever. The coins are this list's, the phone only says which one. 0 = a thing for your own house (functions/parkshop.js, 'und')
 //            w.madn: which ending they have had. The first one stopped at 12 and paid 5,000: those players go back to 11, see the real one, and get the difference (2); everybody else 1
 const SHOP = require('./parkshop.js');
 // the order in which blocks are given out. Any that nobody lives on can be bought; 12 to 21 are past the tunnel (29 Dec 2026)
 const PR = { lot: SHOP.LOT, room: SHOP.ROOM, lots: [1, 5, 6, 7, 8, 9, 10, 11, 0, 2, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21], max: 60000 };
 const FIND = { dog: 500, chest: 250, hoops: 100, phone: 50, gnome: 50, duck: 50 }, MAD = 14, MADC = 20000, MADW = 5000;   // (31 Dec 2026) MADC: what the very last step of the lake story gives, once (Chris: "instead of 60k coins lets do 20000. 60k must be an extremely difficult quest"), and June's clockwork duck. MADW: what the old last step gave
+// under the lake. UND: what each bit needs first: 1 the bus stop, 2 her kitchen, 4 the iron door, 8 the list in the town hall, 16 32 64 the handles (school, bakery, bus shed), 128 the door is open, 256 what grows in the ash
+const UND = { 1: 0, 2: 1, 4: 1, 8: 1, 16: 1, 32: 1, 64: 1, 128: 4 | 16 | 32 | 64, 256: 128 }, UNDALL = 511;
+// what lies about down there: coins, or 0 for a thing. LOOTB: the two in the wheel house need its door open
+const LOOT = [500, 300, 400, 250, 500, 450, 400, 200, 0, 0, 0, 0, 0, 0, 0], LOOTB = { 6: 128 };
 module.exports = ({ tx, bad, spend, db }) => {
   const world = async (uid, wid) => { wid = String(wid || ''); if (!/^[-\w]{5,40}$/.test(wid)) bad('Bad world.');
     const m = (await db.ref('worlds/' + wid + '/members').get()).val() || {}; if (!m[uid]) bad('You are not in that world.'); return m; };
@@ -2232,8 +2292,16 @@ module.exports = ({ tx, bad, spend, db }) => {
     }),
     pkMad: (uid, d) => tx(uid, w => {
       const s = d.s, old = (w.mad | 0) === 12 && !w.madn, was = old ? 11 : w.mad | 0; if (!Number.isInteger(s) || s < 1 || s > MAD) bad('Not yet.'); if (s <= was) return { s: was, again: 1 }; if (s !== was + 1) bad('Not yet.');
-      w.mad = s; if (s >= 12 && !w.madn) w.madn = old ? 2 : 1;
+      w.mad = s; if (s >= 12 && !w.madn) w.madn = old ? 2 : 1; if (s === 11) w.mu = UNDALL;   // (a phone that still had the game from before the houses were open goes straight from 10 to 11: nobody gets stuck on it)
       if (s === MAD) { const got = MADC - (w.madn === 2 ? MADW : 0); w.c = (w.c | 0) + got; w.pets = w.pets || {}; w.pets.duck = 1; if (!w.pet) w.pet = 'duck'; return { s, got }; } return { s };
+    }),
+    pkUnd: (uid, d) => tx(uid, w => {
+      const b = d.b, s = w.mad | 0, was = w.mu | 0; if (!Number.isInteger(b) || !Object.prototype.hasOwnProperty.call(UND, b)) bad('Nothing there.'); if (s > 10) return { mu: UNDALL, again: 1 }; if (s < 10) bad('Not yet.');
+      if (was & b) return { mu: was, again: 1 }; if ((was & UND[b]) !== UND[b]) bad('Not yet.'); w.mu = was | b; return { mu: w.mu };
+    }),
+    pkLoot: (uid, d) => tx(uid, w => {
+      const k = d.k, s = w.mad | 0, was = w.mul | 0; if (!Number.isInteger(k) || k < 0 || k >= LOOT.length) bad('Nothing there.'); if (s < 10) bad('Not yet.'); if (was & 1 << k) return { mul: was, again: 1 };
+      if (s === 10 && LOOTB[k] && !((w.mu | 0) & LOOTB[k])) bad('Not yet.'); w.mul = was | 1 << k; if (LOOT[k]) w.c = (w.c | 0) + LOOT[k]; return { mul: w.mul, got: LOOT[k] };
     }),
     async pkSave(uid, d) { const up = {}, now = Date.now(); for (const k of ['o', 'i']) { const s = d[k]; if (s == null) continue; if (typeof s !== 'string' || s.length > PR.max || !/^[\x20-\x7e]+$/.test(s)) bad('That house is too big to keep.'); up[k] = s; up[k + 'a'] = now; }
       if (!Object.keys(up).length) bad('Nothing to keep.'); if (!(await pkOf(uid))) bad('You need a house first.'); await db.ref('parkhome/' + uid).update(up); return { at: now }; },
@@ -2250,7 +2318,7 @@ module.exports.PR = PR;
    A cabin room you own (r_candy ...) brings its whole set, and a town decoration you own brings the same thing here. */
 const PARKSHOP = (() => {
   const LOT = 35000, ROOM = 7500, P = {}, Q = {};
-  const PRICES = {100: "Crate", 150: "Barrel|Hedge|Tyre|Wheelie bin|Stump|Sprout|Rock|Gravel|Road|Road line|Kerb|Crossing|Teapot|Little cactus", 200: "Garden wall|Log pile|For sale sign|Mushrooms|Pumpkin|Driftwood|Sage paint|Navy paint|Blush paint|Lemon paint|Clay paint|Lilac paint|Mint paint|Charcoal paint|Teal paint|Stool|Fruit bowl|Candles", 250: "Lantern|Torch|Iron fence|Cactus|Sunflowers|Round bush|Eggshell wallpaper|Eggshell floor|Eggshell rug|Eggshell mat|Eggshell desk|Eggshell desk chair|Eggshell armchair|Eggshell floor lamp|Eggshell fireplace|Eggshell plant|Eggshell bed|Eggshell bedside table|Eggshell wardrobe|Wall shelf|Eggshell lamp|Eggshell window|Eggshell wall window", 300: "Cobble|Cottage window|Washing line|Open sign|Small pine|Pink panelling|Candy stripes|Mint stripes|Navy stripes|Spots|White planks|Candy wallpaper|Green rug|Pink rug|Blue pattern tiles|Cream carpet|Blue carpet|Pink carpet|Green carpet|Rug|Candy floor|Candy rug|Candy mat|Candy desk|Candy desk chair|Candy armchair|Candy floor lamp|Candy fireplace|Candy plant|Candy bed|Candy bedside table|Candy wardrobe|Wall clock|Candy lamp|Candy window|Candy wall window|Checker floor", 350: "Garden gnome|Mailbox|Wide bush|Lamp table", 400: "Blue boards|Dark boards|Sage boards|Pink boards|Cream render|Parasol|Autumn tree|Pine|Teal damask|Fern wallpaper|Cherry wallpaper|Brick wall|Radio", 450: "Bench", 500: "Sandstone|Bamboo|Mossy stone|Lamp post|Blossom tree|Deco wallpaper|Walnut panels|Midnight wallpaper|Terrazzo|Midnight floor|Midnight rug|Midnight mat|Midnight desk|Midnight desk chair|Midnight armchair|Midnight floor lamp|Midnight fireplace|Midnight plant|Yellow bed|Midnight bed|Midnight bedside table|Midnight wardrobe|Midnight lamp|Midnight window|Midnight wall window", 600: "Night brick|Bus stop|Wanted board|Street lamp|Marble tiles|Teal sofa|Cream sofa|Pink sofa", 700: "Barbecue|Washing machine", 800: "Slate|Green tiles|Campfire|Tall pine|Shower", 900: "Shop window|Plum tiles|Parkville sign|Fire barrel|Royal wallpaper|Royal floor|Royal rug|Royal mat|Royal desk|Royal desk chair|Royal armchair|Royal floor lamp|Royal fireplace|Royal plant|Royal bed|Royal bedside table|Royal wardrobe|Old computer|Royal lamp|Royal window|Royal wall window", 1200: "Glass wall|Slide|Amethyst brick|Emerald ore|Ruby ore|Poker table", 1500: "Swings|Iron block|Neon sign", 2000: "Amethyst crystals|Blue crystals|Robot pal", 2500: "Arcade machine", 3000: "Fountain|Emerald block|Ruby block", 3500: "The safe", 4000: "Piano|Teleporter", 4500: "Hologram", 5000: "Treasure chest", 6000: "Golden boss", 8000: "Town fountain", 9000: "Getaway car", 12000: "Bakery", 15000: "Miner's Statue", 20000: "Clock Tower", 25000: "Crystal Monument"}, PRIZES = {yn: "Cobweb|Right cobweb|Low cobweb|Haunted portrait|Haunted wallpaper|Haunted floor|Haunted rug|Haunted mat|Haunted desk|Haunted desk chair|Haunted armchair|Haunted floor lamp|Haunted fireplace|Haunted plant|Haunted bed|Haunted bedside table|Haunted wardrobe|Haunted lamp|Haunted window|Haunted computer|Haunted wall window", pip: "Little crystals|Temple crystal|Giant mushroom|Moss|Starry wallpaper|Temple walls|Temple floor|Temple rug|Temple mat|Temple desk|Temple desk chair|Temple armchair|Temple floor lamp|Temple fireplace|Temple plant|Temple bed|Temple bedside table|Temple wardrobe|Temple lamp|Temple window|Temple computer|Temple wall window", blight: "Ship wheel|Sea map|Porthole|Ship in a bottle|Hammock bed|Captain walls|Captain floor|Captain rug|Captain mat|Captain desk|Captain desk chair|Captain armchair|Captain stove|Captain floor lantern|Captain chest|Captain side table|Captain bed|Captain bedside table|Captain wardrobe|Captain lantern|Captain window|Captain computer|Captain wall window", crab: "Shell wall|Pink coral|Blue coral|Coral stone", ship: "Ship lantern|Rope fence|Anchor|Buoy", hoard: "Gold block|Gold brick|Gold ore|Gold tiles", iron: "Mine rock|Mine beam|Rail|Mine cart|Iron ore", dia: "Lava rock|Diamond ore|Diamond block", fish: "Fish picture|Reeds|Fishing Hut|Rubber duck", plaque: "Gold Fish Plaque", key: "Keystone Plaque", lake: "Music box"};
+  const PRICES = {100: "Crate", 150: "Barrel|Hedge|Tyre|Wheelie bin|Stump|Sprout|Rock|Gravel|Road|Road line|Kerb|Crossing|Teapot|Little cactus", 200: "Garden wall|Log pile|For sale sign|Mushrooms|Pumpkin|Driftwood|Sage paint|Navy paint|Blush paint|Lemon paint|Clay paint|Lilac paint|Mint paint|Charcoal paint|Teal paint|Stool|Fruit bowl|Candles", 250: "Lantern|Torch|Iron fence|Cactus|Sunflowers|Round bush|Eggshell wallpaper|Eggshell floor|Eggshell rug|Eggshell mat|Eggshell desk|Eggshell desk chair|Eggshell armchair|Eggshell floor lamp|Eggshell fireplace|Eggshell plant|Eggshell bed|Eggshell bedside table|Eggshell wardrobe|Wall shelf|Eggshell lamp|Eggshell window|Eggshell wall window", 300: "Cobble|Cottage window|Washing line|Open sign|Small pine|Pink panelling|Candy stripes|Mint stripes|Navy stripes|Spots|White planks|Candy wallpaper|Green rug|Pink rug|Blue pattern tiles|Cream carpet|Blue carpet|Pink carpet|Green carpet|Rug|Candy floor|Candy rug|Candy mat|Candy desk|Candy desk chair|Candy armchair|Candy floor lamp|Candy fireplace|Candy plant|Candy bed|Candy bedside table|Candy wardrobe|Wall clock|Candy lamp|Candy window|Candy wall window|Checker floor", 350: "Garden gnome|Mailbox|Wide bush|Lamp table", 400: "Blue boards|Dark boards|Sage boards|Pink boards|Cream render|Parasol|Autumn tree|Pine|Teal damask|Fern wallpaper|Cherry wallpaper|Brick wall|Radio", 450: "Bench", 500: "Sandstone|Bamboo|Mossy stone|Lamp post|Blossom tree|Deco wallpaper|Walnut panels|Midnight wallpaper|Terrazzo|Midnight floor|Midnight rug|Midnight mat|Midnight desk|Midnight desk chair|Midnight armchair|Midnight floor lamp|Midnight fireplace|Midnight plant|Yellow bed|Midnight bed|Midnight bedside table|Midnight wardrobe|Midnight lamp|Midnight window|Midnight wall window", 600: "Night brick|Bus stop|Wanted board|Street lamp|Marble tiles|Teal sofa|Cream sofa|Pink sofa", 700: "Barbecue|Washing machine", 800: "Slate|Green tiles|Campfire|Tall pine|Shower", 900: "Shop window|Plum tiles|Parkville sign|Fire barrel|Royal wallpaper|Royal floor|Royal rug|Royal mat|Royal desk|Royal desk chair|Royal armchair|Royal floor lamp|Royal fireplace|Royal plant|Royal bed|Royal bedside table|Royal wardrobe|Old computer|Royal lamp|Royal window|Royal wall window", 1200: "Glass wall|Slide|Amethyst brick|Emerald ore|Ruby ore|Poker table", 1500: "Swings|Iron block|Neon sign", 2000: "Amethyst crystals|Blue crystals|Robot pal", 2500: "Arcade machine", 3000: "Fountain|Emerald block|Ruby block", 3500: "The safe", 4000: "Piano|Teleporter", 4500: "Hologram", 5000: "Treasure chest", 6000: "Golden boss", 8000: "Town fountain", 9000: "Getaway car", 12000: "Bakery", 15000: "Miner's Statue", 20000: "Clock Tower", 25000: "Crystal Monument"}, PRIZES = {yn: "Cobweb|Right cobweb|Low cobweb|Haunted portrait|Haunted wallpaper|Haunted floor|Haunted rug|Haunted mat|Haunted desk|Haunted desk chair|Haunted armchair|Haunted floor lamp|Haunted fireplace|Haunted plant|Haunted bed|Haunted bedside table|Haunted wardrobe|Haunted lamp|Haunted window|Haunted computer|Haunted wall window", pip: "Little crystals|Temple crystal|Giant mushroom|Moss|Starry wallpaper|Temple walls|Temple floor|Temple rug|Temple mat|Temple desk|Temple desk chair|Temple armchair|Temple floor lamp|Temple fireplace|Temple plant|Temple bed|Temple bedside table|Temple wardrobe|Temple lamp|Temple window|Temple computer|Temple wall window", blight: "Ship wheel|Sea map|Porthole|Ship in a bottle|Hammock bed|Captain walls|Captain floor|Captain rug|Captain mat|Captain desk|Captain desk chair|Captain armchair|Captain stove|Captain floor lantern|Captain chest|Captain side table|Captain bed|Captain bedside table|Captain wardrobe|Captain lantern|Captain window|Captain computer|Captain wall window", crab: "Shell wall|Pink coral|Blue coral|Coral stone", ship: "Ship lantern|Rope fence|Anchor|Buoy", hoard: "Gold block|Gold brick|Gold ore|Gold tiles", iron: "Mine rock|Mine beam|Rail|Mine cart|Iron ore", dia: "Lava rock|Diamond ore|Diamond block", fish: "Fish picture|Reeds|Fishing Hut|Rubber duck", plaque: "Gold Fish Plaque", key: "Keystone Plaque", lake: "Music box", und8: "Old street lamp", und9: "June's kettle", und10: "School bell", und11: "Old bus stop", und12: "Town clock", und13: "Photo of old Parkville", und14: "Miner's lamp"};
   for (const p in PRICES) for (const n of PRICES[p].split('|')) P[n] = +p; for (const k in PRIZES) for (const n of PRIZES[k].split('|')) Q[n] = k;
   const kit = w => (w && w.kit) || {}, own = (w, id) => !!(w && w.own && w.own[id]), n = o => Object.keys(o || {}).length;
   const QUESTS = {
@@ -2258,6 +2326,7 @@ const PARKSHOP = (() => {
     crab: ['Beat the Crab King', w => (w.pq | 0) >= 5], ship: ['Arm your own ship', w => (w.pq | 0) >= 8], hoard: ["The Gold Hoarder's crown", w => ((kit(w).hq || {}).s | 0) >= 4],
     iron: ['Own an Iron Pickaxe', w => (kit(w).pick | 0) >= 2], dia: ['Own a Diamond Pickaxe', w => (kit(w).pick | 0) >= 5], fish: ['Catch 15 kinds of fish', w => n(kit(w).fc) >= 15],
     plaque: ['Fill the fish book', w => !!(w.dec && w.dec.goldfishplaque)], key: ['A secret quest', w => !!(w.dec && w.dec.keystoneplaque)], lake: ['The Lake Man', w => (w.mad | 0) >= 14]};
+  for (const k in PRIZES) if (/^und/.test(k)) QUESTS[k] = ['Somewhere under the lake', w => !!((w.mul | 0) & 1 << +k.slice(3))];   // picked up in old Parkville: pkLoot in functions/park.js
   const SETS = {'Eggshell ': 'r_eggshell', 'Candy ': 'r_candy', 'Midnight ': 'r_midnight', 'Royal ': 'r_royal'};
   const DEC = {'Lamp table': 'lamptable', 'Rug': 'rug', 'Open sign': 'sign', 'Mailbox': 'mailbox', 'Bench': 'bench', 'Street lamp': 'streetlamp', 'Wanted board': 'wanted', 'Campfire': 'campfire', 'Fire barrel': 'firebarrel', 'Poker table': 'poker', 'Neon sign': 'neon',
     'Robot pal': 'robot', 'Arcade machine': 'arcade', 'Fountain': 'fountain', 'The safe': 'safe', 'Teleporter': 'teleporter', 'Hologram': 'hologram', 'Treasure chest': 'chest', 'Golden boss': 'statue', 'Getaway car': 'car', 'Pine': 'pine', 'Tall pine': 'tallpine', 'Sprout': 'sprout', 'Wide bush': 'widebush'};
@@ -2489,11 +2558,11 @@ module.exports = ({ tx, bad }) => {
 
 },
 './race.js': function (module, exports, require, global, Buffer, self) {
-// THE RACE TRACK (24 Nov 2026): the Mechanic's parts for your race car, and your best lap. The phone's side is race.js.
-//   wallet.kit.race = { own: { paint: { p0: 1, p3: 1 }, wheels: {...}, exhaust, spoiler, engine }, set: { paint: 3, ... }, best: ms }
-//   (part keys are 'p' + number: plain numbers would come back from the database as a list with holes in it)
-// Hooked into index.js with ONE line after the OPS table:   Object.assign(OPS, require('./race.js')({ tx, spend, bad }));
-// PRICES: the same table as RPARTS in race.js (the phone only shows them; this is what is charged).
+// THE RACE TRACK IS GONE (2 Jan 2027, his call: "we're going to completely remove the racetrack"). What is left is the money for what people bought there.
+//   wallet.kit.race = { own: { paint: { p0: 1, p3: 1 }, wheels: {...}, exhaust, spoiler, engine }, set, best }   (as it was: p0 came free)
+// op raceback: pays back the full price of every car part they own and takes kit.race away. Once for each wallet (wallet.rb = 1): asking again gives { back: 0 }.
+// The phone asks it once after loading when kit.race is there (glowwood.js).
+// Hooked into index.js with one line after the OPS table. PRICE = what each part cost, part 0 first.
 const PRICE = {
   paint: [0, 150, 150, 150, 200, 200, 250, 250, 300, 900],
   wheels: [0, 300, 700, 1500],
@@ -2501,23 +2570,12 @@ const PRICE = {
   spoiler: [0, 200, 650, 1400],
   engine: [0, 500, 1200, 2500],
 };
-const CATS = Object.keys(PRICE);
-module.exports = ({ tx, spend, bad }) => {
-  const norm = w => {   // fill in what an older wallet lacks (the database drops empty objects)
-    const K = w.kit = w.kit || {}, R = K.race = K.race || {}; R.own = R.own || {}; R.set = R.set || {};
-    for (const c of CATS) { R.own[c] = R.own[c] || {}; R.own[c].p0 = 1; R.set[c] = R.set[c] | 0; if (!R.own[c]['p' + R.set[c]]) R.set[c] = 0; }
-    return R;
-  };
-  const part = d => { const c = String(d.cat || ''), i = Math.floor(+d.id); if (!Object.prototype.hasOwnProperty.call(PRICE, c) || !(i >= 0 && i < PRICE[c].length)) bad('No such part.'); return [c, i]; };
-  return {
-    // buy a part (and fit it). Buying one you own just fits it: never charged twice.
-    rbuy: (uid, d) => tx(uid, w => { const R = norm(w), [c, i] = part(d); if (!R.own[c]['p' + i]) { spend(w, PRICE[c][i]); R.own[c]['p' + i] = 1; } R.set[c] = i; return { race: R }; }),
-    // fit a part you already own
-    rset: (uid, d) => tx(uid, w => { const R = norm(w), [c, i] = part(d); if (!R.own[c]['p' + i]) bad('You do not own that part.'); R.set[c] = i; return { race: R }; }),
-    // a lap time, kept if it is your best. It comes from the phone (the race runs there) and pays nothing, so there is nothing to cheat for.
-    rlap: (uid, d) => tx(uid, w => { const R = norm(w), ms = Math.floor(+d.ms); if (!(ms >= 6000 && ms < 600000)) bad('Bad lap.'); if (!R.best || ms < R.best) R.best = ms; return { best: R.best }; }),
-  };
-};
+const worth = R => { let n = 0; const own = R && typeof R === 'object' && R.own && typeof R.own === 'object' ? R.own : {};
+  for (const c of Object.keys(PRICE)) PRICE[c].forEach((p, i) => { if (own[c] && typeof own[c] === 'object' && own[c]['p' + i]) n += p; }); return n; };
+module.exports = ({ tx }) => ({
+  raceback: uid => tx(uid, w => { const K = w.kit || {}, back = w.rb ? 0 : worth(K.race); if (!K.race) return { back: 0 }; delete K.race; w.rb = 1; w.c = (w.c | 0) + back; return { back }; }),
+});
+Object.assign(module.exports, { PRICE, worth });
 
 },
 './reef.js': function (module, exports, require, global, Buffer, self) {
@@ -2677,21 +2735,24 @@ module.exports.LOOT = LOOT;
 // CREATURE PARTS (31 Dec 2026, his ask: "some creatures drop items like a creature eye, creature skull, etc"). What the small creatures of the mine, the big ones of the deep levels and the creatures of the
 // Forgotten Forest leave behind. THE SAME TABLE IS IN wild.js on the phone (PARTS): change both.
 //   kit.pt = { id: how many }. In the backpack a part takes room like stone does, 32 to a slot (functions/inv.js: STACK 'pt_' + id), and is dropped, picked up and destroyed by the backpack's own ops.
-//   worth: null = nobody buys them yet.
+//   worth: what Oriel pays for one (functions/mystic.js, oriel.js)
 // THE PHONE ONLY SAYS "I killed one of these, here" (op wkill {k, wd, loc, x, y}). Everything else is decided here: can that kind live there, was it not too quick, has today's top been reached, and WHAT it leaves. A kill that
 //   does not count is no error, it just leaves nothing. What it leaves lies on the ground like anything dropped from the backpack (wallet.drop, 10 minutes, only you see it) and is picked up with invPick.
 //   wallet.wk = { d: the day, n: { kind: kills that counted today }, g: how far ahead of the clock the kills are, s: when the Old Stump last fell }
 const PARTS = {
-  shell: { name: 'Pebble Shell', rar: 'common', worth: null }, wing: { name: 'Bat Wing', rar: 'common', worth: null }, silk: { name: 'Pale Silk', rar: 'common', worth: null },
-  eye: { name: 'Creature Eye', rar: 'rare', worth: null }, fang: { name: 'Worm Fang', rar: 'rare', worth: null }, core: { name: 'Stone Heart', rar: 'rare', worth: null },
-  spore: { name: 'Glow Spore', rar: 'common', worth: null }, dust: { name: 'Moon Dust', rar: 'common', worth: null }, thorn: { name: 'Thorn Claw', rar: 'common', worth: null },
-  skull: { name: 'Creature Skull', rar: 'very rare', worth: null }, heart: { name: 'Forest Heart', rar: 'very rare', worth: null }, mooneye: { name: 'Moon Eye', rar: 'super rare', worth: null },
+  shell: { name: 'Pebble Shell', rar: 'common', worth: 50 }, wing: { name: 'Bat Wing', rar: 'common', worth: 50 }, silk: { name: 'Pale Silk', rar: 'common', worth: 50 },
+  eye: { name: 'Creature Eye', rar: 'rare', worth: 200 }, fang: { name: 'Worm Fang', rar: 'rare', worth: 200 }, core: { name: 'Stone Heart', rar: 'rare', worth: 200 },
+  spore: { name: 'Glow Spore', rar: 'common', worth: 50 }, dust: { name: 'Moon Dust', rar: 'common', worth: 50 }, thorn: { name: 'Thorn Claw', rar: 'common', worth: 50 },
+  cap: { name: 'Glowcap', rar: 'common', worth: 25 },   // from the Glowwood (wood.js)
+  bone: { name: 'Old Bone', rar: 'common', worth: 50 }, gland: { name: 'Acid Gland', rar: 'rare', worth: 200 },
+  skull: { name: 'Creature Skull', rar: 'very rare', worth: 1500 }, heart: { name: 'Forest Heart', rar: 'very rare', worth: 1500 }, mooneye: { name: 'Moon Eye', rar: 'super rare', worth: 6000 },
 };
 const FOREST = 107, MINE = 105;   // the places' numbers in the game (forest.js FOREST, south.js MINE)
 const MOON = .003;                // the Moon Eye: any creature of the forest
 // lv: the levels of the mine it lives on (none: the forest). top: how many kills a day can leave something. leaves: [part, chance]: one kill leaves one thing at most
 const KINDS = {
   mite: { lv: [5, 8], top: 60, leaves: [['shell', .2]] }, bat: { lv: [7, 12], top: 60, leaves: [['wing', .2]] }, hatch: { lv: [10, 15], top: 60, leaves: [['silk', .2]] },
+  skel: { lv: [8, 20], top: 60, leaves: [['bone', .22], ['skull', .025]] }, spit: { lv: [11, 20], top: 60, leaves: [['gland', .13]] },   // (2 Jan 2027) the Old Miner and the Acid Toad: a longer fight, so a little more often
   crawl: { lv: [16, 20], top: 60, leaves: [['eye', .1], ['skull', .02]] }, worm: { lv: [16, 20], top: 60, leaves: [['fang', .15]] }, guard: { lv: [16, 20], top: 60, leaves: [['core', .15]] },
   hound: { top: 40, leaves: [['thorn', .2], ['eye', .1], ['skull', .02]] }, spore: { top: 40, leaves: [['spore', .25]] }, moth: { top: 40, leaves: [['dust', .25]] },
   stump: { top: 8, gap: 100000, leaves: [['heart', .12]], else: [['thorn', 'spore'], 2, 4] },   // a big fight always gives something
@@ -2717,6 +2778,47 @@ module.exports = ({ tx, dayKey }) => ({
   }),
 });
 Object.assign(module.exports, { PARTS, KINDS, MOON, roll });
+
+},
+'./wood.js': function (module, exports, require, global, Buffer, self) {
+// THE GLOWWOOD (2 Jan 2027, his ask: "maybe it's a looting area"). Ten things in the wood can be searched, each once a day for every player. The phone's side is glowwood.js.
+// THE PHONE ONLY SAYS "I search number i, here" (op wood {i, wd, x, y}). Whether it may, and WHAT is in it, is decided here.
+//   coins go straight into the purse. Wood, stone and creature parts lie on the ground at your feet like anything dropped from the backpack (wallet.drop, 10 minutes, only you see them) and are picked up with invPick,
+//   so a full backpack loses nothing.
+//   wallet.gw = { d: the day, m: which were searched today (bit i), t: when the last one was }
+// WHAT IT IS WORTH: with wood at 10, stone at 7.5 and common parts at about 30, a whole round is 300 to 500 coins (tools/test_wood.js works it out).
+const { PARTS } = require('./wild.js');   // the Glowcap ('cap') is a creature part like the others; without its line in that table a Glow Spore comes instead
+const WOOD = 106;                         // the place's number (glowwood.js): the old race track's
+const PACE = 900, DROPS = 40;             // no two in less than .9 s | no more than this lie on the ground
+// one row for each: [how likely, what, fewest, most]. c = coins, 'part' = one of COMMON
+const C = (a, b, p) => [p, 'c', a, b], COMMON = ['spore', 'dust', 'thorn', 'bone'];
+const SPOTS = [
+  /* 0 the hollow stump   */ [[40, 'pt_cap', 1, 2], [24, 'wood', 2, 4], [20, 'part', 1, 1], C(20, 45, 13), [3, 'pt_eye', 1, 1]],
+  /* 1 the split log      */ [[62, 'wood', 3, 6], [22, 'pt_cap', 1, 2], [14, 'part', 1, 1], [2, 'pt_eye', 1, 1]],
+  /* 2 the nest           */ [C(30, 65, 55), [22, 'part', 1, 1], [17, 'stone', 2, 4], [6, 'pt_eye', 1, 1]],
+  /* 3 the mossy chest    */ [C(60, 110, 70), [14, 'pt_cap', 2, 3], [10, 'part', 1, 2], [6, 'pt_eye', 1, 1]],
+  /* 4 the tipped crate   */ [[38, 'stone', 3, 6], [38, 'wood', 3, 5], C(20, 45, 24)],
+  /* 5 the old rucksack   */ [C(25, 60, 46), [22, 'part', 1, 1], [18, 'pt_cap', 1, 2], [14, 'wood', 2, 4]],
+  /* 6 the camp's tin     */ [C(30, 70, 66), [16, 'stone', 2, 4], [16, 'pt_cap', 1, 1], [2, 'pt_eye', 1, 1]],
+  /* 7 the wicker basket  */ [[66, 'pt_cap', 1, 3], [20, 'part', 1, 1], [14, 'wood', 1, 3]],
+  /* 8 the car's boot     */ [C(35, 80, 46), [38, 'stone', 3, 6], [16, 'wood', 2, 4]],
+  /* 9 under the roots    */ [[34, 'pt_cap', 1, 2], [26, 'part', 1, 1], C(20, 50, 24), [12, 'stone', 2, 4], [4, 'pt_eye', 1, 1]],
+];
+function roll(i, r = Math.random) { const L = SPOTS[i]; let u = r() * L.reduce((a, q) => a + q[0], 0), q = L[L.length - 1]; for (const e of L) { if (u < e[0]) { q = e; break; } u -= e[0]; }
+  let k = q[1]; if (k === 'part') k = 'pt_' + COMMON[Math.floor(r() * COMMON.length)]; if (k.startsWith('pt_') && !PARTS[k.slice(3)]) k = 'pt_spore'; return [k, q[2] + Math.floor(r() * (q[3] - q[2] + 1))]; }
+const num = (v, lo, hi) => { const n = Math.round(+v); return v != null && Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : null; };
+module.exports = ({ tx, bad, dayKey }) => ({
+  wood: (uid, d) => tx(uid, w => {
+    d = d || {}; const i = Number.isInteger(d.i) ? d.i : -1, x = num(d.x, 0, 800), y = num(d.y, 0, 1024), now = Date.now(), day = dayKey(); if (i < 0 || i >= SPOTS.length || x == null || y == null) bad('There is nothing there.');
+    const G = w.gw && typeof w.gw === 'object' && w.gw.d === day ? w.gw : (w.gw = { d: day, m: 0, t: 0 });
+    if (G.m >> i & 1) bad('You have searched this today.'); if (now - (+G.t || 0) < PACE && now >= (+G.t || 0)) bad('Too quick.');
+    const D = w.drop && typeof w.drop === 'object' ? w.drop : {}; if (Object.keys(D).length >= DROPS) bad('Too much on the ground already. Pick some up first.');
+    G.m |= 1 << i; G.t = now; const [k, n] = roll(i); if (k === 'c') { w.c = (w.c | 0) + n; return { k: 'coins', n, gw: { d: day, m: G.m } }; }
+    w.drop = D; let id; do id = 'd' + now.toString(36) + Math.floor(Math.random() * 2176782336).toString(36).padStart(6, '0'); while (D[id]);
+    const q = D[id] = { k, n, wd: String(d.wd || '').replace(/[^-\w]/g, '').slice(0, 40), loc: WOOD, x, y, t: now }; return { k, n, id, drop: q, gw: { d: day, m: G.m } };
+  }),
+});
+Object.assign(module.exports, { WOOD, SPOTS, roll });
 
 },
 './yn.js': function (module, exports, require, global, Buffer, self) {

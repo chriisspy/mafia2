@@ -1,21 +1,20 @@
 /* ================= THE WORLD LEADERBOARD (27 Nov 2026, his ask) =================
    A button under the chat button (his own button style, a trophy) opens it: everyone in this world, ranked by the COINS THEY EARNED THIS MONTH
-   (his pick), each with the hours they have played, their device, the coins they hold and the hours spent fishing, mining, on the clicker, in the
-   casino and racing. First is gold, second silver, third bronze. The rows are live: when someone passes someone, the two rows slide past each other
+   (his pick), each with the hours they have played, their device, the coins they hold and the hours spent fishing, mining, on the clicker and in the
+   casino. First is gold, second silver, third bronze. The rows are live: when someone passes someone, the two rows slide past each other
    (each row is moved by transform to its rank, so a change of rank IS the animation), the climber flashes with an arrow.
    THE PRIZE: last month's winner of a world with at least 4 people who played collects 1 of each case (free to open in the Shop) and 500 coins.
    The server supplies play stats from lb/{uid} and current balances from the world members' wallets.
    THE LAB (this computer only) has no world: it shows eight pretend players whose scores keep moving, to look at the board and the swaps. */
 (()=>{
 const LB={refs:[],rows:{},els:{},rank:{},win:undefined,mock:null,t:0,wid:null,balances:null,balanceTimer:0};
-const CATS=[['fish','Fishing'],['mine','Mining'],['click','Chrispy Clicker'],['casino','Casino'],['race','Racing']];
+const CATS=[['fish','Fishing'],['mine','Mining'],['click','Chrispy Clicker'],['casino','Casino']];
 /* (27 Nov 2026, his ask) each is a very small solid icon, not a word: a fish, a pickaxe, the little Chrispy character, a spade, a car. One flat shape each,
    drawn here as a grid, 2 screen pixels a dot, used as a mask so it takes the row's own text colour (dark on gold, light on navy). */
 const CATI={fish:['..###...#','.#####.##','#########','#########','.#####.##','..###...#'],
   mine:['..#####..','.#######.','##..#..##','#...#...#','....#....','....#....','....#....','....#....'],            /* a pickaxe stood upright: the curved head, the handle down the middle */
   click:['..####..','.######.','#####.##','########','#####...','########','.######.','..####..'],           /* the Chrispy Clicker's character: a ball with its eye and its open mouth cut out */
-  casino:['...#...','..###..','.#####.','#######','#######','##.#.##','...#...','..###..'],
-  race:['...######..','..##.##.##.','###########','###########','.##.....##.']};                              /* a car from the side: long and low, windows cut, two wheels */
+  casino:['...#...','..###..','.#####.','#######','#######','##.#.##','...#...','..###..']};
 const CATM={};for(const[k,g]of Object.entries(CATI)){const c=mk(g[0].length*2,g.length*2),x=c.getContext('2d');x.fillStyle='#000';g.forEach((r,y)=>[...r].forEach((ch,i)=>{if(ch==='#')x.fillRect(i*2,y*2,2,2);}));CATM[k]={u:c.toDataURL(),w:c.width,h:c.height};}
 const ROWH=86,MONTHS=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
 const ym=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Sydney',year:'numeric',month:'2-digit'}).format(d);
@@ -86,7 +85,7 @@ function people(){   // [{id, n, sk, e, t, d, co, k, me}] : this world's members
 }
 function mockMake(){const N=['mrmafia','lily_x','big_tom','sunnyd','ava_k','benji','noodle','the_don'],D=['iPhone (Safari)','Desktop (Chrome)','Android (Chrome)','iPad (Safari)','Desktop (Edge)','iPhone (Chrome)'],S=SKINS.filter(s=>SP[s.id]).map(s=>s.id);
   return N.map((n,i)=>({id:'m'+i,n,sk:S[(i*3)%S.length]||'beanie',e:Math.round(4200-i*480+Math.random()*300),t:900-i*90+Math.round(Math.random()*200),d:D[i%D.length],co:Math.round(800+Math.random()*9000),
-    k:{fish:Math.round(Math.random()*300),mine:Math.round(Math.random()*240),click:Math.round(Math.random()*120),casino:Math.round(Math.random()*200),race:Math.round(Math.random()*60)},me:i===3,has:true}));}
+    k:{fish:Math.round(Math.random()*300),mine:Math.round(Math.random()*240),click:Math.round(Math.random()*120),casino:Math.round(Math.random()*200)},me:i===3,has:true}));}
 
 /* ---------- drawing it ---------- */
 function render(){const L=$('#lbList');if(!$('#boardModal').classList.contains('on'))return;
@@ -170,7 +169,6 @@ function doing(){const m=WL&&WL.me,H=m&&m.loc>=100?hallOf(m.loc):null,k=H&&H.k,o
   if(on('#flipModal')||on('#slotModal')||on('#bjModal')||on('#knifeModal')||k==='casino')return'casino';
   if((typeof FISH!=='undefined'&&FISH.on)||k==='lake')return'fish';
   if(k==='mine'||k==='smithy')return'mine';
-  if(k==='race')return'race';
   return'';}
 function lbBeat(force){if(typeof LABLOCAL!=='undefined'&&LABLOCAL)return;if(!NET.uid||!WALLET.ok||document.visibilityState!=='visible')return;if(!force&&scene===scenes.home)return;
   srv('beat',{a:doing(),sk:PEOPLE[0].skin}).catch(()=>{});}

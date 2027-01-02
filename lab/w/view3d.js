@@ -74,11 +74,12 @@ ${TOWN?`uniform sampler2D uMap;
 /* THE TOWN HAS NO EDGE. Past it comes forest, for ever, out of six squares of it (16 x 16 blocks, town.js wildWood) that are dealt out like cards, never two the same side by side.
    To the right the lake goes on, and the road runs on both ways. Those pieces lie under the town in the same pictures, from row GZ on. u: 1 = blocks, 16 = tiny cubes */
 ${PLC.in||PLC.sea?`/* a room, or down the mine: black for ever. The Deep Seas: water for ever */
-void over(inout int x,inout int z,int u){if(x>=0&&z>=0&&x<GX*u&&z<GZ*u)return;x=0;z=0;}`:FAR?`/* the South: forest all round, the road goes on to the right (rows 36 to 43) */
+void over(inout int x,inout int z,int u){if(x>=0&&z>=0&&x<GX*u&&z<GZ*u)return;x=0;z=0;}`:FAR?`/* the South: forest all round. road: one goes on to the right (rows 36 to 43). way [a, b]: a path goes on to the right in those rows, the last four columns there and back, and the forest beside it starts clean at its edge */
 void over(inout int x,inout int z,int u){if(x>=0&&z>=0&&x<GX*u&&z<GZ*u)return;int s=u==1?0:4,m=u-1,fx=x&m,fz=z&m,bx=x>>s,bz=z>>s;bool side=bx<0||bx>=GX,R=bx>=GX;int X=R?bx-GX:bx,Z=bz;
   if(${PLC.road===2?'side&&bz>=36&&bz<44':PLC.road?'R&&bz>=36&&bz<44':'false'})bx=(X&3)+(R?GX-4:0);
   else if(${PLC.road?'true':'false'}&&side&&bz>=0&&bz<GZ&&(${PLC.road===2?'true':'R'}?bz>=32&&bz<36||bz>=76:bz>=64)){bx=(X+4800+(bz>>1)*17)%48;bz=GZ+32+(bz&1);}
-  else{int J=0;if(bz>=GZ){Z=bz-GZ;J=5;}else if(${PLC.road===2?'side':PLC.road?'R':'false'}&&bz>=44){Z=bz-44;J=2;}if(!side&&bx>=48)bz=GZ+(Z&31);
+  ${PLC.way?`else if(R&&bz>=${PLC.way[0]}&&bz<${PLC.way[1]}){int q=X&7;if(q<4)fx=m-fx;else q=7-q;bx=GX-1-q;}`:''}
+  else{int J=0;if(bz>=GZ){Z=bz-GZ;J=5;}${PLC.way?`else if(R&&bz>=${PLC.way[1]}){Z=bz-${PLC.way[1]};J=2;}else if(R){Z=bz-${PLC.way[0]};}`:''}else if(${PLC.road===2?'side':PLC.road?'R':'false'}&&bz>=44){Z=bz-44;J=2;}if(!side&&bx>=48)bz=GZ+(Z&31);
     else{int i=(X>>4)+(R?7:0),j=(Z>>4)+J,t=((i+j*2+600)%3)+3*int(hs(i,j,77)*2.);if(i==1&&${SOUTH?'bz<0':'false'})t=5;else if(t==5)t=2;bx=(t%3)*16+(X&15);bz=GZ+(t/3)*16+(Z&15);}}
   x=(bx<<s)+fx;z=(bz<<s)+fz;}`:`void over(inout int x,inout int z,int u){if(x>=0&&z>=0&&x<GX*u&&z<GZ*u)return;int s=u==1?0:4,m=u-1,fx=x&m,fz=z&m,bx=x>>s,bz=z>>s;bool side=bx<0||bx>=GX;int X=bx>=GX?bx-GX:bx,Z=bz;
   if(side&&bz>=66&&bz<74)bx=(X&3)+(bx<0?0:GX-4);
@@ -307,7 +308,42 @@ bool hole_(ivec3 g,inout vec3 r){vec3 P=vec3(float(g.x)+.5,SEA,float(g.z)+.5);fl
   if(t1<tt){float dn=t1-LID,cl=floor(along*.5),v=hs(int(cl),3,308),s=fract((dn*.5-uT*(118.+v*50.)+v*97.)/(34.+v*30.)),fd=clamp(1.-dn/(120.+v*120.),0.,1.);float al=(v>.52?(s<.55?.55:.14):(s<.2?.24:0.))*fd*fd;r=mix(r,vec3(150.,202.,232.)*(.42+.5*uKd)+vec3(26.,22.,10.)*uHp.y,al);if(dn<5.)r=mix(r,vec3(214.,238.,250.)*k,.6);}
   /* the drops that fall through the middle */
   float dr=hs(g.x,int((float(g.z)-uT*160.)*.12),309);if(dr>.9965)r=mix(r,vec3(190.,226.,244.),.5);return true;}`:'';
-  const F3=HEAD+`uniform isampler2D uG,uH;uniform sampler2D uC;uniform mediump sampler2DArray uX;uniform ivec2 uOrg,uGS;uniform vec3 uTone[4],uNight;uniform float uKd,uT;uniform vec2 uOm[${MAXO}];uniform int uHas;uniform ivec4 uMark;uniform vec3 uSq,uL;uniform vec4 uMe[16],uMl[32];uniform vec2 uMh[16];uniform int uMn;out vec4 C;${OPEN+OPENC+SEAW+HOLE}
+  /* THE AIR OF THE GLOWWOOD (2 Jan 2027, Chris: "it should feel alive or misty ... some atmospheric lighting or fog that won't lag out the game"). Worked out from where every dot of the picture lies in the world, in the one
+     pass that puts the picture on the screen anyway, so it costs next to nothing and belongs to the ground, not to the glass. Mist lies low and drifts, the trees stand out of it; far off everything goes soft; by day the sun
+     comes down between the crowns. uMs (window.MIST3, place-wood.js): r how golden the light is there, g how thick the mist may lie, b how much sky there is. People are drawn after this, so they always stand clear of it */
+  /* A STREAM THAT FLOWS (2 Jan 2027, Chris: "make sure the water is flowing nicely"), only where PLC.mist is. uFl (place-wood.js gwFlow): r how far along the bed this spot lies, counted in time, so the same water is stretched and quick where
+     the bed is fast; g how far from its middle; b how wild; a how still (the spring, the pond). Everything on it is a whole cube of the world */
+  const FLOWC=PLC.mist?`
+uniform sampler2D uFl;
+vec3 flow_(vec3 r,ivec3 g,float dp,bool shal){float X=float(g.x)+.5,Z=float(g.z)+.5,t=uT*30.,n=1.-uKd;vec4 F=texture(uFl,vec2(X,Z)/vec2(MXf,MZf));float U=F.r+Z,V=F.g,W=F.b,K=F.a;
+  vec3 wh=mix(vec3(176.,178.,255.),vec3(240.,252.,255.),uKd),lt=mix(vec3(140.,150.,250.),vec3(150.,228.,226.),uKd),dk=mix(vec3(46.,44.,142.),vec3(38.,128.,188.),uKd);
+  /* long soft streaks, each in its own lane, some quicker than others */
+  float v=V+1.6*sin(U*.06+uT*.5)+.9*sin(U*.17-uT*.9);int l=int(floor(v*.55+200.));float h=hs(l,3,401),w=U-t*(.82+.36*h)+h*311.,c=floor(w/44.),m=w-c*44.,e=hs(int(c)+4000,l,402),L=8.+22.*e;
+  if(e>mix(.6,.36,W)&&m<L){float q=min(m,L-m)/L;r=mix(r,lt,(1.-K)*(.34+.5*min(1.,q*3.)));if(m>L-3.&&e>.72)r=mix(r,wh,(1.-K)*.8);}else if(e<.3&&m<30.)r=mix(r,dk,(1.-K)*mix(.6,.4,uKd));
+  /* bits of foam riding along: a few on quiet water, a boil of them where it is wild */
+  float w2=U-t*1.08;ivec2 q2=ivec2(floor(w2*.4)+4000.,int(floor(V*.5+2.*sin(w2*.05))+200.));float f2=hs(q2.x,q2.y,403);if(f2>1.-.035*(1.-K)-.46*W*W)r=mix(r,wh,.55+.45*W);
+  float w3=U-t*.72;if(W>.25&&hs(int(floor(w3*.22))+4000,int(floor(V*.34))+200,404)<W*.5)r=mix(r,wh,.5);
+  /* along the banks and round every stone: a rim that comes and goes, with pieces torn off it */
+  float b=hs(int(floor((U-t*.55)*.16))+4000,V>0.?1:0,405);if(dp<1.1+1.1*b+W*1.4)r=mix(r,wh,.86);else if(dp<2.4+2.2*b&&((g.x+g.z)&1)==0&&b>.35)r=mix(r,wh,.6);
+  /* still water: rings that open slowly. The spring wells up quicker */
+  if(K>.02){float sp=Z<160.?.62:.2;for(int i=0;i<3;i++){float T_=uT*sp+float(i)*.37,k=floor(T_),f=T_-k;vec2 C_=vec2(X,Z)-.5,cl=floor(C_/vec2(34.,26.)),o=(cl+.5+.5*vec2(hs(int(cl.x)+int(k),int(cl.y),406+i)-.5,hs(int(cl.x),int(cl.y)+int(k),409+i)-.5))*vec2(34.,26.);float d=length((C_-o)*vec2(1.,1.16));if(hs(int(cl.x)+int(k)*3,int(cl.y),412+i)<.62&&abs(d-f*12.)<.62)r=mix(r,wh,(1.-f)*.75*min(1.,K*1.6));}}
+  /* glints: white by day, amber and lilac at night, sitting on the water as it goes by */
+  float w4=U-t*.9;ivec2 s=ivec2(floor(w4*.5)+4000.,int(floor(V*.5))+200);float gs=hs(s.x,s.y,407);if(gs>mix(.97,.985,uKd)){float tw=.5+.5*sin(uT*3.4+gs*4000.);r=mix(r,uKd>.5?vec3(255.):hs(s.y,s.x,408)>.45?vec3(255.,186.,96.):vec3(206.,166.,255.),tw*(1.-.5*K));}
+  return r;}`:'';
+  const MISTC=PLC.mist?`
+uniform sampler2D uMs;uniform float uDk;
+vec3 air_(vec3 r,vec3 P,ivec2 px,vec3 L){vec2 k=uE.z*vec2(-uR.y,uR.x),q=P.xz+k*max(0.,24.-P.y);float t=uT,n=1.-uKd;vec4 m=texture(uMs,q/vec2(MXf,MZf));
+  float a=sin(q.x*.019+t*.13+sin(q.y*.016-t*.08)*1.7),b=sin(q.y*.031-q.x*.012+t*.19+a*1.3),c=sin((q.x*.8+q.y)*.061-t*.26+b*1.1),w=smoothstep(.2,.95,.5+.24*a+.17*b+.09*c),
+    low=clamp((44.-P.y)/30.,0.,1.);low*=low*(3.-2.*low);/* what glows golden shines through it */float th=m.g*low*(.2+.8*w),gw_=1.-.85*n*smoothstep(.16,.34,(r.r-r.b)/255.)*smoothstep(.6,.85,r.r/255.);th*=gw_;
+  float far=clamp((float(uSize.y)*.5-float(px.y)-(P.y-16.)*.55)/300.+.12,0.,1.)*gw_;
+  vec3 lil=vec3(150.,126.,232.),gold=vec3(255.,186.,96.),mc=mix(mix(mix(lil,gold,clamp(m.r*1.7,0.,.9)),mix(vec3(196.,224.,208.),vec3(238.,230.,196.),m.b*.6),uKd),mix(vec3(226.,136.,158.),vec3(255.,186.,112.),clamp(m.b*.6+m.r*.6,0.,1.)),uDk*.85);
+  float gd=clamp((21.-P.y)/3.,0.,1.)*n*(1.-.8*m.r),gr=dot(r,vec3(.3,.5,.2));r=mix(r,mix(vec3(gr*1.04+8.,gr*.84+4.,gr*1.62+18.),vec3(gr*1.3+12.,gr*.88+4.,gr*1.14+10.),uDk),gd*.62);
+  /* what is bright already gets little of it, or gold would bleach to lemon */float mx=1.-.9*max(r.r,max(r.g,r.b))/255.;r+=vec3(196.,128.,52.)*mx*m.r*m.r*n*clamp((70.-P.y)/50.,.25,1.)*(.42+.2*w);
+  r=mix(r,mix(mix(vec3(104.,84.,186.),vec3(150.,190.,180.),uKd),vec3(224.,132.,150.),uDk*.85),far*mix(.28,.24,uKd)+.05*n+.04*uDk);
+  r=mix(r,mc,th*(mix(.46,.3,uKd)+uDk*.12));
+  if(uKd>.3){float s=0.;for(int i=0;i<4;i++){float h=8.+float(i)*17.;if(P.y+h>104.)break;vec3 Q=P+vec3(k.x,1.,k.y)*h;vec2 p=Q.xz-L.xz/max(.2,L.y)*(Q.y-16.);float z=.5+.27*sin(p.x*.047+sin(p.y*.021)*1.9+t*.02)+.23*sin(p.y*.052-p.x*.018+1.3);s+=smoothstep(.74,.96,z)*(1.-h/120.);}r+=mix(vec3(255.,222.,156.),vec3(255.,166.,96.),uDk)*s*m.b*.085*(1.-.8*max(r.r,max(r.g,r.b))/255.)*(uKd-.3)*(1.43+uDk);}
+  return r;}`:'';
+  const F3=HEAD+`uniform isampler2D uG,uH;uniform sampler2D uC;uniform mediump sampler2DArray uX;uniform ivec2 uOrg,uGS;uniform vec3 uTone[4],uNight;uniform float uKd,uT;uniform vec2 uOm[${MAXO}];uniform int uHas;uniform ivec4 uMark;uniform vec3 uSq,uL;uniform vec4 uMe[16],uMl[32];uniform vec2 uMh[16];uniform int uMn;out vec4 C;${OPEN+OPENC+SEAW+HOLE+FLOWC+MISTC}
 bool occ(vec3 p,vec3 d,float m){int ax=1;ivec3 h;uvec2 c;return trace(p,d,.0,m,ax,h,c)&&dot(vec3(h)+.5-p,d)<m;}
 /* PEOPLE THROW REAL SHADOWS (Chris, 23 Dec 2026: "the players and NPCs also dont have shadows matching the scene"): a big round head on a small body, in the way of the sun by day and of the nearest lamps by night,
    so it lies the same way, as long and as dark, as the shadow of the post beside them, bends up a wall and stops where there is shade already. uMe: feet and half width, uMh: how tall and how far off the ground, uMl: two lamps each */
@@ -315,9 +351,9 @@ bool egg(vec3 p,vec3 d,vec3 c,vec3 R){vec3 o=(p-c)/R,e=d/R;float a=dot(e,e),b=do
 bool who(int i,vec3 Q,vec3 d){vec4 m=uMe[i];float h=uMh[i].x;vec3 f=m.xyz+vec3(0.,uMh[i].y,0.),c=f+vec3(0.,h*.5,0.)-Q;float t=dot(c,d);if(t<-h||dot(c,c)-t*t>h*h*.6+m.w*m.w)return false;
   return egg(Q,d,f+vec3(0.,h*.68,0.),vec3(m.w,h*.33,m.w*.9))||egg(Q,d,f+vec3(0.,h*.26,0.),vec3(m.w*.68,h*.36,m.w*.6));}
 void main(){ivec2 px=ivec2(int(gl_FragCoord.x),uSize.y-1-int(gl_FragCoord.y)),q0=px+uCam-uOrg;ivec4 g=gA(q0);vec4 s0=cA(q0);vec3 r=s0.rgb*255.;int x=g.x,y=g.y,z=g.z,e0=int(s0.a*255.+.5);
-  if(e0>0&&(g.w&255)==0){e0--;${PLC.sea?'vec3 W_,w_;r=sea_(g,q0,e0,uL,W_,w_);}else if(false){':''}${PARK?'if(uHp.x>0.&&hole_(g.xyz,r)){}else{':'{'}bool shal=e0>127;float dp=float(e0&127)*.25,k=.34+.66*uKd,a=0.,X=float(x),Z=float(z);vec3 fc=vec3(238.*k*(.6+.4*uKd),250.*k*(.66+.34*uKd),255.*k);
+  if(e0>0&&(g.w&255)==0){e0--;${PLC.sea?'vec3 W_,w_;r=sea_(g,q0,e0,uL,W_,w_);}else if(false){':''}${PARK?'if(uHp.x>0.&&hole_(g.xyz,r)){}else{':'{'}bool shal=e0>127;float dp=float(e0&127)*.25,k=.34+.66*uKd,a=0.,X=float(x),Z=float(z);${PLC.mist?'if(true){r=flow_(r,g.xyz,dp,shal);}else':''}{vec3 fc=vec3(238.*k*(.6+.4*uKd),250.*k*(.66+.34*uKd),255.*k);
     if(dp<=23.){if(dp<1.5+(1.+sin(uT*1.25+X*.045+Z*.07))*1.5)a=.92;else if(dp>3.5){float m=mod(dp-uT*3.1+sin((X+Z*.6)*.11+uT*.8)*1.8,9.);if(m<1.15){a=(1.-dp/23.)*.8;if(a<.36&&((x+z)&1)==1)a=0.;}}}
-    r=mix(r,fc,a);if(!shal){float s=uT/.46;int tk=int(s);if(hs(x>>1,z,tk&1023)>.9965)r=mix(r,vec3(255.),.6*sin(fract(s)*3.1416)*(.3+.7*uKd));}}}
+    r=mix(r,fc,a);if(!shal){float s=uT/.46;int tk=int(s);if(hs(x>>1,z,tk&1023)>.9965)r=mix(r,vec3(255.),.6*sin(fract(s)*3.1416)*(.3+.7*uKd));}}}}
   else{int f=g.w>>8&7;vec3 fn=f==0?vec3(0,1,0):f==1?vec3(0,0,1):f==2?vec3(0,0,-1):f==3?vec3(1,0,0):vec3(-1,0,0),Q=vec3(g.xyz)+.5+fn*.7;bool sh=false;float nd=dot(fn,uL);
     vec3 cd=uL,cf=vec3(1.);float cm=0.;
     if(uKd>.12&&nd>.03)for(int i=0;i<uMn;i++)if(who(i,Q,uL)){cm=260.;cf=mix(vec3(1.),uTone[0]/uTone[nd>.6?3:nd>.27?2:1],uKd);sh=true;break;}
@@ -327,6 +363,7 @@ void main(){ivec2 px=ivec2(int(gl_FragCoord.x),uSize.y-1-int(gl_FragCoord.y)),q0
     if(cm>0.){if(occ(Q+fn*.9,cd,cm))sh=false;else r*=cf;}
     if(f==0&&!sh)for(int i=0;i<uMn;i++)if(uMh[i].y<4.&&abs(float(y)+1.-uMe[i].y)<1.5){vec2 d=vec2(float(x),float(z))+.5-uMe[i].xz;if(dot(d,d)<uMe[i].w*uMe[i].w*.6){r*=mix(vec3(.71,.68,.9),vec3(.82,.79,.96),uKd);break;}}
     if(f==0&&uMark.w>0&&y==uMark.y&&(x>>4)==uMark.x&&(z>>4)==uMark.z){int i=x&15,j=z&15;if(i>0&&j>0&&i<15&&j<15)r*=vec3(.74,.72,.86);}}
+  ${PLC.mist?'r=air_(r,vec3(g.xyz)+.5,px,uL);':''}
   if(uHas>0){ivec4 h=texelFetch(uH,px,0);if(h.z>0){float ky=keyOf(vec3(g.xyz));vec2 m=uOm[h.z-1];bool own=(h.x>>11&15)==15;uint hg=uint(h.x>>11&15);bool ph=${PARK?'!own&&ownOf(hg)':'false'};uvec4 p=texelFetch(uP,ivec2(h.x&255,ph?rowOf(hg):own?2:0),0);int fc=h.x>>8&7,fl=int(p.a)&15,l=ph?0:int(texelFetch(uP,ivec2(h.x&255,own?3:1),0).r);vec3 q=(h.x>>14&1)!=0&&l>0?texelFetch(uX,ivec3(h.w&63,h.w>>6,l-1),0).rgb*255.:vec3(p.rgb);float gk=float(h.y);
     if(gk<ky-1.5){if(m.x>1.5&&((px.x+px.y)&3)==0)r=r*.5+vec3(110.,110.,120.);}
     else{vec3 tt=mix(uNight*(fc==0?1.:.86),fc==0?uTone[2]:fc==1?uTone[2]:uTone[1],uKd);if(!ph&&(fl&9)==0)q*=tt;if(m.x<1.5)q=mix(q,vec3(255.),m.y);else if(m.x>2.5)q=vec3(q.r*.45+140.,q.g*.4,q.b*.4);
@@ -545,7 +582,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,uH-gl_FragCoord.y);ivec2 k=ivec2(floor((p
     if(see.length){if(hw!==VW||hh!==VH){hw=VW;hh=VH;if(tH)gl.deleteTexture(tH);tH=tex(5);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA16I,VW,VH);gl.bindFramebuffer(gl.FRAMEBUFFER,fH);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tH,0);}
       bind(5,null);bind(4,null);gl.bindFramebuffer(gl.FRAMEBUFFER,fH);gl.viewport(0,0,VW,VH);gl.bindVertexArray(vao);gl.disable(gl.BLEND);use(PH,camX,camY,VW,VH);list(PH,see);gl.drawArrays(gl.TRIANGLES,0,3);}
     scr=flat_(scr,VW,VH);gl.bindFramebuffer(gl.FRAMEBUFFER,scr.f);gl.viewport(0,0,VW,VH);gl.disable(gl.BLEND);bind(4,S.G);bind(7,S.L);bind(5,see.length?tH:S.G);gl.bindVertexArray(vao);
-    use(P3,camX,camY,VW,VH);orgs(P3,S);gl.uniform3fv(P3.u.uTone,U.tone.flat());gl.uniform3fv(P3.u.uNight,U.night);gl.uniform1f(P3.u.uKd,U.kd);gl.uniform1f(P3.u.uT,t*.001%4096);if(P3.u.uBl){gl.uniform4fv(P3.u.uBl,window.BLAMP3||[0,0,0,0]);gl.uniform2fv(P3.u.uOw,window.SEAORG||[0,0]);gl.uniform1i(P3.u.uNz,14);gl.uniform3fv(P3.u.uBc,LHUE[window.BLAMPH|0]||LHUE[0]);gl.uniform1f(P3.u.uRn,window.SEARUN||0);gl.uniform3fv(P3.u.uLg,TWN&&TWN.J.lagoon||[0,0,0]);gl.uniform4fv(P3.u.uFg,window.SEAF||[-1e6,-1e6,1e6,1e6]);}if(P3.u.uHo){const h=window.LAKEH;gl.uniform4fv(P3.u.uHo,h?h.r:[0,0,0,0]);gl.uniform4fv(P3.u.uHp,h?h.p:[0,0,0,0]);}gl.uniform1i(P3.u.uHas,see.length);
+    use(P3,camX,camY,VW,VH);orgs(P3,S);gl.uniform3fv(P3.u.uTone,U.tone.flat());gl.uniform3fv(P3.u.uNight,U.night);gl.uniform1f(P3.u.uKd,U.kd);gl.uniform1f(P3.u.uT,t*.001%4096);if(P3.u.uBl){gl.uniform4fv(P3.u.uBl,window.BLAMP3||[0,0,0,0]);gl.uniform2fv(P3.u.uOw,window.SEAORG||[0,0]);gl.uniform1i(P3.u.uNz,14);gl.uniform3fv(P3.u.uBc,LHUE[window.BLAMPH|0]||LHUE[0]);gl.uniform1f(P3.u.uRn,window.SEARUN||0);gl.uniform3fv(P3.u.uLg,TWN&&TWN.J.lagoon||[0,0,0]);gl.uniform4fv(P3.u.uFg,window.SEAF||[-1e6,-1e6,1e6,1e6]);}if(P3.u.uMs&&window.MIST3){const q=window.MIST3;if(!q.t){q.t=gl.createTexture();bind(15,q.t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,q.w,q.h,0,gl.RGBA,gl.UNSIGNED_BYTE,q.a);for(const[a,b]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,a,b);}else bind(15,q.t);gl.uniform1i(P3.u.uMs,15);gl.uniform1f(P3.u.uDk,window.MISTD?MISTD():0);}if(P3.u.uFl&&window.FLOW3){const q=window.FLOW3;if(!q.t){q.t=gl.createTexture();bind(14,q.t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,q.w,q.h,0,gl.RGBA,gl.FLOAT,q.a);for(const[a,b]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,a,b);}else bind(14,q.t);gl.uniform1i(P3.u.uFl,14);}if(P3.u.uHo){const h=window.LAKEH;gl.uniform4fv(P3.u.uHo,h?h.r:[0,0,0,0]);gl.uniform4fv(P3.u.uHp,h?h.p:[0,0,0,0]);}gl.uniform1i(P3.u.uHas,see.length);
     const Om=new Float32Array(MAXO*2);see.forEach((o,i)=>{Om[i*2]=o[4];Om[i*2+1]=o[5];});gl.uniform2fv(P3.u.uOm,Om);gl.uniform4i(P3.u.uMark,mark?mark[0]:0,mark?mark[1]*16-1:0,mark?mark[2]:0,mark?1:0);gl.uniform3f(P3.u.uSq,mark?mark[3]:1,mark?mark[4]:0,mark&&mark[5]?1:0);{let k=0;for(const p of BODY)if(!p.off&&!p.so&&k<16){const q=proj(p.x,p.y,p.z);if(q[0]<camX-90||q[0]>camX+VW+90||q[1]<camY-70||q[1]>camY+VH+110)continue;ME4.set([p.x,p.y,p.z,p.sr||8.5],k*4);ME2[k*2]=p.sh||29;ME2[k*2+1]=p.up||0;
         if(U.kd<.9){const n=LIGHTS.map(l=>[Math.hypot(l[0]-p.x,l[1]-p.y-14,l[2]-p.z)/l[3],l]).filter(l=>l[0]<.95).sort((a,b)=>a[0]-b[0]).slice(0,5).filter(l=>seen(l[1],p));for(let i=0;i<2;i++)ME8.set(n[i]?LT4(offWall(n[i][1])):[0,0,0,0],k*8+i*4);}k++;}
       gl.uniform1i(P3.u.uMn,k);gl.uniform4fv(P3.u.uMe,ME4);gl.uniform2fv(P3.u.uMh,ME2);gl.uniform4fv(P3.u.uMl,ME8);gl.uniform3fv(P3.u.uL,U.L);}gl.drawArrays(gl.TRIANGLES,0,3);

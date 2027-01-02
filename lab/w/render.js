@@ -5,7 +5,7 @@
 
 /* ---------- looking up one tiny cube ---------- */
 function vox(x,y,z){if(x<0||y<0||z<0||x>=MX||y>=MY||z>=MZ)return 0;const id=WS[(x>>4)+GX*((z>>4)+GZ*(y>>4))];return id?M[id].c[(y&15)<<8|(z&15)<<4|(x&15)]:0;}
-function solidW(x,y,z){if(x<0||y<0||z<0||x>=MX||y>=MY||z>=MZ)return 0;const id=W[(x>>4)+GX*((z>>4)+GZ*(y>>4))];if(!id||M[id].pass)return 0;const c=M[id].c[(y&15)<<8|(z&15)<<4|(x&15)];return c&&y>15&&y<28&&SOFTG&&grassy(x,y,z)?0:c;}
+function solidW(x,y,z){if(!W||x<0||y<0||z<0||x>=MX||y>=MY||z>=MZ)return 0;const id=W[(x>>4)+GX*((z>>4)+GZ*(y>>4))];if(!id||M[id].pass)return 0;const c=M[id].c[(y&15)<<8|(z&15)<<4|(x&15)];return c&&y>15&&y<28&&SOFTG&&grassy(x,y,z)?0:c;}
 /* SHORT GRASS IS SOFT (Chris, 23 Dec 2026: "walk through the short grass on the island instead of walking on top of it. the player keeps bobbing up and down"). In the places made from pictures the blades are
    cubes like the rest, so each one was a step. A blade: green, up to 8 above the lawn round it, and nothing taller and green beside it (that is a bush, a tree). Each spot is worked out once and remembered */
 let SFTV=-1;const SOFTG=TOWN&&!PLC.in,SFT=SOFTG?new Uint8Array(MX*MZ):null;

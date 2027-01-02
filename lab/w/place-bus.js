@@ -27,5 +27,5 @@ HERE_.step=dt=>{
   /* the green breath of the lanterns, and dust in what light there is */
   if(Math.random()<dt*3&&!blk()&&!MB_.off){const z=Math.random()<.5?559:641;parts.push({x:400+(Math.random()-.5)*4,y:73,z:z+5,vx:(Math.random()-.5)*3,vy:4+Math.random()*5,vz:1,l:.6+Math.random()*.6,f:.5,c:[176,226,150],s:1,em:1,bias:26});}
   if(Math.random()<dt*2&&!blk())parts.push({x:330+Math.random()*140,y:44+Math.random()*36,z:530+Math.random()*180,vx:(Math.random()-.5)*4,vy:-1-Math.random()*2,vz:(Math.random()-.5)*3,l:3+Math.random()*2,f:1,c:[150,136,104],s:1,bias:20});};
-WAYS.bus=[['stop',()=>me.x>477&&me.z>684&&me.z<720,1,0]];
-ARRIVE.bus={stop:[481,702,-1,0,64]};
+WAYS.bus=[['1',()=>me.x>477&&me.z>684&&me.z<720,1,0]];
+ARRIVE.bus={1:[481,702,-1,0,64]};

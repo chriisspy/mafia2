@@ -18,6 +18,7 @@ const DR_ALL={
   temple:[{to:'throne',x:408,at:548,end:528,z0:538,lit:1,slow:1}],
   camp:[{to:'mine',x:400,at:738,end:758,z0:736,dz:1}],
   crypt:[{to:'grave',x:400,at:734,end:742,z0:732,dz:1}],
+  wood:[{to:'oriel',x:604,at:434,end:418,z0:421,lit:1}],oriel:[{to:'wood',x:400,at:727,end:739,z0:726,dz:1,lit:1}],
   /* the rooms. cut: the low wall it stands in, from z to z; c: line, dark, middle, light, sliced top, metal, post, top of the post; f: the boards you walk over; n: the foot of the wall, in the dark */
   tavern:[{to:'1',dz:1,x:401,x0:389,x1:412,mid:401,y0:16,y1:25,z0:688,T:3,fl:15,at:680,end:704,near:680,c:[0x1e0d2d,0x5c2a2c,0x70322f,0x8e4832,0xc67c44,0x53756d],folk:[401,660,712]}],
   casino:[{to:'1',dz:1,x:391,x0:377,x1:405,mid:391,y0:16,y1:25,z0:709,T:3,fl:15,cut:[699,711],n:0x1a0a22,at:690,end:708,c:[0x370d21,0x4d0d27,0x5d1b2a,0x7d3a30,0xc05a40,0xe2993c,0x9e5b38,0xe2993c],f:[0x791231,0x5d0f2d]}],

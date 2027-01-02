@@ -86,12 +86,19 @@ function buildTown(){document.body.classList.add('land');
   /* inside the town: trees where his picture has them, away from the front doors */
   for(const[x,z,n]of[[7,6,'Tree'],[13,5,'Tree'],[30,5,'Tree'],[41,5,'Tree'],[44,9,'Pine'],[6,11,'Pine'],[6,18,'Tree'],[5,27,'Tree'],[6,32,'Autumn tree'],[5,41,'Tree'],[9,43,'Pine'],[43,17,'Tree'],[44,32,'Tree'],[45,42,'Pine'],[6,47,'Tree'],[19,46,'Blossom tree'],[31,45,'Tree'],[41,46,'Autumn tree'],[20,24,'Tree'],[21,13,'Blossom tree'],[29,13,'Tree'],[21,64,'Tree'],[33,64,'Tree'],[43,63,'Tree'],[5,62,'Tree'],[13,50,'Tree']])if(roomy(x,z))put(n,x,1,z);
   if(F){/* the wood comes in over the edges of the town, thinner the further in it gets. The ways out that people take stay open */
-    const lane=(x,z)=>(z>=25&&z<=27||z>=45&&z<=47)&&x<8||(z===33||z===34)&&x<9||z>=11&&z<=13&&x>43||x>=20&&x<=22&&z<8,trail=(x,z)=>TWN.J.trail[z]&&TWN.J.trail[z][x]==='1',deep=(x,z)=>Math.min(x,z,x>43&&(z<18||z>45)?GX-1-x:99);
+    const lane=(x,z)=>(z>=25&&z<=27||z>=45&&z<=47)&&x<8||(z===33||z===34)&&x<9||z>=11&&z<=13&&x>43,shut=new Set((TWN.J.shut||[]).map(q=>q[0]+GX*q[1]));for(let z=0;z<8;z++)for(let x=20;x<23;x++)shut.add(x+GX*z);const trail=(x,z)=>TWN.J.trail[z]&&TWN.J.trail[z][x]==='1'||shut.has(x+GX*z),deep=(x,z)=>Math.min(x,z,x>43&&(z<18||z>45)?GX-1-x:99);
     const ok=(x,z)=>free(x,z)&&!lane(x,z)&&!trail(x,z);
     wildWood(0,0,GX,66,1,ok,(x,y,z)=>at(x,y,z),(x,y,z,id,o)=>{const i=ci(x,y,z);W[i]=need(id);OBJ[i]=o;},(x,z)=>clamp((6.5-deep(x,z)-(hs(x>>2,z>>2,9)-.5)*3)/4,z<8||x<7||x>43?.03:.02,1));
     /* round the town: six squares of forest, the strips between them, and the land round the rest of the lake */
     const og=(x,y,z)=>OUTW[x+GX*(z+PZ*y)],os=(x,y,z,id)=>{OUTW[x+GX*(z+PZ*y)]=need(id);},of=(x,z)=>F[GZ+z][x]==='1',full_=(x,z)=>.55+.45*hs(x>>2,z>>2,19);
-    for(let t=0;t<6;t++)wildWood(t%3*16,(t/3|0)*16,16,16,20+t,of,og,os,full_);wildWood(48,0,2,32,31,of,og,os,full_);wildWood(0,32,48,2,32,of,og,os,full_);wildWood(0,34,48,32,33,of,og,os,full_);}
+    for(let t=0;t<6;t++)wildWood(t%3*16,(t/3|0)*16,16,16,20+t,of,og,os,full_);wildWood(48,0,2,32,31,of,og,os,full_);wildWood(0,32,48,2,32,of,og,os,full_);wildWood(0,34,48,32,33,of,og,os,full_);
+    /* (2 Jan 2027, his ask) where the way up to the old bus stop was, the wood has grown shut: only over those squares and the grass right beside them, so every other tree stands where it stood.
+       And along the very top the bushes stand shoulder to shoulder: it is they that stop you, not the end of the map */
+    const T_=(x,y,z,id,o)=>{const i=ci(x,y,z);W[i]=need(id);OBJ[i]=o;},by=(x,z)=>{if(!free(x,z)||trail(x,z)&&!shut.has(x+GX*z)||z>14)return false;for(let a=-2;a<3;a++)for(let b=-1;b<2;b++)if(shut.has(x+a+GX*(z+b)))return true;return false;};
+    wildWood(16,0,9,15,92,by,(x,y,z)=>at(x,y,z),T_,(x,z)=>z<5?1:z<8?.5:z<11?.16:.07);
+    {const thin=(x,z)=>{const i=ci(x,1,z),o=OBJ[i]&&M[W[i]];if(!o||o.pass)return 0;let n=0;for(let k=0;k<256;k++)if(o.c[4<<8|k])n++;return n<150?40:0;},R4=[0,1,2,3];let L=R4.map(z=>({c:z?0:3,p:[z]}));   /* the line goes round the trunks: beside one of those there is room to slip past */
+      for(let x=0;x<GX;x++)L=R4.map(z=>{let b=null;for(const q of R4){let c=L[q].c+Math.abs(z-q)*.6+hs(x>>1,z,71)*1.6+(z?0:1);for(let k=Math.min(q,z);k<=Math.max(q,z);k++)c+=thin(x,k);if(!b||c<b.c)b={c,p:[...L[q].p,z]};}return b;});
+      const p=L.reduce((a,b)=>b.c<a.c?b:a).p;for(let x=0;x<GX;x++)for(let z=Math.min(p[x],p[x+1]);z<=Math.max(p[x],p[x+1]);z++){const i=ci(x,1,z);if(F[z][x]==='1'&&(!W[i]||M[W[i]].pass))T_(x,1,z,pickId(IT('Bush'),x,1,z,0),0);}}}
   for(let z=74;z<GZ;z++)for(let x=0;x<GX;x++){if(x>21&&x<28)continue;const h=hs(x,z,90);if(h>.87)put(h>.94?'Bush':'Flowers',x,1,z);else if(h<.09)put('Tall grass',x,1,z);}
   /* somewhere to sit: round the pond and by the lake */
   for(const[x,z,r]of[[20,50,0],[29,50,0],[41,30,1],[41,35,1]])if(free(x,z))put('Bench',x,1,z,r);

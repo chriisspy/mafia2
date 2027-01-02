@@ -7,9 +7,9 @@ wayAdd('south','temple',()=>Math.abs(me.x-657)<11&&me.z<338&&me.z>300,0,-1,[657,
 wayAdd('south','smithy',()=>Math.abs(me.x-184)<12&&me.z<420&&me.z>404,0,-1,[184,418,0,1,30]);
 wayAdd('south','shack',()=>Math.abs(me.x-660)<11&&me.z<500&&me.z>478,0,-1,[660,498,0,1,30]);
 /* the jetty's end: Joe's lake */
+/* (the ghost bus brings you to the town's own bus stop: nobody walks in by this way, it only says where you step out) */
+for(const k of['bus','grave'])wayAdd('1',k,()=>false,0,-1,[488,1172,0,1,20]);
 wayAdd('1','lake',()=>me.x>725&&Math.abs(me.z-511)<12,1,0,[728,511,-1,0,44]);
-/* the trail out of the top of the town, where the midnight bus waits */
-wayAdd('1','stop',()=>me.z<24&&Math.abs(me.x-336)<30,0,-1,[312,50,0,1,30]);
 /* a cabin that wears the Postman's Hut has his rooms inside too, like in the game (the evil one its own). You come out of the one you went into */
 if(HERE==='1'&&TOWN){for(const[sp,to]of[['postman','hutdown'],['evil','evildown']]){const post=()=>HUTS.filter(H=>H.sp===sp),at=()=>post().find(H=>Math.abs(me.x-H.wx)<9&&me.z>H.wz&&me.z-H.wz<12);
   WAYS[1].push([to,()=>{const H=at();if(!H)return false;try{sessionStorage.setItem('m2_hutin',H.i);}catch(e){}return true;},0,-1]);

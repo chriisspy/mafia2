@@ -1,5 +1,5 @@
 /* ================= THE SMALL CREATURES, WHAT THEY LOOK LIKE (31 Dec 2026) =================
-   Pebble Mite, Cave Bat, Hatchling (the mine, 5 to 15), Thornhound, Sporecap, Gloomwing, the Old Stump (the Forgotten Forest). Who they are and what they do: wild.js.
+   Pebble Mite, Cave Bat, Hatchling (the mine, 5 to 15), the Old Miner (a skeleton, 8 to 20), the Acid Toad (11 to 20), Thornhound, Sporecap, Gloomwing, the Old Stump (the Forgotten Forest). Who they are and what they do: wild.js.
    Every one is a figure of cubes put together here in code, the same left and right, one figure for each moment of each movement. draw() looks at a figure from the game's own camera and gives back a picture.
    This file runs BESIDE the game (a Worker, asked by wild.js one picture at a time), so that drawing never costs the game a frame. Where there is no Worker it is loaded as a script: window.WILDART.
    To look at one on its own: mafia2-art/armory/creatures */
@@ -33,7 +33,15 @@ const ART = (() => {
     pale: ['#3a2c44', '#5a4a62', '#82708a', '#ab9ab0', '#cfc2cd', '#e8dfe2', '#f8f3f1', '#ffffff'],
     web: ['#260f22', '#3c172e', '#58233a', '#783348', '#9a4a55', '#ba6a68', '#d99484', '#f2c4ae'],
     blush: ['#4a2438', '#74384c', '#a05660', '#c67e78', '#e2a693', '#f4cbb2', '#fde8d4', '#fffaf0'],
+    bone: ['#2c1f36', '#54415a', '#8d7a80', '#bfae9c', '#ded1b2', '#f1e8cc', '#fdf8e6', '#ffffff'],
+    helm: ['#331522', '#5a2722', '#8a4420', '#b8681f', '#dd9128', '#f5ba3e', '#ffdd74', '#fff4bc'],
+    rust: ['#1c1524', '#332838', '#50424e', '#735c5e', '#987770', '#bc9a8a', '#dcc4b0', '#f6eade'],
+    rag: ['#120f26', '#1e1b40', '#2e2c5e', '#43437e', '#5c609c', '#7c83b8', '#a5add2', '#d3d9ec'],
+    toad: ['#150b2a', '#26154a', '#3d256c', '#58398e', '#7652ac', '#9874c6', '#bd9fdd', '#e4d2f2'],
+    tbel: ['#2a2430', '#4b4442', '#746c52', '#9f9a66', '#c6c482', '#e0e2a4', '#f2f5cc', '#ffffee'],
+    gum: ['#2a0a22', '#4c1436', '#76244c', '#a43c60', '#cc5e74', '#e68a92', '#f6b8b4', '#ffe2da'],
     GLOW: null,
+    acid: ['#2f8f1c', '#5cc61e', '#a2f02c', '#dcff6a', '#fbffd8'],
     blue: ['#1557c8', '#1f86f0', '#3fb4ff', '#8fe4ff', '#e8fdff'], amber: ['#b8431a', '#f0772a', '#ffab3c', '#ffdc74', '#fff8d2'], rose: ['#a8264c', '#e0466a', '#ff7f8c', '#ffb8ae', '#fff0e2'], dead: ['#0e1430', '#141d42', '#1c2a58', '#26386e', '#304684']};
   const M = {}, COL = [null]; let GL = 0; { let i = 1; for (const k in RAMP) { if (!RAMP[k]) { GL = i; continue; } M[k] = i++; COL.push(RAMP[k].map(rgb)); } }
   const reramp = (k, L) => { COL[M[k]] = L.map(q => typeof q === 'string' ? rgb(q) : q); };
@@ -313,12 +321,105 @@ const STUMP = {
   die: f => f < 2 ? stump(f ? {Y: 5, ln: .16, rl: -.08, eye: 1, mo: 1, L: [[7, -10, 4, -8, 3], [6, -12, 6, -8, 5]]} : {Y: 9.5, ln: -.26, eye: 2, mo: 1.3, L: [[11, 6, -2, 9, 0], [11, 6, -2, 9, 0]]}) : ART.crumble(stump({Y: 1, eye: 0, mo: .6, gl: 0, ln: .05, rl: -.05, L: [[4, -11, 6, -10, 5], [4, -11, 6, -10, 5]]}), [.12, .26, .4, .55, .7, .86][f - 2]),
   hurt: f => stump({Y: 8.6, ln: -.2, rl: .07, eye: 1, mo: 1, L: [[9, -4, -2, 2, 3], [9, -2, -2, 4, 3]]})};
 
-const KIND = {mite: MITE, bat: BAT, hatch: HATCH, hound: HOUND, spore: SPORE, moth: MOTH, stump: STUMP}, FIG = new Map();
+/* ---------- THE SLOW ONES OF THE DEEP MINE (2 Jan 2027) ---------- */
+/* how a part that is turned lies in the world: the same three turns as ell's [yaw, pitch, roll], round C */
+const turned = (C, T) => { const [c1, s1, c2, s2, c3, s3] = [Math.cos(T[0]), Math.sin(T[0]), Math.cos(T[1]), Math.sin(T[1]), Math.cos(T[2]), Math.sin(T[2])]; return (x, y, z) => { const a = x * c3 - y * s3, b = x * s3 + y * c3, p = b * c2 - z * s2, q = b * s2 + z * c2; return [C[0] + a * c1 + q * s1, C[1] + p, C[2] - a * s1 + q * c1]; }; };
+/* THE OLD MINER: a big skull under a dented helmet, a small heap of bones to carry it, torn trousers and his pickaxe. Y how high he rides, ln leans forward, rl to one side, H the head [yaw, pitch, roll], jaw open,
+   F the feet [forward, up] left and right, hL hR his hands, P the pickaxe [where its head is, which way its points lie], sw how far the shoulders are turned.
+   d: 0 to 1 = he falls apart, one bone after the other, the skull last; the other way round he gets up out of his own heap */
+const skel = p => ART.fig(72, 62, 76, S => { const {ell, cap, line} = S, q = {Y: 0, ln: .06, rl: 0, H: [0, -.12, 0], jaw: 0, F: [[0, 0], [0, 0]], hL: [-7.4, 11, 3], hR: [7, 14, 6], P: [[8.6, 31, -5], [0, .5, -1]], sw: 0, eye: 1, d: null, gone: 0, ...p}, D = q.d, k_ = (t0, n) => D == null ? 0 : clamp((D - t0) / (n || .2), 0, 1), low = k => k * k;
+    /* from where it is to where it ends up on the floor: it drops faster and faster and slides out a little */
+    const to = (A, B, k) => k <= 0 ? A : [mix(A[0], B[0], k), mix(A[1], B[1], low(k)), mix(A[2], B[2], k)];
+    const hip = [0, 11.2 + q.Y, 0], cl = Math.cos(q.ln), sl = Math.sin(q.ln), cr = Math.cos(q.rl), sr = Math.sin(q.rl), cw = Math.cos(q.sw), sw = Math.sin(q.sw), U = (x, y, z) => { const X = x * cw + z * sw, Z = -x * sw + z * cw, y1 = y * cl - Z * sl, z1 = y * sl + Z * cl; return [hip[0] + X * cr + y1 * sr, hip[1] - X * sr + y1 * cr, hip[2] + z1]; };
+    const gone = n => q.gone > 0 && n3(n * 7 + 3, n * 3, 5) < q.gone;
+    const bone = (n, A, B, r0, r1, A1, B1, t0, mt, tex) => { if (gone(n)) return; const k = k_(t0), a = to(A, A1, k), b = to(B, B1, k); cap(a, b, r0, r1, mt || M.bone, tex); if (!mt) { ell(a, [r0 + .5, r0 + .5, r0 + .5], M.bone, () => 0); ell(b, [r1 + .5, r1 + .4, r1 + .5], M.bone, () => 0); } };
+    /* legs: the trousers are torn off over the knee; big feet */
+    for (const s of [-1, 1]) { const i = s < 0 ? 0 : 1, f = q.F[i], a = U(s * 3, 0, 0), ft = [s * (3.9 + (f[2] || 0)), 1.5 + f[1], f[0] + 1], kn = [(a[0] + ft[0]) / 2 + s * .7, (a[1] + ft[1]) / 2 + .4, (a[2] + ft[2]) / 2 + 2 + f[1] * .5], n = 10 + i * 4;
+      bone(n, kn, [ft[0], ft[1] + .6, ft[2] - .6], 1.3, 1.2, s < 0 ? [-15, 1.5, 3] : [13, 1.5, -6], s < 0 ? [-11, 1.5, 9] : [18, 1.5, -3], .06 + i * .1);
+      if (!gone(n + 1)) { const k = k_(.03 + i * .1), c = to(ft, s < 0 ? [-17, 1.4, 9] : [10, 1.4, 12], k), w = s * (.14 + (f[2] || 0) * .2) + k * s * .9; cap([c[0] - Math.sin(w) * 1.4, c[1] - .1, c[2] - 1.4], [c[0] + Math.sin(w) * 3, c[1] - .3, c[2] + 3.4], 1.5, 1.7, M.bone, (k, an, e, x) => k > .7 && Math.abs(Math.sin((x - c[0]) * 2.1)) > .86 ? -2 : 0); }
+      bone(n + 2, a, kn, 1.3, 1.3, s < 0 ? [-7, 1.5, -9] : [5, 1.5, -11], s < 0 ? [-13, 1.5, -7] : [11, 1.5, -13], .12 + i * .1);
+      if (!gone(n + 3)) { const k = k_(.14 + i * .08), b = to(a, [s * 5, 1.8, -3 + s], k), e = to([mix(a[0], kn[0], .86), mix(a[1], kn[1], .86), mix(a[2], kn[2], .86)], [s * 9.4, 1.6, 1 + s * 3], k); cap(b, e, 2.7, 2.9, M.rag, (k, an) => k > .74 && Math.sin(an * 3 + s) > .1 ? undefined : Math.sin(an * 2 + k * 5) > .8 ? -1 : 0); } }
+    /* hips and backbone */
+    if (!gone(1)) { const k = k_(.3), c = to(U(0, .3, 0), [1, 2.6, -2], k); ell(c, [4.4, 2.4, 3.1], M.rag, (u, v, w) => v > .5 ? [M.wood, Math.abs(u) < .22 && w > 0 ? 3 : -1] : 0, [q.sw + k * .5, 0, -q.rl]); }
+    for (let i = 0; i < 4; i++) { if (gone(20 + i)) continue; const k = k_(.34 - i * .02), y = 2.6 + i * 2.1, c = to(U(0, y, -1.2), [[-3, 1.4, 7], [4, 1.4, 5], [-8, 1.3, 2], [7, 1.4, 3]][i], k); ell(c, [1.7, 1.2, 1.7], M.bone, () => i & 1 ? 0 : -1); }
+    /* the ribs: hoops with the dark between them, a breastbone down the front */
+    if (!gone(2)) { const k = k_(.28, .24), c = to(U(0, 6.6, .2), [-2, 3.6, -6], k), T = [q.sw + k * .7, -q.ln - k * .5, -q.rl + k * .3]; ell(c, [4.9, 4.3 - k * .8, 3.9], M.bone, (u, v, w, e) => { const h = v * 4.3 + 4.3 + Math.abs(u) * 1.4; if (e > .7 && v < .74 && !(w > .5 && Math.abs(u) < .2) && !(w < -.5 && Math.abs(u) < .2) && (h % 2.5) < 1.25) return [M.void, 1]; return v > .74 ? 1 : 0; }, T); }
+    /* shoulders, and a red rag round his neck that has seen better days */
+    const sh = s => U(s * 5.3, 9.4, 0); if (!gone(3)) { const k = k_(.24), a = to(sh(-1), [-6, 1.5, -13], k), b = to(sh(1), [3, 1.5, -14], k); cap(a, b, 1.3, 1.3, M.bone, () => 0); for (const e of [a, b]) ell(e, [2, 1.9, 2], M.bone, () => 1); }
+    if (!gone(4)) { const k = k_(.4), c = to(U(0, 10.3, .4), [-4, 1.3, 3], k); ell(c, [4.3, 1.7, 3.9], M.gum, (u, v, w) => Math.sin(Math.atan2(u, w) * 4) > .75 ? -2 : -1, [q.sw, .2, -q.rl]); const a = to(U(1.4, 9.6, 4), [-2, 1, 7], k), b = to(U(2.2, 6, 5), [0, 1, 9], k); cap(a, b, 1.4, .9, M.gum, k => k > .6 ? 0 : -1, .7); }
+    /* arms: what the hands hold decides where the elbows go */
+    for (const s of [-1, 1]) { const a = sh(s), h = s < 0 ? q.hL : q.hR, n = 30 + (s > 0 ? 5 : 0), L = Math.hypot(h[0] - a[0], h[1] - a[1], h[2] - a[2]), b = Math.sqrt(Math.max(0, 6.4 * 6.4 - L * L / 4)), e = [(a[0] + h[0]) / 2 + s * b * .75, (a[1] + h[1]) / 2 - b * .45, (a[2] + h[2]) / 2 - b * .5], t = s < 0 ? .16 : .08;
+      bone(n, a, e, 1.3, 1.1, s < 0 ? [-12, 1.5, -2] : [14, 1.5, 3], s < 0 ? [-17, 1.5, -5] : [15, 1.5, 9], t + .05); bone(n + 1, e, h, 1.1, 1, s < 0 ? [-9, 1.5, 12] : [8, 1.5, 8], s < 0 ? [-4, 1.5, 14] : [3, 1.5, 11], t); if (!gone(n + 2)) ell(to(h, s < 0 ? [-20, 1.5, 1] : [19, 1.5, 6], k_(t - .03)), [1.9, 1.9, 1.9], M.bone, () => 1); }
+    /* the pickaxe: an ash handle worn pale, a rusty head */
+    if (q.P && !gone(5)) { const k = k_(.02, .26), h = q.hR, E = to(q.P[0], [25, 2.2, 6], k), l = Math.hypot(...[0, 1, 2].map(i => q.P[0][i] - h[i])) || 1, B = to([0, 1, 2].map(i => h[i] - (q.P[0][i] - h[i]) / l * 3.4), [9, 1.2, -9], k); cap(B, E, 1.1, 1.3, M.wood, (k, an) => Math.sin(k * 40 + an) > .9 ? -1 : k < .16 ? -2 : 1);
+      let g = k > .4 ? [-.9, .06, .44] : q.P[1]; const gl = Math.hypot(...g); g = g.map(v => v / gl); const dn = [0, 1, 2].map(i => (B[i] - E[i])), dl = Math.hypot(...dn), P = u => [0, 1, 2].map(i => E[i] + g[i] * u * 9.4 + dn[i] / dl * (u * u * 3.2 - .6)); for (const s of [-1, 1]) line([P(0), P(s * .5), P(s)], 2, .7, M.rust, (k, an) => k > .72 ? 2 : Math.sin(k * 23 + an * 2) > .7 ? -1 : 0); ell(P(0), [2.1, 2.1, 2.1], M.rust, () => 1); }
+    /* the head */
+    { const k = k_(.46, .2), rl = D == null ? 0 : clamp((D - .66) / .34, 0, 1), ro = 1 - (1 - rl) * (1 - rl), bo = rl > 0 && rl < .34 ? Math.sin(rl / .34 * Math.PI) * 2.6 : 0, top = U(0, 17.4, 1), C = D == null ? top : k < 1 ? to(top, [1, 6.4, 5], k) : [1 - ro * 9, 6.4 + bo, 5 + ro * 10], T = [q.H[0] + q.sw * .5 + ro * .5, q.H[1] - .22 - k * .1, q.H[2] - q.rl * .6 + ro * 5.6], h = turned(C, T), E = (x, y, z, R, m, t) => ell(h(x, y, z), R, m, t, T);
+      E(0, .6, -.4, [7.6, 6.8, 7.2], M.bone, (u, v, w) => u > .2 && v > -.1 && Math.abs(Math.sin(u * 9) * .2 + w * .9 - .1) < .07 ? -3 : 0); E(0, -3.6, 2.6, [5.3, 3.5, 4.6], M.bone, (u, v, w) => Math.abs(u) > .78 ? -1 : 0);
+      for (const s of [-1, 1]) { E(s * 3.3, -1, 5, [2.7, 2.9, 2.9], M.void); if (q.eye) { E(s * 3.2, -1.3, 6.6, [1.7, 1.7, 1.5], M.blue, (u, v) => q.eye > 1 ? 2 : v > 0 ? 1 : 0); E(s * 3.2, -1.1, 7.4, [.8, .8, .9], M.blue, () => 2); } E(s * 5, -2.9, 3.4, [1.5, 1.2, 2], M.bone, () => 1); }
+      E(0, -3.5, 6.8, [1, 1.3, 1.4], M.void); E(0, -5.6, 5, [3.5, 1, 2.3], M.bone, (u, v, w, e, x) => Math.abs(Math.sin(u * 7.5)) > .8 ? [M.void, 1] : 2);
+      const j = -7.2 - q.jaw * 2.2; if (q.jaw) E(0, -6.6, 3.4, [3, 1.2 + q.jaw, 2.4], M.void); E(0, j, 2.8 - q.jaw * .8, [4, 1.6, 4], M.bone, (u, v, w) => v > .3 && w > .3 ? Math.abs(Math.sin(u * 7.5)) > .78 ? [M.void, 1] : 2 : -1);
+      if (q.eye) { const g = h(0, -1, 8.5); S.L.push({x: g[0], y: g[1], z: g[2], r: 8, c: [20, 80, 130], k: .55}); }
+      if (q.gone > .9) return;
+      /* the helmet sits back on his head. It is thrown off when the skull hits the ground */
+      const kh = clamp(rl * 1.5, 0, 1), Hc = kh > 0 ? [mix(C[0], 13, kh), mix(C[1] + 4, 1.2, low(kh)) + Math.sin(kh * Math.PI) * 4, mix(C[2], 1, kh)] : null, HT = kh > 0 ? [.6 * kh, -.5 * (1 - kh), .25 * (1 - kh)] : [T[0], T[1] - .16, T[2]], hh = Hc ? turned(Hc, HT) : turned(h(0, 3.1, -2.2), HT), V = (x, y, z, R, m, t) => ell(hh(x, y, z), R, m, t, HT);
+      V(0, 0, 0, [7.9, 5.6, 7.9], M.helm, (u, v, w, e) => v < -.02 || e < .8 ? undefined : Math.abs(u) < .13 && v > .2 ? 1 : n3(Math.round(u * 5), Math.round(v * 5), Math.round(w * 5)) > .84 ? -2 : 0); V(0, .1, .6, [8.9, 1, 9.1], M.helm, (u, v, w, e) => e < .72 ? undefined : -1);
+      V(0, 2.9, 6.9, [2.4, 2.4, 1.8], M.rust, () => 1); V(0, 2.9, 8.2, [1.8, 1.8, 1.2], q.eye ? M.amber : M.dead, (u, v) => v > .2 ? 2 : 1); if (q.eye) { const g = hh(0, 3, 10); S.L.push({x: g[0], y: g[1], z: g[2], r: 7, c: [140, 80, 20], k: .5}); } }
+  });
+const CARRY = {hL: [-7.6, 10.6, 3.4], hR: [7, 14.6, 6.4], P: [[8.8, 31, -6], [.15, .5, -1]]};
+const SKEL = {
+  /* his heap: the same bones, lying where they will fall again */
+  bones: f => skel({...CARRY, d: 1, eye: 0}),
+  rise: f => skel({...CARRY, d: [.9, .7, .56, .42, .28, .14][f], eye: f > 1 ? 1 : 0, jaw: .4}),
+  stand: f => skel({...CARRY, Y: -f * .5, H: [0, -.14 + f * .05, .03], hL: [-7.6, 10.4 - f * .4, 3.4], jaw: f * .3}),
+  /* the left foot steps, the right one is dragged after it, and he sinks over it each time */
+  walk: f => { const k = f / 8 * TAU, dip = Math.max(0, -Math.sin(k)), up = Math.max(0, Math.sin(k)), st = Math.cos(k); return skel({...CARRY, Y: -dip * 2 + up * .5, rl: dip * .2 - up * .04, ln: .13 + dip * .07, sw: st * .14, H: [st * -.1, -.2 - dip * .06, dip * .14 - .03], jaw: dip * .5,
+      F: [[st * 5.6 + .6, dip * 3.6], [-st * 3.6 - 1.6, up * .7, .8]], hL: [-7.8, 11 - dip * 2, 2.6 - st * 4.4], hR: [7.2, 14.4 - dip * 2.6, 6.2], P: [[9 + dip * 1.4, 30.6 - dip * 3.4, -5.6], [.15, .5, -1]]}); },
+  /* both hands on it, up, and back over his head till he nearly falls over */
+  wind: f => [() => skel({Y: -1, ln: .02, sw: .35, H: [-.2, -.16, 0], F: [[3, 0], [-3, 0]], hL: [.6, 20, 8.6], hR: [5.6, 22, 6.4], P: [[11, 38, -3], [.1, .7, 1]]}), () => skel({Y: .4, ln: -.16, H: [0, -.3, 0], eye: 2, jaw: .6, F: [[4, 0], [-3.4, 0]], hL: [-2, 31.6, 7.4], hR: [3.4, 34, 5.8], P: [[1.2, 50, -5], [0, .35, 1]]}), () => skel({Y: .6, ln: -.24, H: [0, -.36, 0], eye: 2, jaw: 1, F: [[4.6, 0], [-3.4, 0]], hL: [-2.2, 32.4, 3.4], hR: [3, 34.4, 1.4], P: [[.6, 46, -12.6], [0, 1, .7]]})][f](),
+  chop: f => f ? skel({Y: -3.4, ln: .62, H: [0, -.5, 0], eye: 2, jaw: .8, F: [[6, 0], [-5, 0]], hL: [-2.2, 9.6, 14], hR: [2.2, 11.2, 12], P: [[0, 7, 29], [0, -1, .18]]}) : skel({Y: -1, ln: .34, H: [0, -.34, 0], eye: 2, jaw: 1, F: [[5, 0], [-4, 0]], hL: [-2.2, 24, 13], hR: [2.4, 25.6, 11], P: [[0, 33, 26], [0, -.8, .7]]}),
+  /* it sticks in the floor: he pulls */
+  tug: f => skel({Y: -3 + f, ln: .3 - f * .2, H: [0, -.2, f ? .12 : -.06], F: [[6, 0], [-5, 0]], hL: [-2.2, 10.4 + f, 12.6], hR: [2.2, 11.8 + f, 10.6], P: [[0, 7.4 + f * .6, 28], [0, -1, .18]], jaw: f * .5}),
+  hurt: f => skel({Y: -.6, ln: -.34, rl: -.1, sw: -.3, H: [.25, -.5, -.3], jaw: 1, F: [[3, 1.4], [-3, 0]], hL: [-12, 20, 3], hR: [10.6, 17, 2], P: [[17, 32, -3], [.15, .5, -1]]}),
+  die: f => f < 9 ? skel({...CARRY, ln: -.2, H: [.2, -.3, -.1], jaw: 1, hL: [-10, 16, 4], d: [0, .12, .22, .34, .46, .62, .74, .86, 1][f], eye: f < 6 ? 1 : 0}) : f < 12 ? skel({...CARRY, d: 1, eye: 0, gone: [.4, .75, .999][f - 9]}) : ART.crumble(skel({...CARRY, d: 1, eye: 0, gone: .999}), .55)};
+/* THE ACID TOAD: as wide as it is long, warts full of acid down its back, a mouth from ear to ear. sq: squashed flat (under 1) or drawn up, thr: the sac under its chin blown up, mo: mouth open, ln: nose up, F: the four feet [forward, up] (front left, front right, back left, back right), gl: its lights */
+const toad = p => ART.fig(60, 46, 64, S => { const {ell, cap, line} = S, q = {Y: 0, sq: 1, wd: 1, thr: 0, mo: 0, ln: 0, eye: 1, gl: 1, F: null, b: 0, ...p}, c = Math.cos(q.ln), s_ = Math.sin(q.ln), T = (x, y, z) => { const y0 = y * q.sq; return [x * q.wd, Math.max(0, q.Y + 1 + y0 * c + (z + 6) * s_), -6 - y0 * s_ + (z + 6) * c]; }, TN = [0, -q.ln, 0], F = q.F || [[0, 0], [0, 0], [0, 0], [0, 0]];
+    /* back legs folded up beside it, wide feet */
+    for (const s of [-1, 1]) { const b = F[s < 0 ? 2 : 3], f = F[s < 0 ? 0 : 1], hk = T(s * 10.4, 6.2, -7), ft = [s * 13.4 * q.wd, .9 + b[1], -2.4 + b[0]]; ell(hk, [4.7, 5.4 * q.sq, 6.6], M.toad, (u, v, w) => v > .1 && Math.sin(w * 7 + u * 2) > .55 ? -2 : 0, [s * .3, 0, 0]); cap([hk[0] + s * 1, Math.max(1.6, hk[1] - 3.4), hk[2] - 3], ft, 2.2, 1.9, M.toad, () => 0); for (const a of [-.55, 0, .55]) { const A = s * .4 + a; cap(ft, [ft[0] + Math.sin(A) * 5, .8 + b[1], ft[2] + Math.cos(A) * 5], 1.3, 1.2, M.toad, k => k > .72 ? 2 : 0); }
+      const sh = T(s * 8.2, 6.4, 6), el = [s * 12 * q.wd, 4.2 + f[1] * .6, 6.4 + f[0] * .5], fo = [s * 11.2 * q.wd, .9 + f[1], 9.6 + f[0]]; cap(sh, el, 3, 2.4, M.toad, () => 0); cap(el, fo, 2.3, 1.7, M.toad, () => 0); for (const a of [-.6, 0, .6]) { const A = s * .3 + a; cap(fo, [fo[0] + Math.sin(A) * 4.2, .8 + f[1], fo[2] + Math.cos(A) * 4.2], 1.2, 1.1, M.toad, k => k > .7 ? 2 : 0); } }
+    const back = (u, v, w, x, z) => n3(Math.round(x) >> 1, 3, Math.round(z) >> 1) > .83 ? -1 : Math.sin(w * 5 + Math.abs(u) * 4) > .88 ? -1 : 0;
+    ell(T(0, 8.4 + q.b * .4, -3.4), [11.6 * q.wd + q.b * .3, 8 * q.sq + q.b * .4, 11.8], M.toad, (u, v, w, e, x, y, z) => v < -.34 ? [M.tbel, v < -.6 ? -1 : 0] : back(u, v, w, x, z), TN);
+    ell(T(0, 9, 6.6), [10.2 * q.wd, 6.6 * q.sq, 8], M.toad, (u, v, w, e, x, y, z) => v < -.16 ? [M.tbel, 0] : back(u, v, w, x, z), TN);
+    /* the sac: skin while it is empty, full of light when it is full of acid */
+    { const r = 1 + q.thr * 1.05, o = q.thr, on = o > .3 && q.gl; ell(T(0, 4.2 + o * .6, 9.6 + o * 3), [6.2 * r * .96, Math.min(7.6, 3.6 * r), 4.8 * r * .9], on ? M.acid : M.tbel, (u, v, w) => on ? Math.abs(Math.sin(u * 5 + v)) > .93 ? -1 : u * u + (v - .1) * (v - .1) < .13 * o ? 2 : u * u + (v - .1) * (v - .1) < .34 * o ? 1 : v < -.5 ? -1 : 0 : Math.abs(Math.sin(u * 6)) > .9 ? -1 : 1, TN); if (o > .2 && q.gl) S.L.push({x: 0, y: T(0, 4, 0)[1], z: 20, r: 15, c: [70, 130, 10], k: .5 + o * .5}); }
+    /* the mouth */
+    const lip = (y, z, r, t, m) => { const P = []; for (let i = -5; i <= 5; i++) { const u = i / 5, a = u * 1.25; P.push(T(Math.sin(a) * 9.6, y + u * u * 1.8, z + Math.cos(a) * 8.1 - 1)); } line(P, r, r, m || M.toad, () => t); };
+    if (q.mo > .1) { const o = q.mo; ell(T(0, 7.6, 9.4), [8.4 * q.wd, 4.6 * o + .6, 6.6], M.void, () => 1, TN); ell(T(0, 6.4 - o, 9.8), [7 * q.wd, 2.6 * o, 5.4], M.gum, (u, v) => v > .2 ? 1 : 0, TN); if (q.gl) ell(T(0, 7.4, 10.6), [5.2, 3 * o, 5.2], M.acid, (u, v, w) => u * u + v * v < .3 ? 1 : -1, TN); lip(9.4 + 2.6 * o, 6.4, 1.5, 1); lip(5.6 - 2.4 * o, 7 - o, 1.4, 1, M.tbel); if (q.gl) S.L.push({x: 0, y: T(0, 8, 0)[1], z: 19, r: 13, c: [70, 130, 10], k: .7}); }
+    else { lip(8.1, 6.7, .9, 0, M.void); lip(9.3, 6.6, 1.2, 1); }
+    for (const s of [-1, 1]) cap(T(s * 1.3, 11.4, 14), T(s * 1.5, 11.6, 14), .7, .7, M.void);
+    /* eyes on top of its head */
+    for (const s of [-1, 1]) { const e = T(s * 6.2, 14.6, 7.2); ell(e, [3.9, 3.9, 3.9], M.toad, (u, v) => v > .4 ? 1 : 0); if (q.eye) { const g = [e[0] + s * .5, e[1] + 1.1, e[2] + 1.7]; ell(g, [3.3, 3.3, 3.3], M.amber, (u, v) => q.eye > 1 ? 1 : v > .1 ? 1 : 0); cap([g[0] - 1.4, g[1] + 1.5, g[2] + 2.5], [g[0] + 1.4, g[1] + 1.5, g[2] + 2.5], 1, 1, M.void, () => 0); ell([g[0] - 1.2, g[1] + 2.9, g[2] + 1.6], [.8, .8, .8], M.amber, () => 2); } else cap([e[0] - 2.4, e[1] + .8, e[2] + 3.4], [e[0] + 2.4, e[1] + .8, e[2] + 3.4], .7, .7, M.void); }
+    /* the warts: two rows down its back and one big one in the middle, each in a dark rim */
+    for (const [x, z, r] of [[0, -4, 3.3], [0, -11.4, 2.3], [5.8, -1.2, 2.4], [-5.8, -1.2, 2.4], [6.2, -8.4, 2.6], [-6.2, -8.4, 2.6]]) { const h = Math.sqrt(Math.max(0, 1 - (x / 11.6) ** 2 - ((z + 3.4) / 11.8) ** 2)) * 8 + 8.2, P = T(x, h + q.b * .4, z); ell(P, [r + 1.1, 1.7, r + 1.1], M.toad, () => -2, [0, -q.ln, -x * .07]); ell([P[0], P[1] + .9, P[2]], [r, r * .95, r], q.gl ? M.acid : M.toad, (u, v, w) => !q.gl ? -2 : v > .72 ? 2 : v > .25 ? 1 : v > -.1 ? 0 : -1); }
+    if (q.gl) S.L.push({x: 0, y: T(0, 21, 0)[1], z: -5, r: 11, c: [60, 110, 10], k: .5});
+  });
+const TOAD = {
+  sit: f => toad({b: f, thr: f * .2}),
+  sleep: f => toad({sq: .84, wd: 1.06, b: f, eye: 0}),
+  walk: f => { const k = f / 6 * TAU, g = a => [Math.cos(a) * 2.6, Math.max(0, -Math.sin(a)) * 2.6]; return toad({Y: Math.abs(Math.sin(k)) * .9, ln: Math.sin(k) * .03, F: [g(k), g(k + Math.PI), g(k + Math.PI), g(k)]}); },
+  /* it fills: up on its front legs, the sac glows brighter and brighter */
+  swell: f => toad({Y: .6 + f * .5, ln: [.06, .14, .18, .2][f], thr: [.45, .8, 1.05, 1.15][f], sq: 1.03, b: f * .6, eye: f > 1 ? 2 : 1, F: [[-1, 0], [-1, 0], [0, 0], [0, 0]]}),
+  spit: f => f ? toad({sq: .95, ln: -.02, mo: .5}) : toad({sq: .92, wd: 1.04, ln: -.06, mo: 1.2, eye: 2, F: [[1.4, 0], [1.4, 0], [0, 0], [0, 0]]}),
+  hurt: f => toad({sq: .8, wd: 1.1, ln: .16, mo: .8, eye: 0}),
+  /* it blows up like a ball, and goes flat: only skin */
+  die: f => [() => toad({sq: .84, wd: 1.08, ln: .12, mo: 1, eye: 0}), () => toad({Y: 1.6, sq: 1.16, wd: 1.14, thr: 1.2, b: 3, eye: 2, ln: .1, F: [[0, 2], [0, 2], [0, 1], [0, 1]]}), () => toad({Y: 2.6, sq: 1.3, wd: 1.24, thr: 1.35, b: 5, eye: 2, ln: .12, F: [[0, 4], [0, 4], [0, 2], [0, 2]]}), () => toad({sq: .5, wd: 1.3, eye: 0, gl: 0, mo: .5}), () => toad({sq: .26, wd: 1.36, eye: 0, gl: 0}), () => ART.crumble(toad({sq: .2, wd: 1.38, eye: 0, gl: 0}), .35), () => ART.crumble(toad({sq: .2, wd: 1.38, eye: 0, gl: 0}), .62)][f]()};
+
+const KIND = {mite: MITE, bat: BAT, hatch: HATCH, skel: SKEL, spit: TOAD, hound: HOUND, spore: SPORE, moth: MOTH, stump: STUMP}, FIG = new Map();
 /* a figure is kept for the next way it faces; the big one is heavy, so only so many of them at once */
-function figure(k, p, f) { const n = k + p + f; let F = FIG.get(n); if (F) { FIG.delete(n); FIG.set(n, F); return F; } F = KIND[k][p](f); FIG.set(n, F); if (FIG.size > 46) FIG.delete(FIG.keys().next().value); return F; }
+function figure(k, p, f) { const n = k + p + f; let F = FIG.get(n); if (F) { FIG.delete(n); FIG.set(n, F); return F; } F = KIND[k][p](f); FIG.set(n, F); if (FIG.size > 60) FIG.delete(FIG.keys().next().value); return F; }
 /* q: {n: its name, k, p, f, d: which of 16 ways, A, B: the camera}. The picture is as wide left of the foot as right of it (the forest finds the foot in the middle of the picture) */
 function picture(q) { const r = ART.draw(figure(q.k, q.p, q.f), ART.frameOf([q.A[0], q.B[0]], [q.A[1], q.B[1]], [q.A[2], q.B[2]]), q.d / 16 * TAU), W = r.w, H = r.h, d = r.d; let hw = 1, y0 = H, y1 = 0; for (let y = 0, i = 3; y < H; y++) for (let x = 0; x < W; x++, i += 4) if (d[i]) { const a = x < r.ox ? r.ox - x : x - r.ox + 1; if (a > hw) hw = a; if (y < y0) y0 = y; y1 = y; }
-  hw = Math.min(hw, r.ox, W - r.ox); if (y1 < y0) { y0 = 0; y1 = 0; } const w = hw * 2, h = y1 - y0 + 1, cut = s => { if (!s) return null; const o = new Uint8ClampedArray(w * h * 4); let any = 0; for (let y = 0; y < h; y++) { const a = ((y + y0) * W + r.ox - hw) * 4; o.set(s.subarray(a, a + w * 4), y * w * 4); } for (let i = 3; i < o.length; i += 4) if (o[i]) { any = 1; break; } return any ? o : null; };
+  if (y1 < y0) { y0 = 0; y1 = 0; } const w = hw * 2, h = y1 - y0 + 1, cut = s => { if (!s) return null; const o = new Uint8ClampedArray(w * h * 4); let any = 0; for (let y = 0; y < h; y++) { const x = r.ox - hw, a = (y + y0) * W; o.set(s.subarray((a + Math.max(0, x)) * 4, (a + Math.min(W, x + w)) * 4), (y * w + Math.max(0, -x)) * 4); } for (let i = 3; i < o.length; i += 4) if (o[i]) { any = 1; break; } return any ? o : null; };
   const D = cut(d); let e = cut(r.e); if (D && NIGHT[q.k]) e = rim(D, e || new Uint8ClampedArray(w * h * 4), w, h, NIGHT[q.k]); return {n: q.n, w, h, ox: hw, foot: r.foot - y0, d: D, e}; }
 /* the dark ones of the forest at night: a little of their own colour stays (first number), and a faint line of moonlight along the top of them (second), so that you can always tell what they are doing */
 const NIGHT = {hound: [58, 150], stump: [26, 90]};

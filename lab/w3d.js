@@ -3,7 +3,7 @@
    The game keeps running everything: coins, quests, players, saving, where everybody stands. The block world (lab-world.html?host=1, island/host.js) is what it LOOKS like:
    it sits unseen in a frame of its own (its names clash with the game's), draws the place, and does the walking (walls, steps, hills). Every person, pet, sign and quest thing is still
    drawn by the game's own code, one at a time, stood on its spot in the 3D world, hidden behind what is in front of it, and lit the way the place is lit.
-   W3D.on = this picture is being drawn in 3D. A place with no 3D twin (the Deep Seas, the race) or a phone that cannot do it looks like it always did. ?flat=1 = the old picture, to compare. */
+   W3D.on = this picture is being drawn in 3D. A place with no 3D twin (the Deep Seas) or a phone that cannot do it looks like it always did. ?flat=1 = the old picture, to compare. */
 window.W3D = (() => {
   if (/[?&]flat\b/.test(location.search)) return null;
   const W3 = {on: false, F: {}, cur: null, dead: false};
@@ -46,7 +46,7 @@ window.W3D = (() => {
      there were two or three, and that second threw the game out. On a phone the old place now goes first, once the screen is all black, and only then the new one comes in. Only a small room keeps the place its door is
      in, so you walk out again at once. gap = the place that went: it is not made again, and nothing is drawn, until you are through the door */
   W3.lean = /[?&]lean\b/.test(location.search) || matchMedia('(hover:none) and (pointer:coarse)').matches;
-  const ROOMS = new Set('tavern casino smithy shack cabin crypt bus hutdown evildown throne ossuary'.split(' ')); let gap = null;
+  const ROOMS = new Set('tavern casino smithy shack cabin crypt bus hutdown evildown throne ossuary oriel'.split(' ')); let gap = null;
   W3.clear = loc => { const P = placeOf(loc), m = WL.me; if (!W3.lean || !P || !m || W3.F[P.t] && !W3.F[P.t].bad) return null; const o = placeOf(m.loc), stay = ROOMS.has(P.t) && !W3.fell && o ? o.t : null;
     const L = Object.values(W3.F).filter(f => f.t !== stay); if (W3.leave) W3.leave(loc); if (W3.shut) W3.shut(loc); if (!L.length) return null; if (o && o.t !== stay) { gap = o.t; under(null); }
     for (const f of L) drop(f); return new Promise(ok => setTimeout(() => { while (left.length) empty(left.pop()); setTimeout(ok, 60); }, 40)); };
@@ -280,6 +280,7 @@ if (window.W3D) {
     before(f) { const w = f.el.contentWindow; W3D.build(f); W3D.huts(f); if (f.wh === undefined) f.wh = w.eval('WHEEL3'); if (!f.wh) return; f.el.contentWindow.eval('SHIP3').mine(typeof tbMine === 'function' && tbMine()); if (!f.wc) { f.wc = 1; f.wh.colours(WSEG.map(s => [s.w, '#' + s.rgb.map(v => v.toString(16).padStart(2, '0')).join('')])); } f.wh.turn(WL.wheel.a); }});
   W3D.use('south', {t: 'south', ...W3D.at2(0, 224), add: () => [[400, 60]], shut: () => S_STALLS.map(([x, y]) => [x - 2, y + 24, x + 50, y + 57]), skip: o => { const n = i => IMG[i] && o.img === IMG[i]; if (n('bld/blacksmith') || n('s/mine') || n('s/sign') || n('s/rocks') || n('s/rocks-shut') || n('nx/shack')) return true;
     for (const c of S_STALL_COL) { const im = IMG['s/stall-' + c]; if (im && (o.img === im || o.img === im.__sh)) return o.after ? 'after' : true; } return !!S_PROPS.some(q => propImg(q) === o.img); }});
+  if (window.wood3) wood3();   // the Glowwood (glowwood.js)
   W3D.use('forest', {t: 'forest', ...W3D.at2(0, 224), add: () => [[770, 394]], skip: o => o.img === IMG['f/mural'] || F_PROPS.some(q => propImg(q) === o.img)});
 }
 

@@ -1,6 +1,6 @@
 /* ================= THE SOUTH (24 Nov 2026, his ask) =================
    Walk down the road at the bottom of the town and it fades into a new part of the map: the market square, the Blacksmith's
-   shop, the gold mine, and the road out to the race track. Same method as the town (his rule): the GROUND is a picture on its
+   shop, the gold mine, and the path into the Glowwood (glowwood.js). Same method as the town (his rule): the GROUND is a picture on its
    own (assets/south/day.png, Nano Banana Pro) and every building / entrance / prop is its own picture placed on top
    (tools/make_south.py cuts them all). It is a "place" like the Tavern or the lake: loc 100 + its spot in HALLS.
      SOUTH  = the outdoors (800 x 992, the same scale as the town; the road at the top lines up with the town's road out)
@@ -17,19 +17,19 @@ const MINE = 100 + HALLS.length;
 HALLS.push({k: 'mine', name: 'The Mine', step: 'stone', door: [154, 222], spawn: [154, 204], spots: [], exit: SOUTH});
 
 /* ---------- the South's layout (24 Nov v2: his ask, "add the south to the map builder"): the numbers below are only the defaults;
-   assets/south/layout.json overrides them at load, and the MAP BUILDER edits that file (buildings, stalls, the way in, the race road,
+   assets/south/layout.json overrides them at load, and the MAP BUILDER edits that file (buildings, stalls, the way in, the path to the wood,
    and the props he places: trees, bushes...). x, y = top left of a picture; door = where you stand to go in. ---------- */
 const S_BLD = {k: 'blacksmith', x: 44, y: 56, door: [184, 202]};           // the Armory (280 x 134, 31 Dec 2026): the bowyer's end, the hall with the door in the middle, the Blacksmith's forge
 const S_MINE = {x: 60, y: 470, door: [128, 598]};                           // the mine entrance (131 x 123)
 const S_SIGN = {x: 432, y: 200};                                              // the signpost by the road into the square
 const S_STALLS = [[268, 270], [318, 270], [432, 270], [482, 270], [268, 455], [318, 455], [432, 455], [482, 455]];   // the market plots (49 x 56)
 const S_STALL_COL = ['red', 'blue', 'green'];
-const S_RACE = {x: 784, y0: 358, y1: 438};                                    // the road out to the right: the race track
+const S_WOOD = {x: 784, y0: 366, y1: 430};                                    // the path out to the right: the Glowwood (glowwood.js)
 const S_ENTRY = {x0: 380, x1: 420};                                           // the road in from the town, along the top edge
 const S_PROPS = [];                                                           // {lib, x, y, flip, shadow, solid, fade}: assets/builder/props/<lib>.png
 function southLayout(L) {
   if (!L) return; window.S_LAYOUT = L; const put = (o, v) => { if (v) Object.assign(o, v); };   // S_LAYOUT: temple.js reads its boulders' place ("temple") from here
-  put(S_BLD, L.blacksmith); put(S_MINE, L.mine); put(S_SIGN, L.sign); put(S_RACE, L.race); put(S_ENTRY, L.entry);
+  put(S_BLD, L.blacksmith); put(S_MINE, L.mine); put(S_SIGN, L.sign); put(S_WOOD, L.wood); put(S_ENTRY, L.entry);
   if (Array.isArray(L.stalls) && L.stalls.length) S_STALLS.splice(0, S_STALLS.length, ...L.stalls.slice(0, 8));
   if (Array.isArray(L.spawn)) HALLS[SOUTH - 100].spawn = [L.spawn[0], L.spawn[1], 'front'];
   S_PROPS.splice(0, S_PROPS.length, ...(Array.isArray(L.props) ? L.props : []));
@@ -81,7 +81,7 @@ function southTownTap(m, x, y) {
 
 /* ---------- THE SOUTH, outdoors ---------- */
 const SH = HALLS[SOUTH - 100];
-SH.from = was => was === SMITHY ? [S_BLD.door[0], S_BLD.door[1], 'front'] : was === MINE ? [S_MINE.door[0], S_MINE.door[1] + 4, 'front'] : null;
+SH.from = was => was === SMITHY ? [S_BLD.door[0], S_BLD.door[1], 'front'] : was === MINE ? [S_MINE.door[0], S_MINE.door[1] + 4, 'front'] : was === WOOD ? [S_WOOD.x - 16, (S_WOOD.y0 + S_WOOD.y1) / 2, 'left'] : null;
 function southObjs(m, dt) {
   const out = [], b = IMG['bld/blacksmith'];
   if (b) { const o = {img: b, x: S_BLD.x, y: S_BLD.y, base: S_BLD.y + 94, prof: true};   /* sorts by the middle of its solid footprint: anyone in front of the wall is drawn over it, anyone behind it under */ const hid = m.y < S_BLD.y + 54 && m.y > S_BLD.y + 6 && m.x > S_BLD.x + 3 && m.x < S_BLD.x + b.width - 3;   /* only when you are really behind it (his catch: walking up to the front wall made it see-through) */
@@ -154,11 +154,7 @@ SH.frame = (m, people, dt, t, H, img) => {
   view(img, pc ? pc[0] : m.x, (pc ? pc[1] : m.y) + (LAND ? 2 : 24), 190, {hi: true});   /* (24 Nov, his ask) the bottom of the map is the bottom of the screen: the camera never shows the empty space past it */
   if (WL.sel && WL.sel.loc === m.loc) { const q = Math.floor(t / 200) % 2; lx.strokeStyle = q ? '#ffd25e' : '#fff2a8'; lx.lineWidth = 1; lx.beginPath(); lx.ellipse(X(WL.sel.x) + .5, Y(WL.sel.y) + .5, 9 + q, 3 + q * .5, 0, 0, 7); lx.stroke(); }
   const hits = drawScene(people, null, img, southObjs(m, dt)); wlFx(dt, m.loc); drawPuffs(dt); wlCases(dt, m.loc);
-  // a tag over the road out to the race track, like the FISH tag over the jetty
-  const tag = (wx, wy, txt, col) => { const w = txt.length * 4 + 1, fx0 = X(wx) - Math.floor(w / 2), fy0 = Y(wy) + Math.round(Math.sin(t * .005) * 1.5);
-    lx.fillStyle = '#1a1430'; lx.fillRect(fx0 - 1, fy0 - 1, w + 2, 9); lx.fillRect(fx0 + Math.floor(w / 2) - 1, fy0 + 8, 3, 2); lx.fillStyle = col; lx.fillRect(fx0, fy0, w, 7); lx.fillStyle = '#fff'; pxText(lx, txt, fx0 + 1, fy0 + 1); };
   if (window.plMarks || typeof plMarks === 'function') plMarks(t);   // (28 Nov, his ask) players near you but off the screen show on the edge, as in the town
-  if (!(window.W3D && W3D.on)) tag(S_RACE.x - 14, S_RACE.y0 - 12, 'RACE', '#4f9be0');   // only the road out gets a tag: the shop sign and the mine say what they are
   lx.fillStyle = 'rgba(255,236,190,.06)'; lx.fillRect(0, 0, cam.lw, cam.lh);
   return hits;
 };
@@ -167,7 +163,7 @@ SH.joy = (m, J) => {
   if (J.y < -.5 && m.y < 12 && m.x > S_ENTRY.x0 && m.x < S_ENTRY.x1) { wlDoor(-1); return true; }   // back up the road to the town
   if (J.y < -.5 && nearDoor(m, S_BLD.door)) { wlDoor(SMITHY); return true; }
   if (J.y < -.5 && nearDoor(m, S_MINE.door, 16)) { wlDoor(MINE); return true; }
-  if (J.x > .5 && m.x > S_RACE.x - 8 && m.y > S_RACE.y0 && m.y < S_RACE.y1) { raceGate(); return true; }
+  if (J.x > .5 && m.x > S_WOOD.x - 8 && m.y > S_WOOD.y0 && m.y < S_WOOD.y1) { wlDoor(WOOD); return true; }   // down the path, into the Glowwood
   return true;   // (never fall through to the town-building door check)
 };
 SH.tap = (e, m, x, y) => {
@@ -177,8 +173,7 @@ SH.tap = (e, m, x, y) => {
   const mi = IMG['s/mine']; if (mi && x > S_MINE.x + 10 && x < S_MINE.x + mi.width - 10 && y > S_MINE.y + 20 && y < S_MINE.y + mi.height + 4) { wlGo(m, S_MINE.door[0], S_MINE.door[1], () => wlDoor(MINE)); return true; }
   const si = S_STALLS.findIndex(([sx, sy]) => x > sx && x < sx + 49 && y > sy && y < sy + 58);
   if (si >= 0) { const [sx, sy] = S_STALLS[si]; wlGo(m, sx + 24, sy + 64, () => { m.dir = 'back'; if (window.marketOpen) marketOpen(si); else wlSay('The market opens soon.'); }); return true; }
-  if (x > S_RACE.x - 30 && y > S_RACE.y0 && y < S_RACE.y1) { wlGo(m, S_RACE.x - 2, (S_RACE.y0 + S_RACE.y1) / 2, raceGate); return true; }
+  if (x > S_WOOD.x - 30 && y > S_WOOD.y0 && y < S_WOOD.y1) { wlGo(m, S_WOOD.x - 2, (S_WOOD.y0 + S_WOOD.y1) / 2, () => wlDoor(WOOD)); return true; }
   wlGo(m, x, y + 6); holdWalk(e, scenes.town, (x, y) => { const m = WL.me; if (m.loc === SOUTH && !m.ko) wlGo(m, x, y + 6); });
   return true;
 };
-function raceGate() { if (window.raceOpen) raceOpen(); else wlSay('The race track is being built.'); }

@@ -3,9 +3,9 @@
    The ground, the Blacksmith, the mine and the stalls come out of mafia2-art/town3d/make_south.py, out of his own pictures. The people and what they say are the ones from his market
    (marketfolk.js): the keepers stand behind their own stalls, the shoppers walk about. The hammer leaves his buildings alone, like in the town. */
 function buildSouth(F){const S=(x,y,z,id)=>{if(inG(x,y,z))W[ci(x,y,z)]=need(id);},put=(n,x,y,z,r)=>place(IT(n),x,y,z,r||0);
-  /* the road out to the right */
-  for(let x=34;x<GX;x++)for(let z=36;z<44;z++)S(x,0,z,z===36||z===42?ID.Kerb[z===36?0:2]:z===43?pickId(IT('Paving'),x,0,z,0):z===39?pickId(IT('Road line'),x,0,z,0):ID.Road);
-  const road=(x,z)=>x>33&&z>34&&z<45,free=(x,z)=>F&&x>=0&&z>=0&&x<GX&&z<GZ&&F[z][x]==='1'&&!W[ci(x,1,z)]&&!road(x,z);
+  const free=(x,z)=>F&&x>=0&&z>=0&&x<GX&&z<GZ&&F[z][x]==='1'&&!W[ci(x,1,z)];
+  /* the way into the Glowwood (2 Jan 2027: where the road to the race track was): trees close in on both sides of it, the nearer the wood the thicker */
+  const trod=(x,z)=>TWN.J.trail[z]&&TWN.J.trail[z][x]==='1',by=(x,z,r)=>{for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b++)if(trod(x+a,z+b))return true;return false;},inWay=(x,z)=>x>33&&z>33&&z<46;
   const roomy=(x,z)=>{for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if(!free(x+a,z+b))return false;return true;};
   /* the mine: things people left lying about (its rails, cart, crates and rocks come out of make_south.py) */
   const G=TWN.J.gravel,gr=(x,z)=>G[z]&&G[z][x]==='1'&&!W[ci(x,1,z)];
@@ -15,7 +15,7 @@ function buildSouth(F){const S=(x,y,z,id)=>{if(inG(x,y,z))W[ci(x,y,z)]=need(id);
   for(const[x,z,r]of[[38,49,0],[42,49,0],[22,23,0]])if(free(x,z))put('Bench',x,1,z,r);
   for(const[x,z,n]of[[30,20,'Tree'],[37,24,'Autumn tree'],[42,29,'Tree'],[45,20,'Pine'],[3,42,'Blossom tree'],[0,41,'Tree'],[6,40,'Pine'],[12,44,'Tree'],[19,56,'Tree'],[30,58,'Blossom tree'],[20,64,'Pine'],[33,62,'Tree'],[46,49,'Tree'],[38,63,'Autumn tree'],[13,29,'Pine']])if(roomy(x,z))put(n,x,1,z);
   if(F){const lane=(x,z)=>x>=22&&x<=27&&z<16||x<2&&z>31&&z<36,edge=(x,z)=>Math.min(x,z-6,GX-1-x,GZ-8-z);
-    wildWood(0,0,GX,GZ,41,(x,z)=>free(x,z)&&!lane(x,z)&&!(z>34&&z<45&&x>31)&&!(z>20&&z<28&&x>35&&x<46)&&!(z>25&&z<37&&x>35&&x<46)&&!(z>28&&z<(x>1&&x<6?42:39)&&x>(z>36?1:0)&&x<8),(x,y,z)=>at(x,y,z),(x,y,z,id,o)=>{const i=ci(x,y,z);W[i]=need(id);OBJ[i]=o;},(x,z)=>clamp((6.5-edge(x,z)-(hs(x>>2,z>>2,9)-.5)*3)/4,.035,1));
+    wildWood(0,0,GX,GZ,41,(x,z)=>free(x,z)&&!lane(x,z)&&!(inWay(x,z)&&(x<37||by(x,z,1)||x>41&&z>36&&z<41))&&!(z>20&&z<28&&x>35&&x<46)&&!(z>25&&z<37&&x>35&&x<46)&&!(z>28&&z<(x>1&&x<6?42:39)&&x>(z>36?1:0)&&x<8),(x,y,z)=>at(x,y,z),(x,y,z,id,o)=>{const i=ci(x,y,z);W[i]=need(id);OBJ[i]=o;},(x,z)=>inWay(x,z)?clamp((x-36)/9,.12,1):clamp((6.5-edge(x,z)-(hs(x>>2,z>>2,9)-.5)*3)/4,.035,1));
     const og=(x,y,z)=>OUTW[x+GX*(z+PZ*y)],os=(x,y,z,id)=>{OUTW[x+GX*(z+PZ*y)]=need(id);},of=(x,z)=>F[GZ+z][x]==='1',full_=(x,z)=>.55+.45*hs(x>>2,z>>2,19);
     for(let t=0;t<6;t++)wildWood(t%3*16,(t/3|0)*16,16,16,20+t,of,og,os,full_);wildWood(48,0,2,32,31,of,og,os,full_);wildWood(0,32,48,2,32,of,og,os,full_);}
   me.x=400;me.z=300;me.y=groundAt(400,300,20);me.hx=0;me.hz=1;reshapeAll();cabinsInit();}

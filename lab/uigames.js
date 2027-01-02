@@ -7,7 +7,7 @@
   const src = n => `border-image-source:var(--u-${n})!important`;
   const edge = (c, d = 2) => `${d}px 0 ${c},-${d}px 0 ${c},0 ${d}px ${c},0 -${d}px ${c},${d}px ${d}px ${c},-${d}px ${d}px ${c},${d}px -${d}px ${c},-${d}px -${d}px ${c}`;
   /* windows with a title bar and a page / the ones that fill the screen with their own picture */
-  const PAGES = ['wheelModal', 'duelModal', 'pcModal', 'bjAskModal', 'beerModal', 'smithModal', 'campModal', 'liftModal', 'itemModal', 'baitModal', 'fishModal', 'joeModal', 'fishBookModal', 'wnModal', 'coinPop', 'krShop', 'nvModal', 'swPick', 'smShop', 'mkRef', 'dlvModal'],
+  const PAGES = ['wheelModal', 'duelModal', 'pcModal', 'bjAskModal', 'beerModal', 'smithModal', 'orModal', 'campModal', 'liftModal', 'itemModal', 'baitModal', 'fishModal', 'joeModal', 'fishBookModal', 'wnModal', 'coinPop', 'krShop', 'nvModal', 'swPick', 'smShop', 'mkRef', 'dlvModal'],
     ART = ['flipModal', 'bjModal', 'slotModal', 'knifeModal', 'mkModal', 'clk', 'buyModal'], FX = ['winFx', 'buyFx', 'caseFx'], ALL = [...PAGES, ...ART, ...FX], is = a => ':is(' + a.map(i => '#' + i).join() + ')';
   const P_ = Z + ' ' + is(PAGES), A_ = Z + ' ' + is(ART), M_ = Z + ' ' + is([...PAGES, ...ART]);
 

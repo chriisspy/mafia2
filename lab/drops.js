@@ -216,7 +216,8 @@ window.bits3 = (() => { const on = () => !!(window.P3 && P3.on()), face = () => 
       e => { delete D.busy[id]; D.arm[id] = false; const msg = (e && e.message) || '';
         if (/Backpack full/.test(msg)) { if (window.invFull) invFull(); } else if (/gone/.test(msg)) delete list()[id]; else wlSay(msg || 'No connection. Try again.', 'bad'); }); }
   function tick(m) { if (!m || m.ko || WL.fading || document.querySelector('#phone .modal.on')) return;
-    for (const [id, q] of here(m)) { const dx = Math.abs(m.x - q.x), dy = Math.abs(m.y - q.y);
+    const pull = !!window.ORIEL && ORIEL.worn('moth');   /* Oriel's Moth Charm: parts near you come to you (oriel.js) */
+    for (const [id, q] of here(m)) { if (pull && D.arm[id] && !D.busy[id] && !D.anim[id] && String(q.k).startsWith('pt_')) { const a = m.x - q.x, b = m.y - q.y, d = Math.hypot(a, b); if (d < 72 && d > 2) { const s = Math.min(d, (40 + (72 - d) * 2.4) * D.dt); q.x += a / d * s; q.y += b / d * s; } } const dx = Math.abs(m.x - q.x), dy = Math.abs(m.y - q.y);
       if (dx > 14 || dy > 10) { D.arm[id] = true; continue; }   // you have to step away from it before walking over it picks it up
       if (D.arm[id] && dx < 7 && dy < 5 && !D.anim[id]) pick(id, q, m); } }
 

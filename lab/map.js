@@ -40,10 +40,13 @@
       if (me) out.push({k: 'home', n: 'HOME', box: [me.cx - 26, me.top - 6, me.cx + 26, me.top + 44], d: 'Your cabin. Walk in to see inside. The owner of the world can decorate the town.', items: []});
       const sb = HALLS[SOUTH - 100].back;
       out.push({k: 'south', n: 'THE SOUTH', box: [sb[0] - 44, sb[1] - 34, sb[0] + 44, sb[1] + 14],
-        d: 'Walk down this road to the South: the market, the Blacksmith, the gold mine and the race track.', items: []});
-      if (window.PARKBUS) out.push({k: 'bus', n: 'BUS TO\nPARKVILLE', box: [338, 1060, 398, 1110], d: 'The yellow bus stops here. Get on to ride to Parkville.', items: []});
+        d: 'Walk down this road to the South: the market, the Blacksmith, the gold mine and the path to the woods.', items: []});
+      if (window.PARKBUS) out.push({k: 'bus', n: 'BUS TO\nPARKVILLE', box: [338, 1060, 398, 1110], d: 'The yellow bus stops here. Get on to ride to Parkville.' + (window.GHOSTB && GHOSTB.hold ? ' The next one comes at 01:00.' : ''), items: []});
       return out;
     },
+    wood: () => [['town', 'SOUTH', [6, 570, 70, 640], 'The path back to the South.'], ['ring', 'STONES', [90, 176, 212, 276], 'Somebody stood these here long ago.'], ['trunk', 'OLD TREE', [330, 170, 486, 240], 'It is hollow. Walk right through.'],
+        ['hollow', 'MUSHROOM', [636, 372, 746, 478], 'The biggest mushroom in the wood.'], ['camp', 'CAMP', [318, 592, 428, 678], 'Nobody has slept here for a while.'], ['car', 'OLD CAR', [610, 652, 740, 728], 'A race car the wood has kept.'], ['clear', 'ORIEL', [512, 96, 696, 236], 'Oriel buys what creatures leave behind.']]
+        .map(([k, n, box, d]) => ({k, n, box, d, items: []})),
     /* where things are on the photo (1800 x 740) */
     parkville: () => { const out = [['square', 'BUS', [470, 392, 612, 470], 'The bus back to town waits here.'], ['park', 'PARK', [306, 244, 464, 362], 'A pond, swings and a slide.'], ['oval', 'OVAL', [130, 412, 360, 462], 'A big green field with goals at both ends.'],
         ['jetty', 'JETTY', [394, 602, 462, 698], 'Walk to the end to fish in the lake.'], ['farm', 'FARM', [840, 402, 960, 520], 'Sunflowers, pumpkins and greens.'], ['vans', 'CARAVANS', [840, 148, 952, 210], 'Some of the neighbours live here.'],
@@ -64,7 +67,7 @@
       out.push({k: 'market', n: 'MARKET', box: [Math.min(...xs), Math.min(...ys), Math.max(...xs) + 49, Math.max(...ys) + 56],
         d: 'Six keepers sell plants, bait, supplies, curios and crystals. New things every day.',
         items: []});
-      out.push({k: 'race', n: 'RACE TRACK', box: [S_RACE.x - 70, S_RACE.y0 - 6, S_RACE.x + 16, S_RACE.y1 + 6], d: 'Take the road out to the right to race.', items: []});
+      const ws = woodOn(); out.push({k: 'wood', n: ws ? WOOD_NAME.toUpperCase() : '???', unk: !ws, box: [S_WOOD.x - 64, S_WOOD.y0 + 8, S_WOOD.x + 16, S_WOOD.y1 + 10], d: ws ? 'An old wood. It glows when the sun goes down.' : 'A path goes in between the trees.', items: []});
       out.push({k: 'town', n: 'THE TOWN', box: [S_ENTRY.x0 - 30, 0, S_ENTRY.x1 + 30, 40], below: true, d: 'Walk up this road to go back to the town.', items: []});
       return out;
     },
@@ -127,7 +130,7 @@
 #tmapClock{font:700 16px 'Pixelify Sans';color:#fff}#tmapClock.night{color:#9fb4ff}
 #tmapIn{position:relative;flex:none;border:2px solid #0f0b1e;overflow:hidden}#tmapW{position:relative}
 #tmapModal.long #tmapIn{width:0;min-width:100%;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;scrollbar-width:none;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}#tmapModal.long #tmapIn::-webkit-scrollbar{display:none}#tmapModal.long #tmapW{width:232%}
-#tmapTabs{display:flex;gap:5px;margin-bottom:8px;flex:none}#phone#phone #tmapTabs .btn{flex:1 1 auto;min-width:0;padding-left:4px;padding-right:4px;font-size:14px;white-space:nowrap}
+#tmapTabs{display:flex;gap:5px;margin-bottom:8px;flex:none}#phone#phone#phone #tmapTabs:has(>:nth-child(5)){flex-wrap:wrap}#phone#phone#phone#phone#phone #tmapTabs:has(>:nth-child(5))>.btn{flex:1 1 30%!important;min-width:31%!important}#phone#phone #tmapTabs .btn{flex:1 1 auto;min-width:0;padding-left:4px;padding-right:4px;font-size:14px;white-space:nowrap}
 .tmN.unk{color:#a99ee0}#tmapCv{display:block;width:100%;height:auto}#tmapFog{display:none;position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none}
 .tmQ{position:absolute;transform:translate(-50%,-60%);width:22px;height:20px;object-fit:contain;image-rendering:pixelated;pointer-events:none;animation:tmBob 1s steps(2) infinite}
 .tmP{position:absolute;background:none;border:0;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -155,14 +158,17 @@
   /* THE 3D WORLD FROM ABOVE: a photo of each place as it is now (mafia2-art/town3d/MAP-PHOTO.md says how it was taken). k = from the 3D world's spots to the photo's; box = where each thing is on the photo */
   const PHOTO = {town: {w: 1000, h: 1180, cut: 0, loc: -1, box: {tavern: [107, 682, 315, 868], casino: [670, 675, 878, 868], wheel: [450, 318, 553, 415], lake: [826, 236, 1000, 480], south: [440, 1092, 560, 1180]}},
     sea: {w: SEAM.w, h: SEAM.h, sea: 1}, parkville: {w: 1800, h: 740, park: 1},
-    south: {w: 1000, h: 820, cut: 130, loc: 'south', box: {smithy: [82, 77, 411, 250], mine: [86, 500, 310, 784], market: [335, 291, 650, 538], race: [671, 384, 1000, 498], town: [470, 0, 610, 34]}}};
+    south: {w: 1000, h: 820, cut: 130, loc: 'south', box: {smithy: [82, 77, 411, 250], mine: [86, 500, 310, 784], market: [335, 291, 650, 538], town: [470, 0, 610, 34], wood: [870, 402, 1000, 476]}},
+    wood: {w: 1000, h: 820, cut: 130, loc: 'wood', box: {town: [0, 570, 120, 650], ring: [140, 200, 275, 300], trunk: [430, 195, 590, 265], hollow: [775, 375, 905, 480], camp: [350, 600, 560, 700], car: [730, 640, 900, 740], clear: [665, 95, 815, 240]}}};   /* (2 Jan 2027) the Glowwood, taken the same way as the South (MAP-PHOTO.md) */
+  const woodOn = () => typeof WOOD !== 'undefined' && window.woodSeen && woodSeen(), locOf = P => P.loc === 'south' ? SOUTH : P.loc === 'wood' ? WOOD : P.loc;
   window.mapPhoto = k => { if (!window.W3D || W3D.dead || !W3D.places || !PHOTO[k]) return null; const P = PHOTO[k], src = 'assets/ui/map-' + k + '.webp', im = P.im || (P.im = new Image()); if (!im.src) im.src = src + '?v=' + (typeof av === 'function' ? av(src) : BUILD);
-    const q = () => W3D.places[P.loc === 'south' ? SOUTH : P.loc]; return {P, im, at: (x, y) => spot(P, x, y), from: (px, py) => q().from((px - 30.618) / 1.17345, (py + P.cut + 37.067) / .95451)}; };   /* (deliver.js) */
-  const photo = () => TM.which === 'sea' || TM.which === 'parkville' ? PHOTO[TM.which] : window.W3D && !W3D.dead && W3D.places ? PHOTO[TM.which] : null, spot = (P, wx, wy) => { if (P.sea) return seaPt(wx, wy, TM.far); if (P.park) return [wx * 1800 / 5568, wy * 740 / 2816]; const q = W3D.places[P.loc === 'south' ? SOUTH : P.loc]; const [X, Z] = q.to(wx, wy); return [30.618 + X * 1.17345, -37.067 + Z * .95451 - P.cut]; };
+    const q = () => W3D.places[locOf(P)]; return {P, im, at: (x, y) => spot(P, x, y), from: (px, py) => q().from((px - 30.618) / 1.17345, (py + P.cut + 37.067) / .95451)}; };   /* (deliver.js) */
+  const photo = () => TM.which === 'sea' || TM.which === 'parkville' ? PHOTO[TM.which] : window.W3D && !W3D.dead && W3D.places ? PHOTO[TM.which] : null, spot = (P, wx, wy) => { if (P.sea) return seaPt(wx, wy, TM.far); if (P.park) return [wx * 1800 / 5568, wy * 740 / 2816]; const q = W3D.places[locOf(P)]; const [X, Z] = q.to(wx, wy); return [30.618 + X * 1.17345, -37.067 + Z * .95451 - P.cut]; };
   function paint() {
     const cv = $('#tmapCv'), x = cv.getContext('2d'), P = photo(); cv.style.imageRendering = P ? 'auto' : '';
     if (P) { TM.W = cv.width = P.w; TM.H = cv.height = P.h; TM.ox = 0; x.fillStyle = P.sea ? '#1a4a86' : '#3f8f35'; x.fillRect(0, 0, P.w, P.h); const w = TM.which, src = 'assets/ui/map-' + w + '.webp', im = P.im || (P.im = new Image()); if (!im.src) im.src = src + '?v=' + (typeof av === 'function' ? av(src) : BUILD);
       const put = () => { if (TM.which === w && cv.width === P.w && cv.height === P.h) x.drawImage(im, 0, 0); }; if (im.complete && im.width) put(); else im.onload = put; return; }
+    if (TM.which === 'wood') { const g = IMG['hall/wood']; TM.W = g.width; TM.H = g.height; TM.ox = 0; cv.width = TM.W; cv.height = TM.H; x.drawImage(g, 0, 0); return; }
     if (TM.which === 'south') { const g = IMG['hall/south']; TM.W = g.width; TM.H = g.height; TM.ox = 0; cv.width = TM.W; cv.height = TM.H; x.drawImage(g, 0, 0);
       southObjs({x: -9999, y: -9999}, 0).sort((a, b) => a.base - b.base).forEach(o => { if (o.img) x.drawImage(o.img, o.x, o.y); }); }
     else { const g = dayTown(); TM.W = g.width; TM.H = g.height; TM.ox = g.ox || 0; cv.width = TM.W; cv.height = TM.H; x.drawImage(g, 0, 0);
@@ -171,7 +177,7 @@
   const pct = (wx, wy) => { const P = photo(); if (P) { const [a, b] = spot(P, wx, wy); return [a / P.w * 100, b / P.h * 100]; } return flat2(wx, wy); }, flat2 = (wx, wy) => [(wx + TM.ox) / TM.W * 100, wy / TM.H * 100];
   function youAt() { const m = WL.me; if (!m) return null; if (TM.which === 'sea') { const k = seaOf(m.loc); TM.far = !!k; return k ? SEAM.at[k].W : k === '' ? [m.x, m.y] : null; }
     if (TM.which === 'parkville') { const o = window.PARKBUS && m.loc === PARKBUS.loc && window.parkOut && parkOut(); if (!o) return null; if (!o.r) return [o.x, o.z]; const H = PRK_.lots(), f = (H.L || []).find(q => q[0] === o.r), l = o.r === 'show' ? 4 : f ? f[1] : H.me, q = LOTS_[l]; return q ? [(q[0] + 13) * 16, (q[1] + 12) * 16] : null; }   /* indoors: on that house */
-    const here = TM.which === 'south' ? SOUTH : -1; if (m.loc === here) return [m.x, m.y];
+    const here = TM.which === 'south' ? SOUTH : TM.which === 'wood' ? WOOD : -1; if (m.loc === here) return [m.x, m.y];
     const p = TM.list.find(q => q.loc === m.loc && q.you); if (p) return p.you;
     if (TM.which === 'town' && m.loc >= 0 && m.loc < 100 && TOWN.cabins[m.loc]) { const c = TOWN.cabins[m.loc]; return [c.cx, c.top + 40]; }   // inside a cabin
     return null; }
@@ -180,7 +186,7 @@
     const P = photo(); for (const p of TM.list) { let [x0, y0] = pct(p.box[0], p.box[1]), [x1, y1] = pct(p.box[2], p.box[3]);
       if (P) { let b = P.sea || P.park ? p.box : P.box[p.k]; if (!b) { const [a, c] = spot(P, (p.box[0] + p.box[2]) / 2, p.box[3]); b = [a - 58, c - 140, a + 58, c + 8]; } [x0, y0, x1, y1] = [b[0] / P.w * 100, b[1] / P.h * 100, b[2] / P.w * 100, b[3] / P.h * 100]; }
       const b = document.createElement('button'); b.className = 'tmP'; b.dataset.k = p.k; b.style.cssText = `left:${x0}%;top:${y0}%;width:${x1 - x0}%;height:${y1 - y0}%`; b.onclick = () => pick(p.k); box.appendChild(b);
-      const n = document.createElement('div'); n.className = 'tmN' + (p.below ? ' below' : ''); n.dataset.k = p.k; n.textContent = p.n; n.style.cssText = `left:${clamp((x0 + x1) / 2, P && P.park ? 5 : 12, P && P.park ? 95 : 88)}%;top:${p.below ? y1 : y0}%`; box.appendChild(n); }
+      const n = document.createElement('div'); n.className = 'tmN' + (p.below ? ' below' : '') + (p.unk ? ' unk' : ''); n.dataset.k = p.k; n.textContent = p.n; n.style.cssText = `left:${clamp((x0 + x1) / 2, P && P.park ? 5 : 12, P && P.park ? 95 : 88)}%;top:${p.below ? y1 : y0}%`; box.appendChild(n); }
     if (TM.which === 'sea') for (const k in SEAM.at) if (!seaFound(k)) { const q = SEAM.at[k], n = document.createElement('div'); n.className = 'tmN unk'; n.textContent = '???'; n.style.cssText = `left:${q.x / SEAM.w * 100}%;top:${(q.y - q.h / 2) / SEAM.h * 100}%`; box.appendChild(n); }
     if (TM.which === 'sea' && window.seaMarkExtra) try { for (const q of seaMarkExtra()) { const [a, b] = pct(q[0], q[1]), im = document.createElement('img'); im.className = 'tmQ'; im.alt = ''; im.src = q[2].toDataURL(); im.style.left = clamp(a, 4, 96) + '%'; im.style.top = clamp(b, 5, 96) + '%'; box.appendChild(im); } } catch (e) {}
     const at = youAt(), src = at && face(looksLike(0)), I = $('#tmapIn'); if (P && P.park) { const [ux] = at ? pct(at[0], at[1]) : [(TM.list.find(p => p.home) || {box: [540, 0, 540]}).box.reduce((a, v, i) => i % 2 ? a : a + v / 2, 0) / 18]; I.scrollLeft = box.offsetWidth * ux / 100 - I.clientWidth / 2; } else I.scrollLeft = 0;
@@ -191,14 +197,14 @@
     el.innerHTML = `<h4>${esc2(p.n.replace('\n', ' '))}</h4><p>${esc2(p.d)}</p>` + p.items.filter(i => i).map(([im, t, r]) => `<div class="tmI">${im || ''}<span class="t">${esc2(t)}</span>${r || ''}</div>`).join('');
     el.classList.add('on'); el.scrollTop = 0;
     const I = $('#tmapIn'), b = d.classList.contains('long') && I.querySelector('.tmP.sel'); if (b && (b.offsetLeft < I.scrollLeft || b.offsetLeft + b.offsetWidth > I.scrollLeft + I.clientWidth)) I.scrollLeft = b.offsetLeft + b.offsetWidth / 2 - I.clientWidth / 2; }
-  const TABS = {town: ['Town', 'THE TOWN'], south: ['South', 'THE SOUTH'], parkville: ['Parkville', 'PARKVILLE'], sea: ['Deep Seas', 'THE DEEP SEAS']}, can = k => k === 'south' ? !!IMG['hall/south'] || !!(window.W3D && !W3D.dead && W3D.places) : k !== 'parkville' || !!window.PARKBUS;
+  const TABS = {town: ['Town', 'THE TOWN'], south: ['South', 'THE SOUTH'], get wood() { return [WOOD_NAME.replace('The ', ''), WOOD_NAME.toUpperCase()]; }, parkville: ['Parkville', 'PARKVILLE'], sea: ['Deep Seas', 'THE DEEP SEAS']}, can = k => k === 'wood' ? woodOn() && !!(IMG['hall/wood'] || window.W3D && !W3D.dead && W3D.places) : k === 'south' ? !!IMG['hall/south'] || !!(window.W3D && !W3D.dead && W3D.places) : k !== 'parkville' || !!window.PARKBUS;
   function show(w) { TM.which = w; $('#tmapT').textContent = TABS[w][1]; TM.sel = null; d.classList.remove('pk'); d.classList.toggle('long', w === 'parkville'); $('#tmapInfo').classList.remove('on'); $('#tmapInfo').innerHTML = '';
     $('#tmapTabs').innerHTML = ''; for (const k in TABS) if (can(k)) { const b = document.createElement('button'); b.className = 'btn' + (k === w ? ' sel' : ''); b.dataset.k = k; b.textContent = TABS[k][0]; b.onclick = () => { if (TM.which !== k) { sfx('click'); show(k); } }; $('#tmapTabs').appendChild(b); }
     try { paint(); TM.list = PLACES[w](); } catch (e) { console.error(e); TM.list = []; }
     d.style.setProperty('--pc', w === 'sea' ? '#2a62a8' : ''); d.classList.add('on'); layout(); fogOn(w === 'sea'); }
   window.tmapOpen = () => { const m = WL.me; if (!m) return; const L = m.loc;
     document.querySelectorAll('.modal.on').forEach(q => q.classList.remove('on'));
-    show(seaOf(L) !== undefined ? 'sea' : window.PARKBUS && L === PARKBUS.loc ? 'parkville' : typeof SOUTH !== 'undefined' && (L === SOUTH || typeof SMITHY !== 'undefined' && (L === SMITHY || L === MINE)) && can('south') ? 'south' : 'town'); sfx('click'); tick(); };
+    show(seaOf(L) !== undefined ? 'sea' : window.PARKBUS && L === PARKBUS.loc ? 'parkville' : typeof SOUTH !== 'undefined' && (L === SOUTH || typeof SMITHY !== 'undefined' && (L === SMITHY || L === MINE)) && can('south') ? 'south' : typeof WOOD !== 'undefined' && L === WOOD && can('wood') ? 'wood' : 'town'); sfx('click'); tick(); };
   /* the long map with a mouse: hold and pull (a finger slides it by itself) */
   { const I = $('#tmapIn'); let g = null; I.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && d.classList.contains('long')) g = {x: e.clientX, s: I.scrollLeft, mv: 0}; }); window.addEventListener('pointermove', e => { if (!g) return; const v = e.clientX - g.x; if (Math.abs(v) > 5) g.mv = 1; if (g.mv) I.scrollLeft = g.s - v; }); window.addEventListener('pointerup', () => { if (g) { const q = g; setTimeout(() => { if (g === q) g = null; }, 0); } }); I.addEventListener('click', e => { if (g && g.mv) { e.stopPropagation(); e.preventDefault(); } }, true); }
   /* (9 Dec) THE TIME ON THE MAP (his ask: "allow players to see the time when they open the map"): the game clock, daynight.js */

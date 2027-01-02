@@ -217,7 +217,7 @@
   function lampGlow(o,t){const GS=glSrc(),own=lampOwn();GS.lamps.forEach((g,i)=>{if(own[i]===o.k)lightsNow(lampList(g,i,DN.nk*DN.winK),t);});}
 
   DN.baseOf=baseOf;DN.shadowOf=shadowOf;DN.lieOf=lieOf;DN.stackLie=stackLie;DN.sun=sun;DN.sl=sl;DN.sb=sb;
-  /* WHERE (9 Dec, his call: "boss fights and interiors don't need the shadows. just the open maps"): the town, the South, the race track and the lake (and any new place marked out:true). Not the boss arenas, not any room. */
+  /* WHERE (9 Dec, his call: "boss fights and interiors don't need the shadows. just the open maps"): the town, the South, the Glowwood and the lake (and any new place marked out:true). Not the boss arenas, not any room. */
   const NOT={crabpit:1,blpit:1,bldock:1,forest:1,hollow:1,amethyst:1};   /* (10 Dec: tried the sun and the night on Amethyst Cay for his "deep seas" ask: she is painted as a dark purple night already, with her own fireflies, so the sun's shadows looked wrong and the night went pitch black. Left out, like the Forest.) */   /* the Deep Ocean and its cays: left alone for now (dark water of its own, the boss fights happen out there, and it could not be tested without a boat) */   /* the Forgotten Forest and the Hidden Temple are painted as night already (their own mood): no sun there, and no second night on top */
   function live(img,people){if(scene!==scenes.town||!people)return null;const m=WL.me;if(!m)return null;
     if(m.loc<0)return img&&img===DAYIMG.ground&&people.length?'town':null;

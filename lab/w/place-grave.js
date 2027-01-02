@@ -55,9 +55,9 @@ HERE_.build=F=>{NW_=nwMake();
   for(const[k,x,z]of[['B1',6,21],['B3',33,3],['B4',24,5],['B1',44,33],['B5',46,25],['B2',14,16],['B4',4,32],['B4',22,32]])if(!NW_.one(NW_[k],x,z))GR_.gone.push(k+x+','+z);
   NW_.inside(F,71,(x,z)=>true,(x,z)=>z<46?0:clamp((z-(Math.abs(x-19)<8?55:51)-(hs(x>>2,z>>2,9)-.5)*3)/5,0,1),(x,z)=>z>51,.34);
   NW_.beyond(F);me.x=398;me.z=610;me.y=groundAt(398,610,20);me.hx=0;me.hz=-1;reshapeAll();cabinsInit();};
-/* the bus takes you back to the stop, as in the game; the steps go down to the crypt */
-WAYS.grave=[['crypt',()=>Math.abs(me.x-80)<11&&me.z<108&&me.z>90,0,-1],['stop',()=>Math.abs(me.x-297)<9&&me.z<694&&me.z>670,0,-1]];
-ARRIVE.grave={bus:[297,694,0,1,24],stop:[297,694,0,1,24],crypt:[80,108,0,1,50]};
+/* the bus takes you back to the town's stop, as in the game; the steps go down to the crypt */
+WAYS.grave=[['crypt',()=>Math.abs(me.x-80)<11&&me.z<108&&me.z>90,0,-1],['1',()=>Math.abs(me.x-297)<9&&me.z<694&&me.z>670,0,-1]];
+ARRIVE.grave={bus:[297,694,0,1,24],1:[297,694,0,1,24],crypt:[80,108,0,1,50]};
 
 /* ---------- the dead, and the man who digs ----------
    Three stand by their own graves and talk (their words from the game). The rest drift about far off and are gone when you come near */

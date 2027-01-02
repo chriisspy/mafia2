@@ -1,5 +1,5 @@
 /* ================= THE TEMPLE (26 Nov 2026, the Glimmerkin hunt, batch 4) =================
-   With all four Keystones (QUEST.s = 5, keystones.js) and not a moment before, the cleft in the snowy boulders beside the South's race
+   With all four Keystones (QUEST.s = 5, keystones.js) and not a moment before, the cleft in the boulders beside the South's east
    road lets you through (until then it is a crack in a rock: no way in, nothing said). Past it is a place of its own, a night hollow
    (HOLLOW, loc 108) with the temple in it, and inside the temple the throne hall (THRONE, loc 109).
      THE TEMPLE'S OUTSIDE is a sprite stack (his call), drawn in code by tools/make_temple.py and baked ONCE by the game's own stack loop
@@ -67,7 +67,7 @@ function templeMasks() {
   hallMask(); tsLoad();
 }
 
-/* ---------- the South end: the boulders by the race road ---------- */
+/* ---------- the South end: the boulders by the path to the Glowwood ---------- */
 function rocksMask() { const c = IMG['hallw/south']; if (!c || c.trk) return; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(S_ROCK.x + 6, S_ROCK.y + 34, 108, 52); c.trk = 1; SH.g = null; }   // solid, on whatever mask the South has built
 { const so = southObjs; southObjs = function (m, dt) { rockPlace(); const out = so(m, dt), r = IMG[QUEST.s >= 5 ? 's/rocks' : 's/rocks-shut'] || IMG['s/rocks']; rocksMask();   /* (26 Nov, his ask) a plain pile of boulders until you hold all four stones: then the cleft shows */ if (r) out.push({img: r, x: S_ROCK.x, y: S_ROCK.y, base: S_ROCK.y + r.height - 2, prof: true}); return out; }; }
 { const fr = SH.from; SH.from = was => was === HOLLOW ? [rockDoor()[0], rockDoor()[1] + 3, 'front'] : fr(was); }

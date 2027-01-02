@@ -19,7 +19,8 @@ if (window.W3D) (() => {
   /* the button */
   if (window.M2_ICONS) M2_ICONS.sit = ['..KK......', '.KOOK.....', '.KOOK.....', '.KOOK.....', '.KOOKKKKK.', '.KOOOOOOOK', '.KYYYYYYYK', '.KKKKKKKK.', '.KoK..KoK.', '.KKK..KKK.'];
   const btn = rndBtn('sitBtn', 'sit', 'Sit'); let S = null, at = 0; btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (S && sit(S)) btn.classList.remove('on'); });
-  const fr = scenes.town.frame; scenes.town.frame = function () { const r = fr.apply(this, arguments); try { const now = performance.now(); if (now - at > 120) { at = now; const H = live(), m = WL.me, bus = document.getElementById('busBtn'); S = H && free(m) && !document.querySelector('.modal.on') ? H.seat() : null; if (S && seatTaken(m, name(S))) S = null;
+  const fr = scenes.town.frame; scenes.town.frame = function () { const r = fr.apply(this, arguments); try { const now = performance.now(); if (now - at > 120) { at = now; const H = live(), m = WL.me, bus = document.getElementById('busBtn'); S = H && free(m) && !document.querySelector('.modal.on') ? H.seat() : null; if (S && (seatTaken(m, name(S)) || bus && bus.classList.contains('on') || window.GHOSTB && GHOSTB.due(m))) S = null;   /* (one hand at a time: a bus at its stop comes before the bench beside it, 2 Jan 2027) */
+   
     btn.classList.toggle('on', !!S); if (S) { const pb = $('#punchBtn'), v = pb.style.getPropertyValue('--pb'); if (v && !btn.style.getPropertyValue('--pb')) btn.style.setProperty('--pb', v); if (getComputedStyle(pb).display !== 'none') { const b = parseFloat(getComputedStyle(pb).bottom); if (b === b) btn.style.bottom = (b + 94 + (bus && bus.classList.contains('on') ? 94 : 0)) + 'px'; }
       else if (bus && bus.classList.contains('on')) { const q = parseFloat(getComputedStyle(bus).bottom); if (q === q) btn.style.bottom = (q + 94) + 'px'; } else btn.style.bottom = ''; } } } catch (e) {} return r; };
 })();

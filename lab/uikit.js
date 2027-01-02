@@ -284,14 +284,14 @@ ${ON} #townHud#townHud:not(.decorating) .tpanel{display:flex!important;flex-flow
 #phone#phone #lakeBar :is(#fishBookBtn,#fishStopBtn){position:absolute;left:min(calc(50% + 138px),calc(100% - 57px));bottom:var(--dk);${SQ};background:${A('btn-fish')} 0 0/48px 96px no-repeat!important;clip-path:none!important;box-shadow:none!important}#phone#phone #lakeBar #fishStopBtn{background-image:${A('btn-stop')}!important}#phone#phone #lakeBar :is(#fishBookBtn,#fishStopBtn):active{background-position:0 -48px!important}
 #phone#phone #townHud.fishing #fishBookBtn{display:none}
 /* the right thumb */
-#phone#phone :is(.rndBtn,#fishRodBtn,#pickBtn){right:calc(22px + var(--sr,0px))!important;bottom:var(--sA)!important}#phone#phone :is(#carBtn,#raceBtn,#jetBtn),#phone#phone#phone#phone .uk1{right:calc(22px + var(--sr,0px))!important;bottom:calc(var(--sA) + 92px)!important}#phone#phone#phone#phone .uk2{right:calc(22px + var(--sr,0px))!important;bottom:calc(var(--sA) + 184px)!important}
+#phone#phone :is(.rndBtn,#fishRodBtn,#pickBtn){right:calc(22px + var(--sr,0px))!important;bottom:var(--sA)!important}#phone#phone :is(#carBtn,#jetBtn),#phone#phone#phone#phone .uk1{right:calc(22px + var(--sr,0px))!important;bottom:calc(var(--sA) + 92px)!important}#phone#phone#phone#phone .uk2{right:calc(22px + var(--sr,0px))!important;bottom:calc(var(--sA) + 184px)!important}
 /* (never seen before it has its place) */
 #phone#phone .rndBtn:not(.ukS){visibility:hidden}
 #phone#phone.land #joy{bottom:calc(var(--lb) + 8px)!important}
 /* upright, the talk box sits clear above the stick (130 px tall), never touching it */
 #phone#phone:not(.land) #townHud #talkCap{bottom:calc(var(--joyb,120px) + 130px + 16px)}
 /* (29 Dec 2026, his ask: "the dialogue box is covering them. hide the joystick temporarily when theres dialogue") while somebody talks the stick and the round buttons are away, and the box sits where the stick was. A tap anywhere is the next line */
-#joy{transition:opacity .16s}#phone#phone.hasTalk :is(#joy,.rndBtn,#beltBtn,#beltRow,#pickBtn,#fishRodBtn,#carBtn,#raceBtn,#jetBtn){opacity:0!important;visibility:hidden!important}
+#joy{transition:opacity .16s}#phone#phone.hasTalk :is(#joy,.rndBtn,#beltBtn,#beltRow,#pickBtn,#fishRodBtn,#carBtn,#jetBtn){opacity:0!important;visibility:hidden!important}
 #phone#phone:not(.land).hasTalk #townHud #talkCap{bottom:calc(var(--joyb,136px) + 6px)}
 /* in a film there is no stick: the words sit low, right on top of the lower black bar, so they never lie over the people (24 Dec 2026, his phone test: "the subtitles were blocking too much of the screen ... move it down") */
 #phone#phone#phone:not(.land):is(.hasHbar,.jwCut,.pqCut,.krCut,.smCut,.bossCut) #townHud #talkCap{bottom:calc(13% + 12px);z-index:21}
@@ -307,11 +307,11 @@ ${ON} #townHud#townHud:not(.decorating) .tpanel{display:flex!important;flex-flow
     const go = q => () => { $('#menuModal').classList.remove('on'); const b = $(q); if (b) b.click(); }; $('#menuBoard').onclick = go('#boardBtn'); $('#menuPeople').onclick = go('#playersBtn');
     const mp = menuPaint; menuPaint = function () { const r = mp.apply(this, arguments), sh = q => { const b = $(q); return b && b.style.display !== 'none' ? '' : 'none'; }; $('#menuBoard').style.display = sh('#boardBtn'); $('#menuPeople').style.display = sh('#playersBtn'); return r; }; } }
   // who has which place under the right thumb: the first to show takes the lowest one that is free and keeps it until it goes
-  const slot = new Map(), QUICK = ['carBtn', 'raceBtn', 'jetBtn'],
+  const slot = new Map(), QUICK = ['carBtn', 'jetBtn'],
     /* in the mine the lowest place is the pickaxe's and the one above it the belt's (its potions), also while they are away for a talk: a Talk button that came first used to push the pickaxe up onto the belt (his catch, 24 Dec 2026) */
     low = m => m && typeof MINE !== 'undefined' && m.loc === MINE ? (!LAND && window.MGEAR && MGEAR.belt && MGEAR.belt() ? 2 : 1) : 0, live = $('#phone').getElementsByClassName('rndBtn'); let all = [], alN = -1, alT = 0;   /* (the list of round buttons is only made again when one was added, or once a second) */
   setInterval(() => { try { const m = typeof WL !== 'undefined' && WL.me, busy = !!(m && scene === scenes.town && window.hudBusy && hudBusy(m)); $('#phone').classList.toggle('ukBusy', busy);
-    if (live.length !== alN || performance.now() - alT > 1000) { alN = live.length; alT = performance.now(); all = [...document.querySelectorAll('#phone .rndBtn,#fishRodBtn,#pickBtn,#carBtn,#raceBtn,#jetBtn')]; }
+    if (live.length !== alN || performance.now() - alT > 1000) { alN = live.length; alT = performance.now(); all = [...document.querySelectorAll('#phone .rndBtn,#fishRodBtn,#pickBtn,#carBtn,#jetBtn')]; }
     const up = all.filter(e => getComputedStyle(e).display !== 'none'); for (const e of slot.keys()) if (!up.includes(e)) { slot.delete(e); e.classList.remove('uk1', 'uk2', 'ukS'); }
     for (const e of up) if (!slot.has(e)) { const used = [...slot.values()]; let k = QUICK.includes(e.id) || /Wheel$/.test(e.id) ? 1 : 0; if (e.id === 'pickBtn') { k = 0; used.length = 0; } else k = Math.max(k, low(m)); while (used.includes(k)) k++; slot.set(e, k); e.classList.add('ukS'); e.classList.toggle('uk1', k === 1); e.classList.toggle('uk2', k > 1); } } catch (e) { console.error(e); } }, 100);
 })();

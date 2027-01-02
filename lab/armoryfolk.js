@@ -25,6 +25,16 @@
         ['The straw fellows in the yard are for practice.', 'I dust them on Fridays. Nobody asked me to.'], ['Kingstone. It cuts like gossip.', 'I have made exactly one. I look at it before bed.']],
       had: [['{shock}What have you *done* to that edge?', 'Give it here. ...There. Off you go.'], ['You carry it well.', 'You could carry it a little higher.']]},
   ].map((p, i) => ({...p, skin: 'arm_' + p.id, ok: false, k: 0, x: p.go[0][0], y: p.go[0][1], dir: 'front', walk: false, until: 0, look: 0, rest: 0, f: -1, said: [], hot: 0, box: null, scr: null, e: {i: 9400 + i, npc: true, phase: i * 1.9}}));
+  /* (2 Jan 2027, his ask: "make it so you actually talk to the blacksmith while he's standing there at his table like the armour and bow people. if he's busy working it cuts straight to the gold smelt/pick menus") The Blacksmith's words.
+     Himself, his work and where he stands are mine.js (smithNow): here he only talks, and only while he stands at his counter */
+  const SMB = {id: 'smith', who: 'smith', at: SMH.spots[0].stand, x: SMITH_AT[0], y: SMITH_AT[1], ok: true, hot: 0, said: [], hold: 0, own: 'pick', pg: 'gold',
+    first: ['Hm. New face. Good arms.', 'I am the Blacksmith. I had a name. It melted.', 'Bring me gold from the mine and I make it coins. Bring me coins and I make you a pickaxe.', '{happy}It is a good arrangement. Gold first.'],
+    life: [['Hear that?', '{soft}The fire is in a good mood today.'], ['Gold is soft. Steel is stubborn.', 'People are mostly gold.'], ['Aldous says I should own a mirror.', '{angry}I have a *bucket*.'], ['Hot things look the same as cold things.', '{sad}I have learned this eleven times.'],
+      ['Somebody hums in here at night.', 'Four notes. Very good, actually.'], ['If the rock does not break, hit it again.', 'If it *still* does not break, buy a pickaxe. From me.'], ['The deep ones hit back now.', 'Stop swinging when they pull back. Step away. *Then* swing.'], ['{shock}Did you touch the anvil?', '...Nobody touches the anvil.'],
+      ['Willa talks to wood.', 'Ridiculous. {happy}Iron is a much better listener.'], ['My beard caught fire once.', '{soft}Best light I ever worked by.'], ['Kingstone bites, you know.', 'Hit a thing just right and the green grows *over* it. Then you have a statue.'], ['Ember never really goes out.', 'I keep that hammer in the water. It *hisses* at me.']],
+    had: [['Show me the pickaxe.', '{happy}Look at those dents. You have been *working*.'], ['How is my pickaxe?', 'It is yours. I know. But how is it?']],
+    done: [['{happy}There you are. Your gold is done.', 'Still warm. Count it if you like. I did.'], ['Your coins are ready.', 'I only dropped one. I found it again.']]};
+  const smHome = () => { try { return !(window.KEYS && KEYS.mend) && !!smithNow().home; } catch (e) { return false; } }, smReady = () => { try { return !!smithNow().ready; } catch (e) { return false; } };
   const inArm = () => { const m = WL.me; return !!m && scene === scenes.town && m.loc === SMITHY; }, in3 = () => !!(window.P3 && P3.on());
 
   window.armoryfolkLoad = async () => { let J = null; try { J = await (await fetch('assets/npc/armory.json?v=' + av('assets/npc/armory.json'))).json(); } catch (e) { return; }
@@ -58,27 +68,28 @@
       const r = ds.call(this, people, occ, img, objs); for (const p of N) p.box = null; if (r) for (const o of mine) { o.p.box = r.get(o) || null; r.delete(o); } return r; }; }
 
   /* ---------- talking, and the shop after it ---------- */
-  function pick(p) { const n = +lsG('m2_af_n_' + p.id) || 0; lsS('m2_af_n_' + p.id, String(n + 1)); if (!n) return p.first; const L = p.life.concat(kit(p.own) ? p.had : []), c = L.filter(q => !p.said.includes(q)), o = c[Math.floor(Math.random() * c.length)] || L[0]; p.said.push(o); if (p.said.length > L.length - 3) p.said.shift(); return o; }
-  const shop = p => { try { if (window.ARMS && ARMS.open) ARMS.open(p.who); } catch (e) { console.warn('armory shop', e); } };
+  function pick(p) { const n = +lsG('m2_af_n_' + p.id) || 0; lsS('m2_af_n_' + p.id, String(n + 1)); if (!n) return p.first; const L = p === SMB && smReady() ? p.done : p.life.concat((p === SMB ? GOLD.pick > 0 : kit(p.own)) ? p.had : []), c = L.filter(q => !p.said.includes(q)), o = c[Math.floor(Math.random() * c.length)] || L[0]; p.said.push(o); while (p.said.length > Math.max(0, L.length - 3)) p.said.shift(); return o; }
+  const shop = p => { try { if (window.ARMS && ARMS.open) ARMS.open(p.who, p.pg); } catch (e) { console.warn('armory shop', e); } };
   const line = () => { const K = T.talk; try { sfx('pip'); } catch (e) {} sayLine(K.L[K.i], K.p.id); };
   function talk(p, sh) { const m = WL.me; if (T.talk || performance.now() < T.cool || document.querySelector('.modal.on') || !inArm() || m.ko || !p.ok) return; m.path = []; m.todo = null; m.walk = false; T.want = null;
     if (!m.seat) { m.dir = dirFrom(p.x - m.x, p.y - m.y); try { netMove(); } catch (e) {} } p.hot = performance.now(); T.talk = {p, L: pick(p), i: 0, sh}; line(); }
   function end(open) { const K = T.talk; if (!K) return; T.talk = null; T.cool = performance.now() + 400; K.p.hold = performance.now() + 900; try { sayOff(); } catch (e) {} if (open && K.sh) shop(K.p); }
   function next() { const K = T.talk; if (!K) return; if (typeof sayTyping === 'function' && sayTyping()) { sayFinish(); return; } if (++K.i < K.L.length) { line(); return; } end(true); }
   /* at the counter: something to say if it has been a while, else straight to the shop */
-  function counter(p) { if (!p.ok) { shop(p); return; } if (!(+lsG('m2_af_n_' + p.id)) || performance.now() - p.hot > QUIET || !p.hot) talk(p, true); else shop(p); }
+  function counter(p) { if (!p.ok || p === SMB && !smHome()) { shop(p); return; } if (!(+lsG('m2_af_n_' + p.id)) || performance.now() - p.hot > QUIET || !p.hot || p === SMB && smReady() && SMB.rd !== GOLD.job) { if (p === SMB) SMB.rd = smReady() ? GOLD.job : null; talk(p, true); } else shop(p); }   /* (and once when your coins are ready) */
   const atCounter = (p, m) => Math.abs(m.x - p.at[0]) < 34 && m.y > p.at[1] - 8 && m.y < p.at[1] + 16;
-  const nearest = () => { const m = WL.me; let best = null, bd = NEAR; for (const p of N) { if (!p.ok) continue; if (atCounter(p, m)) return p; const d = Math.hypot(p.x - m.x, p.y - m.y); if (d < bd) { bd = d; best = p; } } return best; };
+  const nearest = () => { const m = WL.me; let best = null, bd = NEAR; for (const p of [...N, SMB]) { if (!p.ok || p === SMB && !smHome()) continue; if (atCounter(p, m)) return p; const d = Math.hypot(p.x - m.x, p.y - m.y); if (d < bd) { bd = d; best = p; } } return best; };
   function go(p) { const m = WL.me; if (Math.hypot(p.x - m.x, p.y - m.y) < NEAR || atCounter(p, m)) { talk(p, true); return; } T.want = p; let q = p.y < p.at[1] - 20 && m.y > p.at[1] - 12 ? p.at : [p.x + (m.x < p.x ? -20 : 20), p.y + 6]; try { q = nearOk(SMITHY, q[0], q[1]); } catch (e) {} wlGo(m, q[0], q[1], () => { if (T.want === p) talk(p, true); }); }
+  SMH.spots.forEach(s => { s.use = () => { SMB.pg = s.k === 'picks' ? 'pk' : 'gold'; counter(SMB); }; });   /* his counter: the gold page; the pickaxes on his wall: theirs */
   SMH.spots.push(...N.map(p => ({k: p.who, hit: p.hit, stand: p.at, dir: 'back', use: () => counter(p)})));
   cv.addEventListener('pointerdown', e => { if (!inArm() || WL.fading || document.querySelector('.modal.on')) return; if (T.talk) { e.stopImmediatePropagation(); next(); return; }
     const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, u = S / DPR; let best = null, bd = 1e9;
     for (const p of N) { const q = p.scr; if (!q) continue; const dx = Math.abs(q.x - px), dy = Math.abs(q.y + 15 * u - py); if (dx < 13 * u && dy < 18 * u && dx + dy < bd) { bd = dx + dy; best = p; } }
     if (best && !WL.me.ko) { e.stopImmediatePropagation(); WL.sel = null; try { wlMenu(); } catch (x) {} go(best); } }, true);
   const btn = rndBtn('afBtn', 'chat', 'Talk');
-  btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (T.talk) { next(); return; } const p = inArm() && nearest(); if (p) atCounter(p, WL.me) ? counter(p) : talk(p, true); });
+  btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (T.talk) { next(); return; } const p = inArm() && nearest(); if (p === SMB) p.pg = 'gold'; if (p) atCounter(p, WL.me) ? counter(p) : talk(p, true); });
   function tick() { const m = WL.me, K = T.talk, on = inArm(); for (const p of N) { const h = on && p.box; p.scr = h ? {x: (h.cx - (cam.fx || 0)) * S / DPR, y: (h.top - (cam.fy || 0)) * S / DPR} : null; }
-    if (K && (!on || Math.hypot(K.p.x - m.x, K.p.y - m.y) > 110 || m.ko)) end();
+    if (K && (!on || K.p === SMB && !smHome() || Math.hypot(K.p.x - m.x, K.p.y - m.y) > 110 || m.ko)) end();
     const show = on && !m.ko && !(typeof KEYS !== 'undefined' && KEYS.mend) && !document.querySelector('.modal.on') && (!!K || !!nearest()); if (btn.classList.contains('on') !== show) btn.classList.toggle('on', show); if (!show) return;
     if (!btn.style.getPropertyValue('--pb')) { const v = $('#punchBtn').style.getPropertyValue('--pb'); if (v) btn.style.setProperty('--pb', v); }
     const pb = $('#punchBtn'); if (pb && getComputedStyle(pb).display !== 'none') { const b = parseFloat(pb.style.bottom || getComputedStyle(pb).bottom); if (b === b) btn.style.bottom = (b + 94) + 'px'; } }

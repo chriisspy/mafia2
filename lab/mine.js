@@ -1035,7 +1035,7 @@ const HEART_ROWS = ['.KK.KK.', 'KRRKRRK', 'KRWRRRK', 'KRRRRRK', '.KRRRK.', '..KR
 const HEART = [pxIcon(HEART_ROWS, {K: '#1a1430', R: '#ff4a5a', W: '#ffd0d6'}), pxIcon(HEART_ROWS, {K: '#1a1430', R: '#3a2a4a', W: '#3a2a4a'}),
   pxIcon(HEART_ROWS, {K: '#1a1430', R: '#ffc93c', W: '#fff6c2'})];   // [2] gold: a chicken schnitzel from the Tavern is in you (index.html: schnOn), the next hit costs no heart
 function mineHearts() { const el = $('#mineHp'), g = typeof schnOn === 'function' && schnOn(), H = heartsMax(), key = MN.hp + '/' + H + (g ? 'g' : ''); if (!el || el.dataset.n === key) return; el.dataset.n = key; el.style.display = H > 3 ? 'flex' : 'inline-flex'; el.style.marginLeft = H > 3 ? 0 : '8px'; el.style.justifyContent = 'center'; el.style.marginTop = H > 3 ? '6px' : 0;   /* (more than three: on a line of their own, clear of the coins) */ let s = ''; for (let i = 0; i < H; i++) s += iconImg(HEART[i < MN.hp ? (g ? 2 : 0) : 1], 2); el.innerHTML = s; }
-const heartsMax = () => MR.hearts + (GOLD.kit.arm | 0);   // (24 Dec 2026) the camp's armour: 1 or 2 more
+const heartsMax = () => MR.hearts + (GOLD.kit.arm | 0) + (window.ORIEL && ORIEL.worn('heart') ? 1 : 0);   // (24 Dec 2026) the camp's armour: 1 or 2 more
 function mineHeal() { MN.hp = heartsMax(); MN.inv = 0; MN.flash = 0; MN.out = false; }
 function mineHurt(hx, hy, kind) {
   if (CLB.on || LIFT.ride) return;   // nothing hits you on a ladder or in the lift
