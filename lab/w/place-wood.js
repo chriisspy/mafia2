@@ -1,7 +1,10 @@
 /* THE GLOWWOOD in 3D (2 Jan 2027), ?town=wood. mafia2-art/town3d/make_wood.py makes the ground, the paths and everything you remember it by; this file fills the wood with trees and lets it change with the hour.
    Cool and green by day. From dusk the leaves and the bark turn violet, and the mushrooms, the moss, the hanging fruits and the glass balls glow golden: TWN.J.mor says what every such colour becomes.
-   TWN.J.alt: the ten places you can search have two looks each, before and after. The second looks lie hidden in the top layer of the world till they are read here */
-const GWD={k:-1,alt:[],s:[]};
+   Its name for the players is WOOD_NAME (glowwood.js): Everdusk since the evening of 2 Jan 2027, Glowwood before.
+   TWN.J.soft: what you walk straight through (Chris, 2 Jan 2027: "i keep getting stuck or walk into things when walking ... make it so you can walk through those small mushrooms"): mushrooms, ferns, flowers, grass, cushions of moss,
+   the thin ends of roots, hanging fruits. One bit for each square of 2 x 2. Solid are only trunks, rocks, logs, bushes and what people built */
+const GWD={k:-1,so:null};
+{const s0=solidW;solidW=function(x,y,z){return GWD.so&&y>15&&y<44&&x>=0&&z>=0&&x<MX&&z<MZ&&GWD.so[(z>>1)*(MX>>1)+(x>>1)]?0:s0(x,y,z);};}
 /* make_wood.py counts its three boxes of colours 0, 1, 2; here they lie in the order 1, 0, 2 (town.js) */
 const gwI=i=>i<256?i+256:i<512?i-256:i,gwC=n=>TWN.J.pal[n].map(i=>i<256?[i,13]:i<512?[i-256,15]:[i-512,5]);
 /* soft lumps, s wide: what grows together, and where it is calm */
@@ -17,7 +20,7 @@ const gwTree=(w,h,d,sx,sz,th,tr,BL,C,TK,sd,o={})=>bigModel(w,h,d,put=>{const lx=
 const gwFir=(w,h,th,R,sd,C)=>bigModel(w,h,w,put=>{const m=w/2-.5;for(let y=0;y<th+4;y++)for(let a=-2;a<=3;a++)for(let b=-2;b<=3;b++)if((a-.5)**2+(b-.5)**2<=5)put(m-.5+a,y,m-.5+b,a<0?TIM2:TIMD);
   const S=10+sd%3;for(let y=th;y<h-1;y++){const u=(y-th)%S/S,base=R*(1-(y-th)/(h-th+3)),r=base*(1-u*.56)+1.2;for(let x=0;x<w;x++)for(let z=0;z<w;z++){const X=x-m-Math.sin(y*.05+sd)*1.2,Z=z-m,q=Math.hypot(X,Z),a=Math.atan2(Z,X);if(q>r*(1+.16*Math.sin(a*6+((y-th)/S|0)*1.7+sd)))continue;if(q<r-5&&u<.8)continue;const v=.24+u*.46-X/(base+2)*.16+Math.sin(a*3+y*.1+sd)*.07+(hs(x>>1,y>>1,(z>>1)+sd)-.5)*.16;put(x,y,z,C[v>.66?3:v>.44?2:v>.22?1:0]);}}},'leaf');
 HERE_.build=F=>{const J=TWN.J;
-  for(const L of J.alt)GWD.alt.push(L.map(([x,y,z,k])=>{const h=ci(k%GX,9,k/GX|0),i=ci(x,y,z),b=W[h];W[h]=0;return[i,W[i],b];}));
+  {const b=atob(J.soft),n=(MX>>1)*(MZ>>1),S=new Uint8Array(n);for(let i=0;i<n;i++)S[i]=b.charCodeAt(i>>3)>>(7-(i&7))&1;GWD.so=S;}
   GWD.rose=new Set([...J.pal.LA,...J.pal.LB,...J.pal.LC,...J.pal.FR]);GWD.day=J.mor.map(m=>PAL2[gwI(m[0])].slice());
   const LA=gwC('LA'),LB=gwC('LB'),LC=gwC('LC'),BK=gwC('BK'),GO=gwC('GO'),FR=gwC('FR'),MO=gwC('MS'),MV=gwC('MV'),SL=gwC('SL'),TK=[BK[0],BK[1],BK[3]];
   const rb=(sd,n,X,Y,Z,R,r0,r1,f=.86)=>{const o=[[X,Y+R*.35,Z,r1*1.1,r1]];for(let k=0;k<n;k++){const a=k*6.283/n+hs(k,sd,1)*.9,r=r0+(r1-r0)*hs(k,sd,2);o.push([X+Math.cos(a)*R*(.7+.45*hs(k,sd,3)),Y+(hs(k,sd,4)-.5)*R*.9,Z+Math.sin(a)*R*.8,r,r*f]);}return o;};
@@ -48,7 +51,7 @@ HERE_.build=F=>{const J=TWN.J;
     if(seam)for(const[X,Z,t]of seam){const o=objN++,m=t[0];for(const[a,b,c,id]of m.cells){const x=X+a,z=Z+c;if(IN(x,z)&&1+b<GY&&(!sok||sok(x,z))&&!get(x,1+b,z))set_(x,1+b,z,need(id),o);}near.push([X,Z]);}
     for(let n=0;n<w*d*2.6;n++){const x=x0+rnd()*w|0,z=z0+rnd()*d|0;if(!tall(x,z)||rnd()>q(x,z))continue;const g=gwN(x+sd*31,z,9,5),G=KINDS[clamp((g-.2)/.6*5|0,0,4)],L=rnd()<.74?G:rnd()<.5?SAP:KINDS[rnd()*5|0],t=L[(rnd()*rnd()*1.25+gwN(x,z+sd*9,5,8)*.5)*L.length|0]||L[0];
       if(near.some(p=>Math.abs(p[0]-x)<8&&Math.abs(p[1]-z)<8&&(p[0]===x||p[1]===z)))continue;if(fits(t[0],x,z)){stand(t[0],x,z);near.push([x,z]);}}
-    for(let n=0;n<w*d*.55;n++){const x=x0+rnd()*w|0,z=z0+rnd()*d|0,m=LOW[rnd()*LOW.length|0][0];if(gwN(x,z+sd*17,4,3)>.42&&rnd()<q(x,z)&&fits(m,x,z))stand(m,x,z);}
+    for(let n=0;n<w*d*(seam&&sok?.3:.55);n++){const x=x0+rnd()*w|0,z=z0+rnd()*d|0,m=LOW[rnd()*LOW.length|0][0];if(gwN(x,z+sd*17,4,3)>.42&&rnd()<q(x,z)&&fits(m,x,z))stand(m,x,z);}
     if(rim)for(let n=0;n<w*d*7;n++){const x=x0+rnd()*w|0,z=z0+rnd()*d|0,m=LOW[rnd()*LOW.length|0][0];if(rim(x,z)&&fits(m,x,z))stand(m,x,z);}
     /* grass and small things: meadows of one kind, thick in the middle and thin at the edge, and quiet ground between them. Small mushrooms only where something big stands right beside them */
     for(let n=0;n<w*d*.5;n++){const x=x0+rnd()*w|0,z=z0+rnd()*d|0,g=gwN(x+sd*13,z,4.5,21),c=gwN(x,z+sd*13,5.5,22),m=MEAD[rnd()<.35?5+(c>.5?1:0):clamp((c-.2)/.6*5|0,0,4)];if(g>.52&&rnd()<(g-.45)*3&&fits(m,x,z)){stand(m,x,z);for(const[a,b,e,id]of m.cells)GD.add(need(id));}}
@@ -60,7 +63,7 @@ HERE_.build=F=>{const J=TWN.J;
     const wind=(t,k)=>gwN(t,k*40,3.4,31)*3.2|0,RIM=new Set();for(let k=0;k<4;k++){const n=k<2?GZ:GX;let p0=wind(0,k);for(let t=0;t<n;t++){const p=wind(t,k);for(let p1=Math.min(p0,p);p1<=Math.max(p0,p);p1++){const[x,z]=k===0?[p1,t]:k===1?[GX-1-p1,t]:k===2?[t,10+p1]:[t,67-p1];if(z>=9&&z<69)RIM.add(x+GX*z);}p0=p;}}
     const rim=(x,z)=>{for(let a=-2;a<1;a++)for(let b=-1;b<1;b++)if(RIM.has(x-a+GX*(z-b)))return true;return false;};
     const sm=[];for(let k=0;k<5;k++)sm.push(...SEAM(0,k*16),...SEAM(GX,k*16));
-    fill(0,0,GX,GZ,141,(x,z)=>fr(x,z)&&!at(x,1,z),(x,y,z)=>at(x,y,z),put,(x,z)=>clamp((6-edge(x,z)+(gwN(x,z,5,9)-.5)*7)/5,.34,1),(x,z)=>J.front[z]&&J.front[z][x]!=='1',rim,sm,(x,z)=>!way(x,z));
+    fill(0,0,GX,GZ,141,(x,z)=>fr(x,z)&&!at(x,1,z),(x,y,z)=>at(x,y,z),put,(x,z)=>clamp((6-edge(x,z)+(gwN(x,z,5,9)-.5)*7)/5,.2,1),(x,z)=>J.front[z]&&J.front[z][x]!=='1',rim,sm,(x,z)=>!way(x,z));
     /* the edge of the wood: every gap between its trees and bushes is grown shut, all the way round. You see what stops you */
     {const big=[4,0,1,2,3].map(i=>LOW[i][0]),open=(x,z)=>x>=0&&x<GX&&z>=9&&z<70&&dry(x,z)&&!way(x,z),fit=(m,X,Z)=>m.cells.every(([a,b,c])=>{const x=X+a,z=Z+c,k=x<0||x>=GX?0:W[ci(x,1+b,z)];return x>=0&&x<GX&&z>=9&&z<70&&(!k||!b&&GD.has(k))&&(b||open(x,z));});
       for(const i of[...RIM].sort((a,b)=>hs(a,3,7)-hs(b,3,7))){const x=i%GX,z=i/GX|0,k=W[ci(x,1,z)];if(k&&!GD.has(k)||way(x,z))continue;for(const m of big){let hit=0;for(let n=0;n<9&&!hit;n++){const X=x-n%3,Z=z-(n/3|0);if(m.cells.some(c=>c[0]===x-X&&c[2]===z-Z&&!c[1])&&fit(m,X,Z)){const o=objN++;for(const[a,b,c,id]of m.cells)put(X+a,1+b,Z+c,need(id),o);hit=1;}}if(hit)break;}}}
@@ -96,8 +99,37 @@ function gwTone(k,now){k=clamp(k,0,1);const q=Math.round(k*20);if(q===GWD.k||!GW
    gwE: how high the sun stands, -1 to 1. GWD.dk: how much evening it is */
 const gwE=T=>Math.sin((T-.25)*Math.PI*2),gwP=T=>{const e=gwE(T);return .5*(1-sm(.1,.55,e))+.5*(1-sm(-.42,-.1,e));};
 {const u0=uni;uni=T=>{const U=u0(T),e=gwE(T),k=(1-sm(.14,.56,e))*sm(-.44,-.14,e),m=(a,b)=>a.map((v,i)=>v+(b[i]-v)*k);GWD.dk=k;U.night=m([.80,.68,1.18],[1.04,.70,.98]);if(U.tone)U.tone=U.tone.map((c,i)=>m(c,[[.72,.52,.74],[.90,.66,.72],[1.08,.80,.74],[1.2,.88,.74]][i]));return U;};}
-/* searched or not: [1, 0, ...] in the order of TWN.J.alt */
-HERE_.game=s=>{const ch=[];GWD.alt.forEach((L,n)=>{const v=s[n]?1:0;if((GWD.s[n]||0)===v)return;GWD.s[n]=v;for(const[i,a,b]of L){W[i]=v?b:a;CUTS.push([i,W[i]]);ch.push(i);}});if(ch.length)flush();};
+/* ---------- WHAT CAN BE SEARCHED (2 Jan 2027, Chris: "make the things you get the glowdrops from look way better. right now i cant tell that these things can be looted and blend with the environment") ----------
+   Two kinds, in a rose red nothing else here has, and they move: a blossom as high as your chest with light between its petals (gwpod0 shut .. gwpod4 wide open, gwpodE empty) and a lacquered chest with gold on it (gwbox, gwboxE, its lid gwlid).
+   glowwood.js says what stands where, how far open it is, and lights it. HERE_.game(boxes) = the ground under them, [x0, z0, x1, z1]: solid */
+HERE_.game=L=>{for(const b of L)FLO.box.push(Array.from(b));};
+{const TAU=Math.PI*2,pod=(n,o,dead)=>PR3.def(n,50,46,50,(put,C,K)=>{const c0=25,
+    P=dead?[0x45344c,0x5c4864,0x746078,0x8c788a,0xa492a0].map(h=>C(h)):[0x7c1648,0xae2460,0xe03e7c,0xf86c98,0xff9ab4].map(h=>C(h)),tip=dead?C(0xb4a4ae):C(0xffcdd6),inn=dead?[P[0],P[1],P[1]]:[C(0xffb25a,7),C(0xffa07a,7),P[3]],
+    G=dead?[0x35503f,0x48664a,0x5f7d58,0x5f7d58].map(h=>C(h)):[0x1c5f4c,0x2f8c66,0x5cba7c,0xa4e6a0].map(h=>C(h)),H=[C(0xffb03c,7),C(0xffd480,7),C(0xfff6d8,7)],
+    mix=(L,t)=>{let i=0;while(i<L.length-2&&t>L[i+1][0])i++;const a=L[i],b=L[i+1],u=Math.max(0,Math.min(1,(t-a[0])/(b[0]-a[0]))),w=u*u*(3-2*u);return a[1]+(b[1]-a[1])*w;};
+    /* five broad leaves round its foot */
+    for(let i=0;i<5;i++){const a=i*TAU/5+.94,ca=Math.cos(a),sa=Math.sin(a);for(let t=0;t<=1;t+=.025){const r=2+15*t,y=dead?1+2.5*Math.sin(t*3):1+6*Math.sin(t*2.6),w=4.4*Math.pow(Math.sin(Math.PI*(.1+.88*t)),.8);for(let s=-w;s<=w;s+=.4){const e=Math.abs(s);put(Math.round(c0+ca*r-sa*s),Math.round(y-e*.3),Math.round(c0+sa*r+ca*s),e<.5?G[3]:w-e<.8?G[0]:s*ca-sa*.2<0?G[2]:G[1]);}}}
+    K.line([c0,0,c0],[c0,8,c0],[3,2.4],(t,x)=>x<c0?G[2]:G[1]);
+    /* its heart: a ball of light, with threads once it is open */
+    if(dead)K.ball(c0,11,c0,4,2,4,C(0x33243a));else K.ball(c0,14+(1-o)*6,c0,5.8,5.4,5.8,(a,b,e,d,x,y,z)=>b-a*.3>.3?H[2]:b>-.2?H[1]:H[0]);
+    if(o>.5&&!dead)for(let i=0;i<7;i++){const a=i*TAU/7+.3,X=c0+Math.cos(a)*6.4,Z=c0+Math.sin(a)*6.4,Y=23+i%2*2;K.line([c0+Math.cos(a)*3,17,c0+Math.sin(a)*3],[X,Y,Z],.5,H[0]);K.ball(X,Y+1,Z,1.3,1.3,1.3,H[2]);}
+    /* petals: a round belly, a narrow neck, a tip that curls outward. o = how far they have folded back */
+    const SH=[[0,2],[.16,7.4],[.38,10.6],[.6,9.4],[.82,6.6],[1,6.4]],ring=(m,a0,W,lay)=>{for(let i=0;i<m;i++){const a=i*TAU/m+a0,lt=.5-Math.cos(a)*.2+Math.sin(a)*.1;for(let t=0;t<=1.001;t+=.018){
+      const rc=mix(SH,t)-lay*1.5,yc=7+(lay?23:27)*t,ro=2.5+(lay?14:19.5)*Math.pow(t,.9),yo=dead?9+5*Math.sin(t*2.4)-t*t*10:8+(lay?17:12)*Math.sin(Math.min(1.75,t*2))-(t>.72?(t-.72)*(lay?6:16):0),r=rc+(ro-rc)*o,y=yc+(yo-yc)*o,w=W*(t<.5?Math.pow(Math.sin(Math.PI*Math.min(.5,.14+t*.8)),.7):Math.pow(Math.max(0,1-Math.pow((t-.5)/.5,2.1)),.62));
+      for(let s=-w;s<=w+.01;s+=.35){const f=a+s/Math.max(3.4,r+1.5*o),e=w<.6?0:Math.abs(s)/w,ca=Math.cos(f),sa=Math.sin(f),out=w-Math.abs(s)<.75,cup=o*(1-e)*1.5,v=.1+t*.42+lt*.5-e*e*.22+(e<.14?.1:0),c=t>.93||out&&t>.72?tip:out?P[1]:P[Math.max(0,Math.min(4,v*5|0))],y1=Math.round(y-cup+e*o*.8);
+        put(Math.round(c0+ca*r),y1,Math.round(c0+sa*r),c);const q=r-1.05;if(o<.5)put(Math.round(c0+ca*q),y1,Math.round(c0+sa*q),t>.93?tip:inn[t<.45?0:t<.75?1:2]);else{put(Math.round(c0+ca*r),y1-1,Math.round(c0+sa*r),P[1]);if(t<.3&&!dead)put(Math.round(c0+ca*r),y1,Math.round(c0+sa*r),inn[1]);}}}}};
+    ring(5,.31,5.6,1);ring(5,.94,6.3,0);});
+  [.32,.48,.66,.84,1].forEach((o,i)=>pod('gwpod'+i,o,0));pod('gwpodE',1,1);
+  /* the chest: 30 wide, 20 deep, its box 13 high */
+  const T=C=>({W:[0x6a1638,0x8e2249,0xb23560,0xd65480].map(h=>C(h)),G:[0x8a5418,0xc07a20,0xf0ac38,0xffd068,0xfff0b8].map(h=>C(h)),D:C(0x1c1020),L:[C(0xffae34,7),C(0xffd078,7),C(0xfff4d0,7)],J:[C(0xf05a94,7),C(0xffb0cc,7),C(0xffffff,7)]}),
+    plank=(t,x,y,z)=>{const r=y%5;return r===0?t.W[0]:r===4?t.W[3]:hs(x>>2,y,z>>2)>.7?t.W[1]:t.W[2];};
+  const box=full=>(put,C,K)=>{const t=T(C),G=t.G;for(let y=0;y<14;y++)for(let z=2;z<20;z++)for(let x=2;x<30;x++){const ex=Math.min(x-2,29-x),ez=Math.min(z-2,19-z),e=Math.min(ex,ez);if(e>1&&y>2){if(full&&y<12){const h=8+3.4*(1-((x-15.5)/13)**2)*(1-((z-10.5)/8)**2);if(y<h)put(x,y,z,hs(x>>1,y,z>>1)>.66?t.L[2]:hs(x,y>>1,z)>.4?t.L[1]:t.L[0]);}else if(y<4)put(x,y,z,t.D);continue;}
+      let c=e===1&&y<13?t.W[0]:plank(t,ez<1?x:z,y,ez<1?z:x);const corner=ex<4&&ez<4,band=ez<1&&(x>8&&x<12||x>19&&x<23);if(y<2||y>11)c=y===13?G[4]:y===12?G[3]:y===1?G[3]:G[1];else if(corner&&(ex<3&&ez<1||ez<3&&ex<1))c=ex===0&&ez===0?G[4]:ex===2||ez===2?G[1]:G[3];else if(band)c=x===9||x===20?G[3]:x===11||x===22?G[1]:y%5===2?G[4]:G[2];put(x,y,z,c);}
+    for(const x of[3,28])for(const z of[3,18])K.ball(x,0,z,2.4,1.8,2.4,G[1]);};
+  PR3.def('gwbox',32,15,22,box(1),{pv:[16,0,11]});PR3.def('gwboxE',32,15,22,box(0),{pv:[16,0,11]});
+  PR3.def('gwlid',32,16,24,(put,C,K)=>{const t=T(C),G=t.G,H=z=>2+Math.round(8*Math.pow(1-Math.min(1,Math.abs(z-10)/9.2)**2,.6));for(let x=1;x<31;x++)for(let z=1;z<20;z++){const h=H(z);for(let y=0;y<=h;y++){const ex=Math.min(x-1,30-x),sk=Math.min(h-y,z-1,19-z,ex);if(sk>1)continue;let c=sk===1?t.W[0]:plank(t,ex<1?z:x,Math.round(Math.atan2(y-1,z-10)*7)+40,ex<1?x:z);if(y<2)c=y?G[3]:G[1];else if(sk<1&&(x>8&&x<12||x>19&&x<23))c=x===9||x===20?G[3]:x===11||x===22?G[1]:z%5===2?G[4]:G[2];else if(ex<2&&sk<1)c=ex?G[1]:y===h?G[4]:G[3];put(x,y,z,c);}}
+    /* the lock: a rose stone in gold */
+    for(let y=-3;y<5;y++)for(let x=12;x<20;x++){const q=Math.hypot(x-15.5,y-1.5);if(q<4.2&&y+1>=0)put(x,y+1,20,q>2.9?(x<15?G[4]:G[2]):G[1]);if(q<2.8&&y+1>=0)put(x,y+1,21,x+(-y)<14?t.J[2]:x-y>15.5?t.J[0]:t.J[1]);}},{pv:[16,0,20]});}
 /* ---------- WHAT LIVES HERE (2 Jan 2027, Chris: "make sure there are fireflies, glowing butterflies, etc in the world") ----------
    Little groups of fireflies from dusk on, butterflies that sit on the mushrooms and get up when you come, dragonflies over the water by day, leaves going down the stream, a snail, a frog at the pond, a rabbit by day and a hedgehog at night that run off.
    Only what is near you lives (GWLIFE.B: at most 22 things), all of it solid. Nobody else sees the same ones: it is only for the eye */
@@ -168,5 +200,8 @@ function gwLife(dt){for(let i=PROPS.length;i--;)if(PROPS[i].gw)PROPS.splice(i,1)
   /* the stream is heard when you are near it: louder where it is wild */
   if(AC&&(GWLIFE.at=(GWLIFE.at||0)-dt)<0){GWLIFE.at=.25;const W_=airLoop('water',7);if(W_){let v=0;for(const p of GWR.P){const d=Math.hypot(p.x-me.x,p.z-me.z);if(d<170)v=Math.max(v,Math.pow(1-d/170,1.6)*(.35+p.v/110));}W_.g.gain.setTargetAtTime(loopVol('water')*v*.8,AC.currentTime,.4);W_.q.frequency.setTargetAtTime(1300+v*2400,AC.currentTime,.4);}}}
 /* what flies about: golden sparks from dusk on, by day now and then a leaf */
-HERE_.step=dt=>{if(blk())return;gwTone(gwP(Ucur.T));gwLife(clamp(dt,.001,.1));const n=1-Ucur.kd;if(Math.random()<dt*(1+n*7)){const a=Math.random()*6.283,r=Math.sqrt(Math.random())*210,v=Math.random();parts.push({x:me.x+Math.cos(a)*r,y:20+Math.random()*(n>.4?34:60),z:me.z+Math.sin(a)*r,vx:(Math.random()-.5)*12,vy:n>.4?(Math.random()-.3)*7:-7,vz:(Math.random()-.5)*10,l:2.4+Math.random()*2,f:.7,c:n>.4?v<.7?[255,178,72]:[196,140,255]:v<.5?[150,170,84]:[200,150,84],s:Math.random()<.3?2:1,em:n>.4?1:0,bias:20});}};
+let gwBr=0,gwLx=0,gwLz=0;
+/* walking through what is soft: bits of light (at night) or green fly up round your feet */
+function gwBrush(dt){const d=Math.hypot(me.x-gwLx,me.z-gwLz);gwLx=me.x;gwLz=me.z;if(!GWD.so||d<.2||d>20||(gwBr-=d)>0)return;const x=me.x+(Math.random()-.5)*8|0,z=me.z+(Math.random()-.5)*5|0;if(!GWD.so[(z>>1)*(MX>>1)+(x>>1)])return;gwBr=5;const n=Ucur.kd<.6;for(let i=0;i<3;i++)parts.push({x,y:18+Math.random()*9,z,vx:(Math.random()-.5)*26,vy:14+Math.random()*26,vz:(Math.random()-.5)*20,g:34,l:.5+Math.random()*.6,f:.4,c:n?Math.random()<.7?[255,190,90]:[206,160,255]:Math.random()<.5?[196,214,120]:[255,206,120],s:Math.random()<.3?2:1,em:n?1:0,bias:10});}
+HERE_.step=dt=>{if(blk())return;gwTone(gwP(Ucur.T));gwBrush(dt);gwLife(clamp(dt,.001,.1));const n=1-Ucur.kd;if(Math.random()<dt*(1+n*7)){const a=Math.random()*6.283,r=Math.sqrt(Math.random())*210,v=Math.random();parts.push({x:me.x+Math.cos(a)*r,y:20+Math.random()*(n>.4?34:60),z:me.z+Math.sin(a)*r,vx:(Math.random()-.5)*12,vy:n>.4?(Math.random()-.3)*7:-7,vz:(Math.random()-.5)*10,l:2.4+Math.random()*2,f:.7,c:n>.4?v<.7?[255,178,72]:[196,140,255]:v<.5?[150,170,84]:[200,150,84],s:Math.random()<.3?2:1,em:n>.4?1:0,bias:20});}};
 WAYS.wood=[['south',()=>me.x<24&&Math.abs(me.z-828)<34,-1,0]];ARRIVE.wood={south:[18,829,1,0,40]};

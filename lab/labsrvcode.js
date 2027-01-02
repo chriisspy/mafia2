@@ -2781,7 +2781,7 @@ Object.assign(module.exports, { PARTS, KINDS, MOON, roll });
 
 },
 './wood.js': function (module, exports, require, global, Buffer, self) {
-// THE GLOWWOOD (2 Jan 2027, his ask: "maybe it's a looting area"). Ten things in the wood can be searched, each once a day for every player. The phone's side is glowwood.js.
+// EVERDUSK, the Glowwood at first (2 Jan 2027, his ask: "maybe it's a looting area"). Ten things in the wood can be opened, five pink blossoms (Glowcaps and creature parts) and five chests (coins, wood, stone), each once a day for every player. The phone's side is glowwood.js.
 // THE PHONE ONLY SAYS "I search number i, here" (op wood {i, wd, x, y}). Whether it may, and WHAT is in it, is decided here.
 //   coins go straight into the purse. Wood, stone and creature parts lie on the ground at your feet like anything dropped from the backpack (wallet.drop, 10 minutes, only you see them) and are picked up with invPick,
 //   so a full backpack loses nothing.
@@ -2793,16 +2793,16 @@ const PACE = 900, DROPS = 40;             // no two in less than .9 s | no more 
 // one row for each: [how likely, what, fewest, most]. c = coins, 'part' = one of COMMON
 const C = (a, b, p) => [p, 'c', a, b], COMMON = ['spore', 'dust', 'thorn', 'bone'];
 const SPOTS = [
-  /* 0 the hollow stump   */ [[40, 'pt_cap', 1, 2], [24, 'wood', 2, 4], [20, 'part', 1, 1], C(20, 45, 13), [3, 'pt_eye', 1, 1]],
-  /* 1 the split log      */ [[62, 'wood', 3, 6], [22, 'pt_cap', 1, 2], [14, 'part', 1, 1], [2, 'pt_eye', 1, 1]],
-  /* 2 the nest           */ [C(30, 65, 55), [22, 'part', 1, 1], [17, 'stone', 2, 4], [6, 'pt_eye', 1, 1]],
-  /* 3 the mossy chest    */ [C(60, 110, 70), [14, 'pt_cap', 2, 3], [10, 'part', 1, 2], [6, 'pt_eye', 1, 1]],
-  /* 4 the tipped crate   */ [[38, 'stone', 3, 6], [38, 'wood', 3, 5], C(20, 45, 24)],
-  /* 5 the old rucksack   */ [C(25, 60, 46), [22, 'part', 1, 1], [18, 'pt_cap', 1, 2], [14, 'wood', 2, 4]],
-  /* 6 the camp's tin     */ [C(30, 70, 66), [16, 'stone', 2, 4], [16, 'pt_cap', 1, 1], [2, 'pt_eye', 1, 1]],
-  /* 7 the wicker basket  */ [[66, 'pt_cap', 1, 3], [20, 'part', 1, 1], [14, 'wood', 1, 3]],
-  /* 8 the car's boot     */ [C(35, 80, 46), [38, 'stone', 3, 6], [16, 'wood', 2, 4]],
-  /* 9 under the roots    */ [[34, 'pt_cap', 1, 2], [26, 'part', 1, 1], C(20, 50, 24), [12, 'stone', 2, 4], [4, 'pt_eye', 1, 1]],
+  /* 0 a blossom */ [[52, 'pt_cap', 1, 2], [38, 'part', 1, 1], C(15, 35, 6), [4, 'pt_eye', 1, 1]],
+  /* 1 a blossom */ [[50, 'pt_cap', 1, 3], [42, 'part', 1, 1], C(15, 35, 5), [3, 'pt_eye', 1, 1]],
+  /* 2 a blossom */ [[44, 'pt_cap', 1, 2], [44, 'part', 1, 1], C(20, 45, 6), [6, 'pt_eye', 1, 1]],
+  /* 3 the chest in the glade     */ [C(60, 110, 84), [16, 'stone', 5, 8]],
+  /* 4 the chest at the bridge    */ [[32, 'stone', 3, 6], [32, 'wood', 3, 5], C(25, 50, 36)],
+  /* 5 the chest by the old fire  */ [C(30, 65, 62), [22, 'wood', 3, 6], [16, 'stone', 3, 5]],
+  /* 6 the chest at the tent      */ [C(30, 70, 70), [18, 'stone', 3, 5], [12, 'wood', 3, 5]],
+  /* 7 a blossom */ [[66, 'pt_cap', 1, 3], [30, 'part', 1, 1], C(15, 35, 4)],
+  /* 8 the chest by the old track */ [C(40, 85, 54), [32, 'stone', 3, 6], [14, 'wood', 3, 5]],
+  /* 9 a blossom */ [[52, 'pt_cap', 1, 2], [38, 'part', 1, 1], C(20, 45, 6), [4, 'pt_eye', 1, 1]],
 ];
 function roll(i, r = Math.random) { const L = SPOTS[i]; let u = r() * L.reduce((a, q) => a + q[0], 0), q = L[L.length - 1]; for (const e of L) { if (u < e[0]) { q = e; break; } u -= e[0]; }
   let k = q[1]; if (k === 'part') k = 'pt_' + COMMON[Math.floor(r() * COMMON.length)]; if (k.startsWith('pt_') && !PARTS[k.slice(3)]) k = 'pt_spore'; return [k, q[2] + Math.floor(r() * (q[3] - q[2] + 1))]; }

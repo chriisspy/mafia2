@@ -45,7 +45,7 @@
       return out;
     },
     wood: () => [['town', 'SOUTH', [6, 570, 70, 640], 'The path back to the South.'], ['ring', 'STONES', [90, 176, 212, 276], 'Somebody stood these here long ago.'], ['trunk', 'OLD TREE', [330, 170, 486, 240], 'It is hollow. Walk right through.'],
-        ['hollow', 'MUSHROOM', [636, 372, 746, 478], 'The biggest mushroom in the wood.'], ['camp', 'CAMP', [318, 592, 428, 678], 'Nobody has slept here for a while.'], ['car', 'OLD CAR', [610, 652, 740, 728], 'A race car the wood has kept.'], ['clear', 'ORIEL', [512, 96, 696, 236], 'Oriel buys what creatures leave behind.']]
+        ['hollow', 'MUSHROOM', [636, 372, 746, 478], 'The biggest mushroom in the wood.'], ['camp', 'CAMP', [210, 590, 420, 706], 'Nobody has slept here for a while.'], ['car', 'OLD CAR', [590, 656, 700, 730], 'A race car the wood has kept.'], ['clear', 'ORIEL', [512, 96, 696, 236], 'Oriel buys what creatures leave behind.']]
         .map(([k, n, box, d]) => ({k, n, box, d, items: []})),
     /* where things are on the photo (1800 x 740) */
     parkville: () => { const out = [['square', 'BUS', [470, 392, 612, 470], 'The bus back to town waits here.'], ['park', 'PARK', [306, 244, 464, 362], 'A pond, swings and a slide.'], ['oval', 'OVAL', [130, 412, 360, 462], 'A big green field with goals at both ends.'],
@@ -159,7 +159,7 @@
   const PHOTO = {town: {w: 1000, h: 1180, cut: 0, loc: -1, box: {tavern: [107, 682, 315, 868], casino: [670, 675, 878, 868], wheel: [450, 318, 553, 415], lake: [826, 236, 1000, 480], south: [440, 1092, 560, 1180]}},
     sea: {w: SEAM.w, h: SEAM.h, sea: 1}, parkville: {w: 1800, h: 740, park: 1},
     south: {w: 1000, h: 820, cut: 130, loc: 'south', box: {smithy: [82, 77, 411, 250], mine: [86, 500, 310, 784], market: [335, 291, 650, 538], town: [470, 0, 610, 34], wood: [870, 402, 1000, 476]}},
-    wood: {w: 1000, h: 820, cut: 130, loc: 'wood', box: {town: [0, 570, 120, 650], ring: [140, 200, 275, 300], trunk: [430, 195, 590, 265], hollow: [775, 375, 905, 480], camp: [350, 600, 560, 700], car: [730, 640, 900, 740], clear: [665, 95, 815, 240]}}};   /* (2 Jan 2027) the Glowwood, taken the same way as the South (MAP-PHOTO.md) */
+    wood: {w: 1000, h: 820, cut: 130, loc: 'wood', box: {town: [0, 570, 120, 650], ring: [140, 200, 275, 300], trunk: [430, 195, 590, 265], hollow: [775, 375, 905, 480], camp: [277, 606, 523, 722], car: [715, 665, 860, 740], clear: [665, 95, 815, 240]}}};   /* (2 Jan 2027) Everdusk, taken the same way as the South (MAP-PHOTO.md) */
   const woodOn = () => typeof WOOD !== 'undefined' && window.woodSeen && woodSeen(), locOf = P => P.loc === 'south' ? SOUTH : P.loc === 'wood' ? WOOD : P.loc;
   window.mapPhoto = k => { if (!window.W3D || W3D.dead || !W3D.places || !PHOTO[k]) return null; const P = PHOTO[k], src = 'assets/ui/map-' + k + '.webp', im = P.im || (P.im = new Image()); if (!im.src) im.src = src + '?v=' + (typeof av === 'function' ? av(src) : BUILD);
     const q = () => W3D.places[locOf(P)]; return {P, im, at: (x, y) => spot(P, x, y), from: (px, py) => q().from((px - 30.618) / 1.17345, (py + P.cut + 37.067) / .95451)}; };   /* (deliver.js) */

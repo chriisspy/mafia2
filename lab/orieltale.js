@@ -30,7 +30,7 @@ window.ORTALE = (() => {
   SFX.or_wisp = () => { const N = [1174.7, 1318.5, 1568, 1760][Math.random() * 4 | 0]; tone(N, .35, {type: 'sine', vol: .028}); tone(N * 1.5, .3, {type: 'sine', vol: .014, at: .05}); };
 
   /* ---------- the line on the quest button ---------- */
-  const WHERE = {1: 'Search the Glowwood for 4 Glowcaps', 2: 'Get 3 Pebble Shells. The small creatures have them, from mine level 5', 3: 'Get 3 Moon Dust. Search the Glowwood, or fight the big moths in the Forgotten Forest', 4: 'Get a Creature Eye. The crawlers deep in the mine have them, and the hounds in the Forgotten Forest', 5: 'Go to the Glowwood at night. Follow the lights, then stand still', 6: "Something landed on Oriel's roof. Go in and tell Oriel"};
-  const goal = s => { const N = ORIEL.N[s]; if (!N) return WHERE[s] || ''; const h = ORIEL.have(N[1]); return h >= N[0] ? 'Take them to Oriel, at the end of the Glowwood' : WHERE[s] + (N[0] > 1 && h ? ` (${h}/${N[0]})` : ''); };
+  const WHERE = {1: 'Open the pink blossoms in Everdusk for 4 Glowcaps', 2: 'Get 3 Pebble Shells. The small creatures have them, from mine level 5', 3: 'Get 3 Moon Dust. Search Everdusk, or fight the big moths in the Forgotten Forest', 4: 'Get a Creature Eye. The crawlers deep in the mine have them, and the hounds in the Forgotten Forest', 5: 'Go to Everdusk at night. Follow the lights, then stand still', 6: "Something landed on Oriel's roof. Go in and tell Oriel"};
+  const goal = s => { const N = ORIEL.N[s]; if (!N) return WHERE[s] || ''; const h = ORIEL.have(N[1]); return h >= N[0] ? 'Take them to Oriel, at the end of Everdusk' : WHERE[s] + (N[0] > 1 && h ? ` (${h}/${N[0]})` : ''); };
   return {S, goal, GLADE, ROOF, trail};
 })();
